@@ -1,0 +1,49 @@
+{
+  "name": "ashoria",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Ashoria — MMORPG com contas, cidade, depot e hunts em instância",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n server,client,reload -c cyan,magenta,green \"npm:dev:server\" \"npm:dev:client\" \"npm:dev:reload\"",
+    "dev:server": "tsx watch server/src/index.ts",
+    "dev:client": "esbuild client/src/main.ts --bundle --format=esm --outfile=public/dist/main.js --sourcemap --watch",
+    "dev:reload": "node scripts/livereload.mjs",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "esbuild client/src/main.ts --bundle --format=esm --outfile=public/dist/main.js --minify",
+    "build:server": "tsc -p server/tsconfig.json",
+    "start": "tsx server/src/index.ts",
+    "start:prod": "node server/dist/index.js",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit",
+    "typecheck:client": "tsc -p client/tsconfig.json --noEmit",
+    "db:reset": "tsx server/src/db/reset.ts"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/morgan": "^1.9.10",
+    "@types/node": "^24.3.0",
+    "concurrently": "^9.2.0",
+    "esbuild": "^0.25.9",
+    "livereload": "^0.10.3",
+    "tsx": "^4.20.4",
+    "typescript": "^5.9.2"
+  }
+}

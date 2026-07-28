@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ashoria — MMORPG</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- AUTH -->
+  <div id="auth-screen" class="screen screen-auth">
+    <div class="select-panel auth-panel">
+      <h1 class="logo">ASHORIA</h1>
+      <p class="tagline">MMORPG · Cidade · Depot · Hunts · Party</p>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-auth="login">Entrar</button>
+        <button type="button" class="auth-tab" data-auth="register">Criar conta</button>
+      </div>
+      <form id="form-login" class="auth-form">
+        <label class="field">
+          <span>Email ou username</span>
+          <input id="login-user" type="text" autocomplete="username" required placeholder="seu_user" />
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input id="login-pass" type="password" autocomplete="current-password" required placeholder="••••••" />
+        </label>
+        <button type="submit" class="btn primary btn-create">Entrar</button>
+      </form>
+      <form id="form-register" class="auth-form hidden">
+        <label class="field">
+          <span>Email</span>
+          <input id="reg-email" type="email" autocomplete="email" required placeholder="voce@email.com" />
+        </label>
+        <label class="field">
+          <span>Username</span>
+          <input id="reg-user" type="text" autocomplete="username" required minlength="3" maxlength="20" placeholder="meu_nick" />
+        </label>
+        <label class="field">
+          <span>Senha (mín. 6)</span>
+          <input id="reg-pass" type="password" autocomplete="new-password" required minlength="6" placeholder="••••••" />
+        </label>
+        <button type="submit" class="btn primary btn-create">Criar conta</button>
+      </form>
+      <p id="auth-error" class="form-error hidden"></p>
+      <p id="server-status" class="server-status">Conectando…</p>
+    </div>
+  </div>
+
+  <!-- ===== LISTA DE BONECOS ===== -->
+  <div id="chars-screen" class="screen screen-auth hidden">
+    <div class="select-panel chars-panel">
+      <div class="world-hero">
+        <h1 class="world-title">Mundo Ashoria</h1>
+        <p class="world-sub">Escolha seu aventureiro</p>
+      </div>
+
+      <div class="account-bar">
+        <div>
+          <div class="account-label">Conta</div>
+          <div id="account-name" class="account-name">—</div>
+        </div>
+        <button id="btn-logout" type="button" class="btn ghost danger">Sair da conta</button>
+      </div>
+
+      <div class="screen-actions">
+        <h2 class="section-title" style="margin:0">Seus bonecos <span id="char-count" class="hint-sm"></span></h2>
+        <div class="screen-actions-btns">
+          <button id="btn-go-create" type="button" class="btn ghost">+ Criar boneco</button>
+        </div>
+      </div>
+      <p class="hint-sm" style="margin-bottom:14px">
+        Use <b>Jogar</b> para entrar. Troque de boneco pelos ícones no jogo.
+      </p>
+      <div id="char-list" class="char-list"></div>
+      <p id="char-list-empty" class="hint-sm hidden">Nenhum personagem ainda. Crie o primeiro.</p>
+    </div>
+  </div>
+
+  <!-- ===== CRIAR BONECO ===== -->
+  <div id="create-screen" class="screen screen-auth hidden">
+    <div class="select-panel create-panel" style="width:min(520px,100%)">
+      <div class="account-bar">
+        <button id="btn-create-back" type="button" class="btn ghost">← Voltar</button>
+        <h2 class="section-title" style="margin:0">Criar personagem</h2>
+        <span></span>
+      </div>
+      <div class="preview-box">
+        <img id="preview-portrait" class="preview-portrait" src="assets/warrior.png" alt="Preview" />
+        <canvas id="preview-canvas" class="hidden" width="160" height="140"></canvas>
+        <div id="preview-label" class="preview-label">Escolha uma vocação</div>
+      </div>
+      <label class="field">
+        <span>Nome do personagem</span>
+        <input id="char-name" type="text" maxlength="16" placeholder="Ex: KnightIgor" autocomplete="off" spellcheck="false" />
+      </label>
+      <p class="section-label">Vocação</p>
+      <div id="class-cards" class="class-cards"></div>
+      <button id="btn-create" type="button" class="btn primary btn-create" disabled>Criar personagem</button>
+    </div>
+  </div>
+
+  <!-- ===== DRAWER LATERAL DO CHAR (lista + dentro do jogo) ===== -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+  <!-- Painel menor de Skills (abre à esquerda do set) -->
+  <aside id="skills-drawer" class="skills-drawer hidden" aria-hidden="true">
+    <div class="skills-drawer-head">
+      <span class="skills-drawer-title">📊</span>
+      <button type="button" class="btn ghost" id="skills-drawer-close">✕</button>
+    </div>
+    <div id="drawer-skills" class="skills-drawer-body"></div>
+  </aside>
+
+  <!-- Drawer do set: equipamento + backpack -->
+  <aside id="char-drawer" class="char-drawer hidden" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-identity">
+        <img id="drawer-portrait" class="drawer-portrait" src="assets/warrior.png" alt="" />
+        <div class="drawer-identity-text">
+          <div id="drawer-name" class="drawer-name">—</div>
+          <div id="drawer-class" class="drawer-class">—</div>
+          <div id="drawer-level" class="drawer-level">Nv. 0</div>
+          <div class="drawer-stamina-mini">
+            <span id="drawer-stamina-label">0h / 12h</span>
+            <span id="drawer-xp-bonus">XP</span>
+          </div>
+          <div class="bar stamina-bar drawer-sta-bar"><div id="drawer-stamina-fill" class="fill"></div></div>
+        </div>
+      </div>
+      <button id="drawer-close" type="button" class="btn ghost">Fechar ✕</button>
+    </div>
+
+    <nav class="drawer-menu">
+      <button type="button" class="drawer-menu-btn" id="btn-drawer-skills" title="Skills e atributos">
+        📊
+      </button>
+    </nav>
+
+    <div class="drawer-body">
+      <div id="drawer-status" class="hidden"></div>
+
+      <section class="drawer-block">
+        <h3>Set (equipamento)</h3>
+        <div id="drawer-doll" class="paper-doll"></div>
+      </section>
+
+      <section class="drawer-block">
+        <div class="drawer-inv-head">
+          <h3>Inventory</h3>
+          <span id="drawer-cap" class="drawer-cap">CAP 0 / 0</span>
+        </div>
+        <div id="drawer-backpack" class="drawer-backpack-grid"></div>
+        <p class="hint-sm" id="drawer-bp-hint">Slots ilimitados · limitado por CAP (peso dos itens).</p>
+      </section>
+
+      <section class="drawer-block drawer-actions">
+        <button id="drawer-play" type="button" class="btn primary">Jogar com este</button>
+        <button id="drawer-party" type="button" class="btn ghost hidden">—</button>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Detalhe da hunt (bestiary / elementos / loot futuro) -->
+  <div id="hunt-drawer" class="slot-picker hunt-drawer hidden" aria-hidden="true">
+    <div class="slot-picker-card hunt-drawer-card">
+      <div class="slot-picker-head">
+        <span id="hunt-drawer-title">🗺️ Hunt</span>
+        <button type="button" class="btn ghost" id="hunt-drawer-close">✕</button>
+      </div>
+      <div id="hunt-drawer-body" class="hunt-drawer-body"></div>
+      <div class="hunt-drawer-actions">
+        <button type="button" class="btn ghost" id="hunt-drawer-cancel">Fechar</button>
+        <button type="button" class="btn primary" id="hunt-drawer-enter">Entrar na hunt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmar vender todo o loot -->
+  <div id="sell-all-drawer" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card sell-all-card">
+      <div class="slot-picker-head">
+        <span>💰 Vender tudo?</span>
+        <button type="button" class="btn ghost" id="sell-all-close">✕</button>
+      </div>
+      <div class="sell-all-body">
+        <p id="sell-all-summary" class="sell-all-summary">—</p>
+        <div class="sell-all-total">
+          <span>Você recebe</span>
+          <strong id="sell-all-gold">🪙 0</strong>
+        </div>
+        <p class="hint-sm">Todos os itens da backpack serão vendidos. Não dá pra desfazer.</p>
+      </div>
+      <div class="sell-all-actions">
+        <button type="button" class="btn ghost" id="sell-all-cancel">Cancelar</button>
+        <button type="button" class="btn primary" id="sell-all-confirm">Vender tudo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escolher modo/skill/varinha antes de treinar -->
+  <div id="train-skill-picker" class="slot-picker hidden">
+    <div class="slot-picker-card train-skill-card">
+      <div class="slot-picker-head">
+        <span>Treinar · escolha o modo</span>
+        <button type="button" class="btn ghost" id="train-skill-close">✕</button>
+      </div>
+      <p class="train-skill-hint">Dummy (12h/dia) ou Exercise weapon (varinha com charges · bem mais skill).</p>
+      <div id="train-skill-list" class="slot-picker-list"></div>
+    </div>
+  </div>
+
+  <!-- ===== GAME ===== -->
+  <div id="game" class="screen screen-game hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-sm">AS</span>
+        <div>
+          <div class="game-title">ASHORIA</div>
+          <div id="hero-name" class="hero-name">Herói</div>
+        </div>
+      </div>
+      <div id="hero-class" class="hero-class top-class">Vocação</div>
+      <div id="party-bar" class="party-bar" title="Clique para trocar de boneco · clique no ativo abre o set"></div>
+      <div class="resources">
+        <span class="res gold" title="Ouro"><i>🪙</i> <b id="gold">0</b></span>
+        <span class="res stamina-res" id="stamina-badge" title="Stamina">⚡ 12h</span>
+        <span class="res loc" id="loc-badge">🏙️ Cidade</span>
+        <button id="btn-save" class="btn ghost">Salvar</button>
+        <button id="btn-chars" class="btn primary btn-back-chars" type="button">← Meus bonecos</button>
+        <button id="btn-logout-game" class="btn ghost danger">Sair</button>
+        <span id="save-status" class="save-status">Save no servidor</span>
+      </div>
+    </header>
+
+    <div class="game-body game-body-2col" id="game-body">
+      <!-- Training Analyzer (esquerda, estilo hunt analyzer) -->
+      <aside id="train-analyzer" class="col-left train-analyzer hidden">
+        <section class="panel">
+          <h3 class="panel-title">Training Analyzer</h3>
+          <div class="analyzer-grid">
+            <div class="analyzer-row">
+              <span>Sessão</span>
+              <b id="tr-time">00:00:00</b>
+            </div>
+            <div class="analyzer-row">
+              <span>Máx. sessão</span>
+              <b id="tr-time-max">12h</b>
+            </div>
+            <div class="analyzer-xp-bar" title="Tempo da sessão (máx 12h)">
+              <div id="tr-session-fill" class="analyzer-xp-fill train-session-fill"></div>
+            </div>
+            <hr class="analyzer-sep" />
+            <div class="analyzer-row">
+              <span>Modo</span>
+              <b id="tr-mode">—</b>
+            </div>
+            <div class="analyzer-row">
+              <span>Skill</span>
+              <b id="tr-skill">—</b>
+            </div>
+            <div class="analyzer-row analyzer-ttl">
+              <span>Progresso</span>
+              <b id="tr-progress" class="ttl">—</b>
+            </div>
+            <div class="analyzer-row">
+              <span>Início → agora</span>
+              <b id="tr-skill-range">—</b>
+            </div>
+            <div class="bar train-skill-bar" style="margin:4px 0 8px">
+              <div id="train-skill-fill" class="fill"></div>
+            </div>
+            <!-- valor da skill: só atualizado no JS se o elemento existir (legado) -->
+            <b id="train-skill-value" class="hidden">0.00</b>
+            <hr class="analyzer-sep" />
+            <div id="tr-extra-block">
+              <div class="analyzer-row">
+                <span id="tr-extra-lab">Cota offline</span>
+                <b id="tr-extra-val">—</b>
+              </div>
+              <div id="train-charge-bar-wrap" class="train-charge-bar-wrap hidden">
+                <div class="bar train-charge-bar"><div id="train-charge-fill" class="fill"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Hunt Analyzer (só na instância) -->
+      <aside id="hunt-analyzer" class="col-left hunt-analyzer hidden">
+        <section class="panel">
+          <h3 class="panel-title">Hunt Analyzer</h3>
+          <div class="analyzer-grid">
+            <div class="analyzer-row">
+              <span>Tempo</span>
+              <b id="an-time">00:00:00</b>
+            </div>
+            <hr class="analyzer-sep" />
+            <div class="analyzer-row analyzer-ttl">
+              <span>Next level</span>
+              <b id="an-ttl" class="ttl">—</b>
+            </div>
+            <div class="analyzer-xp-bar">
+              <div id="an-xp-fill" class="analyzer-xp-fill"></div>
+            </div>
+            <div class="analyzer-monsters-head">Hunt Stats</div>
+            <div class="analyzer-row" title="XP base dos monstros (sem mult de stamina/conta)">
+              <span>Raw XP</span>
+              <b id="an-raw-xp" class="good">0</b>
+            </div>
+            <div class="analyzer-row" title="XP ganho de verdade = Raw × stamina × conta">
+              <span>XP (ganho)</span>
+              <b id="an-xp" class="good">0</b>
+            </div>
+            <hr class="analyzer-sep" />
+            <div class="analyzer-row">
+              <span>Kills</span>
+              <b id="an-kills">0</b>
+            </div>
+            <div class="analyzer-monsters-head">Monsters</div>
+            <div id="an-monsters" class="analyzer-monsters">
+              <div class="hint-sm">Nenhum kill ainda</div>
+            </div>
+            <hr class="analyzer-sep" />
+            <div class="analyzer-monsters-head">Loot Analyzer</div>
+            <div class="analyzer-row">
+              <span>Loot Total</span>
+              <b id="an-loot-total" class="gold">0</b>
+            </div>
+            <div class="analyzer-row">
+              <span>Supplies</span>
+              <b id="an-spent" class="bad">0</b>
+            </div>
+            <div class="analyzer-row profit">
+              <span>Balance</span>
+              <b id="an-balance">0</b>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <main class="col-center">
+        <section id="hub-view" class="hub-view">
+          <div class="city-banner">
+            <div>
+              <div class="city-title">🌍 Mundo Ashoria</div>
+              <div class="city-sub">Cidade · Depot · NPCs · Hunts</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn primary" id="btn-train">🏋️ Treinar skills</button>
+            </div>
+          </div>
+
+          <nav class="hub-nav">
+            <button type="button" class="hub-nav-btn active" data-panel="hunts">🗺️ Hunts</button>
+            <button type="button" class="hub-nav-btn" data-panel="depot">📦 Depot</button>
+            <button type="button" class="hub-nav-btn" data-panel="shop">🛒 Loja</button>
+            <button type="button" class="hub-nav-btn" data-panel="sell">💰 Vender</button>
+          </nav>
+
+          <div id="hub-panel" class="hub-panel">
+            <p class="hint-sm">Escolha um local na cidade.</p>
+          </div>
+        </section>
+
+        <!-- Treino: arena grande no centro (set fica na col-right) -->
+        <section id="train-view" class="train-view hidden">
+          <div class="zone-header">
+            <div class="zone-info">
+              <div id="train-skill-name" class="zone-name">Treino</div>
+              <div id="train-offline-left" class="zone-meta">—</div>
+            </div>
+            <div class="battle-controls" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn ghost" id="train-drawer-close">Minimizar</button>
+              <button type="button" class="btn ghost" id="train-change-skill">Trocar</button>
+              <button type="button" class="btn danger-solid" id="train-stop">Parar</button>
+            </div>
+          </div>
+          <div class="train-arena-wrap">
+            <canvas id="train-canvas" width="900" height="360"></canvas>
+          </div>
+          <p class="hint-sm" id="train-status" style="margin:6px 2px 0"></p>
+        </section>
+
+        <section id="instance-view" class="instance-view hidden">
+          <div class="zone-header">
+            <div class="zone-info">
+              <div id="hunt-name" class="zone-name">Hunt</div>
+              <div id="hunt-meta" class="zone-meta">Instância</div>
+            </div>
+            <div class="battle-controls">
+              <button id="btn-leave-hunt" class="btn danger-solid">⬅ Sair da hunt</button>
+            </div>
+          </div>
+          <div class="arena-wrap">
+            <canvas id="battle-canvas" width="900" height="360"></canvas>
+            <!-- Cooldown de respawn no centro da arena -->
+            <div id="hunt-spawn-overlay" class="hunt-spawn-overlay hidden" aria-live="polite">
+              <div class="hunt-spawn-card">
+                <div class="hunt-spawn-ring">
+                  <svg viewBox="0 0 80 80" class="hunt-spawn-svg">
+                    <circle class="hs-track" cx="40" cy="40" r="34" />
+                    <circle id="hunt-spawn-arc" class="hs-arc" cx="40" cy="40" r="34" />
+                  </svg>
+                  <div id="hunt-spawn-count" class="hunt-spawn-count">13</div>
+                </div>
+                <div class="hunt-spawn-label">Próximo monstro</div>
+                <div id="hunt-spawn-detail" class="hunt-spawn-detail">CD 13s · Speed 0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lure + Hotbar -->
+          <div class="priority-panel panel">
+            <div class="lure-bar">
+              <span class="lure-label">LURE</span>
+              <div id="lure-options" class="lure-options"></div>
+            </div>
+            <div class="hotbar" id="combat-hotbar"></div>
+          </div>
+
+          <!-- Drawer: escolhe skill/pote + define % (cura/mana) com +/- 5 -->
+          <div id="slot-picker" class="slot-picker hidden">
+            <div class="slot-picker-card">
+              <div class="slot-picker-head">
+                <span id="slot-picker-title">Escolher</span>
+                <button type="button" class="btn ghost" id="slot-picker-close">✕</button>
+              </div>
+              <div id="slot-picker-list" class="slot-picker-list"></div>
+              <div id="slot-picker-thresh" class="slot-picker-thresh hidden">
+                <span id="slot-picker-thresh-lab">Usar se HP ≤</span>
+                <div class="picker-pct-ctrl">
+                  <button type="button" id="slot-picker-minus" aria-label="−5%">−</button>
+                  <span id="slot-picker-pct">70%</span>
+                  <button type="button" id="slot-picker-plus" aria-label="+5%">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="combat-panel">
+            <div class="combat-tabs">
+              <button type="button" class="combat-tab active" data-clog="dealt">Dano causado</button>
+              <button type="button" class="combat-tab" data-clog="taken">Dano recebido</button>
+            </div>
+            <div id="damage-dealt-log" class="combat-log dmg-log"></div>
+            <div id="damage-taken-log" class="combat-log dmg-log hidden"></div>
+            <!-- log oculto (ainda usado internamente) -->
+            <div id="combat-log" class="hidden"></div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="col-right">
+        <section class="panel hero-panel hero-panel-compact">
+          <div class="hero-top">
+            <img id="portrait-art" class="portrait-art portrait-art-sm" src="assets/warrior.png" alt="Personagem" title="Skills e atributos" />
+            <canvas id="portrait-canvas" class="hidden" width="120" height="120"></canvas>
+            <div class="hero-top-text">
+              <div class="portrait-name" id="portrait-name">Herói</div>
+              <div id="portrait" class="hidden">⚔️</div>
+              <div class="combat-stats-mini" id="combat-stats-mini">
+                <span title="Capacidade (peso)">📦 <b id="stat-cap">0</b>/<b id="stat-cap-max">0</b></span>
+                <span title="Speed (só itens)">⚡ <b id="stat-speed">0</b></span>
+                <span title="Critical Chance">✦ <b id="stat-crit-chance">0</b>%</span>
+                <span title="Critical Damage">💥 <b id="stat-crit-dmg">0</b>%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-vitals">
+            <div class="lv-row">
+              <span>Nv. <b id="level">0</b></span>
+              <span><span id="xp">0</span> / <span id="xp-next">50</span> XP</span>
+            </div>
+            <div class="bar xp-bar"><div id="xp-fill" class="fill"></div></div>
+            <div class="lv-row">
+              <span>HP</span>
+              <span><span id="hp">0</span> / <span id="hp-max">0</span></span>
+            </div>
+            <div class="bar hp-bar"><div id="hp-fill" class="fill"></div></div>
+            <div class="lv-row">
+              <span>Mana</span>
+              <span><span id="mana">0</span> / <span id="mana-max">0</span></span>
+            </div>
+            <div class="bar mana-bar"><div id="mana-fill" class="fill"></div></div>
+            <div class="lv-row">
+              <span>Stamina</span>
+              <span id="stamina-text">12h 00m</span>
+            </div>
+            <div class="bar stamina-bar"><div id="stamina-fill" class="fill"></div></div>
+          </div>
+          <button id="btn-hub-skills" type="button" class="btn ghost btn-hub-skills">📊 Skills & atributos</button>
+          <!-- legado: botão escondido (drawer ainda usado na lista de chars) -->
+          <button id="btn-open-set" type="button" class="hidden">Abrir set</button>
+        </section>
+
+        <section class="panel hub-set-panel">
+          <h3 class="panel-title">Set</h3>
+          <div id="hub-doll" class="paper-doll paper-doll-hub"></div>
+        </section>
+
+        <section class="panel hub-inv-panel">
+          <div class="drawer-inv-head">
+            <h3 class="panel-title" style="margin:0">Inventory</h3>
+            <span id="hub-cap" class="drawer-cap">CAP 0 / 0</span>
+          </div>
+          <div id="hub-backpack" class="drawer-backpack-grid hub-backpack-grid"></div>
+          <p class="hint-sm" id="hub-bp-hint">Clique para equipar · no set para desequipar.</p>
+        </section>
+
+        <!-- skills-side oculto: Skills & atributos abre o drawer -->
+        <div id="skills-side" class="hidden"></div>
+        <div id="stat-grid" class="hidden"></div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="loading" class="loading hidden"><div class="loading-box">Carregando…</div></div>
+
+  <script type="module" src="dist/main.js"></script>
+</body>
+</html>
