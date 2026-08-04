@@ -10,7 +10,8 @@ import {
   shieldsWithDummy,
 } from "./data/classes";
 import { HUNTS, getHunt, isHuntUnlocked } from "./data/hunts";
-// import { elementIcon, elementLabel, elementColor } from "./data/elements";
+import { elementIcon, elementLabel, elementColor, ELEMENT_ORDER, elementBarClass, elementTag } from "./data/elements";
+import { getMonsterElements, MONSTER_TEMPLATES } from "./data/monsters";
 import {
   SHOP_ITEMS,
   SHOP_FILTERS,
@@ -32,6 +33,7 @@ import {
   cycleAttackWhen,
   attackWhenMatches,
 } from "./systems/combatSetup";
+import { spellPrimaryGroup } from "./data/spells";
 import { RARITIES } from "./data/rarities";
 import {
   SLOT_NAMES,
@@ -125,6 +127,26 @@ import {
 } from "./data/exerciseWeapons";
 import { BattleArena } from "./visual/arena";
 import * as api from "./api/client";
+import {
+  BLESSINGS,
+  blessCost,
+  totalBlessCost,
+  blessDeathProtection,
+} from "./data/blessings";
+import {
+  ensureBless,
+  hasBless,
+  activeBlessCount,
+  availableBlesses,
+  purchasedBlesses,
+  buyBless,
+  buyAllBlesses,
+  blessDeathMultiplier,
+  blessesMissing,
+  hasFullBless,
+} from "./systems/bless";
+import { BOSSES, dailyBosses, RARE_EQUIPMENT, type BossDef } from "./data/bosses";
+import { spawnBoss, bossFightTick, bossKillLoot } from "./systems/bossFight";
 
 const PARTY_MAX = 4;
 
@@ -169,6 +191,24 @@ const state = {
   enemies: [],
   sqmCooldown: {},
   _lurePrimed: false,
+  /** Configurações da hunt: auto-leave */
+  huntSettings: {
+    leaveOnNoGold: false,
+    leaveOnNoCap: false,
+  },
+  // Friends
+  friends: [],
+  // Party (mesma conta, até 4 chars)
+  partyMembers: [],
+  partyLeaderId: null,
+  // Boss diário
+  bossDoneToday: null as string | null, // date string "YYYY-MM-DD"
+  selectedBoss: null as BossDef | null,
+  bossFightActive: false,
+  bossHp: 0,
+  bossMaxHp: 0,
+  bossArena: null as any,
+  bossLogLines: [] as any[],
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -302,7 +342,18 @@ const el = {
   trExtraLab: $("tr-extra-lab"),
   trExtraVal: $("tr-extra-val"),
   btnOpenSet: $("btn-open-set"),
-  btnHubSkills: $("btn-hub-skills"),
+  // side menu
+  btnSideSkills: $("btn-side-skills"),
+  btnSideBless: $("btn-side-bless"),
+  // skills modal
+  skillsModal: $("skills-modal"),
+  skillsModalBody: $("skills-modal-body"),
+  // bless modal
+  blessModal: $("bless-modal"),
+  blessStatus: $("bless-status"),
+  blessProtection: $("bless-protection"),
+  blessList: $("bless-list"),
+  blessTotalCost: $("bless-total-cost"),
   hubDoll: $("hub-doll"),
   hubBackpack: $("hub-backpack"),
   hubCap: $("hub-cap"),
@@ -311,6 +362,31 @@ const el = {
   partyBar: $("party-bar"),
   toast: $("toast"),
   loading: $("loading"),
+  // Hunt settings modal
+  huntSettingsModal: $("hunt-settings-modal"),
+  huntSettingsGold: $("hunt-setting-gold"),
+  huntSettingsCap: $("hunt-setting-cap"),
+  btnHuntSettings: $("btn-hunt-settings"),
+  // Friends modal
+  friendsModal: $("friends-modal"),
+  friendsList: $("friends-list"),
+  friendNameInput: $("friend-name-input"),
+  friendAddBtn: $("friend-add-btn"),
+  friendError: $("friend-error"),
+  // Party modal
+  partyModal: $("party-modal"),
+  partyStatus: $("party-status"),
+  partyMembersEl: $("party-members"),
+  partyActions: $("party-actions"),
+  btnSideFriends: $("btn-side-friends"),
+  btnSideParty: $("btn-side-party"),
+  // Boss
+  bossModal: $("boss-modal"),
+  bossList: $("boss-list"),
+  bossResult: $("boss-result"),
+  bossFightView: $("boss-fight-view"),
+  bossCanvas: $("boss-canvas"),
+  bossCombatLog: $("boss-combat-log"),
 };
 
 // ===== UI helpers =====
@@ -1030,6 +1106,412 @@ function toggleSkillsDrawer() {
   else closeSkillsDrawer();
 }
 
+// ===== Skills Modal (centro, aberto pelo side menu) =====
+function openSkillsModal() {
+  const p = state.player;
+  if (!p || !el.skillsModal || !el.skillsModalBody) return;
+  renderSkillsModalContent(p);
+  el.skillsModal.classList.remove("hidden");
+  el.skillsModal.setAttribute("aria-hidden", "false");
+  setSideMenuActive("skills");
+}
+
+function closeSkillsModal() {
+  el.skillsModal?.classList.add("hidden");
+  el.skillsModal?.setAttribute("aria-hidden", "true");
+}
+
+function renderSkillsModalContent(p: any) {
+  if (!el.skillsModalBody) return;
+  const f = p.fighting || {};
+  const stats = getFinalStats(p);
+  const cap = capacityInfo(p);
+  const xpB = getXpBonusBreakdown(p);
+  const blessCount = activeBlessCount(p);
+  const blessProt = Math.round(blessDeathProtection(p.blessings || []) * 100);
+
+  const attrs = `
+    <div class="skills-attrs">
+      <div class="skill-row attr">
+        <span>📦 CAP</span>
+        <b>${cap.used} / ${cap.max}</b>
+      </div>
+      <div class="skill-row attr">
+        <span>⚡ Speed</span>
+        <b>${stats.speed ?? 0}</b>
+      </div>
+      <div class="skill-row attr">
+        <span>✦ Crit chance</span>
+        <b>${stats.critChance ?? 0}%</b>
+      </div>
+      <div class="skill-row attr">
+        <span>💥 Crit damage</span>
+        <b>${stats.critDamage ?? 0}%</b>
+      </div>
+      <div class="skill-row attr">
+        <span>✨ XP Bonus</span>
+        <b>${xpB.totalPct}%</b>
+      </div>
+      <div class="skill-row attr">
+        <span>🛡️ Bless</span>
+        <b>${blessCount}/7 (${blessProt}%)</b>
+      </div>
+    </div>
+    <div class="skills-sep"></div>`;
+
+  const skills = FIGHTING_KEYS.map((k) => {
+    const icon = FIGHTING_ICONS[k] || "•";
+    const val = Number(f[k] ?? (k === "magic" ? 0 : 10));
+    return `
+    <div class="skill-row">
+      <span>${icon} ${FIGHTING_LABELS[k]}</span>
+      <b>${val.toFixed(2)}</b>
+    </div>`;
+  }).join("");
+
+  el.skillsModalBody.innerHTML = attrs + skills;
+}
+
+// ===== Bless Modal (centro, aberto pelo side menu) =====
+function openBlessModal() {
+  if (!el.blessModal) return;
+  renderBlessModal();
+  el.blessModal.classList.remove("hidden");
+  el.blessModal.setAttribute("aria-hidden", "false");
+  setSideMenuActive("bless");
+}
+
+function closeBlessModal() {
+  el.blessModal?.classList.add("hidden");
+  el.blessModal?.setAttribute("aria-hidden", "true");
+}
+
+function renderBlessModal() {
+  const p = state.player;
+  if (!p) return;
+  ensureBless(p);
+
+  const count = activeBlessCount(p);
+  const prot = Math.round(blessDeathProtection(p.blessings || []) * 100);
+  const missing = blessesMissing(p);
+
+  if (el.blessStatus) {
+    el.blessStatus.textContent = `${count}/7 blessings ativas`;
+  }
+  if (el.blessProtection) {
+    el.blessProtection.textContent = `Proteção: ${prot}%`;
+    el.blessProtection.style.color = prot >= 100 ? "#5dce7a" : prot >= 50 ? "#ffc857" : "#ff8b98";
+  }
+
+  if (el.blessList) {
+    el.blessList.innerHTML = BLESSINGS.map((b) => {
+      const owned = hasBless(p, b.id);
+      const cost = blessCost(p.level, b);
+      const isEnhanced = b.tier === "enhanced";
+      return `
+      <div class="bless-card ${owned ? "owned" : ""} ${isEnhanced ? "enhanced" : ""}">
+        <div class="bless-icon">${b.icon}</div>
+        <div class="bless-info">
+          <div class="bless-name">${b.name}</div>
+          <div class="bless-desc">${b.description}</div>
+          ${b.bonus ? `<div class="bless-bonus">${owned ? "✅" : "📌"} ${b.bonus}</div>` : ""}
+        </div>
+        <div class="bless-cost">
+          <span class="bless-cost-amount">${owned ? "✓ Ativa" : `${cost.toLocaleString("pt-BR")} 🪙`}</span>
+          ${!owned ? `<button type="button" class="bless-buy-btn" data-bless-buy="${b.id}">Comprar</button>` : `<span class="bless-buy-btn owned">Ativa</span>`}
+        </div>
+      </div>`;
+    }).join("");
+
+    // bind individual buy buttons
+    el.blessList.querySelectorAll("[data-bless-buy]").forEach((btn: any) => {
+      btn.addEventListener("click", (e: Event) => {
+        e.stopPropagation();
+        const blessId = (btn as HTMLElement).dataset.blessBuy;
+        if (!blessId) return;
+        const r = buyBless(state.player, blessId);
+        toast(r.msg);
+        if (r.ok) {
+          persist(true);
+          renderBlessModal();
+          renderHero();
+        }
+      });
+    });
+  }
+
+  if (el.blessTotalCost) {
+    const available = availableBlesses(p);
+    let total = 0;
+    for (const b of available) {
+      total += blessCost(p.level, b);
+    }
+    el.blessTotalCost.textContent = missing > 0 ? `${total.toLocaleString("pt-BR")} 🪙` : "—";
+  }
+
+  // Buy all button
+  const buyAllBtn = document.getElementById("bless-buy-all");
+  if (buyAllBtn) {
+    buyAllBtn.textContent = missing > 0 ? `Comprar todas (${missing})` : "Todas ativas ✓";
+    (buyAllBtn as HTMLButtonElement).disabled = missing === 0;
+  }
+}
+
+function showDeathModal(info: any) {
+  const modal = document.getElementById("death-modal");
+  const body = document.getElementById("death-modal-body");
+  if (!modal || !body) return;
+
+  const p = state.player;
+  const newLevel = p?.level || info.oldLevel;
+  const levelDown = newLevel < info.oldLevel;
+  const blessCount = info.blessCount || 0;
+  const blessTotal = 7;
+  const protPct = info.blessProtection || 0;
+
+  body.innerHTML = `
+    <div class="death-loss-row">
+      <span class="death-loss-label">🪙 Ouro perdido</span>
+      <span class="death-loss-value">−${info.goldLost.toLocaleString("pt-BR")} 🪙</span>
+    </div>
+    <div class="death-loss-row">
+      <span class="death-loss-label">✨ XP perdido</span>
+      <span class="death-loss-value">−${info.xpLost.toLocaleString("pt-BR")} XP</span>
+    </div>
+    ${levelDown ? `
+    <div class="death-loss-row" style="border-color:rgba(255,200,87,0.4);background:rgba(255,200,87,0.06)">
+      <span class="death-loss-label">📉 Level Down</span>
+      <span class="death-loss-value" style="color:#ffc857">Lv. ${info.oldLevel} → ${newLevel}</span>
+    </div>` : ""}
+    <div class="death-bless-row">
+      <span>🛡️ Bless</span>
+      <span>${blessCount}/${blessTotal} · ${protPct > 80 ? "💚" : protPct > 40 ? "💛" : "❤️"} Proteção ${protPct}%</span>
+    </div>
+    ${info.lostItem ? `
+    <div class="death-item-row">
+      <span>${info.lostItem.icon || "📦"}</span>
+      <span>Item perdido: <b>${info.lostItem.name}</b></span>
+    </div>` : (blessCount < 7 ? `<div class="hint-sm" style="text-align:center;font-size:11px">Nenhum item perdido dessa vez. Com 7/7 bless, você nunca perde itens.</div>` : `<div class="hint-sm" style="text-align:center;color:#5dce7a;font-size:11px">Bless 7/7 — proteção total! Nada foi perdido.</div>`)}
+  `;
+
+  modal.classList.remove("hidden");
+  modal.setAttribute("aria-hidden", "false");
+}
+
+// death modal events (bind once)
+document.getElementById("death-modal-close")?.addEventListener("click", () => {
+  document.getElementById("death-modal")?.classList.add("hidden");
+});
+document.getElementById("death-modal-ok")?.addEventListener("click", () => {
+  document.getElementById("death-modal")?.classList.add("hidden");
+});
+document.getElementById("death-modal")?.addEventListener("click", (e: Event) => {
+  if ((e.target as HTMLElement).id === "death-modal") {
+    document.getElementById("death-modal")?.classList.add("hidden");
+  }
+});
+
+/** Marca botão ativo no side menu */
+function setSideMenuActive(active: "skills" | "bless" | "friends" | "party") {
+  if (el.btnSideSkills) {
+    el.btnSideSkills.classList.toggle("active", active === "skills");
+  }
+  if (el.btnSideBless) {
+    el.btnSideBless.classList.toggle("active", active === "bless");
+  }
+  if (el.btnSideFriends) {
+    el.btnSideFriends.classList.toggle("active", active === "friends");
+  }
+  if (el.btnSideParty) {
+    el.btnSideParty.classList.toggle("active", active === "party");
+  }
+}
+
+// ===== Friends Modal =====
+async function openFriendsModal() {
+  if (!el.friendsModal) return;
+  setSideMenuActive("friends");
+  await loadFriends();
+  renderFriendsList();
+  el.friendsModal.classList.remove("hidden");
+  el.friendsModal.setAttribute("aria-hidden", "false");
+}
+
+function closeFriendsModal() {
+  el.friendsModal?.classList.add("hidden");
+  el.friendsModal?.setAttribute("aria-hidden", "true");
+}
+
+async function loadFriends() {
+  try {
+    const res = await api.listFriends();
+    state.friends = res.friends || [];
+  } catch {
+    state.friends = [];
+  }
+}
+
+function renderFriendsList() {
+  if (!el.friendsList) return;
+  const list = state.friends;
+  if (!list.length) {
+    el.friendsList.innerHTML = `<div class="hint-sm">Nenhum amigo ainda. Adicione pelo nome do personagem.</div>`;
+    return;
+  }
+  el.friendsList.innerHTML = list
+    .map(
+      (f) => `
+    <div class="friend-row">
+      <div class="friend-info">
+        <div class="friend-name">${f.name}</div>
+        <div class="friend-meta">${f.classId || "?"} · Nv.${f.level || 0}</div>
+      </div>
+      <button type="button" class="friend-remove" data-friend-remove="${f.characterId}">Remover</button>
+    </div>`
+    )
+    .join("");
+
+  el.friendsList.querySelectorAll("[data-friend-remove]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = Number((btn as HTMLElement).dataset.friendRemove);
+      try {
+        await api.removeFriend(id);
+        toast("Amigo removido");
+        await loadFriends();
+        renderFriendsList();
+      } catch (err) {
+        toast(err.message || "Erro ao remover");
+      }
+    });
+  });
+}
+
+async function handleAddFriend() {
+  const name = el.friendNameInput?.value?.trim();
+  if (!name) return;
+  if (el.friendError) el.friendError.textContent = "";
+  try {
+    const res = await api.addFriend(name);
+    toast(`Amigo ${res.friend.name} adicionado!`);
+    if (el.friendNameInput) el.friendNameInput.value = "";
+    await loadFriends();
+    renderFriendsList();
+  } catch (err) {
+    if (el.friendError) el.friendError.textContent = err.message || "Erro";
+  }
+}
+
+// ===== Party Modal =====
+function openPartyModal() {
+  if (!el.partyModal) return;
+  setSideMenuActive("party");
+  renderPartyModal();
+  el.partyModal.classList.remove("hidden");
+  el.partyModal.setAttribute("aria-hidden", "false");
+}
+
+function closePartyModal() {
+  el.partyModal?.classList.add("hidden");
+  el.partyModal?.setAttribute("aria-hidden", "true");
+}
+
+function renderPartyModal() {
+  const p = state.player;
+  if (!p) return;
+  const members = state.partyMembers;
+  const leaderId = state.partyLeaderId;
+  const isLeader = !leaderId || leaderId === state.characterId;
+
+  if (el.partyStatus) {
+    el.partyStatus.textContent = members.length
+      ? `PT com ${members.length} membro(s) · Limite 4`
+      : "Nenhuma PT formada";
+  }
+
+  if (el.partyMembersEl) {
+    if (!members.length) {
+      el.partyMembersEl.innerHTML = `<div class="hint-sm" style="text-align:center;padding:8px">Adicione personagens da sua conta à PT.</div>`;
+    } else {
+      el.partyMembersEl.innerHTML = members
+        .map(
+          (m, i) => `
+        <div class="party-member-card ${m.characterId === leaderId ? "leader" : ""}">
+          <span class="party-member-slot">${m.characterId === leaderId ? "👑" : String(i + 1)}</span>
+          <div class="party-member-info">
+            <div class="party-member-name">${m.name} ${m.characterId === leaderId ? "(Líder)" : ""}</div>
+            <div class="party-member-meta">${m.classId || "?"} · Nv.${m.level || 0}</div>
+          </div>
+          ${isLeader && m.characterId !== leaderId ? `<button type="button" class="party-member-remove" data-party-remove="${m.characterId}">Remover</button>` : ""}
+        </div>`
+        )
+        .join("");
+
+      el.partyMembersEl.querySelectorAll("[data-party-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number((btn as HTMLElement).dataset.partyRemove);
+          state.partyMembers = state.partyMembers.filter((m) => m.characterId !== id);
+          if (state.partyMembers.length === 0) state.partyLeaderId = null;
+          renderPartyModal();
+          renderGamePartyBar();
+          persist(true);
+        });
+      });
+    }
+  }
+
+  if (el.partyActions) {
+    const availChars = state.characters.filter(
+      (c) => c.id !== state.characterId && !members.some((m) => m.characterId === c.id)
+    );
+    let html = "";
+    if (isLeader && availChars.length && members.length < 4) {
+      html += `<select id="party-char-select" style="background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit;font-size:12px;flex:1;min-width:0">`;
+      html += `<option value="">+ Adicionar à PT...</option>`;
+      for (const c of availChars) {
+        html += `<option value="${c.id}">${c.name} · ${c.classId} · Nv.${c.level}</option>`;
+      }
+      html += `</select>`;
+    }
+    if (members.length > 0) {
+      html += `<button type="button" class="btn ghost danger" id="btn-disband-party">Dissolver PT</button>`;
+    }
+    el.partyActions.innerHTML = html;
+
+    const select = document.getElementById("party-char-select");
+    if (select) {
+      select.addEventListener("change", () => {
+        const val = Number((select as HTMLSelectElement).value);
+        if (!val) return;
+        const c = availChars.find((ch) => ch.id === val);
+        if (!c) return;
+        if (!state.partyLeaderId) state.partyLeaderId = state.characterId;
+        state.partyMembers.push({
+          characterId: c.id,
+          name: c.name,
+          classId: c.classId,
+          level: c.level,
+        });
+        renderPartyModal();
+        renderGamePartyBar();
+        persist(true);
+        toast(`${c.name} entrou na PT`);
+      });
+    }
+
+    const disbandBtn = document.getElementById("btn-disband-party");
+    if (disbandBtn) {
+      disbandBtn.addEventListener("click", () => {
+        state.partyMembers = [];
+        state.partyLeaderId = null;
+        renderPartyModal();
+        renderGamePartyBar();
+        persist(true);
+        toast("PT dissolvida");
+      });
+    }
+  }
+}
+
 function renderSkillsDrawer() {
   const p = state.drawerDetail;
   if (!p || !el.drawerSkills) return;
@@ -1517,6 +1999,11 @@ async function playCharacter(id) {
 
     restoreSessionsFromPlayer();
 
+    // Restaura hunt settings
+    if (state.player.huntSettings) {
+      state.huntSettings = { ...state.player.huntSettings };
+    }
+
     // progresso idle (treino / exercise / hunt) — NÃO zera location/activity
     const { trainMsg, huntMsg } = applyIdleOfflineProgress();
 
@@ -1639,6 +2126,10 @@ async function switchToCharacter(id) {
     if (state.player.hp == null) fullHeal(state.player);
 
     restoreSessionsFromPlayer();
+    // Restaura hunt settings
+    if (state.player.huntSettings) {
+      state.huntSettings = { ...state.player.huntSettings };
+    }
     const { trainMsg, huntMsg } = applyIdleOfflineProgress();
 
     state.enemy = null;
@@ -1696,18 +2187,31 @@ function enterGame() {
 
 function renderGamePartyBar() {
   if (!el.partyBar) return;
-  // party = todos da conta
+  // Se tem PT formada, mostra membros da PT; senão, chars da conta
+  const hasParty = state.partyMembers.length > 0;
   rebuildPartyFromAccount(state.characterId);
   const cells = [];
+  let source;
+  if (hasParty) {
+    source = [...state.partyMembers];
+    // Garante que o leader está na lista
+    if (!source.find((m) => m.characterId === state.characterId) && state.partyLeaderId === state.characterId) {
+      const p = state.player;
+      source.unshift({ characterId: state.characterId, name: p.name, classId: p.classId, level: p.level });
+    }
+  } else {
+    source = state.partyIds.map((id) => getCharById(id)).filter(Boolean);
+  }
   for (let i = 0; i < PARTY_MAX; i++) {
-    const id = state.partyIds[i];
-    const c = id ? getCharById(id) : null;
-    if (c) {
+    const c = i < source.length ? source[i] : null;
+    if (c && c.id) {
       const cls = CLASSES[c.classId] || { icon: "❔" };
       const active = c.id === state.characterId;
+      const isLeader = c.id === state.partyLeaderId;
       const src = classPortrait(c.classId);
+      const crown = isLeader && hasParty ? "👑 " : "";
       cells.push(
-        `<button type="button" class="party-mini ${active ? "leader" : ""}" data-switch="${c.id}" title="${c.name} · Nv.${c.level}${active ? " (ativo · clique p/ set)" : " (clique p/ trocar)"}">
+        `<button type="button" class="party-mini ${active ? "leader" : ""}" data-switch="${c.id}" title="${crown}${c.name} · Nv.${c.level}${active ? " (ativo · clique p/ set)" : " (clique p/ trocar)"}">
           <img src="${src}" alt="${cls.name}" />
         </button>`
       );
@@ -1836,8 +2340,13 @@ function newHuntSession() {
     kills: 0,
     /** kills por tipo: { [monsterId]: { id, name, icon, count } } */
     monsters: {},
+    /** Itens dropados durante a hunt */
+    lootItems: [],
     dealt: [], // { dmg, source, element, crit }
     taken: [],
+    // Party fields (inicializados sob demanda)
+    partyDamage: null,
+    lootSplitter: null,
   };
 }
 
@@ -1892,8 +2401,50 @@ function renderDamageLogs() {
       .join("");
   };
 
+  // Dano recebido: agrupa por monstro + elemento com %
+  const fmtTakenGrouped = (list) => {
+    if (!list?.length) {
+      return `<div class="hint-sm">Nenhum dano recebido ainda.</div>`;
+    }
+    // Agrupa por source (monstro)
+    const bySource: Record<string, any[]> = {};
+    for (const e of list.slice(0, 80)) {
+      const key = e.source || "Monstro";
+      if (!bySource[key]) bySource[key] = [];
+      bySource[key].push(e);
+    }
+    let html = "";
+    for (const [source, events] of Object.entries(bySource)) {
+      // Agrupa por elemento
+      const byElement: Record<string, number> = {};
+      let totalDmg = 0;
+      for (const e of events) {
+        const el = e.element || "physical";
+        byElement[el] = (byElement[el] || 0) + e.dmg;
+        totalDmg += e.dmg;
+      }
+      const elementsHtml = Object.entries(byElement)
+        .sort((a, b) => b[1] - a[1])
+        .map(([el, dmg]) => {
+          const pct = totalDmg > 0 ? Math.round((dmg / totalDmg) * 100) : 0;
+          const col = elementColor(el);
+          return `<span class="dmg-el-chip" style="color:${col}">${elementIcon(el)} ${dmg} (${pct}%)</span>`;
+        })
+        .join(" ");
+      html += `
+        <div class="dmg-monster-group">
+          <div class="dmg-monster-head">
+            <span>${source}</span>
+            <span style="color:#ff8b98">${totalDmg} dmg</span>
+          </div>
+          <div class="dmg-monster-elements">${elementsHtml}</div>
+        </div>`;
+    }
+    return html;
+  };
+
   dealtEl.innerHTML = fmt(s?.dealt, "dealt");
-  takenEl.innerHTML = fmt(s?.taken, "taken");
+  takenEl.innerHTML = fmtTakenGrouped(s?.taken);
 }
 
 function setCombatLogTab(tab) {
@@ -2079,17 +2630,42 @@ el.slotPickerPlus?.addEventListener("click", () => applyPickerPct(5));
 function cdOverlay(value, player) {
   const parsed = parseSlot(value);
   if (!parsed) return "";
+  const now = Date.now();
   if (parsed.kind === "spell") {
+    // Lógica de combate: int ticks
     const cd = player.spellCds?.[parsed.id] || 0;
-    return cd > 0 ? `<span class="hot-cd">${cd}</span>` : "";
+    // Grupo CD
+    let groupCd = 0;
+    if (parsed.spell) {
+      const group = spellPrimaryGroup(parsed.spell);
+      groupCd = player.spellGroupCds?.[group] || 0;
+    }
+    const maxTicks = Math.max(cd, groupCd);
+    if (maxTicks <= 0) return "";
+    // Display 0.1s usando timestamps
+    const tickMs = 1100;
+    const startedSpell = Number(player.spellCdStartedAt?.[parsed.id]) || 0;
+    const startedGroup = parsed.spell
+      ? Number(player.spellGroupCdStartedAt?.[spellPrimaryGroup(parsed.spell)]) || 0
+      : 0;
+    const started = Math.max(startedSpell, startedGroup, now - maxTicks * tickMs);
+    const elapsed = now - started;
+    const remaining = Math.max(0, maxTicks * tickMs - elapsed);
+    const sec = remaining / 1000;
+    const display = sec >= 1
+      ? String(Math.ceil(sec))
+      : sec.toFixed(1);
+    return `<span class="hot-cd">${display}</span>`;
   }
   if (parsed.kind === "pot") {
-    // CD global 1s (todas as poções)
     const until = Number(player.potionCdUntil) || 0;
-    const left = Math.max(0, until - Date.now());
+    const left = Math.max(0, until - now);
     if (left <= 0) return "";
-    const sec = Math.ceil(left / 1000);
-    return `<span class="hot-cd">${sec}</span>`;
+    const sec = left / 1000;
+    const display = sec >= 1
+      ? String(Math.ceil(sec))
+      : sec.toFixed(1);
+    return `<span class="hot-cd">${display}</span>`;
   }
   return "";
 }
@@ -2318,7 +2894,7 @@ function estimateTimeToLevel(player, sessionXp, sessionMs) {
   const xph = perHour(sessionXp, sessionMs);
 
   // precisa de um pouco de sessão + XP real pra estimar
-  if (sessionMs < 15_000 || sessionXp <= 0 || xph <= 0) {
+  if (sessionMs < 5_000 || sessionXp <= 0 || xph <= 0) {
     return { left, pct, etaMs: null, xph, label: "calculando…" };
   }
   if (left <= 0) {
@@ -2388,6 +2964,39 @@ function renderHuntAnalyzer() {
     }
   }
 
+  // Loot Items (itens + gold)
+  const lootItemsEl = $("an-loot-items");
+  if (lootItemsEl) {
+    const lootItems = s.lootItems || [];
+    let html = "";
+    // Gold looteado
+    const totalGold = s.gold || 0;
+    if (totalGold > 0 || lootItems.length === 0) {
+      html += `
+        <div class="analyzer-mob-row">
+          <span class="mob-name">🪙 Gold</span>
+          <span class="mob-n" style="color:#ffc857">${totalGold.toLocaleString("pt-BR")} 🪙</span>
+        </div>`;
+    }
+    if (!lootItems.length) {
+      html += `<div class="hint-sm">Nenhum item ainda</div>`;
+    } else {
+      html += lootItems
+        .slice(-20)
+        .reverse()
+        .map((li) => {
+          const cnt = li.count > 1 ? ` x${li.count}` : "";
+          return `
+        <div class="analyzer-mob-row">
+          <span class="mob-name">${li.icon || "📦"} ${li.name}${cnt}</span>
+          <span class="mob-n" style="color:#ffc857">${li.sellValue ? `${Math.floor(li.sellValue).toLocaleString("pt-BR")}🪙` : ""}</span>
+        </div>`;
+        })
+        .join("");
+    }
+    lootItemsEl.innerHTML = html;
+  }
+
   // Loot Total / Supplies / Balance (+/h)
   if (el.anLootTotal) {
     el.anLootTotal.textContent = formatTibiaNum(lootTotal);
@@ -2403,6 +3012,84 @@ function renderHuntAnalyzer() {
     el.anBalance.textContent = `${sign}${formatTibiaNum(balance)} (${hSign}${formatTibiaNum(balanceH)}/h)`;
     el.anBalance.className = balance >= 0 ? "profit-pos" : "profit-neg";
     el.anBalance.title = `Balance ${Math.floor(balance).toLocaleString("pt-BR")} · ${Math.floor(balanceH).toLocaleString("pt-BR")}/h`;
+  }
+
+  // Party Damage Ranking
+  const pdEl = $("an-party-damage");
+  if (pdEl) {
+    const pd = s.partyDamage;
+    if (pd && Object.keys(pd).length > 1) {
+      const ranked = Object.values(pd).sort((a, b) => (b.damage || 0) - (a.damage || 0));
+      const totalDmg = ranked.reduce((sum, m) => sum + (m.damage || 0), 0);
+      pdEl.innerHTML = ranked
+        .map((m, i) => {
+          const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}º`;
+          const pct = totalDmg > 0 ? Math.round((m.damage || 0) / totalDmg * 100) : 0;
+          return `
+          <div class="analyzer-mob-row">
+            <span class="mob-name">${medal} ${m.name}</span>
+            <span class="mob-n">${formatTibiaNum(m.damage || 0)} (${pct}%)</span>
+          </div>`;
+        })
+        .join("");
+    } else {
+      pdEl.innerHTML = `<div class="hint-sm">Solo — sem ranking de dano</div>`;
+    }
+  }
+
+  // Loot Splitter
+  const lsEl = $("an-loot-split");
+  if (lsEl) {
+    const ls = s.lootSplitter;
+    if (ls && Object.keys(ls.members || {}).length > 1) {
+      const totalLoot = (s.gold || 0) + (s.lootValue || 0);
+      const n = Object.keys(ls.members).length;
+      const sharePerMember = Math.round(totalLoot / Math.max(1, n));
+      const rows = Object.values(ls.members).map((m) => {
+        const balance = sharePerMember - (m.suppliesSpent || 0);
+        return { ...m, share: sharePerMember, balance };
+      });
+      lsEl.innerHTML = `
+        <div class="analyzer-mob-row" style="font-size:10px;color:var(--muted)">
+          <span>Total: ${formatTibiaNum(totalLoot)} · ${n} membros</span>
+          <span>${formatTibiaNum(sharePerMember)}/cada</span>
+        </div>
+        ${rows
+          .map(
+            (r) => `
+          <div class="analyzer-mob-row">
+            <span class="mob-name">${r.name}</span>
+            <span class="mob-n" style="color:${r.balance >= 0 ? "var(--hp)" : "var(--danger)"}">
+              ${r.balance >= 0 ? "+" : ""}${formatTibiaNum(r.balance)} 🪙
+            </span>
+          </div>`
+          )
+          .join("")}
+        <button type="button" class="btn ghost" id="btn-reset-split" style="margin-top:6px;font-size:11px;width:100%">↺ Resetar Splitter</button>`;
+      // bind reset
+      setTimeout(() => {
+        document.getElementById("btn-reset-split")?.addEventListener("click", () => {
+          if (!state.huntSession) return;
+          state.huntSession.lootSplitter = {
+            members: { ...state.huntSession.lootSplitter.members },
+            totalLoot: 0,
+            totalSupplies: 0,
+          };
+          for (const k of Object.keys(state.huntSession.lootSplitter.members)) {
+            state.huntSession.lootSplitter.members[k].lootReceived = 0;
+            state.huntSession.lootSplitter.members[k].suppliesSpent = 0;
+          }
+          state.huntSession.gold = 0;
+          state.huntSession.lootValue = 0;
+          state.huntSession.lootItems = [];
+          state.huntSession.spent = 0;
+          renderHuntAnalyzer();
+          toast("Loot Splitter resetado");
+        });
+      }, 50);
+    } else {
+      lsEl.innerHTML = `<div class="hint-sm">Solo — sem loot splitter</div>`;
+    }
   }
 
   // Next level (estimativa em tempo real)
@@ -2471,22 +3158,38 @@ function renderHubPanel(panel) {
   });
 
   if (panel === "hunts") {
+    const catLegend = `
+      <div style="display:flex;gap:6px;margin-bottom:4px;flex-wrap:wrap">
+        <span style="font-size:10px;padding:3px 8px;border-radius:999px;background:#2a1a1a;color:#ff6b6b">🔴 XP</span>
+        <span style="font-size:10px;padding:3px 8px;border-radius:999px;background:#2a2a1a;color:#ffe08a">🟡 Balanced</span>
+        <span style="font-size:10px;padding:3px 8px;border-radius:999px;background:#1a2a1a;color:#5dce7a">🟢 Gold</span>
+      </div>`;
     box.innerHTML =
       `<h3>🗺️ Quadro de Hunts <span class="hint-sm">Stamina: ${formatStamina(p.stamina)} · ${getXpBonusLabel(p)}</span></h3>` +
-      HUNTS.map((h) => {
+      catLegend +
+      `<div class="hunt-cards-grid">` +
+      [...HUNTS].sort((a, b) => (a.reqLevel || 1) - (b.reqLevel || 1)).map((h) => {
         const ok = isHuntUnlocked(h, p.level);
         const minLv = Math.max(1, Number(h.reqLevel) || 1);
+        const catEmoji = h.category === "xp" ? "🔴" : h.category === "gold" ? "🟢" : "🟡";
+        const catLabel = h.category === "xp" ? "XP" : h.category === "gold" ? "Gold" : "Balanced";
+        // Pega o primeiro monstro como "principal"
+        const mainMonster = h.monsters?.[0];
+        const mainIcon = mainMonster ? (MONSTER_TEMPLATES[mainMonster.id]?.icon || h.icon) : h.icon;
         return `
-        <button type="button" class="list-row ${ok ? "" : "locked"}" data-hunt="${h.id}" ${ok ? "" : "disabled"}>
-          <div>
-            <div class="t">${h.icon} ${h.name}</div>
-            <div class="m">Level mínimo ${minLv}${h.description ? ` · ${h.description}` : ""}</div>
-          </div>
-          <span class="badge ${ok ? "ok" : "lock"}">${ok ? "Entrar" : `Lv.${minLv}`}</span>
+        <button type="button" class="hunt-card ${ok ? "" : "locked"}" data-hunt-detail="${h.id}" ${ok ? "" : "disabled"}>
+          <div class="hunt-card-icon">${mainIcon}</div>
+          <div class="hunt-card-name">${h.name}</div>
+          <span class="hunt-card-cat ${h.category}">${catEmoji} ${catLabel}</span>
+          <span class="hunt-card-level">${ok ? `Lv. ${minLv}` : `🔒 Lv. ${minLv}`}</span>
         </button>`;
-      }).join("");
-    box.querySelectorAll("[data-hunt]").forEach((btn) => {
-      btn.addEventListener("click", () => startHunt(btn.dataset.hunt));
+      }).join("") +
+      `</div>`;
+    box.querySelectorAll("[data-hunt-detail]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        openHuntDrawer(btn.dataset.huntDetail);
+      });
     });
   } else if (panel === "depot") {
     box.innerHTML = `
@@ -2812,6 +3515,277 @@ el.sellAllDrawer?.addEventListener("click", (e) => {
   if (e.target === el.sellAllDrawer) closeSellAllConfirm();
 });
 
+// ===== Boss Diário =====
+function getTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function openBossModal() {
+  if (!el.bossModal) return;
+  const today = getTodayKey();
+  const done = state.bossDoneToday === today;
+  const bosses = dailyBosses();
+  if (el.bossList) {
+    el.bossList.innerHTML = bosses
+      .map((b) => {
+        const poolItems = RARE_EQUIPMENT.filter((e) => b.dropPool.includes(e.id));
+        const rewards = poolItems.map((e) => e.name).join(", ") || "Itens raros";
+        return `
+        <button class="boss-card ${done ? "done" : ""} ${state.selectedBoss?.id === b.id ? "selected" : ""}"
+          data-boss-id="${b.id}" ${done ? "disabled" : ""}>
+          <div class="boss-card-icon">${b.icon}</div>
+          <div class="boss-card-name">${b.name}</div>
+          <div class="boss-card-lv">⚔️ Lv. ${b.level}</div>
+          <div class="boss-card-desc">${b.description.slice(0, 80)}...</div>
+          <div class="boss-card-reward">🎁 ${rewards.slice(0, 60)}</div>
+        </button>`;
+      })
+      .join("");
+    el.bossList.querySelectorAll("[data-boss-id]").forEach((btn: any) => {
+      btn.addEventListener("click", () => {
+        if (done) return;
+        const id = btn.dataset.bossId;
+        state.selectedBoss = BOSSES.find((b) => b.id === id) || null;
+        el.bossList?.querySelectorAll(".boss-card").forEach((c: any) =>
+          c.classList.toggle("selected", c.dataset.bossId === id)
+        );
+      });
+    });
+  }
+  if (el.bossResult) {
+    el.bossResult.classList.add("hidden");
+  }
+  el.bossModal.classList.remove("hidden");
+  el.bossModal.setAttribute("aria-hidden", "false");
+}
+
+function closeBossModal() {
+  el.bossModal?.classList.add("hidden");
+  el.bossModal?.setAttribute("aria-hidden", "true");
+}
+
+function confirmBossFight() {
+  if (!state.selectedBoss) {
+    toast("Selecione um boss primeiro!");
+    return;
+  }
+  const today = getTodayKey();
+  if (state.bossDoneToday === today) {
+    toast("Você já enfrentou um boss hoje!");
+    return;
+  }
+  closeBossModal();
+  startBossFight(state.selectedBoss);
+}
+
+function startBossFight(boss: BossDef) {
+  state.bossFightActive = true;
+  state.bossHp = boss.hp;
+  state.bossMaxHp = boss.hp;
+  state.bossLogLines = [];
+  state.selectedBoss = boss;
+
+  // Esconde hub, mostra arena do boss
+  el.hubView?.classList.add("hidden");
+  el.instanceView?.classList.add("hidden");
+  el.huntAnalyzer?.classList.add("hidden");
+  el.trainView?.classList.add("hidden");
+  el.bossFightView?.classList.remove("hidden");
+
+  const nameEl = document.getElementById("boss-fight-name");
+  if (nameEl) nameEl.textContent = `${boss.icon} ${boss.name}`;
+  const metaEl = document.getElementById("boss-fight-meta");
+  if (metaEl) metaEl.textContent = `HP ${state.bossHp}/${state.bossMaxHp} · Lv. ${boss.level}`;
+
+  // Arena visual
+  const canvas = el.bossCanvas;
+  if (canvas) {
+    const wrap = canvas.parentElement;
+    const w = Math.max(640, wrap?.clientWidth || 900);
+    const h = Math.max(400, wrap?.clientHeight || 500);
+    canvas.width = w;
+    canvas.height = h;
+    if (state.bossArena) { state.bossArena.stop(); state.bossArena = null; }
+    const arena = new BattleArena(canvas);
+    arena.w = w; arena.h = h;
+    arena.setBoxMode(false);
+    arena.playerX = Math.floor(w * 0.22);
+    arena.enemyX = Math.floor(w * 0.72);
+    arena.groundY = h - 48;
+    arena.setZone(boss.bg || "dragons");
+    arena.setPlayer(state.player);
+    arena.setEnemy({
+      name: boss.name,
+      templateId: boss.id,
+      hp: state.bossHp, hpMax: state.bossMaxHp,
+      isBoss: true,
+      uid: "boss_1",
+      sqm: 4,
+    });
+    arena.start();
+    state.bossArena = arena;
+  }
+
+  renderBossCombatLog();
+  toast(`⚔️ Lutando contra ${boss.name}!`);
+}
+
+function bossDoTick() {
+  if (!state.bossFightActive || !state.selectedBoss || state.bossHp <= 0) return;
+  const boss = state.selectedBoss;
+  const p = state.player;
+
+  const log = (msg: string, cls?: string) => {
+    state.bossLogLines.unshift({ msg, cls: cls || "" });
+    if (state.bossLogLines.length > 30) state.bossLogLines.pop();
+    renderBossCombatLog();
+  };
+  const fx = (ev: any) => state.bossArena?.play(ev);
+
+  const result = bossFightTick(p, boss, log, fx);
+  state.bossHp = Math.max(0, (boss.hp || 0) - (result.dealt || 0));
+  // Update boss hp in the temporary boss object
+  (boss as any)._currentHp = state.bossHp;
+
+  const metaEl = document.getElementById("boss-fight-meta");
+  if (metaEl) metaEl.textContent = `HP ${state.bossHp}/${state.bossMaxHp} · Lv. ${boss.level}`;
+
+  // Update arena enemy hp
+  if (state.bossArena?.enemy) {
+    state.bossArena.enemy.hp = state.bossHp;
+  }
+
+  if (state.bossHp <= 0) {
+    // Boss derrotado!
+    const loot = bossKillLoot(p, boss, log);
+    state.bossDoneToday = getTodayKey();
+    state.bossFightActive = false;
+    if (el.bossResult) {
+      el.bossResult.classList.remove("hidden");
+      el.bossResult.className = "boss-result win";
+      el.bossResult.innerHTML = loot.droppedRare
+        ? `🎉 Boss derrotado! Dropou ${loot.droppedRare.icon} <b>${loot.droppedRare.name}</b>! +${loot.gold}🪙 +${loot.xp} XP`
+        : `✅ Boss derrotado! +${loot.gold}🪙 +${loot.xp} XP (sem drop raro)`;
+    }
+    // Volta pro hub após 2s
+    setTimeout(() => {
+      endBossFight();
+    }, 2500);
+  } else if (p.hp <= 0) {
+    // Player morreu
+    state.bossFightActive = false;
+    if (el.bossResult) {
+      el.bossResult.classList.remove("hidden");
+      el.bossResult.className = "boss-result lose";
+      el.bossResult.innerHTML = "💀 Você foi derrotado! O boss era forte demais.";
+    }
+    fullHeal(p);
+    setTimeout(() => {
+      endBossFight();
+    }, 2500);
+  }
+}
+
+function endBossFight() {
+  state.bossFightActive = false;
+  state.bossArena?.stop();
+  state.bossArena = null;
+  state.selectedBoss = null;
+  el.bossFightView?.classList.add("hidden");
+  renderHubPanel("hunts");
+  renderAll();
+  persist(true);
+  toast("Voltou para Ashoria");
+}
+
+function renderBossCombatLog() {
+  if (!el.bossCombatLog) return;
+  el.bossCombatLog.innerHTML = state.bossLogLines
+    .slice(0, 12)
+    .map((l: any) => `<div class="line ${l.cls || ""}">${l.msg}</div>`)
+    .join("");
+}
+
+// ===== Hunt Settings =====
+function openHuntSettings() {
+  if (!el.huntSettingsModal || !el.huntSettingsGold || !el.huntSettingsCap) return;
+  el.huntSettingsGold.checked = state.huntSettings.leaveOnNoGold;
+  el.huntSettingsCap.checked = state.huntSettings.leaveOnNoCap;
+  el.huntSettingsModal.classList.remove("hidden");
+  el.huntSettingsModal.setAttribute("aria-hidden", "false");
+}
+
+function closeHuntSettings() {
+  if (!el.huntSettingsModal) return;
+  el.huntSettingsModal.classList.add("hidden");
+  el.huntSettingsModal.setAttribute("aria-hidden", "true");
+}
+
+function saveHuntSettings() {
+  state.huntSettings.leaveOnNoGold = el.huntSettingsGold?.checked ?? false;
+  state.huntSettings.leaveOnNoCap = el.huntSettingsCap?.checked ?? false;
+  // Persiste no player pra sobreviver F5
+  if (state.player) {
+    state.player.huntSettings = { ...state.huntSettings };
+  }
+  persist(true);
+  const goldTxt = state.huntSettings.leaveOnNoGold ? "sem gold" : "";
+  const capTxt = state.huntSettings.leaveOnNoCap ? "sem CAP" : "";
+  const parts = [goldTxt, capTxt].filter(Boolean);
+  toast(parts.length ? `Auto-leave: ${parts.join(" e ")}` : "Auto-leave desativado");
+}
+
+/** Verifica condições de auto-leave após cada tick de combate */
+function checkHuntAutoLeave() {
+  const p = state.player;
+  if (!p || p.location !== "instance") return false;
+
+  if (state.huntSettings.leaveOnNoGold) {
+    // Verifica se tem gold para continuar comprando supplies
+    // Se gold < custo da poção mais barata que ele usa OU gold === 0
+    const cheapestSupply = getCheapestActiveSupply(p);
+    if (p.gold <= 0 || (cheapestSupply > 0 && p.gold < cheapestSupply)) {
+      log("🪙 Ouro insuficiente para supplies — auto-leave ativado.", "dmg");
+      return true;
+    }
+  }
+
+  if (state.huntSettings.leaveOnNoCap) {
+    const free = getFreeCapacity(p);
+    if (free <= 0) {
+      log("📦 CAP esgotada — auto-leave ativado.", "dmg");
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** Retorna o custo da supply mais barata configurada no hotbar (0 se tudo grátis) */
+function getCheapestActiveSupply(p) {
+  if (!p?.combatSetup) return 0;
+  const setup = normalizeCombatSetup(p.combatSetup);
+  let min = Infinity;
+  // poções de cura
+  for (const slot of setup.heal || []) {
+    const parsed = parseSlot(slot);
+    if (parsed?.kind === "pot" && parsed.potion) {
+      const cost = parsed.potion.cost || 0;
+      if (cost < min) min = cost;
+    }
+  }
+  // poção de mana
+  {
+    const parsed = parseSlot(setup.mana);
+    if (parsed?.kind === "pot" && parsed.potion) {
+      const cost = parsed.potion.cost || 0;
+      if (cost < min) min = cost;
+    }
+  }
+  return min === Infinity ? 0 : min;
+}
+
 function startHunt(huntId) {
   const p = state.player;
   // hunt e treino offline não misturam — para o dummy
@@ -2836,13 +3810,41 @@ function startHunt(huntId) {
   // Sempre inicia hunt no lure padrão 1–2 (não herda 7–8 de sessão anterior)
   p.lureId = DEFAULT_LURE_ID;
   state.huntSession = newHuntSession();
+  // Init loot splitter and party damage tracking
+  if (state.partyMembers.length > 0) {
+    state.huntSession.lootSplitter = {
+      members: {},
+      totalLoot: 0,
+      totalSupplies: 0,
+    };
+    state.huntSession.partyDamage = {};
+    // Init all party members in lootSplitter and partyDamage
+    const allIds = [state.characterId, ...state.partyMembers.map((m) => m.characterId)];
+    for (const id of allIds) {
+      const member = id === state.characterId
+        ? { characterId: state.characterId, name: p.name, classId: p.classId }
+        : state.partyMembers.find((m) => m.characterId === id);
+      if (!member) continue;
+      state.huntSession.lootSplitter.members[id] = {
+        name: member.name,
+        classId: member.classId,
+        lootReceived: 0,
+        suppliesSpent: 0,
+      };
+      state.huntSession.partyDamage[id] = {
+        name: member.name,
+        classId: member.classId,
+        damage: 0,
+        healing: 0,
+      };
+    }
+  }
   state.logLines = [];
   cancelLeaveHunt();
   setCombatLogTab("dealt");
   // defaults úteis se setup vazio
   ensureCombatSetup(p);
   if (!p.combatSetup.heal[0]) {
-    // tenta poção grátis ou primeira cura
     const ho = healOptions(p);
     p.combatSetup.heal[0] = ho.find((o) => o.value.includes("pot_hp_0"))?.value || ho[1]?.value || null;
   }
@@ -2857,8 +3859,11 @@ function startHunt(huntId) {
       ao.find((o) => o.value === "arrow_0")?.value || ao[1]?.value || null;
   }
 
+  const ptLabel = state.partyMembers.length > 0
+    ? ` · PT ${state.partyMembers.length + 1}/4`
+    : "";
   log(
-    `Entrou em ${r.hunt.name}. Lure ${getLureLabel(p.lureId)} · Stamina ${formatStamina(p.stamina)} · ${getXpBonusLabel(p)}`,
+    `Entrou em ${r.hunt.name}${ptLabel}. Lure ${getLureLabel(p.lureId)} · Stamina ${formatStamina(p.stamina)} · ${getXpBonusLabel(p)}`,
     "heal"
   );
   showInstance();
@@ -2868,6 +3873,117 @@ function startHunt(huntId) {
   renderHero();
   persist(true);
   state.lastTick = performance.now();
+}
+
+// ===== Hunt Detail Drawer =====
+let _huntDrawerHuntId = null;
+
+function openHuntDrawer(huntId: string) {
+  const hunt = getHunt(huntId);
+  if (!hunt) return;
+  _huntDrawerHuntId = huntId;
+  const p = state.player;
+  const ok = isHuntUnlocked(hunt, p?.level || 1);
+
+  const drawer = document.getElementById("hunt-drawer");
+  if (!drawer) return;
+
+  // Icon
+  const mainMonster = hunt.monsters?.[0];
+  const mainIcon = mainMonster ? (MONSTER_TEMPLATES[mainMonster.id]?.icon || hunt.icon) : hunt.icon;
+  const iconEl = document.getElementById("hunt-drawer-icon");
+  if (iconEl) iconEl.textContent = mainIcon;
+
+  // Title + category + level
+  const titleEl = document.getElementById("hunt-drawer-title");
+  if (titleEl) titleEl.textContent = hunt.name;
+
+  const catEl = document.getElementById("hunt-drawer-cat");
+  const catEmoji = hunt.category === "xp" ? "🔴" : hunt.category === "gold" ? "🟢" : "🟡";
+  const catLabel = hunt.category === "xp" ? "XP Hunt" : hunt.category === "gold" ? "Gold Hunt" : "Balanced";
+  if (catEl) {
+    catEl.textContent = `${catEmoji} ${catLabel}`;
+    catEl.className = `hunt-detail-cat ${hunt.category}`;
+  }
+
+  const lvEl = document.getElementById("hunt-drawer-lv");
+  if (lvEl) {
+    lvEl.textContent = ok ? `Lv. ${hunt.reqLevel}` : `🔒 Requer Lv. ${hunt.reqLevel}`;
+    lvEl.style.color = ok ? "" : "var(--danger)";
+  }
+
+  // Description
+  const descEl = document.getElementById("hunt-drawer-desc");
+  if (descEl) descEl.textContent = hunt.description || "";
+
+  // Stats
+  const xpEl = document.getElementById("hunt-drawer-xp");
+  if (xpEl) xpEl.textContent = `XP ×${hunt.xpBonus?.toFixed(2) || "1.0"}`;
+  const goldEl = document.getElementById("hunt-drawer-gold");
+  if (goldEl) goldEl.textContent = `Gold ×${hunt.goldBonus?.toFixed(1) || "1.0"}`;
+  const tipEl = document.getElementById("hunt-drawer-tip");
+  if (tipEl) tipEl.textContent = hunt.elementTip || "";
+
+  // Monsters with elements
+  const monstersEl = document.getElementById("hunt-drawer-monsters");
+  if (monstersEl) {
+    const pool = hunt.monsters || [];
+    if (hunt.monsterId && !pool.length) {
+      pool.push({ id: hunt.monsterId, level: hunt.monsterLevel || 1, weight: 1 });
+    }
+    monstersEl.innerHTML = pool
+      .map((m) => {
+        const tpl = MONSTER_TEMPLATES[m.id];
+        const icon = tpl?.icon || "💀";
+        const name = tpl?.name || m.id;
+        const elements = tpl?.elements || { physical: 100 };
+        const elementsHtml = ELEMENT_ORDER.map((el) => {
+          const pct = elements[el] ?? 100;
+          const cls = elementBarClass(pct);
+          const tag = elementTag(pct);
+          const elIcon = elementIcon(el);
+          const elLabel = elementLabel(el);
+          return `
+          <div class="hunt-el-row">
+            <span class="hunt-el-icon">${elIcon}</span>
+            <span class="hunt-el-label">${elLabel}</span>
+            <div class="hunt-el-bar-wrap">
+              <div class="hunt-el-bar ${cls}" style="width:${Math.max(2, pct)}%"></div>
+            </div>
+            <span class="hunt-el-pct ${cls}">${pct}%</span>
+            <span class="hunt-el-tag ${cls}">${tag}</span>
+          </div>`;
+        }).join("");
+        return `
+        <div class="hunt-monster-card">
+          <div class="hunt-monster-head">
+            <div class="hunt-monster-icon">${icon}</div>
+            <span class="hunt-monster-name">${name}</span>
+            <span class="hunt-monster-lv">Nv. ${m.level}</span>
+          </div>
+          <div class="hunt-monster-elements">${elementsHtml}</div>
+        </div>`;
+      })
+      .join("");
+  }
+
+  // Enter button
+  const enterBtn = document.getElementById("hunt-drawer-enter");
+  if (enterBtn) {
+    (enterBtn as HTMLButtonElement).disabled = !ok;
+    enterBtn.textContent = ok ? "⚔️ Iniciar Hunt" : `🔒 Lv. ${hunt.reqLevel} necessário`;
+  }
+
+  drawer.classList.remove("hidden");
+  drawer.setAttribute("aria-hidden", "false");
+}
+
+function closeHuntDrawer() {
+  const drawer = document.getElementById("hunt-drawer");
+  if (!drawer) return;
+  drawer.classList.add("hidden");
+  drawer.setAttribute("aria-hidden", "true");
+  _huntDrawerHuntId = null;
 }
 
 function exitHunt() {
@@ -2935,7 +4051,7 @@ function resizeBattleCanvas() {
   const wrap = canvas?.parentElement;
   if (!canvas || !wrap) return;
   const w = Math.max(640, wrap.clientWidth);
-  const h = Math.max(280, wrap.clientHeight);
+  const h = Math.max(400, wrap.clientHeight);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -3074,10 +4190,14 @@ function startLoop() {
 
     if (state.player.location !== "instance") return;
 
-    // atualiza analyzer ~1x/s (não re-render hotbar — evita fechar picker)
+    // atualiza analyzer ~1x/s + CDs (0.1s de precisão)
     if (!loop._lastAn || now - loop._lastAn > 500) {
       loop._lastAn = now;
       renderHuntAnalyzer();
+    }
+    // CD overlay: atualiza a cada 100ms pra mostrar 0.1s
+    if (!loop._lastCd || now - loop._lastCd > 100) {
+      loop._lastCd = now;
       refreshHotbarCds();
     }
 
@@ -3341,7 +4461,7 @@ function setupTrainArena(p, skillKey) {
   const dpr = window.devicePixelRatio || 1;
   const rect = wrap?.getBoundingClientRect?.() || canvas.getBoundingClientRect();
   const w = Math.max(480, Math.floor(rect.width || 900));
-  const h = Math.max(280, Math.floor(rect.height || 420));
+  const h = Math.max(380, Math.floor(rect.height || 520));
 
   canvas.width = Math.floor(w * dpr);
   canvas.height = Math.floor(h * dpr);
@@ -3610,7 +4730,7 @@ function openTrainModal() {
     const wrap = canvas?.parentElement;
     if (!canvas || !wrap) return;
     const w = Math.max(480, wrap.clientWidth || 640);
-    const h = Math.max(220, wrap.clientHeight || 280);
+    const h = Math.max(340, wrap.clientHeight || 400);
     canvas.width = w;
     canvas.height = h;
   });
@@ -3902,26 +5022,82 @@ function doTick() {
   if (!state.player || state.player.location !== "instance") return;
   syncStamina(state.player);
 
+  // Segurança: se HP zerou, força morte
+  if (state.player.hp != null && state.player.hp <= 0) {
+    const deathResult = {
+      died: true,
+      goldLost: 0,
+      xpLost: Math.round((state.player.xp || 0) * 0.05),
+      oldLevel: state.player.level || 1,
+      lostItem: null,
+      blessCount: (state.player.blessings || []).length,
+      blessProtection: 0,
+    };
+    state.player.location = "hub";
+    state.player.currentHuntId = null;
+    state.player.activity = "idle";
+    state.enemy = null;
+    state.enemies = [];
+    state.huntSession = null;
+    cancelLeaveHunt();
+    showHub();
+    renderAll();
+    persist(true);
+    showDeathModal(deathResult);
+    return;
+  }
+
+  // Auto-leave por gold ou CAP
+  if (checkHuntAutoLeave()) {
+    exitHunt();
+    toast("Auto-leave: hunt encerrada automaticamente.");
+    return;
+  }
+
   const result = combatTick(state, log, fx);
   if (result.damageEvents?.length) {
-    // supplies
+    // supplies + party tracking
     for (const ev of result.damageEvents) {
       if (ev.side === "supply" && state.huntSession) {
         state.huntSession.spent += ev.cost || 0;
+        // Party loot splitter: track supply per member
+        if (state.huntSession.lootSplitter && ev.who != null) {
+          const mid = ev.who;
+          if (state.huntSession.lootSplitter.members[mid]) {
+            state.huntSession.lootSplitter.members[mid].suppliesSpent += ev.cost || 0;
+          }
+        }
       }
     }
-    pushDamageEvents(result.damageEvents.filter((e) => e.side === "dealt" || e.side === "taken"));
+    const dmgEvents = result.damageEvents.filter((e) => e.side === "dealt" || e.side === "taken");
+    pushDamageEvents(dmgEvents);
+    // Party damage tracking
+    if (state.huntSession?.partyDamage) {
+      for (const ev of dmgEvents) {
+        if (ev.side === "dealt" && ev.who != null && state.huntSession.partyDamage[ev.who]) {
+          state.huntSession.partyDamage[ev.who].damage += ev.dmg || 0;
+        }
+      }
+    }
   }
   syncArena();
   renderHero();
 
   if (result.died) {
     cancelLeaveHunt();
+    const deathInfo = {
+      goldLost: result.goldLost || 0,
+      xpLost: result.xpLost || 0,
+      oldLevel: result.oldLevel || state.player.level,
+      lostItem: result.lostItem || null,
+      blessCount: result.blessCount ?? (state.player.blessings || []).length,
+      blessProtection: result.blessProtection || 0,
+    };
     state.huntSession = null;
     showHub();
     renderAll();
     persist(true);
-    toast("Você morreu e voltou ao templo!");
+    showDeathModal(deathInfo);
     return;
   }
 
@@ -3932,6 +5108,26 @@ function doTick() {
       state.huntSession.gold += result.gold || 0;
       state.huntSession.lootValue += result.lootSell || 0;
       state.huntSession.kills += 1;
+      // Loot items tracking
+      if (result.lootItems?.length) {
+        if (!state.huntSession.lootItems) state.huntSession.lootItems = [];
+        for (const li of result.lootItems) {
+          // stack com mesmo nome
+          const existing = state.huntSession.lootItems.find(
+            (e) => e.name === li.name
+          );
+          if (existing) {
+            existing.count += li.count || 1;
+            existing.sellValue += li.sellValue || 0;
+          } else {
+            state.huntSession.lootItems.push({ ...li });
+          }
+        }
+        // cap em 60 itens
+        if (state.huntSession.lootItems.length > 60) {
+          state.huntSession.lootItems = state.huntSession.lootItems.slice(-60);
+        }
+      }
       // contagem por tipo de monstro
       if (!state.huntSession.monsters) state.huntSession.monsters = {};
       const mid =
@@ -3995,18 +5191,89 @@ function bindGameEvents() {
   el.btnDrawerSkills?.addEventListener("click", toggleSkillsDrawer);
   el.skillsDrawerClose?.addEventListener("click", closeSkillsDrawer);
 
-  // Skills & atributos (hub) — set/inventário já ficam na coluna direita
-  function openHubSkills() {
-    if (!state.player || !state.characterId) return;
-    // usa o drawer de skills com o personagem ativo
-    state.drawerCharId = state.characterId;
-    state.drawerDetail = state.player;
-    openSkillsDrawer();
-  }
-  el.btnHubSkills?.addEventListener("click", openHubSkills);
-  $("portrait-art")?.addEventListener("click", openHubSkills);
-  $("portrait-canvas")?.addEventListener("click", openHubSkills);
-  el.portrait?.addEventListener("click", openHubSkills);
+  // Hunt detail drawer
+  document.getElementById("hunt-drawer-close")?.addEventListener("click", closeHuntDrawer);
+  document.getElementById("hunt-drawer-cancel")?.addEventListener("click", closeHuntDrawer);
+  document.getElementById("hunt-drawer-enter")?.addEventListener("click", () => {
+    const id = _huntDrawerHuntId;
+    if (id) {
+      closeHuntDrawer();
+      startHunt(id);
+    }
+  });
+
+  // Side menu — Skills & Bless & Friends & Party modals
+  el.btnSideSkills?.addEventListener("click", openSkillsModal);
+  el.btnSideBless?.addEventListener("click", openBlessModal);
+  el.btnSideFriends?.addEventListener("click", openFriendsModal);
+  el.btnSideParty?.addEventListener("click", openPartyModal);
+  $("portrait-art")?.addEventListener("click", openSkillsModal);
+  $("portrait-canvas")?.addEventListener("click", openSkillsModal);
+  el.portrait?.addEventListener("click", openSkillsModal);
+
+  // Skills modal close handlers
+  el.skillsModal?.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === el.skillsModal) closeSkillsModal();
+  });
+  document.getElementById("skills-modal-close")?.addEventListener("click", closeSkillsModal);
+  document.getElementById("skills-modal-ok")?.addEventListener("click", closeSkillsModal);
+
+  // Bless modal close handlers
+  el.blessModal?.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === el.blessModal) closeBlessModal();
+  });
+  document.getElementById("bless-modal-close")?.addEventListener("click", closeBlessModal);
+  document.getElementById("bless-modal-cancel")?.addEventListener("click", closeBlessModal);
+  document.getElementById("bless-buy-all")?.addEventListener("click", () => {
+    const r = buyAllBlesses(state.player);
+    toast(r.msg);
+    if (r.ok) {
+      persist(true);
+      renderBlessModal();
+      renderHero();
+    }
+  });
+
+  // Friends modal handlers
+  el.friendsModal?.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === el.friendsModal) closeFriendsModal();
+  });
+  document.getElementById("friends-modal-close")?.addEventListener("click", closeFriendsModal);
+  document.getElementById("friends-modal-done")?.addEventListener("click", closeFriendsModal);
+  el.friendAddBtn?.addEventListener("click", handleAddFriend);
+  el.friendNameInput?.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Enter") handleAddFriend();
+  });
+
+  // Party modal handlers
+  el.partyModal?.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === el.partyModal) closePartyModal();
+  });
+  document.getElementById("party-modal-close")?.addEventListener("click", closePartyModal);
+  document.getElementById("party-modal-done")?.addEventListener("click", closePartyModal);
+
+  // Boss modal handlers
+  el.bossModal?.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === el.bossModal) closeBossModal();
+  });
+  document.getElementById("boss-modal-close")?.addEventListener("click", closeBossModal);
+  document.getElementById("boss-modal-cancel")?.addEventListener("click", closeBossModal);
+  document.getElementById("btn-boss-leave")?.addEventListener("click", () => {
+    if (confirm("Fugir do boss? Você perderá a chance de hoje.")) {
+      state.bossDoneToday = getTodayKey();
+      endBossFight();
+    }
+  });
+
+  // Boss fight tick loop (500ms)
+  setInterval(() => {
+    if (state.bossFightActive && state.bossHp > 0 && state.player?.hp > 0) {
+      bossDoTick();
+    }
+  }, 1100);
+
+  // Botão Boss na cidade
+  document.getElementById("btn-boss")?.addEventListener("click", openBossModal);
   // drawer de set ainda disponível se alguém chamar openDrawer (lista de chars)
   el.btnOpenSet?.addEventListener("click", () => {
     if (state.characterId) openDrawer(state.characterId);
@@ -4057,6 +5324,18 @@ function bindGameEvents() {
   });
 
   el.slotPickerClose?.addEventListener("click", closeSlotPicker);
+
+  // Hunt settings modal
+  el.btnHuntSettings?.addEventListener("click", openHuntSettings);
+  el.huntSettingsModal?.addEventListener("click", (e) => {
+    if (e.target === el.huntSettingsModal) closeHuntSettings();
+  });
+  document.getElementById("hunt-settings-close")?.addEventListener("click", closeHuntSettings);
+  document.getElementById("hunt-settings-cancel")?.addEventListener("click", closeHuntSettings);
+  document.getElementById("hunt-settings-save")?.addEventListener("click", () => {
+    saveHuntSettings();
+    closeHuntSettings();
+  });
 
 
 

@@ -146,3 +146,19 @@ export function deleteCharacter(id) {
 export function health() {
   return request("/health");
 }
+
+// ===== Friends =====
+export function listFriends() {
+  return request("/friends");
+}
+
+export function addFriend(characterName: string) {
+  return request("/friends", {
+    method: "POST",
+    body: { characterName },
+  });
+}
+
+export function removeFriend(friendCharacterId: number) {
+  return request(`/friends/${friendCharacterId}`, { method: "DELETE" });
+}

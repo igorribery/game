@@ -66,3 +66,21 @@ export function elementTag(pct: number): string {
   if (pct > 105) return "Fraco";
   return "Normal";
 }
+
+/** Ícone do elemento p/ UI (ex.: 🔥, ❄️) */
+export function elementIcon(element: string): string {
+  const key = (element || "physical").toLowerCase() as DamageElement;
+  return ELEMENT_META[key]?.icon || "⚔️";
+}
+
+/** Nome curto do elemento p/ UI (ex.: Fogo, Gelo) */
+export function elementLabel(element: string): string {
+  const key = (element || "physical").toLowerCase() as DamageElement;
+  return ELEMENT_META[key]?.short || key;
+}
+
+/** Cor do elemento p/ UI (ex.: #ff6b35) */
+export function elementColor(element: string): string {
+  const key = (element || "physical").toLowerCase() as DamageElement;
+  return ELEMENT_META[key]?.color || "#c4c8d0";
+}

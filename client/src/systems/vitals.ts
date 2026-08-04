@@ -136,15 +136,15 @@ export function getVitalsRegenPerSecond(classId: string): {
 } {
   switch (classId) {
     case "warrior":
-      // EK: 1 HP / 4s · 2 Mana / 6s
-      return { hp: 1 / 4, mana: 2 / 6 };
+      // EK: 4 HP / 4s · 2 Mana / 4s
+      return { hp: 4 / 4, mana: 2 / 4 };
     case "paladin":
-      // RP: 1 HP / 6s · 2 Mana / 3s
-      return { hp: 1 / 6, mana: 2 / 3 };
+      // RP: 3 HP / 4s · 3 Mana / 4s
+      return { hp: 3 / 4, mana: 3 / 4 };
     case "mage":
     case "druid":
-      // MS/ED: 1 HP / 12s · 2 Mana / 2s
-      return { hp: 1 / 12, mana: 2 / 2 };
+      // MS/ED: 2 HP / 4s · 4 Mana / 4s
+      return { hp: 2 / 4, mana: 4 / 4 };
     default:
       return { hp: 1 / 12, mana: 1 / 2 };
   }

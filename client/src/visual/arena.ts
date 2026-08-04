@@ -32,7 +32,7 @@ import {
   mobSheetId,
 } from "./sprites";
 
-const MONSTER_PALETTES = {
+export const MONSTER_PALETTES = {
   rat: { body: "#8a7060", dark: "#4a3830", eye: "#ffcc00", shape: "beast" },
   bug: { body: "#6dbf4c", dark: "#3d7a28", eye: "#ff2222", shape: "spider" },
   troll: { body: "#7a8f5c", dark: "#3a4a28", eye: "#ffaa00", shape: "brute" },
@@ -41,18 +41,42 @@ const MONSTER_PALETTES = {
   orc: { body: "#5a8f3c", dark: "#3a5f24", eye: "#ffaa00", shape: "humanoid" },
   dragon: { body: "#c04545", dark: "#702020", eye: "#ffee55", shape: "dragon" },
   slime: { body: "#5ecf6a", dark: "#2f8a3c", eye: "#1a1a1a", shape: "slime" },
-  // dummy de treino (madeira)
   trainer: { body: "#a67c52", dark: "#5c4030", eye: "#2a1810", shape: "brute" },
+  // Novos monstros
+  skeleton: { body: "#d4c8b8", dark: "#8a7a6a", eye: "#1a1a1a", shape: "humanoid" },
+  ghoul: { body: "#6a8a5a", dark: "#3a4a2a", eye: "#ff4444", shape: "humanoid" },
+  mummy: { body: "#d4c898", dark: "#8a7a4a", eye: "#ff0000", shape: "humanoid" },
+  ghost: { body: "#c8d4e8", dark: "#8a9ab8", eye: "#ff4444", shape: "ghost" },
+  vampire: { body: "#3a2a4a", dark: "#1a1020", eye: "#ff0000", shape: "humanoid" },
+  cyclops: { body: "#8a6a4a", dark: "#4a3820", eye: "#ffaa00", shape: "brute" },
+  wyvern: { body: "#6a5a8a", dark: "#3a2a4a", eye: "#ffff00", shape: "dragon" },
+  behemoth: { body: "#5a4a3a", dark: "#2a1a0a", eye: "#ff6600", shape: "brute" },
+  serpent: { body: "#4a8a3a", dark: "#1a4a0a", eye: "#ffcc00", shape: "beast" },
+  necromancer: { body: "#2a1a3a", dark: "#0a0a1a", eye: "#aa00ff", shape: "humanoid" },
+  dwarf_guard: { body: "#8a6a3a", dark: "#4a3a1a", eye: "#ffaa00", shape: "brute" },
+  hydra: { body: "#3a5a1a", dark: "#1a3a0a", eye: "#ff0000", shape: "dragon" },
+  demon: { body: "#8a2020", dark: "#4a0000", eye: "#ffff00", shape: "humanoid" },
+  phoenix: { body: "#ff6a2a", dark: "#aa3000", eye: "#ffff00", shape: "dragon" },
+  dark_knight: { body: "#1a1a2a", dark: "#0a0a1a", eye: "#ff0000", shape: "humanoid" },
+  warlock: { body: "#4a2a6a", dark: "#2a1a3a", eye: "#00ffff", shape: "humanoid" },
+  draken: { body: "#5a3a1a", dark: "#3a1a0a", eye: "#ff4400", shape: "dragon" },
+  frost_giant: { body: "#8ab8d4", dark: "#4a688a", eye: "#00ccff", shape: "brute" },
+  spectre: { body: "#8a8ab8", dark: "#4a4a6a", eye: "#ff00ff", shape: "ghost" },
+  archdemon: { body: "#aa1010", dark: "#4a0000", eye: "#ffff00", shape: "humanoid" },
+  elder_dragon: { body: "#8a3a0a", dark: "#4a1a00", eye: "#ffaa00", shape: "dragon" },
+  lich: { body: "#4a3a5a", dark: "#1a102a", eye: "#00ff00", shape: "ghost" },
+  abomination: { body: "#4a6a2a", dark: "#1a3a0a", eye: "#ff00ff", shape: "slime" },
+  celestial_guard: { body: "#d4c860", dark: "#8a7a20", eye: "#ffffff", shape: "humanoid" },
 };
 
 /** espaçamento em px entre SQMs do box de monstro */
-const SQM_PX = 86;
+const SQM_PX = 115;
 /** espaçamento da formação de party (casters mais longe do pull) */
-const FORMATION_PX = 78;
+const FORMATION_PX = 105;
 /** escala visual no box */
-const HERO_BOX_SCALE = 1.95;
-const MOB_BOX_SCALE = 1.4;
-const ALLY_BOX_SCALE = 1.75; // outros membros da party (futuro)
+const HERO_BOX_SCALE = 2.6;
+const MOB_BOX_SCALE = 1.9;
+const ALLY_BOX_SCALE = 2.35; // outros membros da party (futuro)
 
 export class BattleArena {
   constructor(canvas) {
@@ -96,6 +120,8 @@ export class BattleArena {
     this.floats = [];
     this.fx = []; // particles
     this.slash = null;
+    /** spell FX: círculos AoE, rastros, explosões elementais */
+    this.spellFx = [];
     /** spawn anims por uid: { t } */
     this.spawnAnims = {};
     /**
@@ -112,6 +138,8 @@ export class BattleArena {
     // carrega sprites + todos os fundos top-down
     preloadCoreSprites();
     preloadAllBackgrounds();
+    // Gera sprites procedurais p/ monstros sem sheet
+    import("./spriteGen.js").then((m) => m.generateAllSprites());
   }
 
   layout() {
@@ -270,8 +298,12 @@ export class BattleArena {
         this.addFloat(event.side || "enemy", event.text, event.color, event.crit, target);
         break;
       case "heal":
-        this.addFloat("player", `+${event.amount}`, "#3dd68c");
+        this.addFloat("player", `+${event.amount}`, "#3dd68c", false, null, "heal");
         this.burst(this.playerX, this.centerY - 40, "#3dd68c", 6);
+        break;
+      case "mana_potion":
+        this.addFloat("player", `+${event.amount} Mana`, "#5eb8ff", false, null, "potion");
+        this.burst(this.playerX, this.centerY - 40, "#5eb8ff", 8);
         break;
       case "spawn": {
         const mob = event.enemy || target;
@@ -292,7 +324,7 @@ export class BattleArena {
       case "player_hit":
         this.pFlash = 1;
         this.pShake = 8;
-        if (event.dmg) this.addFloat("player", `-${event.dmg}`, "#ff8b98");
+        if (event.dmg) this.addFloat("player", `-${event.dmg}`, "#ff8b98", false, null, "damage");
         break;
       case "enemy_hit":
         if (target?.uid) {
@@ -303,7 +335,7 @@ export class BattleArena {
         this.eFlash = 1;
         this.eShake = 8;
         if (event.dmg != null) {
-          this.addFloat("enemy", `-${event.dmg}`, event.crit ? "#ffc857" : "#ff8b98", event.crit, target);
+          this.addFloat("enemy", `-${event.dmg}`, event.crit ? "#ffc857" : "#fff", event.crit, target, "damage");
         }
         break;
       default:
@@ -328,23 +360,25 @@ export class BattleArena {
       this.eFlash = 1;
       this.eShake = 10;
       if (ev.dmg != null) {
-        this.addFloat("enemy", `-${ev.dmg}`, ev.crit ? "#ffc857" : "#fff", ev.crit, target);
+        this.addFloat("enemy", `-${ev.dmg}`, ev.crit ? "#ffc857" : "#fff", ev.crit, target, "damage");
       }
       this.burst(tp.x, tp.y - 35, ev.crit ? "#ffc857" : "#ffffff", ev.crit ? 12 : 6);
     };
 
     if (style === "melee" || (weapon === "sword" && style !== "ranged" && !String(style).startsWith("magic"))) {
       const dx = tp.x - this.playerX;
-      this.pOffset.x = Math.sign(dx || 1) * 18;
+      this.pOffset.x = Math.sign(dx || 1) * 22;
       this.pOffset.y = (tp.y - this.centerY) * 0.15;
       this.heroAnim = { mode: "cast", t: 0, dur: 0.22 };
       this.slash = { x: tp.x - 10, y: tp.y - 30, life: 1, rot: -0.6 };
+      // impacto físico
+      this.spellBurst(tp.x, tp.y - 20, "magic_holy", 0.5);
       setTimeout(() => {
         this.heroAnim = { mode: "attack", t: 0, dur: 0.28 };
         this.pOffset.x = 0;
         this.pOffset.y = 0;
         hitFx();
-      }, 120);
+      }, 100);
     } else if (style.startsWith("magic") || style === "heal" || weapon === "staff" || weapon === "rod") {
       const color =
         style === "magic_fire"
@@ -361,7 +395,7 @@ export class BattleArena {
 
       if (style === "heal") {
         this.burst(this.playerX, this.centerY - 40, color, 10);
-        if (ev.heal) this.addFloat("player", `+${ev.heal}`, color);
+        if (ev.heal) this.addFloat("player", `+${ev.heal}`, color, false, null, "heal");
         if (ev.dmg) {
           this.spawnProjectile(this.playerX, this.centerY - 45, tp.x, tp.y - 40, color, hitFx);
         }
@@ -373,7 +407,9 @@ export class BattleArena {
             ? "ice"
             : style === "magic_fire"
               ? "fire"
-              : "bolt";
+              : style === "magic_earth"
+                ? "earth"
+                : "bolt";
         this.pOffset.x = 6;
         this.spawnProjectile(
           this.playerX + 8,
@@ -384,6 +420,16 @@ export class BattleArena {
           () => {
             this.pOffset.x = 0;
             this.heroAnim = { mode: "attack", t: 0, dur: 0.35 };
+            // explosão elemental no impacto
+            this.spellBurst(tp.x, tp.y - 25, style, 1.2);
+            if (ev.aoe) {
+              const aoeColor = style === "magic_fire" ? "#ff4500"
+                : style === "magic_ice" ? "#7ad7ff"
+                : style === "magic_earth" ? "#5dce7a"
+                : style === "magic_holy" ? "#ffe08a"
+                : color;
+              this.aoeCircle(tp.x, tp.y - 20, aoeColor, 65);
+            }
             hitFx();
             if (uid) {
               this.mobAnim[uid] = { mode: "hurt", t: 0, dur: 0.4 };
@@ -426,7 +472,7 @@ export class BattleArena {
       if (uid && this.mobFx[uid]) this.mobFx[uid].lunge = 0;
       this.pFlash = 1;
       this.pShake = 10;
-      if (ev.dmg != null) this.addFloat("player", `-${ev.dmg}`, "#ff8b98");
+      if (ev.dmg != null) this.addFloat("player", `-${ev.dmg}`, "#ff8b98", false, null, "damage");
       this.burst(this.playerX, this.centerY - 35, "#ff8b98", 6);
     }, 100);
     // micro lunge visual
@@ -448,7 +494,7 @@ export class BattleArena {
     });
   }
 
-  addFloat(side, text, color, crit = false, enemy = null) {
+  addFloat(side, text, color, crit = false, enemy = null, floatType = "damage") {
     let baseX = this.playerX;
     let baseY = this.centerY - 40;
     if (side !== "player") {
@@ -463,7 +509,9 @@ export class BattleArena {
       color,
       crit,
       life: 1,
-      vy: -1.2,
+      vy: -0.45,
+      floatType,
+      scale: 0.6,
     });
   }
 
@@ -479,6 +527,90 @@ export class BattleArena {
         life: 1,
         color,
         size: 2 + Math.random() * 2,
+      });
+    }
+  }
+
+  /** Efeito elemental da magia (fogo, gelo, energy, terra, holy, death). */
+  spellBurst(x, y, style, power = 1) {
+    const n = Math.floor(14 * power);
+    let colors: string[];
+    let particleSize: number;
+    switch (String(style || "")) {
+      case "magic_fire":
+        colors = ["#ff6b35", "#ff4500", "#ffaa00", "#ffcc00", "#ff2200"];
+        particleSize = 3;
+        break;
+      case "magic_ice":
+        colors = ["#7ad7ff", "#b8ecff", "#44aadd", "#ffffff", "#88ccff"];
+        particleSize = 2.5;
+        break;
+      case "magic_energy":
+        colors = ["#5b8cff", "#aaccff", "#ffffff", "#3366ff", "#88bbff"];
+        particleSize = 2;
+        break;
+      case "magic_earth":
+        colors = ["#5dce7a", "#3daa5a", "#8fd3a8", "#2a7a3a", "#aae8c0"];
+        particleSize = 3;
+        break;
+      case "magic_holy":
+        colors = ["#ffe08a", "#ffc857", "#ffffff", "#ffda5a", "#fff8dc"];
+        particleSize = 2.5;
+        break;
+      default:
+        colors = ["#b56bff", "#d4aaff", "#ffffff", "#8a44cc", "#cc99ff"];
+        particleSize = 2;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.5 + Math.random() * 3.5 * power;
+      const c = colors[Math.floor(Math.random() * colors.length)];
+      this.fx.push({
+        x: x + (Math.random() - 0.5) * 20,
+        y: y + (Math.random() - 0.5) * 16,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 2,
+        life: 1,
+        color: c,
+        size: particleSize + Math.random() * 3,
+        glow: true,
+      });
+    }
+    // círculo de expansão (onda de choque elemental)
+    this.spellFx.push({
+      x, y,
+      radius: 8,
+      maxRadius: 55 * power,
+      life: 1,
+      color: colors[0],
+      alpha: 0.7,
+    });
+  }
+
+  /** Círculo de área (AoE spell). */
+  aoeCircle(x, y, color, radius = 60) {
+    this.spellFx.push({
+      x, y,
+      radius: 4,
+      maxRadius: radius,
+      life: 1,
+      color,
+      alpha: 0.6,
+      aoe: true,
+    });
+    // partículas internas
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius * 0.7;
+      this.fx.push({
+        x: x + Math.cos(a) * r,
+        y: y + Math.sin(a) * r * 0.6,
+        vx: Math.cos(a) * 1.5,
+        vy: Math.sin(a) * 1.5 - 1,
+        life: 1,
+        color,
+        size: 2 + Math.random() * 2,
+        glow: true,
       });
     }
   }
@@ -542,7 +674,12 @@ export class BattleArena {
 
     for (const f of this.floats) {
       f.y += f.vy;
-      f.life -= 0.02;
+      f.vy -= 0.004;
+      f.life -= 0.0035;
+      // Suave fade-in no começo, depois cresce até scale 1
+      if (f.life > 0.7) {
+        f.scale = Math.min(1, f.scale + 0.03);
+      }
     }
     this.floats = this.floats.filter((f) => f.life > 0);
 
@@ -553,6 +690,14 @@ export class BattleArena {
       pt.life -= 0.04;
     }
     this.fx = this.fx.filter((p) => p.life > 0);
+
+    // spell FX (círculos de expansão)
+    for (const sf of this.spellFx) {
+      sf.life -= 0.025;
+      sf.radius += (sf.maxRadius - sf.radius) * 0.15;
+      sf.alpha *= 0.95;
+    }
+    this.spellFx = this.spellFx.filter((s) => s.life > 0 && s.alpha > 0.02);
   }
 
   draw() {
@@ -586,10 +731,10 @@ export class BattleArena {
 
     // shadows
     for (const { pos } of partyDraw) {
-      this.drawShadow(pos.x, pos.y + 10, 22);
+      this.drawShadow(pos.x, pos.y + 14, 28);
     }
     for (const { e, pos } of drawList) {
-      this.drawShadow(pos.x, pos.y + 10, e.isBoss ? 26 : 20);
+      this.drawShadow(pos.x, pos.y + 14, e.isBoss ? 30 : 24);
     }
 
     const pullY = this.pullY;
@@ -699,29 +844,73 @@ export class BattleArena {
       }
     }
 
+    // spell FX circles (ondas de choque / AoE)
+    for (const sf of this.spellFx) {
+      ctx.save();
+      ctx.globalAlpha = sf.alpha * sf.life;
+      ctx.strokeStyle = sf.color;
+      ctx.lineWidth = sf.aoe ? 3 : 2;
+      ctx.shadowColor = sf.color;
+      ctx.shadowBlur = sf.aoe ? 16 : 10;
+      ctx.beginPath();
+      ctx.arc(sf.x, sf.y, sf.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      if (sf.aoe) {
+        // preenchimento suave para AoE
+        ctx.fillStyle = sf.color;
+        ctx.globalAlpha = sf.alpha * sf.life * 0.12;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // particles
     for (const pt of this.fx) {
+      ctx.save();
       ctx.globalAlpha = pt.life;
+      if (pt.glow) {
+        ctx.shadowColor = pt.color;
+        ctx.shadowBlur = 6;
+      }
       ctx.fillStyle = pt.color;
       ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     // floating text
     for (const f of this.floats) {
       ctx.save();
-      ctx.globalAlpha = Math.min(1, f.life * 1.4);
-      ctx.font = f.crit ? "bold 14px JetBrains Mono, monospace" : "bold 12px JetBrains Mono, monospace";
+      const alpha = Math.min(1, f.life * 1.3);
+      ctx.globalAlpha = alpha;
+      const isPotion = f.floatType === "potion";
+      const isHeal = f.floatType === "heal" || f.floatType === "potion";
+      const fontSize = f.crit ? 18 : isHeal ? 15 : 14;
+      ctx.font = f.crit
+        ? `bold ${fontSize}px "JetBrains Mono", monospace`
+        : `bold ${fontSize}px "JetBrains Mono", monospace`;
       ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(0,0,0,0.7)";
+      // Sombra mais suave
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(0,0,0,0.65)";
       ctx.strokeText(f.text, f.x, f.y);
+      // Cor do texto com brilho
+      if (isPotion) {
+        // Poção: azul com glow
+        ctx.shadowColor = f.color;
+        ctx.shadowBlur = 8;
+      } else if (f.crit) {
+        ctx.shadowColor = "#ffc857";
+        ctx.shadowBlur = 10;
+      }
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      // Aplica scale
+      ctx.translate(f.x, f.y);
+      ctx.scale(f.scale, f.scale);
+      ctx.fillText(f.text, 0, 0);
       if (f.crit) {
-        ctx.font = "9px JetBrains Mono, monospace";
+        ctx.font = "bold 10px JetBrains Mono, monospace";
         ctx.fillStyle = "#ffc857";
-        ctx.fillText("CRIT!", f.x, f.y - 14);
+        ctx.fillText("CRIT!", 0, -18);
       }
       ctx.restore();
     }
@@ -730,7 +919,7 @@ export class BattleArena {
     for (const { m, pos } of partySorted) {
       const isActive = m.isActive || m.player === this.player;
       const pl = m.player;
-      const nameY = pos.y - (this.boxMode ? 96 : 72) + pBob;
+      const nameY = pos.y - (this.boxMode ? 120 : 90) + pBob;
       this.drawNameplate(
         pos.x + (isActive ? this.pOffset.x : 0),
         nameY,
@@ -743,7 +932,7 @@ export class BattleArena {
     for (const { e, pos } of drawList) {
       this.drawNameplate(
         pos.x,
-        pos.y - (e.isBoss ? 92 : 78),
+        pos.y - (e.isBoss ? 115 : 98),
         e.name,
         e.hp,
         e.hpMax,
@@ -793,18 +982,18 @@ export class BattleArena {
     ctx.lineWidth = 1;
     for (let i = 0; i < 8; i++) {
       const p = this.sqmPos(i);
-      ctx.strokeRect(p.x - 30, p.y - 16, 60, 40);
+      ctx.strokeRect(p.x - 38, p.y - 20, 76, 50);
     }
     // tile do tank / pull center
     ctx.strokeStyle = "rgba(93, 206, 122, 0.35)";
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(this.pullX - 34, this.pullY - 18, 68, 46);
+    ctx.strokeRect(this.pullX - 42, this.pullY - 22, 84, 54);
     // slots de party (casters atrás) — sutil, p/ futuro
     ctx.strokeStyle = "rgba(180, 140, 255, 0.12)";
     ctx.lineWidth = 1;
     for (let i = 1; i < FORMATION_SLOTS.length; i++) {
       const p = this.formationPos(i);
-      ctx.strokeRect(p.x - 22, p.y - 12, 44, 32);
+      ctx.strokeRect(p.x - 28, p.y - 14, 54, 38);
     }
     ctx.restore();
   }
@@ -900,17 +1089,17 @@ export class BattleArena {
   drawNameplate(x, y, name, hp, hpMax, color) {
     const ctx = this.ctx;
     const pct = Math.max(0, Math.min(1, hp / hpMax));
-    const bw = 52;
-    ctx.font = "9px JetBrains Mono, monospace";
+    const bw = 66;
+    ctx.font = "bold 11px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.fillRect(x - bw / 2 - 2, y - 12, bw + 4, 20);
+    ctx.fillStyle = "rgba(0,0,0,0.50)";
+    ctx.fillRect(x - bw / 2 - 2, y - 14, bw + 4, 24);
     ctx.fillStyle = "#e8ecf4";
     ctx.fillText(name.length > 12 ? name.slice(0, 11) + "…" : name, x, y);
     ctx.fillStyle = "#1a1f2a";
-    ctx.fillRect(x - bw / 2, y + 3, bw, 5);
+    ctx.fillRect(x - bw / 2, y + 5, bw, 6);
     ctx.fillStyle = color;
-    ctx.fillRect(x - bw / 2, y + 3, bw * pct, 5);
+    ctx.fillRect(x - bw / 2, y + 5, bw * pct, 6);
   }
 
   drawHero(ctx, x, y, player, flash) {

@@ -135,7 +135,6 @@ export const EXERCISE_POINTS_PER_MINUTE = 220;
 export function exerciseCatalogId(kind: ExerciseKind, tierId: ExerciseTierId) {
   return `exercise_${kind}_${tierId}`;
 }
-
 export function formatDurationMin(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;

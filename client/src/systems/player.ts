@@ -136,6 +136,7 @@ export function createPlayer(classId, name = "Herói") {
     autoBattle: true,
     battleSpeed: 1,
     buffs: { atk: 0, def: 0, turns: 0 },
+    blessings: [],
     // stamina
     stamina: STAMINA_MAX_MINUTES,
     staminaMax: STAMINA_MAX_MINUTES,
@@ -742,6 +743,7 @@ export function migratePlayer(raw, classId, name) {
       ? Number(raw.savedInstanceKills) || 0
       : 0,
     buffs: { atk: 0, def: 0, turns: 0 },
+    blessings: Array.isArray(raw.blessings) ? [...raw.blessings] : [],
   };
 
   ensureStaminaFields(player);

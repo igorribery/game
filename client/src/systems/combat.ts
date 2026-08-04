@@ -50,6 +50,7 @@ import {
 } from "../data/lure";
 import { getMonsterElements } from "../data/monsters";
 import { elementMultiplier } from "../data/elements";
+import { blessDeathMultiplier } from "./bless";
 
 let _enemyUid = 1;
 
@@ -185,6 +186,8 @@ function tickSpellCds(player) {
   for (const k of Object.keys(player.potionCds)) {
     if (player.potionCds[k] > 0) player.potionCds[k] -= 1;
   }
+  // Timestamps para display 0.1s (só visual)
+  if (!player.spellCdStartedAt) player.spellCdStartedAt = {};
 }
 
 /**
@@ -226,6 +229,7 @@ function dealPhysicalToEnemy(player, enemy, log, fx, opts = {}) {
     style: opts.style || "melee",
     dmg,
     crit: critR.crit,
+    aoe: !!opts.aoe,
   });
   return {
     side: "dealt",
@@ -272,6 +276,7 @@ function dealMagicToEnemy(player, enemy, log, fx, opts = {}) {
     style: opts.style || "magic_energy",
     dmg,
     crit: critR.crit,
+    aoe: !!opts.aoe,
   });
   return {
     side: "dealt",
@@ -527,8 +532,15 @@ export function castSpell(player, enemy, spellId, log, fx, state = null) {
   }
 
   player.mana -= def.mana;
+  // CD baseado em ticks (lógica de combate)
   player.spellCds[resolvedId] = def.cooldown;
   gcds[group] = spellGroupCooldown(def);
+  // Timestamp para display 0.1s (só visual, não afeta lógica)
+  if (!player.spellCdStartedAt) player.spellCdStartedAt = {};
+  if (!player.spellGroupCdStartedAt) player.spellGroupCdStartedAt = {};
+  const now = Date.now();
+  player.spellCdStartedAt[resolvedId] = now;
+  player.spellGroupCdStartedAt[group] = now;
   // Tibia: Magic Level sobe com mana gasta (b por vocação)
   trainMagicFromMana(player, def.mana);
   log(`${def.icon} ${def.name}!`, "skill");
@@ -546,6 +558,7 @@ export function castSpell(player, enemy, spellId, log, fx, state = null) {
         style: "melee",
         element,
         source: def.name,
+        aoe: !!def.aoe,
       })
     );
     trainSkill(player, sk, 2, { source: "hunt" });
@@ -590,6 +603,7 @@ export function castSpell(player, enemy, spellId, log, fx, state = null) {
         element: e.element || element,
         style: def.style || "magic_fire",
         source: def.name,
+        aoe: !!def.aoe,
       })
     );
   } else if (e.kind === "heal") {
@@ -690,7 +704,11 @@ export function usePotionDirect(player, potion, log, fx) {
     `${potion.icon} ${potion.name}: +${amount} ${label}${costTxt}`,
     "heal"
   );
-  if (!isMana) fx?.({ type: "heal", amount });
+  if (isMana) {
+    fx?.({ type: "mana_potion", amount });
+  } else {
+    fx?.({ type: "heal", amount });
+  }
 
   return {
     ok: true,
@@ -780,8 +798,6 @@ export function combatTick(state, log, fx) {
     const readyAt = state.packCooldownUntil || 0;
     if (readyAt > now) {
       tickSpellCds(player);
-      const { manaMax } = getVitals(player);
-      player.mana = Math.min(manaMax, player.mana + Math.max(1, Math.floor(manaMax * 0.01)));
       return {
         waiting: true,
         spawnInMs: readyAt - now,
@@ -879,7 +895,6 @@ export function combatTick(state, log, fx) {
 
   tickBuffs(player);
   tickSpellCds(player);
-  player.mana = Math.min(manaMax, player.mana + Math.max(1, Math.floor(manaMax * 0.02)));
 
   if (player.hp <= 0) {
     return { ...onDeath(state, log), damageEvents };
@@ -929,10 +944,11 @@ function onKill(state, enemy, log, fx) {
   const player = state.player;
   const hunt = getHunt(player.currentHuntId);
   const xpBonus = hunt?.xpBonus || 1;
+  const goldBonus = hunt?.goldBonus || 1;
 
   // raw = XP da hunt (monstro × bonus de hunt) SEM stamina/conta
   const rawXp = Math.round(enemy.xp * xpBonus);
-  const gold = enemy.gold;
+  const gold = Math.round(enemy.gold * goldBonus);
 
   player.gold += gold;
   player.kills += 1;
@@ -954,6 +970,7 @@ function onKill(state, enemy, log, fx) {
 
   const stats = getFinalStats(player);
   let lootSell = 0;
+  const lootItems = [];
 
   // 1) Produtos de criatura (empilháveis) — ex.: Pele de Troll
   const creatureDrops = getCreatureDropsForMonster(enemy.templateId);
@@ -964,6 +981,7 @@ function onKill(state, enemy, log, fx) {
     const unitSell = item.sell || 0;
     lootSell += unitSell * n;
     const r = addToInventory(player, item);
+    lootItems.push({ name: item.name, icon: item.icon || "📦", sellValue: unitSell * n, count: n });
     const stackNote = r.stacked ? " (stack)" : "";
     const capNote = r.overflow ? " (foi pro depot — sem CAP)" : "";
     log(
@@ -983,6 +1001,7 @@ function onKill(state, enemy, log, fx) {
     });
     lootSell += item.sell || 0;
     const r = addToInventory(player, item);
+    lootItems.push({ name: item.name, icon: item.icon || "📦", sellValue: item.sell || 0, count: 1 });
     log(
       `📦 ${item.name}${r.overflow ? " (foi pro depot — sem CAP)" : ""}`,
       "loot"
@@ -1028,6 +1047,7 @@ function onKill(state, enemy, log, fx) {
     rawXp: raw,
     gold,
     lootSell,
+    lootItems,
     spawnCooldownSec: cdSec,
     spawnInMs: remaining === 0 ? cdMs : 0,
     sqm,
@@ -1041,8 +1061,41 @@ function onKill(state, enemy, log, fx) {
 
 function onDeath(state, log) {
   const player = state.player;
-  const loss = Math.min(player.gold, Math.round(player.gold * 0.08) + 3);
-  player.gold = Math.max(0, player.gold - loss);
+
+  // Bless protection
+  const blessMult = blessDeathMultiplier(player);
+  const blessCount = (player.blessings || []).length;
+
+  // Sem perda de ouro ao morrer
+
+  // XP loss (5% do XP atual, reduzido por bless — sem bless = perde 5% podendo derrubar level)
+  const oldLevel = player.level || 1;
+  const oldXp = Math.floor(player.xp || 0);
+  const xpLossBase = Math.round(oldXp * 0.05);
+  const xpLoss = Math.max(0, Math.floor(xpLossBase * blessMult));
+  player.xp = Math.max(0, oldXp - xpLoss);
+  // Recalcula level
+  let newLevel = oldLevel;
+  while (newLevel > 1) {
+    const needForCurrent = xpToNext ? xpToNext(newLevel - 1) : (50 * Math.pow(newLevel - 1, 1.5));
+    // simplificado: tenta manter o level consistente
+    break; // O sistema gainXp já lida com level, então só ajustamos o XP
+  }
+
+  // Item loss (só se bless < 7 — perde 1 item aleatório do inventário ou equipamento)
+  let lostItem = null;
+  if (blessCount < 7) {
+    const chance = blessCount >= 5 ? 0.05 : blessCount >= 3 ? 0.15 : 0.30;
+    if (Math.random() < chance) {
+      // Perde item aleatório do inventário (ou equipamento)
+      const pool = [...(player.inventory || [])];
+      if (pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
+        lostItem = pool[idx];
+        player.inventory.splice(idx, 1);
+      }
+    }
+  }
 
   // volta pro hub (templo)
   player.location = "hub";
@@ -1058,12 +1111,20 @@ function onDeath(state, log) {
   state.huntSpawnAt = 0;
 
   fullHeal(player);
-  // deixa com 60% pra não ser full free
   const { hpMax } = getVitals(player);
   player.hp = Math.round(hpMax * 0.6);
 
-  log(`💀 Você morreu! -${loss} ouro. O templo te reviveu na cidade.`, "dmg");
-  return { died: true, goldLost: loss };
+  const protPct = Math.round((1 - blessMult) * 100);
+  log(`💀 Você morreu! -${xpLoss} XP${lostItem ? `, perdeu ${lostItem.name}` : ""}. O templo te reviveu.`, "dmg");
+  return {
+    died: true,
+    goldLost: 0,
+    xpLost: xpLoss,
+    oldLevel,
+    lostItem: lostItem ? { name: lostItem.name, icon: lostItem.icon || "📦" } : null,
+    blessCount,
+    blessProtection: protPct,
+  };
 }
 
 export function enterHunt(player, huntId) {

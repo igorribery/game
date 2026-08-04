@@ -13,6 +13,7 @@ import { HttpError } from "./utils/errors.js";
 import healthRoutes from "./routes/health.js";
 import authRoutes from "./routes/auth.js";
 import characterRoutes from "./routes/characters.js";
+import friendRoutes from "./routes/friends.js";
 
 initDatabase();
 
@@ -51,6 +52,7 @@ app.use("/api", apiLimiter);
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/characters", characterRoutes);
+app.use("/api/friends", friendRoutes);
 
 // Dev: sem cache de estáticos (hot reload pega CSS/JS novos)
 if (config.isDev) {

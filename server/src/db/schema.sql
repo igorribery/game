@@ -50,3 +50,15 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+-- v2: friends
+CREATE TABLE IF NOT EXISTS friends (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id             INTEGER NOT NULL,
+  friend_character_id INTEGER NOT NULL,
+  created_at          TEXT    NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id)             REFERENCES users(id)      ON DELETE CASCADE,
+  FOREIGN KEY (friend_character_id) REFERENCES characters(id) ON DELETE CASCADE,
+  UNIQUE(user_id, friend_character_id)
+);
+CREATE INDEX IF NOT EXISTS idx_friends_user ON friends(user_id);

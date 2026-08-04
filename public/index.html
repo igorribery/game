@@ -164,17 +164,199 @@
     </div>
   </aside>
 
-  <!-- Detalhe da hunt (bestiary / elementos / loot futuro) -->
-  <div id="hunt-drawer" class="slot-picker hunt-drawer hidden" aria-hidden="true">
-    <div class="slot-picker-card hunt-drawer-card">
-      <div class="slot-picker-head">
-        <span id="hunt-drawer-title">🗺️ Hunt</span>
-        <button type="button" class="btn ghost" id="hunt-drawer-close">✕</button>
+  <!-- Hunt detail drawer (lateral, abre ao clicar numa hunt) -->
+  <aside id="hunt-drawer" class="hunt-detail-drawer hidden" aria-hidden="true">
+    <div class="hunt-detail-head">
+      <div class="hunt-detail-hero">
+        <div id="hunt-drawer-icon" class="hunt-detail-icon">🗺️</div>
+        <div>
+          <div id="hunt-drawer-title" class="hunt-detail-name">Hunt</div>
+          <div id="hunt-drawer-cat" class="hunt-detail-cat">—</div>
+          <div id="hunt-drawer-lv" class="hunt-detail-lv">Lv. 1</div>
+        </div>
       </div>
-      <div id="hunt-drawer-body" class="hunt-drawer-body"></div>
-      <div class="hunt-drawer-actions">
-        <button type="button" class="btn ghost" id="hunt-drawer-cancel">Fechar</button>
-        <button type="button" class="btn primary" id="hunt-drawer-enter">Entrar na hunt</button>
+      <button type="button" class="btn ghost" id="hunt-drawer-close">✕</button>
+    </div>
+    <div class="hunt-detail-body">
+      <p id="hunt-drawer-desc" class="hunt-detail-desc"></p>
+      <div class="hunt-detail-stats">
+        <span id="hunt-drawer-xp">XP ×1.0</span>
+        <span id="hunt-drawer-gold">Gold ×1.0</span>
+        <span id="hunt-drawer-tip">—</span>
+      </div>
+      <div class="hunt-detail-section-title">Monstros e Elementos</div>
+      <div id="hunt-drawer-monsters" class="hunt-detail-monsters"></div>
+    </div>
+    <div class="hunt-detail-actions">
+      <button type="button" class="btn ghost" id="hunt-drawer-cancel">Fechar</button>
+      <button type="button" class="btn primary" id="hunt-drawer-enter">⚔️ Iniciar Hunt</button>
+    </div>
+  </aside>
+
+  <!-- Configurações da hunt -->
+  <div id="hunt-settings-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card hunt-settings-card">
+      <div class="slot-picker-head">
+        <span>⚙️ Configurações da Hunt</span>
+        <button type="button" class="btn ghost" id="hunt-settings-close">✕</button>
+      </div>
+      <div class="hunt-settings-body">
+        <p class="hint-sm" style="margin:0 0 12px 0">O boneco sai da hunt automaticamente quando:</p>
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">🪙 Sem gold para supplies</span>
+            <span class="toggle-desc">Sai quando o ouro acabar (evita morrer sem potions/runas)</span>
+          </div>
+          <div class="toggle-switch-wrap">
+            <input type="checkbox" id="hunt-setting-gold" class="toggle-input" />
+            <label class="toggle-switch" for="hunt-setting-gold"></label>
+          </div>
+        </label>
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">📦 Sem CAP livre</span>
+            <span class="toggle-desc">Sai quando a capacidade estiver cheia (não perde loot)</span>
+          </div>
+          <div class="toggle-switch-wrap">
+            <input type="checkbox" id="hunt-setting-cap" class="toggle-input" />
+            <label class="toggle-switch" for="hunt-setting-cap"></label>
+          </div>
+        </label>
+      </div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn ghost" id="hunt-settings-cancel">Fechar</button>
+        <button type="button" class="btn primary" id="hunt-settings-save">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Skills & Atributos modal (centro) -->
+  <div id="skills-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card skills-modal-card">
+      <div class="slot-picker-head">
+        <span>📊 Skills & Atributos</span>
+        <button type="button" class="btn ghost" id="skills-modal-close">✕</button>
+      </div>
+      <div id="skills-modal-body" class="skills-modal-body"></div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn primary" id="skills-modal-ok">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friends modal -->
+  <div id="friends-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card friends-modal-card">
+      <div class="slot-picker-head">
+        <span>👥 Amigos</span>
+        <button type="button" class="btn ghost" id="friends-modal-close">✕</button>
+      </div>
+      <div class="friends-body">
+        <div class="friends-add">
+          <input id="friend-name-input" type="text" maxlength="16" placeholder="Nome do personagem" autocomplete="off" />
+          <button type="button" class="btn primary" id="friend-add-btn">Adicionar</button>
+        </div>
+        <div id="friend-error" class="hint-sm" style="color:var(--danger);min-height:18px"></div>
+        <div id="friends-list" class="friends-list">
+          <div class="hint-sm">Nenhum amigo ainda</div>
+        </div>
+      </div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn ghost" id="friends-modal-done">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boss Modal (diário, 4 opções) -->
+  <div id="boss-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card boss-modal-card">
+      <div class="slot-picker-head">
+        <span>💀 Bosses do Dia</span>
+        <button type="button" class="btn ghost" id="boss-modal-close">✕</button>
+      </div>
+      <div class="boss-modal-body">
+        <p class="hint-sm" style="margin:0 0 10px 0">Escolha <b>1</b> boss para enfrentar hoje. A escolha é definitiva!</p>
+        <div id="boss-list" class="boss-list"></div>
+        <div id="boss-result" class="boss-result hidden"></div>
+      </div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn ghost" id="boss-modal-cancel">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Death Modal -->
+  <div id="death-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card death-modal-card">
+      <div class="slot-picker-head" style="background:rgba(255,91,110,0.1)">
+        <span>💀 Você Morreu</span>
+        <button type="button" class="btn ghost" id="death-modal-close">✕</button>
+      </div>
+      <div class="death-modal-body" id="death-modal-body"></div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn primary" id="death-modal-ok">Voltar ao Templo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boss Fight arena -->
+  <div id="boss-fight-view" class="boss-fight-view hidden">
+    <div class="zone-header">
+      <div class="zone-info">
+        <div id="boss-fight-name" class="zone-name">Boss Fight</div>
+        <div id="boss-fight-meta" class="zone-meta">—</div>
+      </div>
+      <div class="battle-controls">
+        <button type="button" class="btn ghost" id="btn-boss-leave">Fugir</button>
+      </div>
+    </div>
+    <div class="arena-wrap">
+      <canvas id="boss-canvas" width="900" height="500"></canvas>
+    </div>
+    <div class="combat-panel">
+      <div id="boss-combat-log" class="combat-log dmg-log"></div>
+    </div>
+  </div>
+
+  <!-- Party modal -->
+  <div id="party-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card party-modal-card">
+      <div class="slot-picker-head">
+        <span>🏰 Party</span>
+        <button type="button" class="btn ghost" id="party-modal-close">✕</button>
+      </div>
+      <div class="party-body">
+        <div id="party-status" class="party-status">Nenhuma PT formada</div>
+        <div id="party-members" class="party-members"></div>
+        <div class="party-actions" id="party-actions"></div>
+      </div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn ghost" id="party-modal-done">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bless modal (centro) -->
+  <div id="bless-modal" class="slot-picker hidden" aria-hidden="true">
+    <div class="slot-picker-card bless-modal-card">
+      <div class="slot-picker-head">
+        <span>✨ Blessings</span>
+        <button type="button" class="btn ghost" id="bless-modal-close">✕</button>
+      </div>
+      <div class="bless-modal-body">
+        <div class="bless-header">
+          <div class="bless-status" id="bless-status">0/7 blessings ativas</div>
+          <div class="bless-protection" id="bless-protection">Proteção: 0%</div>
+        </div>
+        <div id="bless-list" class="bless-list"></div>
+        <div class="bless-total-row">
+          <span>Custo total das que faltam:</span>
+          <b id="bless-total-cost">0 🪙</b>
+        </div>
+      </div>
+      <div class="hunt-settings-actions">
+        <button type="button" class="btn ghost" id="bless-modal-cancel">Fechar</button>
+        <button type="button" class="btn primary" id="bless-buy-all">Comprar todas</button>
       </div>
     </div>
   </div>
@@ -292,7 +474,10 @@
       <!-- Hunt Analyzer (só na instância) -->
       <aside id="hunt-analyzer" class="col-left hunt-analyzer hidden">
         <section class="panel">
-          <h3 class="panel-title">Hunt Analyzer</h3>
+          <div class="panel-title-row">
+            <h3 class="panel-title" style="margin:0">Hunt Analyzer</h3>
+            <button type="button" class="btn-gear" id="btn-hunt-settings" title="Configurações da hunt">⚙️</button>
+          </div>
           <div class="analyzer-grid">
             <div class="analyzer-row">
               <span>Tempo</span>
@@ -325,6 +510,13 @@
               <div class="hint-sm">Nenhum kill ainda</div>
             </div>
             <hr class="analyzer-sep" />
+            <div id="an-loot-items-section">
+              <div class="analyzer-monsters-head">Loot Items</div>
+              <div id="an-loot-items" class="analyzer-monsters">
+                <div class="hint-sm">Nenhum item ainda</div>
+              </div>
+              <hr class="analyzer-sep" />
+            </div>
             <div class="analyzer-monsters-head">Loot Analyzer</div>
             <div class="analyzer-row">
               <span>Loot Total</span>
@@ -338,6 +530,16 @@
               <span>Balance</span>
               <b id="an-balance">0</b>
             </div>
+            <hr class="analyzer-sep" />
+            <div class="analyzer-monsters-head">Party Damage</div>
+            <div id="an-party-damage" class="analyzer-monsters">
+              <div class="hint-sm">Solo — sem ranking de dano</div>
+            </div>
+            <hr class="analyzer-sep" />
+            <div class="analyzer-monsters-head">Loot Splitter</div>
+            <div id="an-loot-split" class="analyzer-monsters">
+              <div class="hint-sm">Solo — sem loot splitter</div>
+            </div>
           </div>
         </section>
       </aside>
@@ -350,6 +552,7 @@
               <div class="city-sub">Cidade · Depot · NPCs · Hunts</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn primary" id="btn-boss">💀 Boss Diário</button>
               <button type="button" class="btn primary" id="btn-train">🏋️ Treinar skills</button>
             </div>
           </div>
@@ -380,7 +583,7 @@
             </div>
           </div>
           <div class="train-arena-wrap">
-            <canvas id="train-canvas" width="900" height="360"></canvas>
+            <canvas id="train-canvas" width="900" height="520"></canvas>
           </div>
           <p class="hint-sm" id="train-status" style="margin:6px 2px 0"></p>
         </section>
@@ -396,7 +599,7 @@
             </div>
           </div>
           <div class="arena-wrap">
-            <canvas id="battle-canvas" width="900" height="360"></canvas>
+            <canvas id="battle-canvas" width="900" height="500"></canvas>
             <!-- Cooldown de respawn no centro da arena -->
             <div id="hunt-spawn-overlay" class="hunt-spawn-overlay hidden" aria-live="polite">
               <div class="hunt-spawn-card">
@@ -493,7 +696,20 @@
             </div>
             <div class="bar stamina-bar"><div id="stamina-fill" class="fill"></div></div>
           </div>
-          <button id="btn-hub-skills" type="button" class="btn ghost btn-hub-skills">📊 Skills & atributos</button>
+          <div class="side-menu">
+            <button type="button" class="side-menu-btn active" id="btn-side-skills" title="Skills & Atributos">
+              📊
+            </button>
+            <button type="button" class="side-menu-btn" id="btn-side-bless" title="Bless">
+              ✨
+            </button>
+            <button type="button" class="side-menu-btn" id="btn-side-friends" title="Amigos">
+              👥
+            </button>
+            <button type="button" class="side-menu-btn" id="btn-side-party" title="Party">
+              🏰
+            </button>
+          </div>
           <!-- legado: botão escondido (drawer ainda usado na lista de chars) -->
           <button id="btn-open-set" type="button" class="hidden">Abrir set</button>
         </section>

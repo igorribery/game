@@ -22,33 +22,33 @@ export type PreparedSheet = {
 };
 
 export const SPRITE_DEFS: Record<string, SpriteSheetDef> = {
-  // ── heróis ──
-  druid: { id: "druid", src: "assets/sprites/druid_sheet.jpg", frames: 4, drawH: 72 },
-  mage: { id: "mage", src: "assets/sprites/mage_sheet.jpg", frames: 4, drawH: 72 },
-  warrior: { id: "warrior", src: "assets/sprites/warrior_sheet.jpg", frames: 4, drawH: 72 },
-  paladin: { id: "paladin", src: "assets/sprites/paladin_sheet.jpg", frames: 4, drawH: 72 },
-  // ── monstros ──
-  rat: { id: "rat", src: "assets/sprites/rat_sheet.jpg", frames: 4, drawH: 48 },
-  bug: { id: "bug", src: "assets/sprites/bug_sheet.jpg", frames: 4, drawH: 48 },
-  troll: { id: "troll", src: "assets/sprites/troll_sheet.jpg", frames: 4, drawH: 64 },
-  rotworm: { id: "rotworm", src: "assets/sprites/rotworm_sheet.jpg", frames: 4, drawH: 52 },
-  minotaur: { id: "minotaur", src: "assets/sprites/minotaur_sheet.jpg", frames: 4, drawH: 68 },
-  orc: { id: "orc", src: "assets/sprites/orc_sheet.jpg", frames: 4, drawH: 64 },
-  dragon: { id: "dragon", src: "assets/sprites/dragon_sheet.jpg", frames: 4, drawH: 80 },
+  // ── heróis (67% maiores que original 72) ──
+  druid: { id: "druid", src: "assets/sprites/druid_sheet.jpg", frames: 4, drawH: 120 },
+  mage: { id: "mage", src: "assets/sprites/mage_sheet.jpg", frames: 4, drawH: 120 },
+  warrior: { id: "warrior", src: "assets/sprites/warrior_sheet.jpg", frames: 4, drawH: 120 },
+  paladin: { id: "paladin", src: "assets/sprites/paladin_sheet.jpg", frames: 4, drawH: 120 },
+  // ── monstros (60-70% maiores) ──
+  rat: { id: "rat", src: "assets/sprites/rat_sheet.jpg", frames: 4, drawH: 80 },
+  bug: { id: "bug", src: "assets/sprites/bug_sheet.jpg", frames: 4, drawH: 80 },
+  troll: { id: "troll", src: "assets/sprites/troll_sheet.jpg", frames: 4, drawH: 104 },
+  rotworm: { id: "rotworm", src: "assets/sprites/rotworm_sheet.jpg", frames: 4, drawH: 86 },
+  minotaur: { id: "minotaur", src: "assets/sprites/minotaur_sheet.jpg", frames: 4, drawH: 112 },
+  orc: { id: "orc", src: "assets/sprites/orc_sheet.jpg", frames: 4, drawH: 104 },
+  dragon: { id: "dragon", src: "assets/sprites/dragon_sheet.jpg", frames: 4, drawH: 130 },
   // ── FX ──
   ice_fx: {
     id: "ice_fx",
     src: "assets/sprites/ice_fx_sheet.jpg",
     frames: 6,
     keyBlack: true,
-    drawH: 44,
+    drawH: 72,
   },
   fire_fx: {
     id: "fire_fx",
     src: "assets/sprites/fire_fx_sheet.jpg",
     frames: 6,
     keyBlack: true,
-    drawH: 44,
+    drawH: 72,
   },
 };
 
@@ -88,22 +88,33 @@ export function heroSheetId(classId: string): string | null {
 const HERO_IDS = new Set(["druid", "mage", "warrior", "paladin"]);
 const FX_IDS = new Set(["ice_fx", "fire_fx"]);
 
-/** monstro templateId → sheet id (se existir sprite) */
+/** monstro templateId → sheet id (se existir sprite, incluindo gerados proceduralmente) */
 export function mobSheetId(templateId: string): string | null {
   if (!templateId || HERO_IDS.has(templateId) || FX_IDS.has(templateId)) return null;
   if (SPRITE_DEFS[templateId]) return templateId;
+  // Sprites gerados proceduralmente (spriteGen.ts)
+  if (cache[templateId]?.ready) return templateId;
   return null;
 }
 
-const cache: Record<string, PreparedSheet> = {};
+export const cache: Record<string, PreparedSheet> = {};
 const loading: Record<string, Promise<PreparedSheet | null>> = {};
 
 function isChromaKey(r: number, g: number, b: number): boolean {
+  // Magenta/pink puro do chroma key
   if (r >= 160 && b >= 160 && g <= 145 && r + b > g * 2.1) return true;
   if (r >= 200 && b >= 170 && g >= 100 && g <= 200 && r > g + 20 && b > g) return true;
   if (r > 180 && b > 150 && g < 160 && Math.abs(r - b) < 80) return true;
-  // grid rosa do sheet
+  // Grid rosa do sheet
   if (r > 220 && b > 180 && g > 80 && g < 190 && r > g) return true;
+  // Rosa/magenta pálido nas bordas (JPEG compression artifacts)
+  if (r > 170 && b > 140 && g > 100 && g < 190 && r > g + 10 && b > g + 5) return true;
+  // Magenta muito claro (bordas anti-alias)
+  if (r > 200 && b > 170 && g > 140 && g < 210 && r > g && b > g + 10) return true;
+  // Rosa escuro/magenta residual
+  if (r > 140 && b > 110 && g < 130 && r > g + 20 && b > g + 15) return true;
+  // Próximo ao branco com tom magenta (bordas de sprite em JPG)
+  if (r > 230 && b > 200 && g > 170 && g < 230 && r - g < 30 && b - g < 15 && r + b > g * 2.0) return true;
   return false;
 }
 
