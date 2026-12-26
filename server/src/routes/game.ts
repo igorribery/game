@@ -1,0 +1,59 @@
+import { Router, type Request } from "express";
+import { CONFIRM_TIER } from "../../../shared/catalog.js";
+import { equip, equipBest, fuse, melt, sell } from "../../../shared/items.js";
+import { setHunt, setTeam, unlockHero, type GameState } from "../../../shared/state.js";
+import { requireAuth } from "../middleware/auth.js";
+import { readGame, startGame, withGame } from "../services/gameService.js";
+import { asyncHandler, HttpError } from "../utils/errors.js";
+
+// Os campos chegam sem confiança: cada regra em shared/ confere o que recebe.
+type Body = Record<string, any>;
+type Action = (state: GameState, body: Body, now: number) => unknown;
+
+const actions: Record<string, Action> = {
+  unlock: (state, { cls }) => unlockHero(state, cls),
+  team: (state, { team }, now) => setTeam(state, team, now),
+  hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
+  equip: (state, { best, cls, kind, tier }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier)),
+  sell: confirmed((state, { kind, tier, count }) => sell(state, kind, tier, count)),
+  melt: confirmed((state, { kind, tier, count }) => melt(state, kind, tier, count)),
+  fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
+  chest: (state) => {
+    state.chest = null;
+  },
+};
+
+/** Exige `confirm: true` para gastar peças valiosas. */
+function confirmed(action: Action): Action {
+  return (state, body, now) => {
+    if (body.tier >= CONFIRM_TIER && body.confirm !== true) {
+      throw new HttpError(409, "Esta peça é valiosa. Confirme para continuar.", { code: "confirm" });
+    }
+    return action(state, body, now);
+  };
+}
+
+function requestIdOf(req: Request): string {
+  const id: unknown = req.body?.requestId;
+  if (typeof id !== "string" || id.length < 8 || id.length > 64) throw new HttpError(400, "Pedido inválido.");
+  return id;
+}
+
+const router = Router();
+router.use(requireAuth);
+
+router.get("/", asyncHandler(async (req, res) => {
+  res.json(readGame(req.user!.id));
+}));
+
+router.post("/start", asyncHandler(async (req, res) => {
+  res.json(startGame(req.user!.id, requestIdOf(req), req.body.cls));
+}));
+
+for (const [name, action] of Object.entries(actions)) {
+  router.post(`/${name}`, asyncHandler(async (req, res) => {
+    res.json(withGame(req.user!.id, requestIdOf(req), (state, now) => action(state, req.body, now)));
+  }));
+}
+
+export default router;

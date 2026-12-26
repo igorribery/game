@@ -13,6 +13,7 @@ import healthRoutes from "./routes/health.js";
 import authRoutes from "./routes/auth.js";
 import characterRoutes from "./routes/characters.js";
 import friendRoutes from "./routes/friends.js";
+import gameRoutes from "./routes/game.js";
 
 /** Injeta script do livereload no HTML (só dev). */
 function injectLiveReload(html: string): string {
@@ -51,11 +52,13 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: "256kb" }));
   if (config.nodeEnv !== "test") app.use(morgan(config.isDev ? "dev" : "combined"));
 
+  const skip = () => config.nodeEnv === "test";
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 40,
     standardHeaders: true,
     legacyHeaders: false,
+    skip,
     message: { ok: false, error: "Muitas tentativas. Aguarde um pouco." },
   });
 
@@ -64,6 +67,7 @@ export function createApp(): express.Express {
     max: 120,
     standardHeaders: true,
     legacyHeaders: false,
+    skip,
   });
 
   app.use("/api", apiLimiter);
@@ -71,6 +75,7 @@ export function createApp(): express.Express {
   app.use("/api/auth", authLimiter, authRoutes);
   app.use("/api/characters", characterRoutes);
   app.use("/api/friends", friendRoutes);
+  app.use("/api/game", gameRoutes);
 
   // Dev: sem cache de estáticos (hot reload pega CSS/JS novos)
   if (config.isDev) {

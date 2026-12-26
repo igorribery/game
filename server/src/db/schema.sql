@@ -62,3 +62,14 @@ CREATE TABLE IF NOT EXISTS friends (
   UNIQUE(user_id, friend_character_id)
 );
 CREATE INDEX IF NOT EXISTS idx_friends_user ON friends(user_id);
+
+-- Novo Ashoria: um jogo por conta
+CREATE TABLE IF NOT EXISTS games (
+  user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  version    INTEGER NOT NULL,
+  state_json TEXT    NOT NULL,
+  record     INTEGER NOT NULL,
+  seen_at    INTEGER NOT NULL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);

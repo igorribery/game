@@ -1,0 +1,87 @@
+// Guarda e atualiza o jogo de cada conta. O servidor é o dono do tempo, dos sorteios e do estado.
+import { randomInt } from "node:crypto";
+import { advance } from "../../../shared/advance.js";
+import type { ClassId } from "../../../shared/catalog.js";
+import { newGame, RuleError, type GameState } from "../../../shared/state.js";
+import { toView, type GameResponse } from "../../../shared/view.js";
+import { getDb } from "../db/database.js";
+import { HttpError } from "../utils/errors.js";
+
+const REMEMBERED_REQUESTS = 50;
+const MAX_SEED = 2 ** 32;
+
+let clock: () => number = Date.now;
+/** Troca o relógio do servidor. Só para testes. */
+export function setClock(fn: () => number): void {
+  clock = fn;
+}
+
+function load(userId: number): GameState | null {
+  const row = getDb().prepare("SELECT state_json FROM games WHERE user_id = ?").get(userId) as { state_json: string } | undefined;
+  return row ? (JSON.parse(row.state_json) as GameState) : null;
+}
+
+function save(userId: number, state: GameState): void {
+  getDb()
+    .prepare(
+      `INSERT INTO games (user_id, version, state_json, record, seen_at) VALUES (@userId, @version, @json, @record, @seenAt)
+       ON CONFLICT(user_id) DO UPDATE SET version = @version, state_json = @json, record = @record, seen_at = @seenAt, updated_at = datetime('now')`
+    )
+    .run({ userId, version: state.version, json: JSON.stringify(state), record: state.record, seenAt: Math.floor(state.seenAt) });
+}
+
+/** Roda tudo ou nada, e traduz regra quebrada em resposta 400. */
+function transact<T>(work: () => T): T {
+  try {
+    return getDb().transaction(work).immediate();
+  } catch (err) {
+    if (err instanceof RuleError) throw new HttpError(400, err.message, { code: err.code });
+    throw err;
+  }
+}
+
+function remember(state: GameState, requestId: string): void {
+  state.requests = [...state.requests, requestId].slice(-REMEMBERED_REQUESTS);
+}
+
+export function readGame(userId: number): GameResponse {
+  return transact(() => {
+    const now = clock();
+    const state = load(userId);
+    if (!state) return { ok: true, now, game: null };
+    advance(state, now);
+    save(userId, state);
+    return { ok: true, now, game: toView(state) };
+  });
+}
+
+export function startGame(userId: number, requestId: string, cls: ClassId): GameResponse {
+  return transact(() => {
+    const now = clock();
+    const existing = load(userId);
+    if (existing && !existing.requests.includes(requestId)) throw new RuleError("started", "Você já começou o seu jogo.");
+    const state = existing ?? newGame(cls, now, randomInt(MAX_SEED));
+    if (!existing) {
+      remember(state, requestId);
+      save(userId, state);
+    }
+    return { ok: true, now, game: toView(state) };
+  });
+}
+
+/** Atualiza o tempo, aplica a ação uma única vez por `requestId` e grava. */
+export function withGame<T>(userId: number, requestId: string, action: (state: GameState, now: number) => T): GameResponse {
+  return transact(() => {
+    const now = clock();
+    const state = load(userId);
+    if (!state) throw new RuleError("start", "Escolha seu primeiro herói.");
+    advance(state, now);
+    let result: T | undefined;
+    if (!state.requests.includes(requestId)) {
+      result = action(state, now);
+      remember(state, requestId);
+    }
+    save(userId, state);
+    return { ok: true, now, game: toView(state), result };
+  });
+}

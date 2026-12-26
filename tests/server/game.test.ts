@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { registerUser, startTestServer, type TestServer } from "./helpers.js";
+
+const HOUR = 3_600_000;
+let server: TestServer;
+let now = Date.UTC(2027, 0, 1);
+let nextId = 0;
+
+before(async () => {
+  server = await startTestServer();
+  const { setClock } = await import("../../server/src/services/gameService.js");
+  setClock(() => now);
+});
+after(() => server.close());
+
+async function player(cls: string | null = "mage") {
+  const { token, userId } = await registerUser(server.url);
+  const call = async (path: string, body?: object) => {
+    const res = await fetch(`${server.url}/api/game${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body && JSON.stringify({ requestId: `request-${nextId++}`, ...body }),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  if (cls) assert.equal((await call("/start", { cls })).status, 200);
+  return { userId, call, game: async () => (await call("")).body.game };
+}
+
+/** Muda o estado salvo direto no banco de teste. */
+async function edit(userId: number, change: (state: any) => void) {
+  const { getDb } = await import("../../server/src/db/database.js");
+  const row = getDb().prepare("SELECT state_json FROM games WHERE user_id = ?").get(userId) as { state_json: string };
+  const state = JSON.parse(row.state_json);
+  change(state);
+  getDb().prepare("UPDATE games SET state_json = ? WHERE user_id = ?").run(JSON.stringify(state), userId);
+}
+
+test("the game needs a login", async () => {
+  assert.equal((await fetch(`${server.url}/api/game`)).status, 401);
+});
+
+test("a new account has no game until it picks a class, once", async () => {
+  const p = await player(null);
+  assert.deepEqual((await p.call("")).body, { ok: true, now, game: null });
+  assert.equal((await p.call("/sell", { kind: 0, tier: 0, count: 1 })).status, 400);
+  assert.equal((await p.call("/start", { cls: "wizard" })).status, 400);
+  assert.equal((await p.call("/start", { cls: "druid" })).body.game.heroes[0].cls, "druid");
+  assert.equal((await p.call("/start", { cls: "mage" })).status, 400);
+  const game = await p.game();
+  assert.equal(game.nextUnlock, 8);
+  assert.equal("seed" in game || "requests" in game, false);
+});
+
+test("time passes on the server and only once", async () => {
+  const p = await player();
+  now += HOUR;
+  const first = await p.game();
+  assert.ok(first.gold > 0 && first.kills > 0);
+  assert.deepEqual(await p.game(), first);
+});
+
+test("a repeated request counts once", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.bag[0][0] = 9; s.gold = 1000; });
+  const body = { requestId: "same-request", kind: 0, tier: 0, boost: 0, all: false };
+  const first = await p.call("/fuse", body);
+  const second = await p.call("/fuse", body);
+  assert.deepEqual([first.status, second.status], [200, 200]);
+  assert.deepEqual(first.body.result, { made: 1, failed: 0, spent: 100 });
+  assert.equal(second.body.game.bag[0][0], 6);
+  assert.equal(second.body.game.gold, 900);
+});
+
+test("two open tabs earn the same as one", async () => {
+  const one = await player(), two = await player();
+  await edit(two.userId, (s) => { s.seed = 1; });
+  await edit(one.userId, (s) => { s.seed = 1; });
+  for (let i = 0; i < 40; i++) {
+    now += 15_000;
+    await one.game();
+    await Promise.all([two.game(), two.game()]);
+  }
+  const { seenAt: a, ...first } = await one.game(), { seenAt: b, ...second } = await two.game();
+  assert.deepEqual(second, first);
+});
+
+test("no request creates gold, items or levels", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.bag[2][1] = 2; s.gold = 50; });
+  const before = await p.game();
+  const attempts: [string, object][] = [
+    ...[-1, 1.5, "1e9", null, 3, true].map((count): [string, object] => ["/sell", { kind: 2, tier: 1, count }]),
+    ["/melt", { kind: 9, tier: 1, count: 1 }],
+    ["/sell", { kind: 2, tier: "ouro", count: 1 }],
+    ["/sell", { kind: "__proto__", tier: 1, count: 1 }],
+    ["/team", { team: ["mage", "druid", "warrior", "paladin"] }],
+    ["/team", { team: "mage" }],
+    ["/unlock", { cls: "druid" }],
+    ["/hunt", { id: "dragons", floor: 80, locked: false }],
+    ["/hunt", { id: "rats", floor: 2, locked: false }],
+    ["/equip", { cls: "mage", kind: 2, tier: 6 }],
+    ["/fuse", { kind: 2, tier: 1, boost: 0, all: false }],
+    ["/fuse", { kind: 2, tier: 1, boost: -4, all: false }],
+    ["/sell", { kind: 2, tier: 1, count: 1, requestId: "short" }],
+    ["/sell", { kind: 2, tier: 1, count: 1, requestId: null }],
+  ];
+  for (const [path, body] of attempts) assert.equal((await p.call(path, body)).status, 400, path + JSON.stringify(body));
+  assert.deepEqual(await p.game(), before);
+  const extra = await p.call("/chest", { gold: 999, game: { gold: 999 }, now: now + HOUR });
+  assert.deepEqual(extra.body.game, before);
+});
+
+test("legendary pieces ask for confirmation", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.bag[0][3] = 6; s.gold = 1e6; });
+  for (const [path, body] of [["/sell", { count: 1 }], ["/melt", { count: 1 }], ["/fuse", { boost: 0, all: false }]] as const) {
+    const refused = await p.call(path, { kind: 0, tier: 3, ...body });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.details.code, "confirm");
+    assert.equal((await p.call(path, { kind: 0, tier: 3, ...body, confirm: true })).status, 200);
+  }
+});
+
+test("a player goes from first item to a bigger group", async () => {
+  const p = await player("warrior");
+  await edit(p.userId, (s) => { s.heroes[0].level = 8; s.bag[0][2] = 1; s.record = 12; });
+  assert.equal((await p.call("/equip", { best: true })).body.game.heroes[0].gear[0], 2);
+  assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0], 0);
+  assert.equal((await p.call("/unlock", { cls: "mage" })).body.game.heroes.length, 2);
+  assert.deepEqual((await p.call("/team", { team: ["mage", "warrior"] })).body.game.team, ["warrior", "mage"]);
+  assert.equal((await p.call("/hunt", { id: "bugs", floor: 12, locked: true })).body.game.hunt.id, "bugs");
+});
+
+test("accounts never see each other's game", async () => {
+  const a = await player("mage"), b = await player("druid");
+  await edit(a.userId, (s) => { s.gold = 777; });
+  assert.equal((await b.call("/chest", { userId: a.userId, user_id: a.userId })).body.game.gold, 0);
+  assert.equal((await b.game()).heroes[0].cls, "druid");
+  assert.equal((await a.game()).gold, 777);
+});
+
+test("a failed save undoes the whole action", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.bag[0][0] = 1; });
+  const before = await p.game();
+  const { getDb } = await import("../../server/src/db/database.js");
+  getDb().exec("CREATE TRIGGER fail_save BEFORE UPDATE ON games BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+  const failed = await p.call("/sell", { kind: 0, tier: 0, count: 1 });
+  getDb().exec("DROP TRIGGER fail_save");
+  assert.equal(failed.status, 500);
+  assert.deepEqual(await p.game(), before);
+});
+
+test("coming back after twelve hours is quick and brings a chest", async () => {
+  const p = await player();
+  now += 13 * HOUR;
+  const start = performance.now();
+  const game = await p.game();
+  assert.ok(performance.now() - start < 1000);
+  assert.equal(game.chest.capped, true);
+  assert.equal(game.chest.seconds, 12 * 3600);
+  assert.ok(game.chest.kills > 0);
+  assert.equal((await p.call("/chest", {})).body.game.chest, null);
+});
