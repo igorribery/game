@@ -7,14 +7,14 @@
   "scripts": {
     "dev": "concurrently -k -n server,client,reload -c cyan,magenta,green \"npm:dev:server\" \"npm:dev:client\" \"npm:dev:reload\"",
     "dev:server": "tsx watch server/src/index.ts",
-    "dev:client": "esbuild client/src/main.ts --bundle --format=esm --outfile=public/dist/main.js --sourcemap --watch",
+    "dev:client": "esbuild main=client/src/main.ts novo=client/src/novo/main.ts --bundle --format=esm --outdir=public/dist --sourcemap --watch",
     "dev:reload": "node scripts/livereload.mjs",
     "build": "npm run build:client && npm run build:server",
-    "build:client": "esbuild client/src/main.ts --bundle --format=esm --outfile=public/dist/main.js --minify",
+    "build:client": "esbuild main=client/src/main.ts novo=client/src/novo/main.ts --bundle --format=esm --outdir=public/dist --minify",
     "build:server": "npm run typecheck && esbuild server/src/index.ts --bundle --platform=node --packages=external --format=esm --outfile=server/dist/index.js",
     "start": "tsx server/src/index.ts",
     "start:prod": "node server/dist/index.js",
-    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "test": "node --import tsx --test --test-timeout=60000 \"tests/**/*.test.ts\"",
     "typecheck": "tsc -p server/tsconfig.json --noEmit",
     "typecheck:client": "tsc -p client/tsconfig.json --noEmit",
     "db:reset": "tsx server/src/db/reset.ts"

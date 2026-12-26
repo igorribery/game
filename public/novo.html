@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ashoria</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12363b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+15&display=swap">
+<link rel="stylesheet" href="/css/novo.css">
+</head>
+<body>
+<header class="wrap">
+  <h1>Ashoria</h1>
+  <button class="link" id="signout" hidden>Sair</button>
+</header>
+<main class="wrap">
+  <p id="offline" class="notice" role="status" hidden>Sem conexão. Tentando de novo…</p>
+  <p id="loading">Carregando seu jogo…</p>
+
+  <section id="login" class="card" hidden aria-labelledby="login-title">
+    <h2 id="login-title">Entrar</h2>
+    <form id="login-form">
+      <label id="login-name-label"><span>Usuário ou e-mail</span><input id="login-name" autocomplete="username" autocapitalize="none" required></label>
+      <label id="login-email-label" hidden><span>E-mail</span><input id="login-email" type="email" autocomplete="email"></label>
+      <label><span>Senha</span><input id="login-password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required></label>
+      <p id="login-error" class="error" role="alert"></p>
+      <button class="btn go" id="login-submit">Entrar</button>
+      <button class="link dark" type="button" id="login-toggle">Criar uma conta</button>
+    </form>
+  </section>
+
+  <section id="choose" class="card wide" hidden aria-labelledby="choose-title">
+    <h2 id="choose-title">Escolha seu primeiro herói</h2>
+    <p>As outras três classes chegam nos níveis 8, 20 e 35.</p>
+    <div id="choose-list" class="choices"></div>
+    <p id="choose-error" class="error" role="alert"></p>
+  </section>
+
+  <section id="game" class="game" hidden aria-label="Jogo">
+    <div class="bar" id="bar"></div>
+  </section>
+</main>
+<script type="module" src="/dist/novo.js"></script>
+</body>
+</html>

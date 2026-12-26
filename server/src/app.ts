@@ -34,6 +34,15 @@ function injectLiveReload(html: string): string {
   return html + snip;
 }
 
+function sendPage(name: string, res: Response, next: NextFunction): void {
+  const file = path.join(config.publicDir, name);
+  if (!config.isDev) return res.sendFile(file);
+  fs.readFile(file, "utf8", (err, data) => {
+    if (err) return next(err);
+    res.type("html").send(injectLiveReload(data));
+  });
+}
+
 /** Monta a API e os arquivos estáticos, sem abrir porta. */
 export function createApp(): express.Express {
   const app = express();
@@ -93,17 +102,10 @@ export function createApp(): express.Express {
     })
   );
 
+  app.get("/novo", (_req, res, next) => sendPage("novo.html", res, next));
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) return next();
-    const file = path.join(config.publicDir, "index.html");
-    if (config.isDev) {
-      fs.readFile(file, "utf8", (err, data) => {
-        if (err) return next(err);
-        res.type("html").send(injectLiveReload(data));
-      });
-      return;
-    }
-    res.sendFile(file);
+    sendPage("index.html", res, next);
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

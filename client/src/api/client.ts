@@ -162,3 +162,14 @@ export function addFriend(characterName: string) {
 export function removeFriend(friendCharacterId: number) {
   return request(`/friends/${friendCharacterId}`, { method: "DELETE" });
 }
+
+// ===== Novo Ashoria =====
+const GAME_TIMEOUT_MS = 20_000;
+
+export function readGame() {
+  return request("/game", { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
+}
+
+export function gameAction(path: string, body: object) {
+  return request(`/game${path}`, { method: "POST", body, signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
+}
