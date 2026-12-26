@@ -43,14 +43,15 @@ export const bagTab: Tab = {
   render(root, store) {
     const view = store.view!;
     const owned = stacks(view.bag);
-    const current = owned.find((s) => s.kind === selected?.kind && s.tier === selected.tier) ?? owned[0];
+    const current = owned.find((s) => s.kind === selected?.kind && s.tier === selected.tier) ;
     selected = current ?? null;
-    if (!current) {
+    if (!owned.length) {
       paint(root, "<p>A mochila está vazia. O primeiro item cai até o décimo monstro derrotado.</p>");
       return;
     }
+    // Nada é escolhido sozinho: um clique repetido em "Vender" não pode cair em outra peça.
     paint(root, `<div class="grid">${owned.map((s) => slotButton(s.kind, s.tier, s.owned, s === current, "pick")).join("")}</div>
-      ${details(view, current.kind, current.tier, current.owned)}
+      ${current ? details(view, current.kind, current.tier, current.owned) : "<p>Escolha uma peça para equipar, vender ou desmontar.</p>"}
       <button class="btn go" data-key="best" data-do="best">Equipar os melhores</button>`);
   },
   async handle(action, data, store) {

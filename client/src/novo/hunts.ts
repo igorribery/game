@@ -1,5 +1,6 @@
 // Escolha da hunt e do andar.
 import { HUNTS, KINDS, type HuntDef, type HuntId } from "../../../shared/catalog.js";
+import type { GameView } from "../../../shared/view.js";
 import { paint } from "./dom.js";
 import type { Store } from "./store.js";
 import { say, send } from "./ui.js";
@@ -17,6 +18,11 @@ function benefits(hunt: HuntDef): string {
   return [percent(hunt.xp, "XP"), percent(hunt.gold, "ouro"), favorite].filter(Boolean).join(", ");
 }
 
+function floorNote({ floor, home, locked, wins, need }: GameView["hunt"]): string {
+  if (!locked) return `${wins} de ${need} vitórias para subir.`;
+  return floor === home ? "O grupo fica neste andar." : `O grupo recuou. ${wins} de ${need} vitórias para voltar.`;
+}
+
 export function renderHunts(zones: HTMLElement, floors: HTMLElement, store: Store): void {
   const { hunt, record } = store.view!;
   paint(zones, HUNTS.map((h) => {
@@ -28,9 +34,9 @@ export function renderHunts(zones: HTMLElement, floors: HTMLElement, store: Stor
     <label class="row" for="floor-input">Andar</label>
     <input id="floor-input" data-key="floor" type="number" inputmode="numeric" min="1" max="${record}" value="${wantedFloor ?? hunt.floor}">
     <button class="btn" data-key="go" data-do="go">Ir</button>
-    <button class="btn ${hunt.locked ? "go" : ""}" data-key="lock" data-do="lock" aria-pressed="${hunt.locked}">${hunt.locked ? "Travado neste andar" : "Travar neste andar"}</button>
+    <button class="btn ${hunt.locked ? "go" : ""}" data-key="lock" data-do="lock" aria-pressed="${hunt.locked}">${hunt.locked ? `Travado no andar ${hunt.home}` : "Travar neste andar"}</button>
   </div>
-  <p class="mut">${hunt.locked ? "O grupo fica neste andar." : `${hunt.wins} de ${hunt.need} vitórias para subir.`} Recorde: andar ${record}.</p>`);
+  <p class="mut">${floorNote(hunt)} Recorde: andar ${record}.</p>`);
 }
 
 export function typeFloor(value: string): void {
@@ -41,10 +47,11 @@ export async function handleHunt(action: string, { id }: DOMStringMap, store: St
   const { hunt, record } = store.view!;
   const current = Math.min(hunt.floor, record);
   const orders: Record<string, { id: HuntId; floor: number; locked: boolean }> = {
-    hunt: { id: id as HuntId, floor: current, locked: hunt.locked },
+    hunt: { id: id as HuntId, floor: Math.min(hunt.locked ? hunt.home : hunt.floor, record), locked: hunt.locked },
     go: { id: hunt.id, floor: wantedFloor ?? current, locked: hunt.locked },
     lock: { id: hunt.id, floor: current, locked: !hunt.locked },
   };
-  if (await send(store, "/hunt", orders[action])) say("");
+  if (!(await send(store, "/hunt", orders[action]))) return;
+  say("");
   wantedFloor = null;
 }

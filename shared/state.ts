@@ -38,7 +38,8 @@ export interface GameState {
   seed: number;
   heroes: Hero[];
   team: ClassId[];
-  hunt: { id: HuntId; floor: number; locked: boolean; wins: number; need: number };
+  /** `home` é o andar escolhido: com a trava, o grupo que recua volta para ele. */
+  hunt: { id: HuntId; floor: number; home: number; locked: boolean; wins: number; need: number };
   /** Maior andar vencido. */
   record: number;
   kills: number;
@@ -90,7 +91,7 @@ export function newGame(cls: ClassId, now: number, seed: number): GameState {
     seed,
     heroes: [newHero(cls, 1, STARTING_SKILL)],
     team: [cls],
-    hunt: { id: "rats", floor: 1, locked: false, wins: 0, need: WINS_TO_CLIMB },
+    hunt: { id: "rats", floor: 1, home: 1, locked: false, wins: 0, need: WINS_TO_CLIMB },
     record: 1,
     kills: 0,
     gold: 0,
@@ -140,7 +141,7 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
   if (!hunt) throw new RuleError("hunt", "Hunt desconhecida.");
   if (hunt.record > state.record) throw new RuleError("hunt", `${hunt.name} abre no andar ${hunt.record}.`);
   if (!Number.isInteger(floor) || floor < 1 || floor > state.record) throw new RuleError("floor", `Escolha um andar de 1 a ${state.record}.`);
-  state.hunt = { id, floor, locked: locked === true, wins: 0, need: WINS_TO_CLIMB };
+  state.hunt = { id, floor, home: floor, locked: locked === true, wins: 0, need: WINS_TO_CLIMB };
   restartWave(state, now);
 }
 

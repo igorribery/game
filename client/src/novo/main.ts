@@ -1,7 +1,7 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
 import { bagTab } from "./bag.js";
-import { createBattle, type Battle, type BattleScene } from "./battle.js";
+import { createBattle, type Battle } from "./battle.js";
 import { setupChest } from "./chest.js";
 import { setupChoice } from "./choose.js";
 import { byId, onAction, paint } from "./dom.js";
@@ -27,13 +27,13 @@ const store = createStore(
 );
 
 let openTab = 0;
-let scene: BattleScene | null = null;
 let battle: Battle | null = null;
+let playing = false;
 let lastFrame = 0;
 
 function playBattle(time: number): void {
   if (!store.view) {
-    battle = null; // saiu da conta: a próxima luta começa do zero
+    playing = false;
     return;
   }
   battle!.tick((time - lastFrame) / 1000);
@@ -43,13 +43,12 @@ function playBattle(time: number): void {
 
 /** Começa a encenar quando a tela do jogo já está visível, para medir a largura certa. */
 function updateBattle(): void {
-  if (!store.view) return;
-  if (!battle) {
-    scene ??= createScene(byId<HTMLCanvasElement>("scene"), matchMedia("(prefers-reduced-motion: reduce)").matches);
-    battle = createBattle(scene, Math.random);
+  battle ??= createBattle(createScene(byId<HTMLCanvasElement>("scene"), matchMedia("(prefers-reduced-motion: reduce)").matches), Math.random);
+  if (!playing) {
+    playing = true;
     requestAnimationFrame(playBattle);
   }
-  battle.setView(store.view, store.report);
+  battle.setView(store.view!, store.report);
 }
 
 function screenOf(status: Status): string {
@@ -89,7 +88,10 @@ function render(): void {
   byId("signout").hidden = screen === "login";
   if (screen === "login") setToken(null);
   updateChest();
-  if (!store.view) return clearFeed();
+  if (!store.view) {
+    battle?.reset();
+    return clearFeed();
+  }
   renderBar();
   renderPanels();
   renderFeed(byId("feed"), store.report);
@@ -124,7 +126,10 @@ byId("panel").addEventListener("input", (event) => {
 });
 byId("floors").addEventListener("input", (event) => typeFloor((event.target as HTMLInputElement).value));
 byId("floors").addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && (event.target as HTMLElement).id === "floor-input") void handleSide("go", {});
+  if (event.key !== "Enter" || (event.target as HTMLElement).id !== "floor-input") return;
+  // Sai do campo antes de enviar, para ele poder ser redesenhado.
+  byId("floors").querySelector<HTMLButtonElement>('[data-do="go"]')!.focus();
+  void handleSide("go", {});
 });
 store.subscribe(render);
 setupLogin(() => void store.sync());

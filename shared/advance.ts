@@ -127,7 +127,7 @@ function moveFloor(state: GameState, won: boolean): void {
   const { hunt } = state;
   if (won) {
     hunt.wins++;
-    if (hunt.locked || hunt.wins < hunt.need) return;
+    if (hunt.wins < hunt.need || (hunt.locked && hunt.floor >= hunt.home)) return;
     hunt.floor++;
     hunt.need = WINS_TO_CLIMB;
   } else if (hunt.floor > 1) {

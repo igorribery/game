@@ -85,6 +85,22 @@ test("a new team or hunt starts a new wave at once; a new floor waits", () => {
   assert.match(t.of("banner").at(-1)!.args[0], /11/);
 });
 
+test("signing in again starts a new wave without turning the scene's clock back", () => {
+  const t = setup();
+  t.battle.setView(viewOf(["mage"], 30, 10), null);
+  t.run(20);
+  const last = t.of("draw").at(-1)!.args[0];
+  const waves = t.of("wave").length;
+  t.battle.reset();
+  t.run(1);
+  assert.equal(t.of("draw").at(-1)!.args[0], last, "nothing is drawn while signed out");
+  t.battle.setView(viewOf(["mage"], 30, 10), null);
+  t.run(0.1);
+  assert.equal(t.of("wave").length, waves + 1);
+  assert.equal(t.of("wave").at(-1)!.args[2], true);
+  assert.ok(t.of("draw").at(-1)!.args[0] > last);
+});
+
 test("coming back to a sleeping tab does not pile up blows", () => {
   const t = setup();
   t.battle.setView(viewOf(["mage"], 30, 10), null);

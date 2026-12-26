@@ -104,7 +104,7 @@ Monstro no andar `n`:
 - Ordem da frente: Guerreiro, Arqueiro, Druida, Mago.
 - Cada onda sorteia de −5% a +5% no dano do grupo, para que o limite não seja exato.
 - Após 5 vitórias seguidas o grupo tenta o próximo andar. Se o herói da frente cai, volta um andar e precisa de 10 vitórias para tentar de novo. Não perde XP, item nem ouro. No andar 1, apenas repete.
-- O jogador pode travar o grupo em um andar.
+- O jogador pode travar o grupo em um andar. Se recuar, o grupo volta a esse andar depois das 10 vitórias e não passa dele.
 - O recorde é único por conta. Pode-se escolher qualquer andar até o recorde.
 
 | Hunt | Monstro | Libera no recorde | XP | Ouro | Cai em dobro |

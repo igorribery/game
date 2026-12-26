@@ -11,7 +11,7 @@ test("a new game starts with one common-geared hero on floor 1", () => {
   assert.equal(s.heroes.length, 1);
   assert.deepEqual(s.heroes[0], { cls: "warrior", level: 1, xp: 0, skill: 10, skillPoints: 0, gear: { 0: 0, 3: 0, 4: 0, 5: 0 } });
   assert.deepEqual(s.team, ["warrior"]);
-  assert.deepEqual(s.hunt, { id: "rats", floor: 1, locked: false, wins: 0, need: 5 });
+  assert.deepEqual(s.hunt, { id: "rats", floor: 1, home: 1, locked: false, wins: 0, need: 5 });
   assert.equal(s.record, 1);
   assert.equal(s.bag.flat().reduce((a, b) => a + b, 0), 0);
   assert.deepEqual(fighters(s), [{ cls: "warrior", level: 1, skill: 10, weapon: 1, armor: 1 }]);
@@ -61,7 +61,7 @@ test("a hunt needs its record and an existing floor", () => {
   refuses(() => setHunt(s, "rotworms", 1, false, NOW));
   refuses(() => setHunt(s, "nowhere" as never, 1, false, NOW));
   setHunt(s, "bugs", 12, true, NOW);
-  assert.deepEqual(s.hunt, { id: "bugs", floor: 12, locked: true, wins: 0, need: 5 });
+  assert.deepEqual(s.hunt, { id: "bugs", floor: 12, home: 12, locked: true, wins: 0, need: 5 });
 });
 
 test("changing the team or hunt restarts the wave", () => {

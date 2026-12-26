@@ -845,7 +845,7 @@ function newGame(cls, now, seed) {
     seed,
     heroes: [newHero(cls, 1, STARTING_SKILL)],
     team: [cls],
-    hunt: { id: "rats", floor: 1, locked: false, wins: 0, need: WINS_TO_CLIMB },
+    hunt: { id: "rats", floor: 1, home: 1, locked: false, wins: 0, need: WINS_TO_CLIMB },
     record: 1,
     kills: 0,
     gold: 0,
@@ -888,7 +888,7 @@ function setHunt(state, id, floor, locked, now) {
   if (!hunt) throw new RuleError("hunt", "Hunt desconhecida.");
   if (hunt.record > state.record) throw new RuleError("hunt", `${hunt.name} abre no andar ${hunt.record}.`);
   if (!Number.isInteger(floor) || floor < 1 || floor > state.record) throw new RuleError("floor", `Escolha um andar de 1 a ${state.record}.`);
-  state.hunt = { id, floor, locked: locked === true, wins: 0, need: WINS_TO_CLIMB };
+  state.hunt = { id, floor, home: floor, locked: locked === true, wins: 0, need: WINS_TO_CLIMB };
   restartWave(state, now);
 }
 function toFighter(hero) {
@@ -1105,7 +1105,7 @@ function moveFloor(state, won) {
   const { hunt } = state;
   if (won) {
     hunt.wins++;
-    if (hunt.locked || hunt.wins < hunt.need) return;
+    if (hunt.wins < hunt.need || hunt.locked && hunt.floor >= hunt.home) return;
     hunt.floor++;
     hunt.need = WINS_TO_CLIMB;
   } else if (hunt.floor > 1) {

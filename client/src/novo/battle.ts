@@ -56,6 +56,8 @@ interface Cue {
 export interface Battle {
   setView(view: GameView, report: Report | null): void;
   tick(dtSeconds: number): void;
+  /** Saiu da conta: esquece a luta, mas o relógio segue, porque a cena guarda horários dele. */
+  reset(): void;
 }
 
 export function createBattle(scene: BattleScene, random: () => number): Battle {
@@ -163,6 +165,12 @@ export function createBattle(scene: BattleScene, random: () => number): Battle {
         const before = last!.heroes.find((h) => h.cls === hero.cls);
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
+    },
+    reset() {
+      view = null;
+      cues = [];
+      drops = [];
+      golden = 0;
     },
     tick(dtSeconds) {
       if (!view) return;

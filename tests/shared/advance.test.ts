@@ -73,6 +73,29 @@ test("a locked group stays on its floor", () => {
   assert.equal(s.hunt.floor, 10);
 });
 
+test("a locked group that loses goes back to its floor after ten wins and stays there", () => {
+  const s = squad(["warrior"], 100, 10);
+  setHunt(s, "rats", 10, true, 0);
+  s.hunt.floor = 9; // acabou de recuar
+  s.hunt.need = 10;
+  advance(s, HOUR);
+  assert.equal(s.hunt.floor, 10);
+});
+
+test("a locked group that keeps losing keeps coming back, never above its floor", () => {
+  const s = squad(["warrior"], 60, 1);
+  const best = maxFloor(fighters(s));
+  s.record = best + 1;
+  setHunt(s, "rats", best + 1, true, 0);
+  const floors = new Set<number>();
+  for (let minute = 1; minute <= 240; minute++) {
+    advance(s, minute * MINUTE);
+    floors.add(s.hunt.floor);
+  }
+  assert.ok(floors.has(best + 1), [...floors].join());
+  assert.equal(Math.max(...floors), best + 1);
+});
+
 test("each hero of a trio gets 1.4 / 3 of the experience and the bench gets none", () => {
   const s = squad(["warrior", "paladin", "mage"], 50, 20);
   unlockHero(s, "druid");
