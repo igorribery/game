@@ -156,10 +156,11 @@ test("farming far below the record drops almost nothing", () => {
     const s = squad(["warrior", "paladin", "mage"], 300, 10);
     setHunt(s, "rats", 10, true, 0);
     s.record = record;
-    for (let i = 1; i <= 40; i++) advance(s, i * 12 * HOUR);
-    return items(s.bag) / s.kills;
+    let golden = 0;
+    for (let i = 1; i <= 20; i++) golden += advance(s, i * 12 * HOUR).golden;
+    return (items(s.bag) - golden) / s.kills; // o dourado garante item em qualquer andar
   };
-  assert.ok(perKill(60) < perKill(10) * 0.15);
+  assert.ok(perKill(60) < perKill(10) * 0.07);
 });
 
 test("the chest gathers absences and only absences", () => {
