@@ -721,6 +721,528 @@ router4.delete(
 );
 var friends_default = router4;
 
+// server/src/routes/game.ts
+import { Router as Router5 } from "express";
+
+// shared/catalog.ts
+var SWORD = 0;
+var BOW = 1;
+var STAFF = 2;
+var SHIELD = 3;
+var HELMET = 4;
+var ARMOR = 5;
+var KINDS = ["Espada", "Arco", "Cajado", "Escudo", "Elmo", "Armadura"];
+var TIERS = [
+  { name: "Comum", color: "#a9a196", power: 1, drop: 70, sell: 120, melt: 2, fuse: 100 },
+  { name: "Incomum", color: "#57c878", power: 1.4, drop: 22, sell: 400, melt: 6, fuse: 90 },
+  { name: "Raro", color: "#6ea6ff", power: 2, drop: 6.5, sell: 1500, melt: 18, fuse: 75 },
+  { name: "Lend\xE1rio", color: "#ffb02e", power: 3, drop: 1.3, sell: 6500, melt: 54, fuse: 55 },
+  { name: "M\xEDtico", color: "#ff6b7d", power: 4.5, drop: 0.18, sell: 35e3, melt: 162, fuse: 35 },
+  { name: "Divino", color: "#fff0c0", power: 7, drop: 0.02, sell: 26e4, melt: 486, fuse: 20 },
+  { name: "Celestial", color: "#8fe9ff", power: 11, drop: 0, sell: 22e5, melt: 1458, fuse: 0 }
+];
+var CONFIRM_TIER = 3;
+var CLASSES = {
+  warrior: { name: "Guerreiro", damage: 1.02, life: 1.45, heal: 0, weapon: SWORD, armor: [SHIELD, HELMET, ARMOR] },
+  paladin: { name: "Arqueiro", damage: 1.1, life: 1.15, heal: 0, weapon: BOW, armor: [HELMET, ARMOR] },
+  mage: { name: "Mago", damage: 1.18, life: 0.94, heal: 0, weapon: STAFF, armor: [HELMET, ARMOR] },
+  druid: { name: "Druida", damage: 0.98, life: 0.98, heal: 0.02, weapon: STAFF, armor: [HELMET, ARMOR] }
+};
+var CLASS_IDS = ["warrior", "paladin", "mage", "druid"];
+var FRONT_ORDER = ["warrior", "paladin", "druid", "mage"];
+var MAX_TEAM = 3;
+var UNLOCK_LEVELS = [8, 20, 35];
+var GOLDEN = 1 / 2e3;
+var HUNTS = [
+  { id: "rats", name: "Por\xE3o", monster: "rat", record: 1, xp: 1, gold: 1, favorite: SWORD, goldenRate: GOLDEN },
+  { id: "bugs", name: "Toca", monster: "bug", record: 10, xp: 1.2, gold: 0.6, favorite: BOW, goldenRate: GOLDEN },
+  { id: "rotworms", name: "Ra\xEDzes", monster: "rotworm", record: 20, xp: 0.7, gold: 1.5, favorite: STAFF, goldenRate: GOLDEN },
+  { id: "trolls", name: "Caverna", monster: "troll", record: 35, xp: 1, gold: 1, favorite: SHIELD, goldenRate: GOLDEN },
+  { id: "orcs", name: "Acampamento", monster: "orc", record: 50, xp: 1.2, gold: 0.6, favorite: HELMET, goldenRate: GOLDEN },
+  { id: "minotaurs", name: "Labirinto", monster: "minotaur", record: 65, xp: 0.7, gold: 1.5, favorite: ARMOR, goldenRate: GOLDEN },
+  { id: "dragons", name: "Covil", monster: "dragon", record: 80, xp: 1, gold: 1, favorite: null, goldenRate: GOLDEN * 2 }
+];
+var huntById = (id) => HUNTS.find((h) => h.id === id);
+
+// shared/balance.ts
+var PACK_SIZE = 3;
+var REST_SECONDS = 3;
+var STARTING_SKILL = 10;
+var MOB_GROWTH = 1.06;
+var GOLD_GROWTH = 1.04;
+var MOB_FLOOR_1 = { hp: 143, atk: 4.8, xp: 1.05, gold: 1 };
+var XP_BONUS_PER_EXTRA_HERO = 0.2;
+var damage = (f) => (f.level * 2 + f.skill * 3) * f.weapon * CLASSES[f.cls].damage;
+var life = (f) => (150 + f.level * 15) * f.armor * CLASSES[f.cls].life;
+var byFrontOrder = (team) => [...team].sort((a, b) => FRONT_ORDER.indexOf(a.cls) - FRONT_ORDER.indexOf(b.cls));
+var front = (team) => byFrontOrder(team)[0];
+var healing = (team) => team.reduce((sum, f) => sum + CLASSES[f.cls].heal, 0) * life(front(team));
+function mob(floor) {
+  const growth = MOB_GROWTH ** (floor - 1);
+  return {
+    hp: MOB_FLOOR_1.hp * growth,
+    atk: MOB_FLOOR_1.atk * growth,
+    xp: MOB_FLOOR_1.xp * growth,
+    gold: MOB_FLOOR_1.gold * GOLD_GROWTH ** (floor - 1)
+  };
+}
+var xpShare = (heroes) => (1 + XP_BONUS_PER_EXTRA_HERO * (heroes - 1)) / heroes;
+var xpToNext = (level) => 50 * level ** 2 - 150 * level + 200;
+var skillCost = (skill) => 50 * 1.1 ** (skill - STARTING_SKILL);
+var earlyXp = (level) => Math.max(1, 5 - (level - 1) * 4 / 9);
+function wave(team, floor, luck = 1) {
+  const enemy = mob(floor);
+  const secondsPerMob = enemy.hp / (team.reduce((sum, f) => sum + damage(f), 0) * luck);
+  const maxLife = life(front(team));
+  const heal = healing(team);
+  let hp = maxLife;
+  let seconds = REST_SECONDS;
+  for (let alive = PACK_SIZE; alive > 0; alive--) {
+    const lossPerSecond = enemy.atk * alive - heal;
+    if (hp - lossPerSecond * secondsPerMob <= 0) return { win: false, seconds: seconds + hp / lossPerSecond };
+    hp = Math.min(maxLife, hp - lossPerSecond * secondsPerMob);
+    seconds += secondsPerMob;
+  }
+  return { win: true, seconds };
+}
+
+// shared/rng.ts
+function step(seed) {
+  const next = seed + 1831565813 | 0;
+  let t = Math.imul(next ^ next >>> 15, 1 | next);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return { value: ((t ^ t >>> 14) >>> 0) / 4294967296, seed: next };
+}
+
+// shared/state.ts
+var STATE_VERSION = 1;
+var WINS_TO_CLIMB = 5;
+var WINS_AFTER_LOSS = 10;
+var RuleError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+};
+var emptyItems = () => KINDS.map(() => TIERS.map(() => 0));
+function nextRandom(state) {
+  const { value, seed } = step(state.seed);
+  state.seed = seed;
+  return value;
+}
+function newHero(cls, level, skill) {
+  const gear = {};
+  for (const kind of [CLASSES[cls].weapon, ...CLASSES[cls].armor]) gear[kind] = 0;
+  return { cls, level, xp: 0, skill, skillPoints: 0, gear };
+}
+function assertClass(cls) {
+  if (!CLASS_IDS.includes(cls)) throw new RuleError("class", "Classe desconhecida.");
+}
+function newGame(cls, now, seed) {
+  assertClass(cls);
+  return {
+    version: STATE_VERSION,
+    seed,
+    heroes: [newHero(cls, 1, STARTING_SKILL)],
+    team: [cls],
+    hunt: { id: "rats", floor: 1, locked: false, wins: 0, need: WINS_TO_CLIMB },
+    record: 1,
+    kills: 0,
+    gold: 0,
+    essence: 0,
+    bag: emptyItems(),
+    pity: TIERS.map(() => 0),
+    clock: now,
+    seenAt: now,
+    chest: null,
+    requests: []
+  };
+}
+function heroOf(state, cls) {
+  const hero = state.heroes.find((h) => h.cls === cls);
+  if (!hero) throw new RuleError("hero", "Esse her\xF3i ainda n\xE3o foi liberado.");
+  return hero;
+}
+var nextUnlock = (state) => UNLOCK_LEVELS[state.heroes.length - 1] ?? null;
+function unlockHero(state, cls) {
+  assertClass(cls);
+  const level = nextUnlock(state);
+  if (level === null || state.heroes.some((h) => h.cls === cls)) throw new RuleError("hero", "Esse her\xF3i j\xE1 est\xE1 com voc\xEA.");
+  if (Math.max(...state.heroes.map((h) => h.level)) < level) throw new RuleError("level", `O pr\xF3ximo her\xF3i chega no n\xEDvel ${level}.`);
+  state.heroes.push(newHero(cls, level, Math.min(...state.heroes.map((h) => h.skill))));
+}
+function restartWave(state, now) {
+  state.clock = now;
+  state.hunt.wins = 0;
+  state.hunt.need = WINS_TO_CLIMB;
+}
+function setTeam(state, team, now) {
+  if (!Array.isArray(team) || team.length < 1 || team.length > MAX_TEAM) throw new RuleError("team", "Leve de 1 a 3 her\xF3is.");
+  if (new Set(team).size !== team.length) throw new RuleError("team", "Cada her\xF3i s\xF3 pode ir uma vez.");
+  const heroes = team.map((cls) => heroOf(state, cls));
+  state.team = byFrontOrder(heroes).map((h) => h.cls);
+  restartWave(state, now);
+}
+function setHunt(state, id, floor, locked, now) {
+  const hunt = HUNTS.find((h) => h.id === id);
+  if (!hunt) throw new RuleError("hunt", "Hunt desconhecida.");
+  if (hunt.record > state.record) throw new RuleError("hunt", `${hunt.name} abre no andar ${hunt.record}.`);
+  if (!Number.isInteger(floor) || floor < 1 || floor > state.record) throw new RuleError("floor", `Escolha um andar de 1 a ${state.record}.`);
+  state.hunt = { id, floor, locked: locked === true, wins: 0, need: WINS_TO_CLIMB };
+  restartWave(state, now);
+}
+function toFighter(hero) {
+  const { weapon, armor } = CLASSES[hero.cls];
+  const power = (kind) => TIERS[hero.gear[kind] ?? 0].power;
+  return {
+    cls: hero.cls,
+    level: hero.level,
+    skill: hero.skill,
+    weapon: power(weapon),
+    armor: armor.reduce((sum, kind) => sum + power(kind), 0) / armor.length
+  };
+}
+var fighters = (state) => state.team.map((cls) => toFighter(state.heroes.find((h) => h.cls === cls)));
+
+// shared/items.ts
+var FUSE_PIECES = 3;
+var MAX_BOOST = 4;
+var BOOST_POINTS = 5;
+var PITY_POINTS = 10;
+var FUSE_COST_RATE = 0.25;
+var isIndex = (value, length) => Number.isInteger(value) && value >= 0 && value < length;
+function assertItem(kind, tier) {
+  if (!isIndex(kind, KINDS.length) || !isIndex(tier, TIERS.length)) throw new RuleError("item", "Item desconhecido.");
+}
+function assertAvailable(state, kind, tier, count) {
+  assertItem(kind, tier);
+  if (!Number.isInteger(count) || count < 1) throw new RuleError("count", "Escolha uma quantidade v\xE1lida.");
+  if (state.bag[kind][tier] < count) throw new RuleError("count", "Voc\xEA n\xE3o tem tantas pe\xE7as assim.");
+}
+function sell(state, kind, tier, count) {
+  assertAvailable(state, kind, tier, count);
+  const gold = TIERS[tier].sell * count;
+  state.bag[kind][tier] -= count;
+  state.gold += gold;
+  return gold;
+}
+function melt(state, kind, tier, count) {
+  assertAvailable(state, kind, tier, count);
+  const essence = TIERS[tier].melt * count;
+  state.bag[kind][tier] -= count;
+  state.essence += essence;
+  return essence;
+}
+var slotsOf = (cls) => [CLASSES[cls].weapon, ...CLASSES[cls].armor];
+function swapGear(state, hero, kind, tier) {
+  const worn = hero.gear[kind];
+  if (worn !== void 0) state.bag[kind][worn]++;
+  state.bag[kind][tier]--;
+  hero.gear[kind] = tier;
+}
+function equip(state, cls, kind, tier) {
+  assertAvailable(state, kind, tier, 1);
+  const hero = heroOf(state, cls);
+  if (!slotsOf(cls).includes(kind)) throw new RuleError("class", `${CLASSES[cls].name} n\xE3o usa ${KINDS[kind].toLowerCase()}.`);
+  swapGear(state, hero, kind, tier);
+}
+function equipBest(state) {
+  const bench = state.heroes.filter((h) => !state.team.includes(h.cls));
+  for (const hero of [...state.team.map((cls) => heroOf(state, cls)), ...bench]) {
+    for (const kind of slotsOf(hero.cls)) {
+      const best = state.bag[kind].findLastIndex((count) => count > 0);
+      if (best > (hero.gear[kind] ?? -1)) swapGear(state, hero, kind, best);
+    }
+  }
+}
+var fuseCost = (tier) => (TIERS[tier + 1]?.sell ?? 0) * FUSE_COST_RATE;
+var boostCost = (tier, boost) => 3 ** tier * boost;
+var fuseChance = (state, tier, boost) => Math.min(100, TIERS[tier].fuse + state.pity[tier] + boost * BOOST_POINTS);
+function assertFusible(state, kind, tier, boost, all) {
+  assertItem(kind, tier);
+  if (TIERS[tier].fuse === 0) throw new RuleError("fuse", "Celestial \xE9 a raridade m\xE1xima.");
+  if (!isIndex(boost, MAX_BOOST + 1) || all && boost > 0) throw new RuleError("boost", "Refor\xE7o de ess\xEAncia inv\xE1lido.");
+  if (state.bag[kind][tier] < FUSE_PIECES) throw new RuleError("count", "Junte 3 pe\xE7as iguais para fundir.");
+  if (state.gold < fuseCost(tier)) throw new RuleError("gold", "Falta ouro para esta fus\xE3o.");
+  if (state.essence < boostCost(tier, boost)) throw new RuleError("essence", "Falta ess\xEAncia para este refor\xE7o.");
+}
+function fuseOnce(state, kind, tier, boost) {
+  const success = nextRandom(state) * 100 < fuseChance(state, tier, boost);
+  state.gold -= fuseCost(tier);
+  state.essence -= boostCost(tier, boost);
+  state.bag[kind][tier] -= success ? FUSE_PIECES : 1;
+  if (success) state.bag[kind][tier + 1]++;
+  state.pity[tier] = success ? 0 : state.pity[tier] + PITY_POINTS;
+  return success;
+}
+function fuse(state, kind, tier, boost, all) {
+  assertFusible(state, kind, tier, boost, all);
+  const result = { made: 0, failed: 0, spent: 0 };
+  do {
+    if (fuseOnce(state, kind, tier, boost)) result.made++;
+    else result.failed++;
+    result.spent += fuseCost(tier);
+  } while (all && state.bag[kind][tier] >= FUSE_PIECES && state.gold >= fuseCost(tier));
+  return result;
+}
+
+// server/src/services/gameService.ts
+import { randomInt } from "node:crypto";
+
+// shared/advance.ts
+var OFFLINE_CAP_MS = 12 * 36e5;
+var CHEST_AFTER_MS = 5 * 6e4;
+var LUCK_SPREAD = 0.05;
+var DROP_CHANCE = 4e-3;
+var DROP_FALLOFF = 1.06;
+var GOLDEN_GOLD = 10;
+var GUARANTEED_DROP_KILL = 10;
+var SKILL_PER_MINUTE = { hunting: 24, training: 30 };
+var newReport = (floor) => ({
+  seconds: 0,
+  kills: 0,
+  gold: 0,
+  losses: 0,
+  golden: 0,
+  floorFrom: floor,
+  floorTo: floor,
+  levels: {},
+  items: emptyItems(),
+  capped: false
+});
+function advance(state, now) {
+  const report = newReport(state.hunt.floor);
+  const away = now - state.seenAt;
+  if (away < 0) {
+    state.clock = state.seenAt = now;
+    return report;
+  }
+  const end = Math.min(now, state.seenAt + OFFLINE_CAP_MS);
+  while (playWave(state, end, report)) ;
+  report.capped = away > OFFLINE_CAP_MS;
+  report.seconds = (end - state.seenAt) / 1e3;
+  report.floorTo = state.hunt.floor;
+  if (report.capped) state.clock = now;
+  state.seenAt = now;
+  if (away > CHEST_AFTER_MS) state.chest = mergeReports(state.chest, report);
+  return report;
+}
+function playWave(state, end, report) {
+  const luck = step(state.seed);
+  const result = wave(fighters(state), state.hunt.floor, 1 + (luck.value * 2 - 1) * LUCK_SPREAD);
+  const finishedAt = state.clock + result.seconds * 1e3;
+  if (finishedAt > end) return false;
+  state.seed = luck.seed;
+  state.clock = finishedAt;
+  trainSkills(state, result.seconds / 60);
+  if (result.win) collectRewards(state, report);
+  else report.losses++;
+  moveFloor(state, result.win);
+  return true;
+}
+function collectRewards(state, report) {
+  const hunt = huntById(state.hunt.id);
+  const enemy = mob(state.hunt.floor);
+  state.record = Math.max(state.record, state.hunt.floor);
+  grantXp(state, enemy.xp * PACK_SIZE * hunt.xp, report);
+  for (let i = 0; i < PACK_SIZE; i++) lootMob(state, hunt, enemy.gold * hunt.gold, report);
+}
+function grantXp(state, xp, report) {
+  const share = xp * xpShare(state.team.length);
+  for (const hero of state.heroes) {
+    if (!state.team.includes(hero.cls)) continue;
+    hero.xp += share * earlyXp(hero.level);
+    while (hero.xp >= xpToNext(hero.level)) {
+      hero.xp -= xpToNext(hero.level);
+      hero.level++;
+      report.levels[hero.cls] = (report.levels[hero.cls] ?? 0) + 1;
+    }
+  }
+}
+function trainSkills(state, minutes) {
+  for (const hero of state.heroes) {
+    addSkill(hero, minutes * (state.team.includes(hero.cls) ? SKILL_PER_MINUTE.hunting : SKILL_PER_MINUTE.training));
+  }
+}
+function addSkill(hero, points) {
+  hero.skillPoints += points;
+  while (hero.skillPoints >= skillCost(hero.skill)) {
+    hero.skillPoints -= skillCost(hero.skill);
+    hero.skill++;
+  }
+}
+function lootMob(state, hunt, baseGold, report) {
+  state.kills++;
+  report.kills++;
+  const golden = nextRandom(state) < hunt.goldenRate;
+  const gold = baseGold * (golden ? GOLDEN_GOLD : 1);
+  state.gold += gold;
+  report.gold += gold;
+  if (golden) report.golden++;
+  const chance = DROP_CHANCE * Math.min(1, DROP_FALLOFF ** (state.hunt.floor - state.record));
+  const dropped = nextRandom(state) < chance;
+  if (!golden && !dropped && state.kills !== GUARANTEED_DROP_KILL) return;
+  const { kind, tier } = rollItem(state, hunt, golden ? 1 : 0);
+  state.bag[kind][tier]++;
+  report.items[kind][tier]++;
+}
+function rollItem(state, hunt, minTier) {
+  const kind = pick(state, KINDS.map((_, k) => k === hunt.favorite ? 2 : 1));
+  const tier = pick(state, TIERS.map((t, k) => k < minTier ? 0 : t.drop));
+  return { kind, tier };
+}
+function pick(state, weights) {
+  let left = nextRandom(state) * weights.reduce((a, b) => a + b, 0);
+  let last = 0;
+  for (let i = 0; i < weights.length; i++) {
+    if (weights[i] === 0) continue;
+    last = i;
+    if ((left -= weights[i]) < 0) break;
+  }
+  return last;
+}
+function moveFloor(state, won) {
+  const { hunt } = state;
+  if (won) {
+    hunt.wins++;
+    if (hunt.locked || hunt.wins < hunt.need) return;
+    hunt.floor++;
+    hunt.need = WINS_TO_CLIMB;
+  } else if (hunt.floor > 1) {
+    hunt.floor--;
+    hunt.need = WINS_AFTER_LOSS;
+  }
+  hunt.wins = 0;
+}
+function mergeReports(a, b) {
+  if (!a) return structuredClone(b);
+  const levels = { ...a.levels };
+  for (const [cls, gained] of Object.entries(b.levels)) levels[cls] = (levels[cls] ?? 0) + gained;
+  return {
+    seconds: a.seconds + b.seconds,
+    kills: a.kills + b.kills,
+    gold: a.gold + b.gold,
+    losses: a.losses + b.losses,
+    golden: a.golden + b.golden,
+    floorFrom: a.floorFrom,
+    floorTo: b.floorTo,
+    levels,
+    items: a.items.map((row, kind) => row.map((count, tier) => count + b.items[kind][tier])),
+    capped: a.capped || b.capped
+  };
+}
+
+// shared/view.ts
+function toView(state) {
+  const { seed: _seed, requests: _requests, ...visible } = state;
+  return { ...visible, nextUnlock: nextUnlock(state) };
+}
+
+// server/src/services/gameService.ts
+var REMEMBERED_REQUESTS = 50;
+var MAX_SEED = 2 ** 32;
+var clock = Date.now;
+function load(userId) {
+  const row = getDb().prepare("SELECT state_json FROM games WHERE user_id = ?").get(userId);
+  return row ? JSON.parse(row.state_json) : null;
+}
+function save(userId, state) {
+  getDb().prepare(
+    `INSERT INTO games (user_id, version, state_json, record, seen_at) VALUES (@userId, @version, @json, @record, @seenAt)
+       ON CONFLICT(user_id) DO UPDATE SET version = @version, state_json = @json, record = @record, seen_at = @seenAt, updated_at = datetime('now')`
+  ).run({ userId, version: state.version, json: JSON.stringify(state), record: state.record, seenAt: Math.floor(state.seenAt) });
+}
+function transact(work) {
+  try {
+    return getDb().transaction(work).immediate();
+  } catch (err) {
+    if (err instanceof RuleError) throw new HttpError(400, err.message, { code: err.code });
+    throw err;
+  }
+}
+function remember(state, requestId) {
+  state.requests = [...state.requests, requestId].slice(-REMEMBERED_REQUESTS);
+}
+function readGame(userId) {
+  return transact(() => {
+    const now = clock();
+    const state = load(userId);
+    if (!state) return { ok: true, now, game: null };
+    const report = advance(state, now);
+    save(userId, state);
+    return { ok: true, now, game: toView(state), report };
+  });
+}
+function startGame(userId, requestId, cls) {
+  return transact(() => {
+    const now = clock();
+    const existing = load(userId);
+    if (existing && !existing.requests.includes(requestId)) throw new RuleError("started", "Voc\xEA j\xE1 come\xE7ou o seu jogo.");
+    const state = existing ?? newGame(cls, now, randomInt(MAX_SEED));
+    if (!existing) {
+      remember(state, requestId);
+      save(userId, state);
+    }
+    return { ok: true, now, game: toView(state) };
+  });
+}
+function withGame(userId, requestId, action) {
+  return transact(() => {
+    const now = clock();
+    const state = load(userId);
+    if (!state) throw new RuleError("start", "Escolha seu primeiro her\xF3i.");
+    const report = advance(state, now);
+    let result;
+    if (!state.requests.includes(requestId)) {
+      result = action(state, now);
+      remember(state, requestId);
+    }
+    save(userId, state);
+    return { ok: true, now, game: toView(state), result, report };
+  });
+}
+
+// server/src/routes/game.ts
+var actions = {
+  unlock: (state, { cls }) => unlockHero(state, cls),
+  team: (state, { team }, now) => setTeam(state, team, now),
+  hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
+  equip: (state, { best, cls, kind, tier }) => best === true ? equipBest(state) : equip(state, cls, kind, tier),
+  sell: confirmed((state, { kind, tier, count }) => sell(state, kind, tier, count)),
+  melt: confirmed((state, { kind, tier, count }) => melt(state, kind, tier, count)),
+  fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
+  chest: (state) => {
+    state.chest = null;
+  }
+};
+function confirmed(action) {
+  return (state, body, now) => {
+    if (body.tier >= CONFIRM_TIER && body.confirm !== true) {
+      throw new HttpError(409, "Esta pe\xE7a \xE9 valiosa. Confirme para continuar.", { code: "confirm" });
+    }
+    return action(state, body, now);
+  };
+}
+function requestIdOf(req) {
+  const id = req.body?.requestId;
+  if (typeof id !== "string" || id.length < 8 || id.length > 64) throw new HttpError(400, "Pedido inv\xE1lido.");
+  return id;
+}
+var router5 = Router5();
+router5.use(requireAuth);
+router5.get("/", asyncHandler(async (req, res) => {
+  res.json(readGame(req.user.id));
+}));
+router5.post("/start", asyncHandler(async (req, res) => {
+  res.json(startGame(req.user.id, requestIdOf(req), req.body.cls));
+}));
+for (const [name, action] of Object.entries(actions)) {
+  router5.post(`/${name}`, asyncHandler(async (req, res) => {
+    res.json(withGame(req.user.id, requestIdOf(req), (state, now) => action(state, req.body, now)));
+  }));
+}
+var game_default = router5;
+
 // server/src/app.ts
 function injectLiveReload(html) {
   if (!config.isDev) return html;
@@ -740,6 +1262,14 @@ function injectLiveReload(html) {
 </body>`);
   return html + snip;
 }
+function sendPage(name, res, next) {
+  const file = path3.join(config.publicDir, name);
+  if (!config.isDev) return res.sendFile(file);
+  fs2.readFile(file, "utf8", (err, data) => {
+    if (err) return next(err);
+    res.type("html").send(injectLiveReload(data));
+  });
+}
 function createApp() {
   const app2 = express();
   app2.use(
@@ -755,24 +1285,28 @@ function createApp() {
   );
   app2.use(express.json({ limit: "256kb" }));
   if (config.nodeEnv !== "test") app2.use(morgan(config.isDev ? "dev" : "combined"));
+  const skip = () => config.nodeEnv === "test";
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1e3,
     max: 40,
     standardHeaders: true,
     legacyHeaders: false,
+    skip,
     message: { ok: false, error: "Muitas tentativas. Aguarde um pouco." }
   });
   const apiLimiter = rateLimit({
     windowMs: 60 * 1e3,
     max: 120,
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    skip
   });
   app2.use("/api", apiLimiter);
   app2.use("/api/health", health_default);
   app2.use("/api/auth", authLimiter, auth_default);
   app2.use("/api/characters", characters_default);
   app2.use("/api/friends", friends_default);
+  app2.use("/api/game", game_default);
   if (config.isDev) {
     app2.use((req, res, next) => {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -786,17 +1320,10 @@ function createApp() {
       maxAge: config.isDev ? 0 : "1d"
     })
   );
+  app2.get("/novo", (_req, res, next) => sendPage("novo.html", res, next));
   app2.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) return next();
-    const file = path3.join(config.publicDir, "index.html");
-    if (config.isDev) {
-      fs2.readFile(file, "utf8", (err, data) => {
-        if (err) return next(err);
-        res.type("html").send(injectLiveReload(data));
-      });
-      return;
-    }
-    res.sendFile(file);
+    sendPage("index.html", res, next);
   });
   app2.use((err, _req, res, _next) => {
     const isHttp = err instanceof HttpError;

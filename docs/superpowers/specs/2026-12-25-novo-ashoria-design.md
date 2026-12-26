@@ -1,6 +1,6 @@
 # Novo Ashoria: desenho do jogo
 
-Data: 25/12/2026. Situação: **aprovado pelo Igor em 25/12/2026**, com o caminho B. Nada deste documento foi construído. A animação da seção 8 foi refeita depois da aprovação, a pedido dele.
+Data: 25/12/2026. Situação: **aprovado pelo Igor em 25/12/2026**, com o caminho B. A etapa 1 foi construída em 25/12/2026 e abre em `/novo`. As etapas 2 e 3 ainda não existem. A animação da seção 8 foi refeita depois da aprovação, a pedido dele.
 
 Referências: prévia clicável em `prototipo/`, fórmulas em `prototipo/balance.js`, simuladores em `prototipo/tools/`.
 
