@@ -38,16 +38,27 @@
 
   <section id="game" class="game" hidden aria-label="Jogo">
     <div class="bar" id="bar"></div>
-    <div class="view"><canvas id="scene" width="1280" height="480" role="img" aria-label="Seus heróis andam pelo cenário e lutam contra monstros"></canvas></div>
-    <div class="side">
-      <div class="zones" id="zones" role="group" aria-label="Escolher hunt"></div>
-      <div class="floors" id="floors"></div>
-      <ul class="feed" id="feed" aria-label="Últimos acontecimentos"></ul>
+    <div id="village">
+      <div class="view">
+        <canvas id="village-map" width="1280" height="600" tabindex="0" role="img" aria-label="Sua vila. Use as setas para andar, ou os botões abaixo para entrar nos prédios."></canvas>
+        <button class="btn go enter" id="enter" hidden></button>
+      </div>
+      <p class="message" id="hunt-status"></p>
+      <nav class="places" id="places" aria-label="Entrar direto em um prédio"></nav>
+      <p class="hint">Toque no chão para andar e em um prédio para entrar. No teclado: setas ou WASD, e E para entrar.</p>
     </div>
-    <div class="panel">
-      <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="place" hidden>
+      <div class="place-head" id="place-head"></div>
       <p id="message" class="message" role="status"></p>
-      <div class="body" id="panel" role="tabpanel" tabindex="-1"></div>
+      <div class="gate" id="gate-room">
+        <div class="view battle"><canvas id="scene" width="1280" height="480" role="img" aria-label="Seus heróis andam pelo cenário e lutam contra monstros"></canvas></div>
+        <div class="side">
+          <div class="zones" id="zones" role="group" aria-label="Escolher hunt"></div>
+          <div class="floors" id="floors"></div>
+        </div>
+        <ul class="feed" id="feed" aria-label="Últimos acontecimentos"></ul>
+      </div>
+      <div class="body" id="panel"></div>
     </div>
   </section>
 </main>

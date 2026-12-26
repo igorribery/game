@@ -15,7 +15,14 @@ export interface SpriteOptions {
   flash?: boolean;
   alpha?: number;
   lift?: number;
+  /** Vira o boneco para a esquerda. */
+  flip?: boolean;
+  shadow?: number;
 }
+
+/** Largura e altura visíveis, em pontos do cenário, para o espaço que a página oferece. */
+export type SizeFor = (space: number) => readonly [width: number, height: number];
+const battleSize: SizeFor = (space) => [space < 620 ? 340 : space < 900 ? 640 : 800, VIEW_HEIGHT];
 
 function newCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -27,6 +34,7 @@ function newCanvas(width: number, height: number): HTMLCanvasElement {
 export class Painter {
   /** Largura visível, em pontos do cenário. */
   width = 0;
+  height = 0;
   /** Contexto do cenário, em baixa resolução. */
   low!: CanvasRenderingContext2D;
   /** Contexto da tela, para textos nítidos. */
@@ -36,19 +44,21 @@ export class Painter {
   private readonly flashes = new Map<string, HTMLCanvasElement>();
   private readonly glows = new Map<string, HTMLCanvasElement>();
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  constructor(readonly canvas: HTMLCanvasElement, private readonly sizeFor = battleSize, private readonly folder = "cena/") {
     this.high = canvas.getContext("2d")!;
   }
 
   /** Ajusta a largura ao espaço da página. Devolve se mudou. */
   fit(): boolean {
-    const space = this.canvas.clientWidth || 640;
-    const width = space < 620 ? 340 : space < 900 ? 640 : 800;
-    if (width === this.width) return false;
+    const space = this.canvas.clientWidth;
+    if (!space && this.width) return false; // escondido: mantém o último tamanho
+    const [width, height] = this.sizeFor(space || 640);
+    if (width === this.width && height === this.height) return false;
     this.width = width;
+    this.height = height;
     this.canvas.width = width * SCALE;
-    this.canvas.height = VIEW_HEIGHT * SCALE;
-    this.buffer = newCanvas(width, VIEW_HEIGHT);
+    this.canvas.height = height * SCALE;
+    this.buffer = newCanvas(width, height);
     this.low = this.buffer.getContext("2d")!;
     this.low.imageSmoothingEnabled = false;
     return true;
@@ -64,7 +74,7 @@ export class Painter {
     return image;
   }
 
-  private ready(name: string): HTMLImageElement | null {
+  ready(name: string): HTMLImageElement | null {
     const image = this.image(name);
     return image.complete && image.naturalWidth ? image : null;
   }
@@ -106,21 +116,25 @@ export class Painter {
   }
 
   sprite(name: string, frame: number, x: number, y: number, options: SpriteOptions = {}): void {
-    const file = `cena/${name}.png`;
+    const file = `${this.folder}${name}.png`;
     const image = this.ready(file);
     if (!image) return;
     const { low } = this;
-    const { scaleX = 1, scaleY = 1, alpha = 1, lift = 0 } = options;
+    const { scaleX = 1, scaleY = 1, alpha = 1, lift = 0, flip = false, shadow = 42 } = options;
     const width = image.naturalWidth / FRAMES;
     const height = image.naturalHeight;
     const drawnWidth = Math.round(width * scaleX);
     const drawnHeight = Math.round(height * scaleY);
     low.globalAlpha = 0.4 * alpha;
     low.fillStyle = "#08050c";
-    for (const [dy, spread] of SHADOW) low.fillRect(Math.round(x - 21 * spread), y + dy, Math.round(42 * spread), 1);
+    for (const [dy, spread] of SHADOW) low.fillRect(Math.round(x - (shadow / 2) * spread), y + dy, Math.round(shadow * spread), 1);
     low.globalAlpha = alpha;
     const source = options.flash ? this.whiteCopy(file, image) : image;
-    low.drawImage(source, frame * width, 0, width, height, Math.round(x - drawnWidth / 2), Math.round(y - drawnHeight - lift), drawnWidth, drawnHeight);
+    low.save();
+    low.translate(Math.round(x), Math.round(y - drawnHeight - lift));
+    if (flip) low.scale(-1, 1);
+    low.drawImage(source, frame * width, 0, width, height, -Math.round(drawnWidth / 2), 0, drawnWidth, drawnHeight);
+    low.restore();
     low.globalAlpha = 1;
   }
 

@@ -41,7 +41,7 @@ export const heroesTab: Tab = {
     const view = store.view!;
     const share = Math.round(xpShare(view.team.length) * 100);
     paint(root, `<p><b>${view.team.length} de ${MAX_TEAM}</b> na caça. Este grupo vence até o andar <b>${maxFloor(fighters(view))}</b>, e cada herói recebe ${share}% da XP.</p>
-      ${nextHero(view)}${view.heroes.map((hero) => heroCard(hero, view)).join("")}
+      ${nextHero(view)}<div class="heroes">${view.heroes.map((hero) => heroCard(hero, view)).join("")}</div>
       <button class="btn go" data-key="best" data-do="best">Equipar os melhores da mochila</button>`);
   },
   async handle(action, { cls }, store) {

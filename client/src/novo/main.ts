@@ -1,38 +1,36 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
-import { bagTab } from "./bag.js";
 import { createBattle, type Battle } from "./battle.js";
 import { setupChest } from "./chest.js";
 import { setupChoice } from "./choose.js";
 import { byId, onAction, paint } from "./dom.js";
 import { clearFeed, renderFeed } from "./feed.js";
-import { forgeTab, setForgeOpener } from "./forge.js";
+import { setForgeOpener } from "./forge.js";
 import { whole } from "./format.js";
-import { heroesTab } from "./heroes.js";
 import { handleHunt, renderHunts, typeFloor } from "./hunts.js";
 import { setupLogin } from "./login.js";
 import { createScene } from "./scene.js";
+import { GATE, huntStatus, PLACES } from "./places.js";
 import { createStore, type Status } from "./store.js";
-import { essenceIcon, goldIcon, say, type Tab } from "./ui.js";
-
-const TABS: { name: string; tab: Tab }[] = [
-  { name: "Heróis", tab: heroesTab },
-  { name: "Mochila", tab: bagTab },
-  { name: "Forja", tab: forgeTab },
-];
+import { essenceIcon, goldIcon, say } from "./ui.js";
+import { artOf, createVillage, PLACE_IDS, type PlaceId } from "./village.js";
+import { createVillageScreen, type VillageScreen } from "./village-screen.js";
 
 const store = createStore(
   { read: readGame, act: gameAction },
   { setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => window.clearTimeout(id as number) }
 );
 
-let openTab = 0;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Prédio aberto. Nulo: andando pela vila. */
+let place: PlaceId | null = null;
+let village: VillageScreen | null = null;
 let battle: Battle | null = null;
 let playing = false;
 let lastFrame = 0;
 
 function playBattle(time: number): void {
-  if (!store.view) {
+  if (!store.view || place !== GATE) {
     playing = false;
     return;
   }
@@ -43,9 +41,10 @@ function playBattle(time: number): void {
 
 /** Começa a encenar quando a tela do jogo já está visível, para medir a largura certa. */
 function updateBattle(): void {
-  battle ??= createBattle(createScene(byId<HTMLCanvasElement>("scene"), matchMedia("(prefers-reduced-motion: reduce)").matches), Math.random);
+  battle ??= createBattle(createScene(byId<HTMLCanvasElement>("scene"), calm), Math.random);
   if (!playing) {
     playing = true;
+    lastFrame = performance.now();
     requestAnimationFrame(playBattle);
   }
   battle.setView(store.view!, store.report);
@@ -63,22 +62,47 @@ function renderBar(): void {
     <span>Recorde: andar <b>${record}</b></span><span><b>${whole(kills)}</b> abates</span>`);
 }
 
-function renderTabs(): void {
-  paint(byId("tabs"), TABS.map(({ name }, i) => `<button role="tab" id="tab-${i}" aria-controls="panel" aria-selected="${i === openTab}" tabindex="${i === openTab ? 0 : -1}" data-key="tab-${i}" data-do="tab" data-tab="${i}">${name}</button>`).join(""));
-  byId("panel").setAttribute("aria-labelledby", `tab-${openTab}`);
+function renderVillage(): void {
+  village ??= createVillageScreen(createVillage(), calm, openPlace);
+  village.show(store.view!);
+  paint(byId("hunt-status"), huntStatus(store.view!));
 }
 
-function renderPanels(): void {
-  renderTabs();
+function renderPlace(): void {
+  const { name, about, tab } = PLACES[place!];
+  paint(byId("place-head"), `<img src="/assets/novo/vila/${artOf(place!)}.png" alt=""><div><h2 id="place-title" tabindex="-1">${name}</h2><p>${about}</p></div>
+    <button class="btn go" data-key="leave" data-do="leave">Voltar à vila</button>`);
+  tab?.render(byId("panel"), store);
+  if (place !== GATE) return;
   renderHunts(byId("zones"), byId("floors"), store);
-  TABS[openTab].tab.render(byId("panel"), store);
+  renderFeed(byId("feed"), store.report);
+  updateBattle();
 }
 
-function showTab(index: number): void {
-  openTab = index;
+/** Mostra a vila ou o prédio aberto, nunca os dois. */
+function renderGame(): void {
+  byId("village").hidden = place !== null;
+  byId("place").hidden = place === null;
+  byId("gate-room").hidden = place !== GATE;
+  byId("panel").hidden = place === GATE;
+  if (place === null) return renderVillage();
+  village?.hide();
+  renderPlace();
+}
+
+function openPlace(id: PlaceId): void {
+  place = id;
   say("");
-  renderPanels();
-  byId("panel").scrollTop = 0;
+  renderGame();
+  dispatchEvent(new Event("resize")); // a cena da luta pode ter ficado escondida enquanto a tela mudava
+  byId("place-title").focus({ preventScroll: true });
+  scrollTo({ top: 0 });
+}
+
+function backToVillage(): void {
+  place = null;
+  renderGame();
+  byId("village-map").focus({ preventScroll: true });
 }
 
 function render(): void {
@@ -90,39 +114,39 @@ function render(): void {
   updateChest();
   if (!store.view) {
     battle?.reset();
+    village?.hide();
+    village = null;
+    place = null;
     return clearFeed();
   }
   renderBar();
-  renderPanels();
-  renderFeed(byId("feed"), store.report);
-  updateBattle();
+  renderGame();
 }
 
 async function handlePanel(action: string, data: DOMStringMap): Promise<void> {
-  await TABS[openTab].tab.handle(action, data, store);
-  if (store.view) renderPanels();
+  await PLACES[place!].tab!.handle(action, data, store);
+  if (store.view) renderGame();
 }
 
 async function handleSide(action: string, data: DOMStringMap): Promise<void> {
   await handleHunt(action, data, store);
-  if (store.view) renderPanels();
+  if (store.view) renderGame();
 }
 
 const updateChest = setupChest(store);
-setForgeOpener(() => showTab(TABS.findIndex(({ tab }) => tab === forgeTab)));
+setForgeOpener(() => openPlace("forge"));
 onAction(byId("panel"), (action, data) => void handlePanel(action, data));
 onAction(byId("zones"), (action, data) => void handleSide(action, data));
 onAction(byId("floors"), (action, data) => void handleSide(action, data));
-onAction(byId("tabs"), (_action, { tab }) => showTab(Number(tab)));
-byId("tabs").addEventListener("keydown", (event) => {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-  if (!step) return;
-  showTab((openTab + step + TABS.length) % TABS.length);
-  byId(`tab-${openTab}`).focus();
+onAction(byId("place-head"), backToVillage);
+paint(byId("places"), PLACE_IDS.map((id) => `<button data-key="place-${id}" data-do="open" data-place="${id}">${PLACES[id].name}</button>`).join(""));
+onAction(byId("places"), (_action, data) => openPlace(data.place as PlaceId));
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && place && store.view && !document.querySelector("dialog[open]")) backToVillage();
 });
 byId("panel").addEventListener("input", (event) => {
   const field = event.target as HTMLInputElement;
-  TABS[openTab].tab.input?.(field.dataset.key ?? "", field.value, store);
+  PLACES[place!].tab?.input?.(field.dataset.key ?? "", field.value, store);
 });
 byId("floors").addEventListener("input", (event) => typeFloor((event.target as HTMLInputElement).value));
 byId("floors").addEventListener("keydown", (event) => {
