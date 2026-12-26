@@ -7,7 +7,7 @@ import { emptyItems, fighters, nextRandom, WINS_AFTER_LOSS, WINS_TO_CLIMB, type 
 export const OFFLINE_CAP_MS = 12 * 3_600_000;
 export const CHEST_AFTER_MS = 5 * 60_000;
 const LUCK_SPREAD = 0.05;
-const DROP_CHANCE = 0.006;
+const DROP_CHANCE = 0.004;
 const DROP_FALLOFF = 1.06;
 const GOLDEN_GOLD = 10;
 const GUARANTEED_DROP_KILL = 10;

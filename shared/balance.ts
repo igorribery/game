@@ -6,7 +6,7 @@ export const REST_SECONDS = 3;
 export const STARTING_SKILL = 10;
 const MOB_GROWTH = 1.06;
 const GOLD_GROWTH = 1.04;
-const MOB_FLOOR_1 = { hp: 143, atk: 4.8, xp: 0.83, gold: 1 };
+const MOB_FLOOR_1 = { hp: 143, atk: 4.8, xp: 1.05, gold: 1 };
 const XP_BONUS_PER_EXTRA_HERO = 0.2;
 const FLOOR_LIMIT = 5000;
 

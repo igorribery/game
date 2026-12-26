@@ -96,7 +96,7 @@ Monstro no andar `n`:
 |---|---|---|
 | Vida | 143 | × 1,06 |
 | Ataque por segundo | 4,8 | × 1,06 |
-| XP | 0,83 | × 1,06 |
+| XP | 1,05 | × 1,06 |
 | Ouro | 1 | × 1,04 |
 
 ### Caça
@@ -124,7 +124,7 @@ A força depende só do andar. A hunt decide o que se ganha, então as primeiras
 ### Itens
 - Seis tipos: espada, arco, cajado, escudo, elmo e armadura. Item é tipo mais raridade, e iguais empilham sem limite.
 - Guerreiro usa espada, escudo, elmo e armadura. Arqueiro usa arco; Mago e Druida usam cajado; os três usam elmo e armadura.
-- Chance de cair por monstro: `0,6% × 1,06^(andar − recorde)`. Perto do recorde cai cheio; em andar fácil cai pouco, para não compensar farmar o andar 1. O item do décimo abate da conta é garantido.
+- Chance de cair por monstro: `0,4% × 1,06^(andar − recorde)`. Perto do recorde cai cheio; em andar fácil cai pouco, para não compensar farmar o andar 1. O item do décimo abate da conta é garantido.
 
 | | Comum | Incomum | Raro | Lendário | Mítico | Divino | Celestial |
 |---|---|---|---|---|---|---|---|
@@ -146,21 +146,21 @@ A força depende só do andar. A hunt decide o que se ganha, então as primeiras
 
 ## 6. Ritmo esperado
 
-Simulação de `prototipo/tools/pace-sim.js`, com 14 horas de caça por dia. Não conta ouro, essência, monstros dourados nem o efeito de cada hunt, então o real deve ser um pouco mais rápido.
+Medido com o motor real (`tests/shared/player-bot.ts`): 21 jogadores simulados, com 14 horas de caça por dia. Valores do meio da lista; a sorte muda bastante os itens.
 
-| Marco | Trio | Só o Mago |
-|---|---|---|
-| Nível 2 | 3 minutos | 3 minutos |
-| Nível 8 | 1 hora | 1 hora |
-| Primeiro lendário | 15 horas | 17 horas |
-| Nível 20 | 1 dia | 1 dia |
-| Nível 50 | 7 dias | 7 dias |
-| Primeiro divino | 11 dias | 16 dias |
-| Nível 100 | 25 dias | 30 dias |
-| Primeiro celestial | 59 dias | 79 dias |
-| Todos do trio com celestial | 6 meses | |
+| Marco | Meta aprovada (trio) | Trio, medido | Meta aprovada (Mago) | Só o Mago, medido |
+|---|---|---|---|---|
+| Nível 8 | 1 hora | 1 hora | 1 hora | 1 hora |
+| Nível 20 | 1 dia | 1 dia | 1 dia | 1,2 dia |
+| Nível 50 | 7 dias | 6,7 dias | 7 dias | 8,4 dias |
+| Nível 100 | 25 dias | 24 dias | 30 dias | 32 dias |
+| Primeiro lendário | 15 horas | 9 horas | 17 horas | 7 horas |
+| Primeiro divino | 11 dias | 10,5 dias | 16 dias | 9 dias |
+| Primeiro celestial | 59 dias | 49 dias | 79 dias | 50 dias |
 
-O trio encontra cerca de 100 itens por dia. Um celestial custa cerca de 3 milhões de ouro em taxas de fusão.
+A primeira estimativa contava a média de cada tipo de item. O jogo real tem seis tipos, e o primeiro a dar sorte chega antes. Por isso a chance de queda baixou de 0,6% para 0,4%, e a XP do monstro subiu de 0,83 para 1,05. O Mago sozinho encontra itens raros antes da meta, porque um herói só precisa de menos peças.
+
+Um celestial custa cerca de 3 milhões de ouro em taxas de fusão.
 
 Se o jogo pronto fugir mais de 25% dessa tabela, ajusta-se a XP, a chance de drop e os pontos de skill, nunca as fórmulas de grupo já aprovadas.
 

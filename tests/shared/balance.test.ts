@@ -11,6 +11,7 @@ test("hero and monster formulas match the design", () => {
   near(life(fighter("mage")), 1692);
   near(mob(1).hp, 143);
   near(mob(1).atk, 4.8);
+  near(mob(1).xp, 1.05);
   near(mob(2).hp, 151.58);
   near(mob(2).gold, 1.04);
 });
