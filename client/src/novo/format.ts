@@ -17,3 +17,7 @@ export function duration(seconds: number): string {
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 }
+
+/** Número inteiro completo até 10 milhões; daí em diante, curto. */
+export const whole = (n: number): string => (n < 1e7 ? Math.floor(n + ROUNDING).toLocaleString("pt-BR") : short(n));
+export const decimal = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });

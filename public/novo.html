@@ -39,8 +39,28 @@
   <section id="game" class="game" hidden aria-label="Jogo">
     <div class="bar" id="bar"></div>
     <div class="view"><canvas id="scene" width="1280" height="480" role="img" aria-label="Seus heróis andam pelo cenário e lutam contra monstros"></canvas></div>
+    <div class="side">
+      <div class="zones" id="zones" role="group" aria-label="Escolher hunt"></div>
+      <div class="floors" id="floors"></div>
+      <ul class="feed" id="feed" aria-label="Últimos acontecimentos"></ul>
+    </div>
+    <div class="panel">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <p id="message" class="message" role="status"></p>
+      <div class="body" id="panel" role="tabpanel" tabindex="-1"></div>
+    </div>
   </section>
 </main>
+<dialog id="confirm" class="card" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Peça valiosa</h2>
+  <p id="confirm-text"></p>
+  <form method="dialog" class="row"><button class="btn" value="no">Voltar</button><button class="btn go" value="yes">Confirmar</button></form>
+</dialog>
+<dialog id="chest" class="card" aria-labelledby="chest-title">
+  <h2 id="chest-title">Enquanto você esteve fora</h2>
+  <div id="chest-body" class="chest"></div>
+  <form method="dialog"><button class="btn go">Guardar tudo</button></form>
+</dialog>
 <script type="module" src="/dist/novo.js"></script>
 </body>
 </html>
