@@ -10,8 +10,14 @@
     {
       "name": "jogo-atual",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set PORT=3777&& C:\\Users\\Igor\\AppData\\Local\\nvm\\v20.19.2\\node.exe --import tsx server/src/index.ts"],
+      "runtimeArgs": ["/c", "set PORT=3777&& node --import tsx server/src/index.ts"],
       "port": 3777
+    },
+    {
+      "name": "jogo-teste",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set PORT=3790&& set DATABASE_PATH=./server/data/teste/teste.db&& node --import tsx server/src/index.ts"],
+      "port": 3790
     }
   ]
 }

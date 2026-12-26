@@ -11,19 +11,20 @@
     "dev:reload": "node scripts/livereload.mjs",
     "build": "npm run build:client && npm run build:server",
     "build:client": "esbuild client/src/main.ts --bundle --format=esm --outfile=public/dist/main.js --minify",
-    "build:server": "tsc -p server/tsconfig.json",
+    "build:server": "npm run typecheck && esbuild server/src/index.ts --bundle --platform=node --packages=external --format=esm --outfile=server/dist/index.js",
     "start": "tsx server/src/index.ts",
     "start:prod": "node server/dist/index.js",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc -p server/tsconfig.json --noEmit",
     "typecheck:client": "tsc -p client/tsconfig.json --noEmit",
     "db:reset": "tsx server/src/db/reset.ts"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^11.8.1",
+    "better-sqlite3": "^13.2.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

@@ -49,7 +49,7 @@
 
 ---
 
-### Tarefa 1: Node 24, testes e servidor montável
+### Task 1: Node 24, testes e servidor montável
 
 **Files:**
 - Create: `server/src/app.ts`, `tests/server/helpers.ts`, `tests/server/app.test.ts`
@@ -78,7 +78,7 @@ test("health answers and old page still loads", async () => {
 - [ ] **Passo 8:** rodar `npm test`, `npm run typecheck` e `npm run build:server`. Esperado: tudo passa. Abrir o jogo antigo e entrar em uma conta de teste.
 - [ ] **Passo 9:** commit `chore: run on Node 24 and add test harness`.
 
-### Tarefa 2: Fórmulas
+### Task 2: Fórmulas
 
 **Files:**
 - Create: `shared/catalog.ts`, `shared/balance.ts`, `tests/shared/balance.test.ts`
@@ -113,7 +113,7 @@ test("losing takes time", …);                       // wave(team, maxFloor + 2
 - [ ] **Passo 4:** implementar a partir de `prototipo/balance.js`, trocando as constantes de monstro por 143, 4,8, 0,83 e 1, e calculando o tempo até a queda.
 - [ ] **Passo 5:** rodar `npm test`. Esperado: passa. Commit `feat: add squad balance formulas`.
 
-### Tarefa 3: Estado, itens e fusão
+### Task 3: Estado, itens e fusão
 
 **Files:**
 - Create: `shared/rng.ts`, `shared/state.ts`, `shared/items.ts`, `tests/shared/state.test.ts`, `tests/shared/items.test.ts`
@@ -170,7 +170,7 @@ As funções alteram o estado recebido e lançam `RuleError` **antes** de qualqu
 - [ ] **Passo 4:** implementar os três arquivos. Ouro e XP guardam fração; a tela arredonda para baixo.
 - [ ] **Passo 5:** rodar `npm test`. Esperado: passa. Commit `feat: add game state, items and fusion`.
 
-### Tarefa 4: Passagem do tempo
+### Task 4: Passagem do tempo
 
 **Files:**
 - Create: `shared/advance.ts`, `tests/shared/advance.test.ts`
@@ -210,7 +210,7 @@ Regras que o desenho deixa abertas, já decididas aqui:
 - [ ] **Passo 3:** implementar, com uma função por assunto: `playWave`, `grantXp`, `trainSkills`, `rollDrops`, `moveFloor`.
 - [ ] **Passo 4:** rodar `npm test`. Esperado: passa. Commit `feat: simulate hunting over time`.
 
-### Tarefa 5: Ritmo com o motor real
+### Task 5: Ritmo com o motor real
 
 **Files:**
 - Create: `tests/shared/pace.test.ts`, `tests/shared/player-bot.ts`
@@ -225,7 +225,7 @@ Regras que o desenho deixa abertas, já decididas aqui:
 - [ ] **Passo 4:** medir o primeiro celestial com 90 dias e anotar o resultado no desenho. Não vira teste, por ser lento e depender demais da sorte.
 - [ ] **Passo 5:** commit `test: lock progression pace`.
 
-### Tarefa 6: Servidor do jogo
+### Task 6: Servidor do jogo
 
 **Files:**
 - Create: `server/src/services/gameService.ts`, `server/src/routes/game.ts`, `tests/server/game.test.ts`
@@ -254,7 +254,7 @@ Regras que o desenho deixa abertas, já decididas aqui:
 - [ ] **Passo 3:** implementar `withGame<T>(userId: number, requestId: string | null, action: (s: GameState) => T): { game: GameView; result?: T }`: em uma transação, lê, chama `advance`, aplica a ação e grava. Guarda os últimos 50 `requestId`; se repetir, pula a ação. A semente vem de `crypto.randomInt`.
 - [ ] **Passo 4:** rodar `npm test` e `npm run typecheck`. Esperado: passa. Commit `feat: add server-authoritative game API`.
 
-### Tarefa 7: Página, login e sincronização
+### Task 7: Página, login e sincronização
 
 **Files:**
 - Create: `public/novo.html`, `public/css/novo.css`, `client/src/novo/main.ts`, `client/src/novo/login.ts`, `client/src/novo/store.ts`, `tests/client/store.test.ts`
@@ -284,7 +284,7 @@ interface Store {
 - [ ] **Passo 3:** montar a página com as cores, a moldura e as fontes de `prototipo/index.html`: login, criação de conta e escolha entre as quatro classes, com retrato, papel e "As outras três chegam nos níveis 8, 20 e 35".
 - [ ] **Passo 4:** conferir no navegador, com banco de teste: criar conta, escolher Mago, recarregar e continuar no jogo. O jogo antigo abre em `/`. Commit `feat: add new game page and sync`.
 
-### Tarefa 8: Luta animada
+### Task 8: Luta animada
 
 **Files:**
 - Create: `client/src/novo/scene.ts`, `client/src/novo/battle.ts`, `tests/client/battle.test.ts`, `public/assets/novo/`
@@ -306,7 +306,7 @@ interface Store {
 - [ ] **Passo 4:** ligar `visibilitychange` a `store.sync()`.
 - [ ] **Passo 5:** comparar lado a lado com a prévia, nas 7 hunts, em 1280 e 360 pixels. Medir pelo menos 55 quadros por segundo. Commit `feat: add side-view battle scene`.
 
-### Tarefa 9: Heróis, Mochila, Forja e baú
+### Task 9: Heróis, Mochila, Forja e baú
 
 **Files:**
 - Create: `client/src/novo/heroes.ts`, `client/src/novo/bag.ts`, `client/src/novo/forge.ts`, `client/src/novo/chest.ts`, `client/src/novo/format.ts`, `tests/client/format.test.ts`
@@ -324,7 +324,7 @@ interface Store {
 - [ ] **Passo 6:** **Baú:** ao voltar depois de 5 minutos, mostra tempo, andares, níveis, ouro e itens, dos mais raros aos comuns. Se `capped`, avisa que o limite é 12 horas. Fechar chama `/chest`.
 - [ ] **Passo 7:** conferir no navegador, com teclado e em 360 pixels, cada ação e cada erro. Um clique duplo não faz a ação duas vezes. Commit `feat: add heroes, bag, forge and chest`.
 
-### Tarefa 10: Conferência final
+### Task 10: Conferência final
 
 **Files:**
 - Modify: `CLAUDE.md`, `README.md`, desenho (situação e valores finais)
