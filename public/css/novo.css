@@ -39,6 +39,8 @@ input[type=text],input[type=email],input[type=password],input[type=number],input
 .bar span{display:flex;align-items:center;gap:6px}
 .ic{display:inline-block;background:url(/assets/novo/itens.png) no-repeat;background-size:800% 600%;image-rendering:pixelated;aspect-ratio:1;width:100%}
 .bar .ic{width:26px;height:26px}
+.view{position:relative;background:#000;line-height:0}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:480px){.wrap{padding-inline:12px}.card{padding:16px}}

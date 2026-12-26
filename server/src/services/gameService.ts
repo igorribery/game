@@ -49,9 +49,9 @@ export function readGame(userId: number): GameResponse {
     const now = clock();
     const state = load(userId);
     if (!state) return { ok: true, now, game: null };
-    advance(state, now);
+    const report = advance(state, now);
     save(userId, state);
-    return { ok: true, now, game: toView(state) };
+    return { ok: true, now, game: toView(state), report };
   });
 }
 
@@ -75,13 +75,13 @@ export function withGame<T>(userId: number, requestId: string, action: (state: G
     const now = clock();
     const state = load(userId);
     if (!state) throw new RuleError("start", "Escolha seu primeiro herói.");
-    advance(state, now);
+    const report = advance(state, now);
     let result: T | undefined;
     if (!state.requests.includes(requestId)) {
       result = action(state, now);
       remember(state, requestId);
     }
     save(userId, state);
-    return { ok: true, now, game: toView(state), result };
+    return { ok: true, now, game: toView(state), result, report };
   });
 }

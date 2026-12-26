@@ -154,6 +154,16 @@ test("an answer that arrives after signing out is ignored", async () => {
   assert.equal(t.store.view, null);
 });
 
+test("what happened since the last answer is told once", async () => {
+  const t = await ready();
+  await t.ring();
+  await t.last().reply({ report: { kills: 3 } });
+  assert.deepEqual(t.store.report, { kills: 3 });
+  await t.ring();
+  await t.last().fail(0);
+  assert.equal(t.store.report, null);
+});
+
 test("subscribers hear every change until they leave", async () => {
   const t = setup();
   let heard = 0;

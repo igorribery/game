@@ -1,4 +1,5 @@
 // Conversa com o servidor: sincroniza, repete o que se perdeu e avisa a tela.
+import type { Report } from "../../../shared/state.js";
 import type { GameResponse, GameView } from "../../../shared/view.js";
 
 const SYNC_MS = 15_000;
@@ -19,6 +20,8 @@ export type Status = "loading" | "ready" | "offline" | "signedOut";
 export interface Store {
   readonly view: GameView | null;
   readonly status: Status;
+  /** O que aconteceu desde a resposta anterior. Nulo quando não houve resposta. */
+  readonly report: Report | null;
   subscribe(fn: () => void): () => void;
   sync(): Promise<void>;
   act(path: string, body: object): Promise<unknown>;
@@ -43,6 +46,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
   const listeners = new Set<() => void>();
   let view: GameView | null = null;
   let status: Status = "loading";
+  let report: Report | null = null;
   let pending: Job | null = null;
   let running: Promise<void> | null = null;
   let timer: unknown = null;
@@ -54,14 +58,16 @@ export function createStore(api: GameApi, clock: Clock): Store {
     timer = clock.setTimeout(() => void run(), ms);
   }
 
-  function succeed(next: GameView | null): void {
-    view = next;
+  function succeed(answer: GameResponse): void {
+    view = answer.game;
+    report = answer.report ?? null;
     status = "ready";
     failures = 0;
     schedule(SYNC_MS);
   }
 
   function fail(err: unknown, job: Job | null): void {
+    report = null;
     if (statusOf(err) === 401) return leave(err);
     if (job && !isTemporary(statusOf(err))) {
       pending = null;
@@ -78,7 +84,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
     session++;
     clock.clearTimeout(timer);
     const lost = pending;
-    pending = running = view = null;
+    pending = running = view = report = null;
     status = "signedOut";
     lost?.reject(reason);
   }
@@ -90,7 +96,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
     try {
       const answer = await (job ? api.act(job.path, job.body) : api.read());
       if (mine !== session) return;
-      succeed(answer.game);
+      succeed(answer);
       if (job) {
         pending = null;
         job.resolve(answer.result);
@@ -109,6 +115,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
   return {
     get view() { return view; },
     get status() { return status; },
+    get report() { return report; },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

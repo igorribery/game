@@ -56,8 +56,10 @@ test("a new account has no game until it picks a class, once", async () => {
 test("time passes on the server and only once", async () => {
   const p = await player();
   now += HOUR;
-  const first = await p.game();
+  const answer = (await p.call("")).body;
+  const first = answer.game;
   assert.ok(first.gold > 0 && first.kills > 0);
+  assert.equal(answer.report.kills, first.kills);
   assert.deepEqual(await p.game(), first);
 });
 
