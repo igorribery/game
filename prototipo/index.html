@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prévia do novo Ashoria</title>
+<meta name="claude:search" content="Prévia jogável de um RPG idle de navegador em pixel art. Até três heróis caçam sozinhos enquanto a pessoa equipa, vende, desmonta e funde itens em sete raridades, escolhe profissões, enfrenta bosses e ascende. Mostra também a galeria de itens e monstros e dicas de design do jogo.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+15&display=swap">
+<style>
+:root{color-scheme:light;--deep:#12363b;--deeper:#0c272b;--bone:#f1e6cb;--bone2:#e2d3b0;--ink:#1d1a22;--mut:#5d5346;--hot:#c93a24;--slot:#26383c;--line:#1d1a22}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--bone);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2,h3,.px{font-family:"Jersey 15","Courier New",monospace;line-height:1;margin:0;font-weight:400}
+h1{font-size:clamp(42px,6vw,60px)}h2{font-size:clamp(34px,4.6vw,48px)}h3{font-size:25px}
+p{margin:0;max-width:68ch;text-wrap:pretty}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:16px}
+header{padding-block:20px 14px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:end;justify-content:space-between}
+header p{font-size:15px;color:#c9d6cf}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #ff9f6b;outline-offset:2px}
+/* jogo */
+.game{background:var(--bone);color:var(--ink);border:4px solid var(--line);box-shadow:0 0 0 4px #b98a4a,0 0 0 8px var(--line),0 18px 0 8px var(--deeper);margin:8px 8px 0;display:grid;grid-template-columns:minmax(0,1fr)}
+.bar{display:flex;flex-wrap:wrap;gap:4px 20px;padding:8px 14px;background:var(--ink);color:var(--bone);align-items:center}
+.bar b{font-variant-numeric:tabular-nums}.bar span{display:flex;align-items:center;gap:6px}.bar .ic{width:26px;height:26px}
+.view{position:relative;background:#000;line-height:0}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+.zones{display:flex;overflow-x:auto;background:var(--ink);gap:2px;padding:2px 0 0}
+.zones button{flex:1 0 auto;min-height:48px;border:0;background:#3a3440;color:var(--bone);font-size:14px;padding:4px 11px;line-height:1.15}
+.zones button[aria-pressed=true]{background:var(--hot);color:#fff;font-weight:700}
+.feed{list-style:none;margin:0;padding:8px 14px;height:132px;overflow:hidden;font-size:15px}
+.feed li{display:flex;height:29px;gap:8px;align-items:center;white-space:nowrap;overflow:hidden}.feed .ic{width:22px;height:22px;flex:none}
+.panel{border-top:4px solid var(--line);display:flex;flex-direction:column}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--line);gap:2px;padding-bottom:2px}
+.tabs button{border:0;min-height:44px;background:var(--bone2);font:400 21px "Jersey 15",monospace}
+.tabs button[aria-selected=true]{background:var(--bone);box-shadow:inset 0 4px 0 var(--hot)}
+.body{padding:14px;display:grid;gap:12px;align-content:start;flex:1}
+.ic{display:inline-block;background:url(img/itens.png) no-repeat;background-size:800% 600%;image-rendering:pixelated;aspect-ratio:1;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.slot{position:relative;background:var(--slot);border:3px solid var(--c,#555);padding:2px;aspect-ratio:1;display:block;line-height:0;width:100%}
+.slot[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.slot i{position:absolute;right:0;bottom:0;background:var(--ink);color:#fff;font:700 13px/1.25 "Atkinson Hyperlegible",sans-serif;padding:0 5px}
+.slot:disabled{opacity:.35;cursor:default}
+.btn{min-height:44px;border:3px solid var(--ink);background:#fff8e6;padding:4px 14px;font-weight:700}
+.btn.go{background:var(--hot);color:#fff}.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{display:inline-block;background:var(--c);color:var(--t,#111);font-weight:700;padding:0 8px;font-size:14px}
+.meter{height:12px;background:#c7b68f;border:2px solid var(--ink);overflow:hidden}.meter div{height:100%;background:var(--f,#2f7fb8)}
+.hero{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding-bottom:10px;border-bottom:2px solid var(--bone2)}
+.hero img{width:64px;height:64px;border:3px solid var(--ink)}
+.hero .eq{display:flex;flex-wrap:wrap;gap:5px}.hero .eq .slot{width:44px;flex:none}
+.sk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:14px}
+.fuse{display:grid;grid-template-columns:1fr 1fr 1fr 26px 1.35fr;gap:6px;align-items:center}
+.fuse .arrow{text-align:center;font:400 26px "Jersey 15"}
+.fuse.ok .slot:last-child{animation:pop .5s}.fuse.no{animation:shake .3s}
+@keyframes pop{40%{transform:scale(1.18)}}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.job{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center}
+.job small,.mut{color:var(--mut);font-size:14px}
+.keep{display:grid;grid-template-columns:1fr 1fr;gap:12px}.keep ul,.plain{margin:4px 0 0;padding-left:18px}
+.boss{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;border-bottom:2px solid var(--bone2);padding-bottom:12px}
+.stage{background:var(--slot);border:3px solid var(--ink);height:104px;display:grid;place-items:end center;overflow:hidden}
+.spr{background-repeat:no-repeat;background-size:400% 100%;display:block}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)}.bar,.view{grid-column:1/-1}.view{border-bottom:4px solid var(--line)}.feed{height:364px}.panel{border-top:0;border-left:4px solid var(--line)}.body{flex:none;height:360px;overflow-y:auto}}
+/* faixas */
+.band{padding-block:clamp(44px,6vw,76px)}
+.bone{background:var(--bone);color:var(--ink)}.coal{background:var(--deeper)}
+.lead{margin:10px 0 24px;font-size:17px}
+.scroll{overflow-x:auto}
+.mat{display:grid;grid-template-columns:repeat(7,minmax(96px,1fr));gap:4px;min-width:700px}
+.mat div{background:var(--slot);border-top:6px solid var(--c);padding:8px;color:var(--bone);text-align:center}
+.mat .hd{padding:10px 6px;display:grid;gap:2px;font-size:14px}.mat .hd b{font:400 24px "Jersey 15"}
+.mat .big{padding:6px 14%}.mat .big{border-top:0}
+.mon{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:4px;min-width:640px}
+.mon figure{margin:0;background:#1a464b;padding:14px 8px 8px;display:grid;justify-items:center;align-content:end;gap:6px}
+.mon figcaption{font-size:14px}
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 40px}
+.tips h3{font-size:28px;margin-bottom:6px}
+.cb{display:grid;grid-template-columns:76px minmax(0,1fr) 48px;gap:10px;align-items:center;margin-top:8px}.cb div{background:var(--bone2);height:26px}.cb i{display:block;height:100%;background:#2f7fb8}.cb:last-child i{background:var(--hot)}.cb b{text-align:right}
+.arts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px}
+.arts img{width:100%;display:block}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:480px){.fuse{gap:3px}.boss{grid-template-columns:96px minmax(0,1fr)}.game{margin-inline:4px}.wrap{padding-inline:12px}}
+</style>
+</head>
+<body>
+<header class="wrap"><h1>Ashoria</h1><p>Prévia para clicar. Os números são de exemplo e o ritmo está muito acelerado.</p></header>
+<main>
+<div class="wrap">
+<section class="game" aria-label="Prévia do jogo">
+  <div class="bar" id="bar"></div>
+  <div class="view"><canvas id="cv" width="1280" height="480" role="img" aria-label="Heróis andando pelo cenário e lutando contra monstros"></canvas></div>
+  <div>
+    <div class="zones" id="zones" role="group" aria-label="Escolher hunt"></div>
+    <ul class="feed" id="feed" aria-label="Últimos drops"></ul>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="body" id="body" role="tabpanel"></div>
+  </div>
+</section>
+</div>
+
+<section class="band bone" style="margin-top:44px"><div class="wrap">
+  <h2>O trio vai mais longe, e um herói sozinho ainda rende</h2>
+  <p class="lead">Média de todos os grupos possíveis no nível 50 com itens raros. A vantagem se mantém parecida do nível 10 ao 300.</p>
+  <div class="tips" id="cmp"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>As sete raridades</h2>
+  <p class="lead">Cada degrau muda a forma da peça, não só a cor. De longe já dá para saber quem tem um item raro.</p>
+  <div class="scroll" tabindex="0" aria-label="Tabela de raridades"><div class="mat" id="mat"></div></div>
+</div></section>
+
+<section class="band coal"><div class="wrap">
+  <h2>Os mesmos monstros rendem quatro vezes mais</h2>
+  <p class="lead">São os seus 7 monstros atuais, recortados. As versões de gelo, sombra e dourada saem da mesma arte e podem ter fraquezas e loot próprios.</p>
+  <div class="scroll" tabindex="0" aria-label="Galeria de monstros"><div class="mon" id="mon"></div></div>
+</div></section>
+
+<section class="band bone"><div class="wrap">
+  <h2>Dicas para o jogo prender</h2>
+  <p class="lead">Até três heróis com XP dividida já está decidido. O resto são propostas minhas.</p>
+  <div class="tips">
+    <div><h3>Derrota custa tempo, não progresso</h3><p>O herói da frente segura os golpes. Se ele cai, o grupo volta um andar, junta força e tenta de novo. O jogador acha sozinho o limite do time dele.</p></div>
+    <div><h3>Todo item tem quatro destinos</h3><p>Equipar, vender, desmontar em essência ou guardar para fundir. Se o comum nunca vira lixo, cada drop continua importando depois de meses.</p></div>
+    <div><h3>Fusão com risco, mas sem crueldade</h3><p>Três iguais viram um do degrau acima. Quando falha, perde uma peça e a próxima tentativa ganha 10 pontos de chance. A sorte pesa, e ninguém perde tudo.</p></div>
+    <div><h3>O infinito mora nos andares</h3><p>Cada hunt tem andares sem fim, com monstros 6% mais fortes por andar e um boss a cada 10. Não é preciso criar conteúdo novo toda semana para haver um próximo passo.</p></div>
+    <div><h3>Celestial não cai do chão</h3><p>O topo só sai da forja. Assim todo celestial tem uma história, e o mercado de peças divinas nunca morre.</p></div>
+    <div><h3>Profissões alimentam a caça</h3><p>Minério e couro viram equipamento, ervas viram poção, essência melhora a chance da forja. Profissão que só gera ouro vira tarefa.</p></div>
+    <div><h3>Ausência rende itens</h3><p>Hoje a hunt offline dá só ouro. Abrir o jogo de manhã e encontrar um baú com os drops da noite é o melhor motivo para voltar.</p></div>
+    <div><h3>Itens iguais empilham</h3><p>Sem isso, a mochila de um idle vira faxina. Com a pilha, dá para fundir vinte espadas em um clique.</p></div>
+  </div>
+</div></section>
+
+<section class="coal"><div class="arts" id="arts"></div></section>
+</main>
+<script src="balance.js"></script>
+<script src="img/cena/lights.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

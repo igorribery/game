@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "previa",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "3788", "--bind", "127.0.0.1", "--directory", "prototipo"],
+      "port": 3788
+    },
+    {
+      "name": "jogo-atual",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set PORT=3777&& C:\\Users\\Igor\\AppData\\Local\\nvm\\v20.19.2\\node.exe --import tsx server/src/index.ts"],
+      "port": 3777
+    }
+  ]
+}
