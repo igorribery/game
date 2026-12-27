@@ -75,20 +75,20 @@ export interface SkillDef {
 }
 
 export const SKILLS: Readonly<Record<SkillId, SkillDef>> = {
-  attack: { name: "Ataque", about: "Aumenta o dano dos golpes e das habilidades de ataque.", element: "fisico" },
+  attack: { name: "Ataque", about: "Vale nos golpes e nas habilidades de ataque.", element: "fisico" },
   defense: { name: "Defesa", about: "Reduz os golpes físicos que ele recebe.", element: null },
   resistance: { name: "Defesa Elemental", about: "Reduz os golpes de elemento que ele recebe.", element: null },
-  healing: { name: "Cura", about: "Cura o mais ferido o tempo todo e aumenta o dano de luz.", element: "luz" },
+  healing: { name: "Cura", about: "Cura o mais ferido o tempo todo. O dano vale nos golpes e magias de luz.", element: "luz" },
   blessing: { name: "Bênção", about: "O time causa mais dano e recebe menos, o tempo todo.", element: null },
-  fire: { name: "Fogo", about: "Aumenta o dano de fogo.", element: "fogo" },
-  lightning: { name: "Raio", about: "Aumenta o dano de raio.", element: "raio" },
-  ice: { name: "Gelo", about: "Aumenta o dano de gelo.", element: "gelo" },
-  earth: { name: "Terra", about: "Aumenta o dano de terra.", element: "terra" },
-  dark: { name: "Escuridão", about: "Aumenta o dano das trevas.", element: "trevas" },
+  fire: { name: "Fogo", about: "Vale só nos golpes e magias de fogo.", element: "fogo" },
+  lightning: { name: "Raio", about: "Vale só nos golpes e magias de raio.", element: "raio" },
+  ice: { name: "Gelo", about: "Vale só nos golpes e magias de gelo.", element: "gelo" },
+  earth: { name: "Terra", about: "Vale só nos golpes e magias de terra.", element: "terra" },
+  dark: { name: "Escuridão", about: "Vale só nos golpes e magias das trevas.", element: "trevas" },
   lifesteal: { name: "Roubo de Vida", about: "Rouba mais vida dos monstros para o mais ferido, o tempo todo e no Dreno Sombrio.", element: null },
-  bow: { name: "Arco", about: "Aumenta o dano das flechas.", element: "fisico" },
-  holy: { name: "Luz", about: "Magia dos elfos: aumenta o dano de luz.", element: "luz" },
-  crossbow: { name: "Besta", about: "Aumenta o dano dos virotes.", element: "fisico" },
+  bow: { name: "Arco", about: "Vale só nos golpes e habilidades de flecha.", element: "fisico" },
+  holy: { name: "Luz", about: "Magia dos elfos. Vale só nos golpes e habilidades de luz.", element: "luz" },
+  crossbow: { name: "Besta", about: "Vale nos golpes e habilidades de virote.", element: "fisico" },
   penetration: { name: "Penetração", about: "Os virotes ignoram parte da defesa e da resistência física dos monstros.", element: null },
 };
 

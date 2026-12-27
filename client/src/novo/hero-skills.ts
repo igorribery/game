@@ -31,14 +31,14 @@ function wandButton({ cls, wand }: Hero, id: WandId, charges: number): string {
   return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}"`, `aria-label="Usar ${name}"`);
 }
 
-/** O que a maestria vale agora, ou quanto o próximo nível acrescenta ao dano. */
+/** O que a maestria vale agora, ou o dano base de agora e do próximo nível: antes da arma, das peças e da fraqueza do monstro. */
 function worth({ level }: Hero, id: SkillId, skill: number): string {
   if (id === "resistance") return `Segura <b>${percent(Math.min(ELEMENTAL_LIMIT, 1 - throughGuard(skill)))}</b>, máx. ${percent(ELEMENTAL_LIMIT)} com as peças.`;
   if (id === "defense") return `Segura <b>${percent(1 - throughGuard(skill))}</b>.`;
   if (id === "penetration") return `Ignora <b>${percent(penetrationAt(skill))}</b>.`;
   if (id === "lifesteal") return `Devolve <b>${percent(drainAt(skill))}</b> da vida por segundo.`;
   if (id === "blessing") return `Está em <b>${percent(reach(skill))}</b> da força máxima.`;
-  return `O próximo nível dá <b>${percent(powerAt(level, skill + 1) / powerAt(level, skill) - 1)}</b> mais dano.`;
+  return `Dano base <b>${whole(powerAt(level, skill))}</b>, no próximo nível <b>${whole(powerAt(level, skill + 1))}</b>.`;
 }
 
 /** Tempo até o próximo nível, no ritmo de agora. */
