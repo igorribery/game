@@ -1,0 +1,42 @@
+# Padrões de interação
+
+Criados com os menus compactos (2026-12-26). Antes de inventar um padrão novo, use um destes. A especificação das telas está em `menus-compactos.md`.
+
+## Redesenho sem perder o lugar
+- **Onde:** `client/src/novo/dom.ts`, `paintParts(root, moldura, partes)`.
+- Cada tela tem uma moldura fixa e partes marcadas com `data-part`. Só a parte que mudou é trocada.
+- `data-key` guarda o foco e o texto digitado. `data-scroll` guarda a rolagem; mudar o nome dela começa a lista do alto.
+- Se o botão usado sumir ou desligar, o foco vai para o primeiro botão ligado do mesmo quadro, ou para o título da tela.
+
+## Ações por `data-do`
+- **Onde:** `onAction` em `dom.ts` e `handle` de cada tela.
+- O botão leva `data-do` e os dados dele. A tela nunca muda o jogo: envia a ordem e mostra a resposta do servidor.
+- `handle` pode devolver `After`: `focus` diz para onde o teclado segue, e `reveal` diz qual quadro mostrar quando a tela tem uma coluna.
+
+## Espaço de peça
+- **Onde:** `client/src/novo/slots.ts`.
+- `wornSlot`: lugar do corpo do herói. `stackSlot`: pilha guardada. `stillSlot`: só mostra. `emptySlot`: vazio.
+- A cor da moldura é a raridade, e a raridade também está escrita no `aria-label` e no aviso do mouse. Cor nunca é a única pista.
+- O nível fica no canto de cima e a quantidade no de baixo. Escolhido tem contorno dourado; o foco do teclado tem um contorno branco por fora.
+- Arma de duas mãos ocupa o lugar do escudo ou do orbe com "2 mãos". Esse lugar não é um botão.
+
+## Escolher e ver a ficha
+- Um clique escolhe e a ficha aparece ao lado, com as ações. Nada é gasto no primeiro clique.
+- Em telas de até 1099 pontos há uma coluna, e a página rola sozinha até a ficha.
+
+## Botões de alternar
+- **Onde:** `toggle` em `ui.ts`. Filtros, abas e modos. Usam `aria-pressed`, e o ligado é dourado.
+
+## Diálogos
+- **Onde:** `openDialog` e `confirmed` em `ui.ts`, `askSwap` em `swap.ts`.
+- `Esc` sempre cancela. Ao fechar, o foco volta para quem abriu.
+- Pedem confirmação: vender, desmontar ou fundir de Lendário para cima, e a compra que gasta mais da metade do ouro.
+
+## Navegação
+- **Onde:** `goTo` em `nav.ts`. Um prédio abre outro sem importar o arquivo principal.
+- Abrir uma tela leva o foco ao título dela. `Esc` sem diálogo aberto volta à vila.
+- `data-confirm` em um campo: `Enter` aperta o botão indicado.
+
+## Tamanhos
+- A partir de 1100 pontos de largura a página não rola; só as listas rolam por dentro.
+- Texto nunca menor que 12 pontos. Alvo de clique de pelo menos 24 pontos no computador e 40 no celular.

@@ -1,77 +1,180 @@
-// Jogador simulado, para medir o ritmo com o motor real.
+// Jogador simulado, para medir o ritmo e o ouro com o motor real.
 import { advance } from "../../shared/advance.js";
-import { HUNTS, type ClassId, type HuntId, type Kind, type Tier } from "../../shared/catalog.js";
-import { equipBest, fuse, FUSE_PIECES, fuseCost, sell, slotsOf } from "../../shared/items.js";
-import { newGame, nextUnlock, setHunt, setTeam, unlockHero, type GameState } from "../../shared/state.js";
+import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type MaterialId, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
+import { maxFloorOf } from "../../shared/combat.js";
+import { HUNT_TYPES, HUNTS, wingsOf, type HuntType } from "../../shared/dungeons.js";
+import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
+import { bestLevel, elixirFor, fighters, newGame, nextUnlock, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
+import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
+import { elixirRecipe, FLOORS_PER_GRADE, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
 const HALF_HOUR = 30 * 60_000;
 const DAY = 24 * 3_600_000;
-const HOURS_PER_DAY = 14;
-const TRIO: ClassId[] = ["warrior", "mage", "paladin"];
-const PLAIN_HUNTS: HuntId[] = ["dragons", "trolls", "rats"];
+const FIRST_SESSION = 6 * 3_600_000;
+/** Um dia de jogo: 14 horas na masmorra e 10 no treino. */
+const TRAINING_PER_HUNT = 10 / 14;
+const TRIO: ClassId[] = ["warrior", "mage", "archer"];
+/** Meia hora em cada, quando não falta ouro. */
+const ROUTINE: HuntType[] = ["items", "xp", "xp"];
+const DOSES_PER_SESSION = 40;
 
-/** Dia em que cada marco foi atingido. As primeiras 6 horas contam como jogo contínuo. */
+/** Dia em que cada marco foi atingido. As primeiras 6 horas são de jogo contínuo, só na masmorra. */
 export type Milestones = Partial<Record<string, number>>;
 
-export function runBot(opts: { seed: number; solo?: ClassId; days: number }): Milestones {
-  const classes = opts.solo ? [opts.solo] : TRIO;
-  const state = newGame(classes[0], 0, opts.seed);
+interface BotOptions {
+  seed: number;
+  days: number;
+  solo?: ClassId;
+  /** Gasta em varinhas o ouro que sobra da forja e dos elixires. */
+  wands?: boolean;
+  /** Para de jogar no fim da sessão em que isto for verdade. */
+  enough?(reached: Milestones, day: number): boolean;
+  /** Chamado a cada sessão, para medir. */
+  watch?(state: GameState, day: number): void;
+}
+
+export function runBot({ seed, days, solo, wands, enough, watch }: BotOptions): Milestones {
+  const classes = solo ? [solo] : TRIO;
+  const state = newGame(classes[0], 0, seed);
   const reached: Milestones = {};
-  for (let played = HALF_HOUR / 30; ; played += played < 6 * 3_600_000 ? HALF_HOUR / 30 : HALF_HOUR) {
-    const day = calendarDay(played);
-    if (day > opts.days) return reached;
-    advance(state, played);
-    state.chest = null;
-    manage(state, classes);
-    note(state, day, reached);
+  let turn = 0;
+  for (let now = 0; now <= days * DAY && !enough?.(reached, now / DAY); turn++) {
+    chooseHunt(state, needsGold(state) ? "gold" : ROUTINE[turn % ROUTINE.length]);
+    for (const end = now + HALF_HOUR; now < end; ) {
+      now += now < FIRST_SESSION ? HALF_HOUR / 30 : HALF_HOUR;
+      advance(state, now);
+      state.chest = null;
+      manage(state, classes);
+      note(state, now / DAY, reached);
+      watch?.(state, now / DAY);
+    }
+    if (now >= FIRST_SESSION && wands) buyWands(state, HALF_HOUR * TRAINING_PER_HUNT);
+    if (now >= FIRST_SESSION) now = trainFor(state, HALF_HOUR * TRAINING_PER_HUNT, now);
+  }
+  return reached;
+}
+
+function trainFor(state: GameState, time: number, now: number): number {
+  startTraining(state, now);
+  advance(state, now + time);
+  return now + time;
+}
+
+/** Deixa uma sessão de treino coberta para cada herói, enquanto sobrar ouro, e treina a skill mais baixa. */
+function buyWands(state: GameState, time: number): void {
+  const reserve = 2 * bestRecipe(state).gold + 2 * elixirNow(state).gold;
+  const share = (state.gold - reserve) / state.heroes.length;
+  const session = time / 1000 / SECONDS_PER_CHARGE;
+  for (const hero of state.heroes) {
+    const skill = nextToTrain(hero);
+    const count = Math.min(Math.ceil((session - chargesOf(state, hero, skill)) / WAND_SIZES[0].charges), Math.floor(share / wandPrice(skill, 0)));
+    if (count > 0) buyWand(state, skill, 0, count);
+    if (chargesOf(state, hero, skill) > 0) setWand(state, hero.cls, skill);
   }
 }
 
-/** Converte horas de caça em dias de calendário. */
-function calendarDay(played: number): number {
-  const firstSession = 6 * 3_600_000;
-  return played <= firstSession ? played / DAY : 0.25 + ((played - firstSession) / DAY) * (24 / HOURS_PER_DAY);
+/** A arma da maestria mais baixa. O Guerreiro só paga o escudo elemental, que é caro, quando ele fica muito para trás. */
+function nextToTrain({ cls, skills }: Hero): WandId {
+  const level = (id: WandId) => skills[id]!.level + (id === "resistance" ? RARE_BEHIND : 0);
+  return WAND_IDS.filter((id) => CLASSES[cls].skills.includes(id)).reduce((low, id) => (level(id) < level(low) ? id : low));
+}
+const RARE_BEHIND = 15;
+
+const bestTier = (state: GameState): Tier => PIECE_RECIPES.findLastIndex(({ level }) => level <= state.work.skills.forge.level) as Tier;
+/** O nível de item mais alto que o herói mais forte usa. */
+const bestRank = (state: GameState): number => ITEM_LEVELS.findLastIndex((level) => level <= bestLevel(state));
+const bestRecipe = (state: GameState) => pieceRecipe(bestRank(state), bestTier(state));
+
+const elixirNow = (state: GameState) => elixirRecipe(Math.ceil(state.record / FLOORS_PER_GRADE));
+
+/** Quer sempre ouro para duas peças e meia sessão de elixir, e o material do elixir, que só cai nas masmorras de ouro. */
+function needsGold(state: GameState): boolean {
+  if (bestLevel(state) < UNLOCK_LEVELS[0]) return false; // quem começa segue na masmorra inicial
+  const lots = DOSES_PER_SESSION / LOT_DOSES / 2;
+  const elixir = elixirNow(state);
+  const [[id, need]] = Object.entries(elixir.materials) as [MaterialId, number][];
+  return state.gold < 2 * bestRecipe(state).gold + lots * elixir.gold || state.materials[id] < lots * need;
+}
+
+/** Materiais que faltam para a melhor peça que o rei sabe, para o elixir e para fundir. */
+function missingMaterials(state: GameState): Set<MaterialId> {
+  const needs: [MaterialId, number][] = [...Object.entries(bestRecipe(state).materials), ...Object.entries(elixirNow(state).materials)] as [MaterialId, number][];
+  if (state.bag.some((row) => row[3] >= FUSE_PIECES)) needs.push(["scale", TIERS[3].fuseScales]);
+  return new Set(needs.filter(([id, need]) => state.materials[id] < 2 * need).map(([id]) => id));
+}
+
+/** Entre as masmorras abertas do tipo, vai onde o time chega mais longe, de preferência atrás de um material que falta. */
+function chooseHunt(state: GameState, wanted: HuntType): void {
+  const noAir = HUNT_TYPES[wanted].heavyAir && elixirFor(state.elixirs, Math.min(state.hunt.floor, state.record)) === null;
+  const open = HUNTS.filter((hunt) => hunt.type === (noAir ? "items" : wanted) && hunt.level <= bestLevel(state));
+  const missing = missingMaterials(state);
+  const useful = open.filter((hunt) => missing.has(hunt.material));
+  const ranked = (useful.length ? useful : open)
+    .map((hunt) => ({ id: hunt.id, reach: maxFloorOf(fighters(state), wingsOf(hunt)) }))
+    .sort((a, b) => b.reach - a.reach);
+  setHunt(state, ranked[0].id, Math.min(state.record, Math.max(1, ranked[0].reach)), false, state.seenAt);
 }
 
 function manage(state: GameState, classes: ClassId[]): void {
   const next = classes[state.heroes.length];
   const level = nextUnlock(state);
-  if (next && level && state.heroes.some((h) => h.level >= level)) {
+  if (next && level && bestLevel(state) >= level) {
     unlockHero(state, next);
     setTeam(state, state.heroes.map((h) => h.cls), state.seenAt);
   }
-  const hunt = PLAIN_HUNTS.find((id) => HUNTS.find((h) => h.id === id)!.record <= state.record)!;
-  if (hunt !== state.hunt.id) setHunt(state, hunt, Math.min(state.hunt.floor, state.record), false, state.seenAt);
   equipBest(state);
-  for (let tier = 0 as Tier; tier < 6; tier++) for (let kind = 0 as Kind; kind < 6; kind++) fuseStack(state, kind, tier);
+  fuseAll(state);
   equipBest(state);
+  brew(state);
+  forge(state);
 }
 
-function fuseStack(state: GameState, kind: Kind, tier: Tier): void {
-  while (state.bag[kind][tier] >= FUSE_PIECES) {
-    if (state.gold >= fuseCost(tier)) fuse(state, kind, tier, 0, false);
-    else if (!sellUnused(state, tier)) return;
+/** Funde o que ainda pode melhorar alguém. O resto fica guardado, ou iria para o mercado. */
+function fuseAll(state: GameState): void {
+  for (let tier = 0 as Tier; tier < 6; tier++) {
+    state.bag.forEach((row, kind) => {
+      while (row[tier] >= FUSE_PIECES && improves(state, kind, (tier + 1) as Tier) && state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales) fuse(state, kind, tier, 0, false);
+    });
   }
 }
 
-/** Paga a taxa vendendo uma peça que ninguém do grupo usa. */
-function sellUnused(state: GameState, below: Tier): boolean {
-  const used = new Set(state.heroes.flatMap((h) => slotsOf(h.cls)));
-  for (let tier = below; tier >= 0; tier--) {
-    for (let kind = 0 as Kind; kind < 6; kind++) {
-      if (!used.has(kind) && state.bag[kind][tier] > 0) return sell(state, kind, tier as Tier, 1) > 0;
-    }
-  }
-  return false;
+const wornWorth = (state: GameState, slot: Slot): number | null => {
+  const hero = state.heroes.find(({ cls }) => slotsOf(cls).includes(slot));
+  const worn = hero?.gear[slot];
+  return hero ? (worn ? worthOf(worn) : 0) : null;
+};
+function improves(state: GameState, kind: Kind, tier: Tier): boolean {
+  const worth = wornWorth(state, PIECES[kind].slot);
+  return worth !== null && worthOf({ kind, tier }) > worth;
 }
+
+function brew(state: GameState): void {
+  const grade = Math.ceil(state.record / FLOORS_PER_GRADE);
+  const queued = state.work.queues.alchemy.reduce((sum, { count }) => sum + count * LOT_DOSES, 0);
+  const known = Math.min(grade, Math.floor((state.work.skills.alchemy.level + 1) / 2));
+  // Um grau que ainda não alcança o andar só serve para treinar a alquimia.
+  if (queued || (known === grade && (state.elixirs[known] ?? 0) >= DOSES_PER_SESSION)) return;
+  if (!missingFor(state, elixirRecipe(known), 1)) order(state, { grade: known, count: 1 });
+}
+
+/** Faz a melhor peça que o rei consegue para o espaço mais fraco. Se nada melhora, repete a melhor: treina a forja e junta peças para fundir. */
+function forge(state: GameState): void {
+  if (state.work.queues.forge.length) return;
+  const slots = state.heroes.flatMap((hero) => slotsOf(hero.cls).filter((slot) => usableRank(hero.level) >= 0).map((slot) => ({ slot, rank: usableRank(hero.level), worth: wornWorth(state, slot)! })));
+  const top = bestTier(state);
+  for (let tier = top; tier >= 0; tier--) {
+    const options = slots.map(({ slot, rank, worth }) => ({ kind: kindOf(slot, rank), gain: worthOf({ kind: kindOf(slot, rank), tier: tier as Tier }) / worth }))
+      .filter(({ kind }) => !missingFor(state, pieceRecipe(kind, tier as Tier), 1))
+      .sort((a, b) => b.gain - a.gain || state.bag[b.kind][tier] - state.bag[a.kind][tier]);
+    if (options.length && (options[0].gain > 1 || tier === top)) return order(state, { kind: options[0].kind, tier: tier as Tier, count: 1 });
+  }
+}
+const usableRank = (level: number): number => ITEM_LEVELS.findLastIndex((needed) => needed <= level);
 
 function note(state: GameState, day: number, reached: Milestones): void {
-  const level = Math.max(...state.heroes.map((h) => h.level));
+  const level = bestLevel(state);
   for (const target of [2, 8, 20, 50, 100, 200]) if (level >= target) reached[`level${target}`] ??= day;
-  const byKind = state.bag.map((row, kind) => Math.max(row.findLastIndex((n) => n > 0), ...state.heroes.map((h) => h.gear[kind as Kind] ?? -1)));
-  const [best, , , typical] = byKind.sort((a, b) => b - a);
-  for (const [tier, name] of [[3, "Legendary"], [4, "Mythic"], [5, "Divine"], [6, "Celestial"]] as const) {
-    if (best >= tier) reached[`first${name}`] ??= day;
-    if (typical >= tier) reached[`typical${name}`] ??= day;
-  }
+  const best = Math.max(...state.bag.map((row) => row.findLastIndex((n) => n > 0)), ...state.heroes.flatMap((h) => Object.values(h.gear).map((worn) => worn!.tier)));
+  for (const [tier, name] of [[2, "Rare"], [3, "Legendary"], [4, "Mythic"], [5, "Divine"], [6, "Celestial"]] as const) if (best >= tier) reached[`first${name}`] ??= day;
 }
+

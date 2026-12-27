@@ -1,0 +1,62 @@
+// Tela Treino: as maestrias de cada herói, o foco do treino e as armas de treino.
+import { CLASSES, SKILLS, type ClassId, type SkillId, type WandId } from "../../../shared/catalog.js";
+import type { Hero } from "../../../shared/state.js";
+import type { GameView } from "../../../shared/view.js";
+import { trainedBy, trainerName } from "../../../shared/wands.js";
+import { heroIn } from "./classes.js";
+import { paintParts } from "./dom.js";
+import { skillList, trainingNote } from "./hero-skills.js";
+import { orderHunt } from "./hunts.js";
+import { art } from "./icons.js";
+import { goTo } from "./nav.js";
+import { showCustomer } from "./shop.js";
+import type { Store } from "./store.js";
+import { portrait, say, screenTitle, send, type Tab } from "./ui.js";
+
+const FRAME = `<section class="box"><header>${screenTitle("Treino")}<div class="row" data-part="order"></div></header>
+  <div class="in"><p>As maestrias sobem enquanto o herói está na vila. Sem foco, todas sobem juntas; com foco, o treino vai só para uma.</p><ul class="trainers" data-scroll="trainers" data-part="heroes"></ul></div></section>`;
+
+/** Só o time caça: quem está fora dele treina sempre. */
+const orderButton = ({ activity }: GameView): string => activity === "training"
+  ? `<span>O time está treinando</span><button class="btn sm go" data-key="order" data-do="return">${art("dungeon", true)}Voltar à masmorra</button>`
+  : '<span>O time está na masmorra e não treina</span><button class="btn sm" data-key="order" data-do="train">Trazer para treinar</button>';
+
+const trainer = (view: GameView, hero: Hero): string =>
+  `<li><div class="who">${portrait(hero.cls)}<div><b>${CLASSES[hero.cls].name}</b><small class="mut">Nível ${hero.level}. ${trainingNote(view, hero)}</small></div></div>${skillList(view, hero)}</li>`;
+
+/** Clicar na maestria em foco volta a treinar todas. */
+async function focusOn(store: Store, cls: ClassId, skill: SkillId): Promise<void> {
+  const next = heroIn(store.view!, cls)!.focus === skill ? null : skill;
+  const { name } = CLASSES[cls];
+  if (await send(store, "/focus", { cls, skill: next })) say(next ? `${name} agora treina só ${SKILLS[next].name}.` : `${name} treina todas as maestrias juntas.`, "good");
+}
+
+async function trainAll(store: Store, cls: ClassId): Promise<void> {
+  if (heroIn(store.view!, cls)!.focus === null) return;
+  if (await send(store, "/focus", { cls, skill: null })) say(`${CLASSES[cls].name} treina todas as maestrias juntas.`, "good");
+}
+
+async function useWand(store: Store, cls: ClassId, id: WandId): Promise<void> {
+  const next = heroIn(store.view!, cls)!.wand === id ? null : id;
+  const { name } = CLASSES[cls];
+  if (await send(store, "/wand", { cls, skill: next })) say(next ? `${name} vai treinar ${trainedBy(next).map((skill) => SKILLS[skill].name).join(" e ")} com ${trainerName(next)}.` : `${name} guardou a arma de treino com as cargas que sobraram.`, "good");
+}
+
+export const trainingTab: Tab = {
+  layout: "training",
+  render(root, store) {
+    const view = store.view!;
+    paintParts(root, FRAME, { order: orderButton(view), heroes: view.heroes.map((hero) => trainer(view, hero)).join("") });
+  },
+  async handle(action, data, store) {
+    const cls = data.cls as ClassId, skill = data.skill as SkillId;
+    if (action === "focus") await focusOn(store, cls, skill);
+    else if (action === "all") await trainAll(store, cls);
+    else if (action === "wand") await useWand(store, cls, data.skill as WandId);
+    else if (action === "shop") {
+      showCustomer(cls);
+      goTo("shop");
+    }
+    else await orderHunt(action, data, store);
+  },
+};

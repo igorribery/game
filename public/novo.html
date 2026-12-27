@@ -4,73 +4,101 @@
 <meta charset="utf-8">
 <title>Ashoria</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12363b">
+<meta name="theme-color" content="#12161c">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+15&display=swap">
 <link rel="stylesheet" href="/css/novo.css">
 </head>
 <body>
-<header class="wrap">
+<header class="top">
   <h1>Ashoria</h1>
-  <button class="link" id="signout" hidden>Sair</button>
+  <nav id="menu" aria-label="Menu do jogo" hidden></nav>
+  <div id="purse" class="purse" hidden></div>
+  <button id="profile" class="me" data-key="profile" aria-haspopup="dialog" hidden></button>
+  <button class="btn sm" id="signout" hidden>Sair</button>
 </header>
-<main class="wrap">
-  <p id="offline" class="notice" role="status" hidden>Sem conexão. Tentando de novo…</p>
-  <p id="loading">Carregando seu jogo…</p>
+<p id="offline" class="offline" role="status" hidden>Sem conexão. Tentando de novo…</p>
+<p id="message" class="message" role="status"></p>
+<main>
+  <p id="loading" class="middle">Carregando seu jogo…</p>
 
-  <section id="login" class="card" hidden aria-labelledby="login-title">
-    <h2 id="login-title">Entrar</h2>
-    <form id="login-form">
-      <label id="login-name-label"><span>Usuário ou e-mail</span><input id="login-name" autocomplete="username" autocapitalize="none" required></label>
-      <label id="login-email-label" hidden><span>E-mail</span><input id="login-email" type="email" autocomplete="email"></label>
-      <label><span>Senha</span><input id="login-password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required></label>
-      <p id="login-error" class="error" role="alert"></p>
-      <button class="btn go" id="login-submit">Entrar</button>
-      <button class="link dark" type="button" id="login-toggle">Criar uma conta</button>
-    </form>
+  <section id="login" class="middle" hidden aria-labelledby="login-title">
+    <div class="box narrow"><header><h2 id="login-title" tabindex="-1">Entrar</h2></header>
+      <form id="login-form" class="in">
+        <label id="login-name-label"><span>Usuário ou e-mail</span><input id="login-name" autocomplete="username" autocapitalize="none" required></label>
+        <label id="login-email-label" hidden><span>E-mail</span><input id="login-email" type="email" autocomplete="email"></label>
+        <label><span>Senha</span><input id="login-password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required></label>
+        <p id="login-error" class="error" role="alert"></p>
+        <button class="btn go wide" id="login-submit">Entrar</button>
+        <button class="btn wide" type="button" id="login-toggle">Criar uma conta</button>
+      </form></div>
   </section>
 
-  <section id="choose" class="card wide" hidden aria-labelledby="choose-title">
-    <h2 id="choose-title">Escolha seu primeiro herói</h2>
-    <p>As outras três classes chegam nos níveis 8, 20 e 35.</p>
-    <div id="choose-list" class="choices"></div>
-    <p id="choose-error" class="error" role="alert"></p>
+  <section id="crown" class="middle" hidden aria-labelledby="crown-title">
+    <div class="box"><header><h2 id="crown-title" tabindex="-1">Quem governa este reino?</h2></header>
+      <form id="crown-form" class="in">
+        <p>Este é você. O rei ou a rainha cuida da vila e manda os heróis para as masmorras.</p>
+        <div id="crown-looks" class="looks" role="group" aria-label="Rei ou rainha"></div>
+        <label><span>Seu nome no reino (2 a 16 letras ou números)</span><input id="crown-name" autocomplete="off" minlength="2" maxlength="16" required></label>
+        <p id="crown-error" class="error" role="alert"></p>
+        <button class="btn go wide">Assumir o trono</button>
+      </form></div>
+  </section>
+
+  <section id="choose" class="screen choose" hidden aria-labelledby="choose-title">
+    <div class="box roster"><header><h2 id="choose-title" tabindex="-1">Seu primeiro herói</h2></header>
+      <div id="choose-list" class="list" role="group" aria-label="Vocações"></div>
+      <footer>As outras seis chegam nos níveis 8, 20, 35, 50, 65 e 80.</footer></div>
+    <div class="box"><div id="choose-sheet" class="recruit"></div>
+      <footer><p id="choose-error" class="error" role="alert"></p><button class="btn go" id="choose-start"></button></footer></div>
   </section>
 
   <section id="game" class="game" hidden aria-label="Jogo">
-    <div class="bar" id="bar"></div>
-    <div id="village">
-      <div class="view">
-        <canvas id="village-map" width="1280" height="600" tabindex="0" role="img" aria-label="Sua vila. Use as setas para andar, ou os botões abaixo para entrar nos prédios."></canvas>
-        <button class="btn go enter" id="enter" hidden></button>
+    <div id="village" class="screen village" hidden>
+      <section class="box group"><header><h2 id="village-title" tabindex="-1">Seu reino</h2></header><div id="group" class="in"></div></section>
+      <div class="stage">
+        <canvas id="village-map" tabindex="0" role="img" aria-label="Sua vila. Use as setas para andar, ou as placas e o menu para entrar nos prédios."></canvas>
+        <div id="signs" class="signs"></div>
+        <button class="btn go" id="enter" hidden></button>
       </div>
-      <p class="message" id="hunt-status"></p>
-      <nav class="places" id="places" aria-label="Entrar direto em um prédio"></nav>
-      <p class="hint">Toque no chão para andar e em um prédio para entrar. No teclado: setas ou WASD, e E para entrar.</p>
+      <aside id="live" class="box live" aria-label="Seu grupo agora">
+        <header id="live-head"></header>
+        <div id="live-view" class="live-view"></div>
+        <div id="live-body" class="in"></div>
+      </aside>
     </div>
-    <div id="place" hidden>
-      <div class="place-head" id="place-head"></div>
-      <p id="message" class="message" role="status"></p>
-      <div class="gate" id="gate-room">
-        <div class="view battle"><canvas id="scene" width="1280" height="480" role="img" aria-label="Seus heróis andam pelo cenário e lutam contra monstros"></canvas></div>
-        <div class="side">
-          <div class="zones" id="zones" role="group" aria-label="Escolher hunt"></div>
-          <div class="floors" id="floors"></div>
-        </div>
-        <ul class="feed" id="feed" aria-label="Últimos acontecimentos"></ul>
+    <div id="battle" class="screen hunt" hidden>
+      <h2 id="battle-title" class="unseen" tabindex="-1">Caçada</h2>
+      <div class="scene">
+        <div id="battle-view" class="battle-view"><div id="scene-view" class="scene-view"><canvas id="scene" width="1575" height="540" role="img" aria-label="Seus heróis andam pelo cenário e lutam contra monstros"></canvas></div></div>
+        <div id="battle-still" class="still-view" hidden></div>
+        <div id="frames" class="frames"><div id="hunt-frame" class="hud"></div><div id="hunt-controls" class="hud controls" role="group" aria-label="Ordens da caçada"></div></div>
       </div>
-      <div class="body" id="panel"></div>
+      <div class="dock"><div id="dock" class="cards"></div><ul id="feed" class="feed" tabindex="0" aria-label="Últimos acontecimentos"></ul></div>
     </div>
+    <div id="panel" class="screen" hidden></div>
   </section>
 </main>
-<dialog id="confirm" class="card" aria-labelledby="confirm-title">
-  <h2 id="confirm-title">Peça valiosa</h2>
-  <p id="confirm-text"></p>
-  <form method="dialog" class="row"><button class="btn" value="no">Voltar</button><button class="btn go" value="yes">Confirmar</button></form>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <form method="dialog" class="box"><header><h2 id="confirm-title">Peça valiosa</h2></header>
+    <div class="in"><p id="confirm-text"></p></div>
+    <footer><button class="btn" value="no" autofocus>Voltar</button><button class="btn go" value="yes">Confirmar</button></footer></form>
 </dialog>
-<dialog id="chest" class="card" aria-labelledby="chest-title">
-  <h2 id="chest-title">Enquanto você esteve fora</h2>
-  <div id="chest-body" class="chest"></div>
-  <form method="dialog"><button class="btn go">Guardar tudo</button></form>
+<dialog id="swap" aria-labelledby="swap-title">
+  <form method="dialog" class="box"><header><h2 id="swap-title"></h2></header>
+    <div class="in" id="swap-body"></div>
+    <footer><button class="btn" value="">Cancelar</button></footer></form>
+</dialog>
+<dialog id="profile-card" aria-labelledby="profile-title">
+  <form method="dialog" class="box"><header><h2 id="profile-title">Seu perfil</h2></header>
+    <div class="in"><div id="profile-body" class="profile-body"></div>
+      <div class="energy-row"><div><b id="energy-name">Modo energia</b><small class="mut" id="energy-about">Desliga as animações. O progresso não muda.</small></div>
+        <button class="btn" type="button" id="energy" aria-pressed="false" aria-labelledby="energy-name energy" aria-describedby="energy-about">Desligado</button></div></div>
+    <footer><button class="btn" type="button" id="profile-signout">Sair da conta</button><button class="btn go">Fechar</button></footer></form>
+</dialog>
+<dialog id="chest" aria-labelledby="chest-title">
+  <form method="dialog" class="box"><header><h2 id="chest-title">Enquanto você esteve fora</h2></header>
+    <div id="chest-body" class="in chest"></div>
+    <footer><button class="btn go" autofocus>Guardar tudo</button></footer></form>
 </dialog>
 <script type="module" src="/dist/novo.js"></script>
 </body>

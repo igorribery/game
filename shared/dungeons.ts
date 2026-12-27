@@ -1,0 +1,164 @@
+// As masmorras: tipo, nível, material e as alas, que trocam de monstro e de elemento a cada 5 andares.
+import { WING_FLOORS } from "./balance.js";
+import { waveAt, wavesOf, type Role, type Wave } from "./waves.js";
+import { ELEMENT_RULES, type Element, type Foe, type MaterialId, type Rank, type Tier } from "./catalog.js";
+
+export type HuntId =
+  | "rotworms"
+  | "bugs"
+  | "rats"
+  | "crypt"
+  | "sewer"
+  | "emberNest"
+  | "glacier"
+  | "ossuary"
+  | "mine"
+  | "swamp"
+  | "trolls"
+  | "chapel"
+  | "quarry"
+  | "orcs"
+  | "frozenPass"
+  | "catacombs"
+  | "minotaurs"
+  | "lostForge"
+  | "arena"
+  | "stormTower"
+  | "sunkenHoard"
+  | "ravine"
+  | "dragons"
+  | "shrine"
+  | "deadKingVault"
+  | "abyss"
+  | "eternalPeak"
+  | "brokenThrone";
+export type MonsterId = "rat" | "bug" | "rotworm" | "skeleton" | "troll" | "orc" | "cyclops" | "minotaur" | "dragon" | "demon";
+export type HuntType = "gold" | "xp" | "items";
+
+export const MONSTERS: Readonly<Record<MonsterId, string>> = {
+  rat: "Rato", bug: "Besouro", rotworm: "Verme", skeleton: "Esqueleto", troll: "Troll", orc: "Orc", cyclops: "Ciclope", minotaur: "Minotauro", dragon: "Dragão", demon: "Demônio",
+};
+
+/** Força do ataque em área em quem está atrás. Bicho pequeno só ataca em área quando tem elemento. */
+const AREA = { small: 0.2, medium: 0.35, large: 0.5 };
+const SMALL: readonly MonsterId[] = ["rat", "bug", "rotworm", "troll"];
+const LARGE: readonly MonsterId[] = ["dragon", "demon"];
+export const areaOf = (monster: MonsterId, element: Element): number =>
+  LARGE.includes(monster) ? AREA.large : !SMALL.includes(monster) ? AREA.medium : element === "fisico" ? 0 : AREA.small;
+/** Nome do ataque em área, para a tela. */
+export const areaName = (monster: MonsterId): string =>
+  monster === "skeleton" ? "Flecha perfurante" : LARGE.includes(monster) ? "Sopro" : SMALL.includes(monster) ? "Magia" : "Onda de choque";
+
+export interface HuntTypeDef {
+  name: string;
+  about: string;
+  xp: number;
+  gold: number;
+  /** Melhor raridade que cai pronta. */
+  maxTier: Tier;
+  /** O ar enfraquece quem entra sem Elixir de Proteção. */
+  heavyAir: boolean;
+}
+
+export const HUNT_TYPES: Readonly<Record<HuntType, HuntTypeDef>> = {
+  gold: { name: "Ouro", about: "Muito ouro, pouca XP e nenhuma peça rara.", xp: 0.4, gold: 3, maxTier: 1, heavyAir: false },
+  xp: { name: "XP", about: "Muita XP e pouco ouro. O ar é pesado: sem elixir, o time causa metade do dano.", xp: 1.8, gold: 0.2, maxTier: 6, heavyAir: true },
+  items: { name: "Itens", about: "XP normal, pouco ouro e peças de todas as raridades.", xp: 1, gold: 0.5, maxTier: 6, heavyAir: false },
+};
+
+export interface HuntDef {
+  id: HuntId;
+  name: string;
+  type: HuntType;
+  /** Nível do herói mais forte exigido para entrar. */
+  level: number;
+  /** Andar típico de quem chega com esse nível. Só para mostrar a força do monstro antes de abrir. */
+  usualFloor: number;
+  defense: number;
+  material: MaterialId;
+  wings: readonly (readonly [MonsterId, Element])[];
+}
+
+export const GOLDEN_RATE = 1 / 2000;
+
+export const HUNTS: readonly HuntDef[] = [
+  { id: "rotworms", name: "Raízes", type: "gold", level: 1, usualFloor: 1, defense: 0.1, material: "slime", wings: [["rotworm", "terra"], ["rotworm", "fisico"], ["bug", "luz"]] },
+  { id: "bugs", name: "Toca", type: "xp", level: 1, usualFloor: 1, defense: 0.1, material: "chitin", wings: [["bug", "terra"], ["rotworm", "raio"], ["bug", "fogo"]] },
+  { id: "rats", name: "Porão", type: "items", level: 1, usualFloor: 1, defense: 0.1, material: "hide", wings: [["rat", "fisico"], ["rat", "trevas"], ["bug", "gelo"]] },
+  { id: "crypt", name: "Cripta Rasa", type: "items", level: 1, usualFloor: 1, defense: 0.1, material: "hide", wings: [["skeleton", "trevas"], ["rat", "gelo"], ["skeleton", "luz"]] },
+  { id: "sewer", name: "Esgoto", type: "gold", level: 8, usualFloor: 15, defense: 0.15, material: "slime", wings: [["rat", "raio"], ["rotworm", "trevas"], ["bug", "terra"]] },
+  { id: "emberNest", name: "Ninho de Brasas", type: "xp", level: 8, usualFloor: 15, defense: 0.15, material: "chitin", wings: [["bug", "fogo"], ["rat", "fogo"], ["rotworm", "terra"]] },
+  { id: "glacier", name: "Geleira Menor", type: "items", level: 8, usualFloor: 15, defense: 0.15, material: "hide", wings: [["rotworm", "gelo"], ["skeleton", "gelo"], ["rat", "raio"]] },
+  { id: "ossuary", name: "Ossário", type: "items", level: 8, usualFloor: 15, defense: 0.15, material: "iron", wings: [["skeleton", "fisico"], ["skeleton", "luz"], ["rat", "trevas"]] },
+  { id: "mine", name: "Mina Abandonada", type: "gold", level: 20, usualFloor: 38, defense: 0.2, material: "slime", wings: [["troll", "terra"], ["skeleton", "raio"], ["troll", "luz"]] },
+  { id: "swamp", name: "Pântano", type: "xp", level: 20, usualFloor: 38, defense: 0.2, material: "fang", wings: [["troll", "trevas"], ["rotworm", "terra"], ["bug", "raio"]] },
+  { id: "trolls", name: "Caverna", type: "items", level: 20, usualFloor: 38, defense: 0.2, material: "iron", wings: [["troll", "fisico"], ["troll", "gelo"], ["rat", "fogo"]] },
+  { id: "chapel", name: "Capela Caída", type: "items", level: 20, usualFloor: 38, defense: 0.2, material: "hide", wings: [["skeleton", "luz"], ["orc", "fisico"], ["skeleton", "trevas"]] },
+  { id: "quarry", name: "Pedreira", type: "gold", level: 35, usualFloor: 55, defense: 0.25, material: "slime", wings: [["cyclops", "terra"], ["troll", "fisico"], ["orc", "gelo"]] },
+  { id: "orcs", name: "Acampamento", type: "xp", level: 35, usualFloor: 55, defense: 0.25, material: "chitin", wings: [["orc", "fogo"], ["orc", "raio"], ["troll", "trevas"]] },
+  { id: "frozenPass", name: "Passo Gelado", type: "items", level: 35, usualFloor: 55, defense: 0.25, material: "hide", wings: [["orc", "gelo"], ["troll", "raio"], ["cyclops", "fisico"]] },
+  { id: "catacombs", name: "Catacumbas", type: "items", level: 35, usualFloor: 55, defense: 0.25, material: "iron", wings: [["skeleton", "trevas"], ["orc", "luz"], ["skeleton", "fogo"]] },
+  { id: "minotaurs", name: "Labirinto", type: "gold", level: 50, usualFloor: 70, defense: 0.3, material: "horn", wings: [["minotaur", "raio"], ["minotaur", "terra"], ["cyclops", "luz"]] },
+  { id: "lostForge", name: "Forja Perdida", type: "xp", level: 50, usualFloor: 70, defense: 0.3, material: "fang", wings: [["minotaur", "fogo"], ["cyclops", "fogo"], ["orc", "terra"]] },
+  { id: "arena", name: "Arena", type: "items", level: 50, usualFloor: 70, defense: 0.3, material: "iron", wings: [["minotaur", "fisico"], ["orc", "trevas"], ["minotaur", "gelo"]] },
+  { id: "stormTower", name: "Torre da Tempestade", type: "items", level: 50, usualFloor: 70, defense: 0.3, material: "scale", wings: [["cyclops", "raio"], ["minotaur", "luz"], ["cyclops", "gelo"]] },
+  { id: "sunkenHoard", name: "Tesouro Afundado", type: "gold", level: 65, usualFloor: 80, defense: 0.35, material: "horn", wings: [["cyclops", "gelo"], ["minotaur", "trevas"], ["dragon", "terra"]] },
+  { id: "ravine", name: "Ravina Ardente", type: "xp", level: 65, usualFloor: 80, defense: 0.35, material: "chitin", wings: [["dragon", "fogo"], ["minotaur", "raio"], ["cyclops", "terra"]] },
+  { id: "dragons", name: "Covil", type: "items", level: 65, usualFloor: 80, defense: 0.35, material: "scale", wings: [["dragon", "fogo"], ["dragon", "fisico"], ["minotaur", "luz"]] },
+  { id: "shrine", name: "Santuário Profanado", type: "items", level: 65, usualFloor: 80, defense: 0.35, material: "iron", wings: [["dragon", "luz"], ["demon", "trevas"], ["cyclops", "fisico"]] },
+  { id: "deadKingVault", name: "Cofre do Rei Morto", type: "gold", level: 80, usualFloor: 87, defense: 0.4, material: "horn", wings: [["demon", "luz"], ["dragon", "fisico"], ["demon", "raio"]] },
+  { id: "abyss", name: "Abismo", type: "xp", level: 80, usualFloor: 87, defense: 0.4, material: "fang", wings: [["demon", "fogo"], ["demon", "trevas"], ["dragon", "raio"]] },
+  { id: "eternalPeak", name: "Pico Eterno", type: "items", level: 80, usualFloor: 87, defense: 0.4, material: "scale", wings: [["dragon", "gelo"], ["dragon", "luz"], ["demon", "fisico"]] },
+  { id: "brokenThrone", name: "Trono Partido", type: "items", level: 80, usualFloor: 87, defense: 0.4, material: "iron", wings: [["demon", "terra"], ["dragon", "trevas"], ["demon", "gelo"]] },
+];
+/** Uma faixa de masmorras para cada nível de item. */
+const HUNT_LEVELS = [...new Set(HUNTS.map(({ level }) => level))];
+export const huntById = (id: HuntId): HuntDef => HUNTS.find((h) => h.id === id)!;
+
+/** Monstro de uma ala, com o que o elemento dele define. */
+export interface WingFoe extends Foe {
+  monster: MonsterId;
+  element: Element;
+  /** Ex.: "Orc de Fogo". */
+  name: string;
+}
+
+const ELEMENT_SUFFIX: Readonly<Record<Element, string>> = {
+  fisico: "", fogo: " de Fogo", gelo: " de Gelo", raio: " de Raio", terra: " de Terra", luz: " de Luz", trevas: " das Trevas",
+};
+
+export const nameOf = (monster: MonsterId, element: Element): string => MONSTERS[monster] + ELEMENT_SUFFIX[element];
+
+/** Ala do andar: 0, 1, 2 e recomeça. */
+export const wingAt = (floor: number): number => Math.floor((floor - 1) / WING_FLOORS) % 3;
+
+export function wingFoe(hunt: HuntDef, wing: number): WingFoe {
+  const [monster, element] = hunt.wings[wing];
+  const { weak, resist } = ELEMENT_RULES[element];
+  return { monster, element, name: nameOf(monster, element), attack: element, weak, resist, defense: hunt.defense, area: areaOf(monster, element), pattern: HUNTS.indexOf(hunt) };
+}
+
+/** Todas as alas, na ordem dos andares. */
+export const wingsOf = (hunt: HuntDef): WingFoe[] => hunt.wings.map((_, wing) => wingFoe(hunt, wing));
+
+/** Quem acompanha o monstro da ala em cada função. O elemento é sempre o da ala. */
+const COMPANIONS: Readonly<Record<MonsterId, Readonly<Partial<Record<Role, MonsterId>>>>> = {
+  rat: { brute: "rotworm", shooter: "bug", caster: "skeleton" },
+  bug: { small: "rat", brute: "rotworm", caster: "skeleton" },
+  rotworm: { small: "rat", brute: "troll", shooter: "bug", caster: "skeleton" },
+  skeleton: { small: "rat", brute: "troll" },
+  troll: { small: "rat", brute: "cyclops", shooter: "skeleton", caster: "orc" },
+  orc: { small: "bug", brute: "cyclops", shooter: "skeleton", caster: "demon" },
+  cyclops: { small: "troll", brute: "minotaur", caster: "demon" },
+  minotaur: { small: "orc", brute: "cyclops", shooter: "skeleton", caster: "demon" },
+  dragon: { small: "skeleton", brute: "minotaur", shooter: "cyclops", caster: "demon" },
+  demon: { small: "skeleton", brute: "minotaur", shooter: "cyclops" },
+};
+export const monsterIn = (foe: WingFoe, role: Role): MonsterId => COMPANIONS[foe.monster][role] ?? foe.monster;
+/** Ondas do andar, sem o chefe, e quem vem em uma etapa. */
+export const stagesOn = (hunt: HuntDef, floor: number): number => floorWaves(hunt, floor).length;
+export const floorWaves = (hunt: HuntDef, floor: number): readonly Wave[] => wavesOf(floor, HUNTS.indexOf(hunt), foeOf(hunt, floor).area > 0);
+export const lineupOf = (hunt: HuntDef, floor: number, stage: number): Wave => waveAt(floor, stage, HUNTS.indexOf(hunt), foeOf(hunt, floor).area > 0);
+/** Nível dos itens que caem na masmorra, como posição em ITEM_LEVELS. */
+export const rankIn = (hunt: HuntDef): Rank => HUNT_LEVELS.indexOf(hunt.level);
+export const foeOf = (hunt: HuntDef, floor: number): WingFoe => wingFoe(hunt, wingAt(floor));

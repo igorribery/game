@@ -1,19 +1,51 @@
 // O baú: resumo do que rendeu a ausência.
-import { CLASSES, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
-import type { Report } from "../../../shared/state.js";
+import { CLASSES, MATERIALS, SKILLS, type ClassId, type Kind, type MaterialId, type SkillId, type Tier } from "../../../shared/catalog.js";
+import type { Report, Workshop } from "../../../shared/state.js";
 import { byId, paint } from "./dom.js";
 import { duration, whole } from "./format.js";
 import type { Store } from "./store.js";
-import { send, slotButton } from "./ui.js";
+import { stillSlot } from "./slots.js";
+import { materialIcon, openDialog, send } from "./ui.js";
 
-function summary(report: Report): string {
-  const levels = Object.entries(report.levels).map(([cls, gained]) => `<li>${CLASSES[cls as ClassId].name}: +${gained} ${gained === 1 ? "nível" : "níveis"}</li>`).join("");
-  const items = report.items.flatMap((tiers, kind) => tiers.map((count, tier) => ({ kind: kind as Kind, tier: tier as Tier, count })))
+/** Níveis de maestria ganhos, uma linha por herói. */
+export const skillLines = ({ skills }: Report): string[] => Object.entries(skills).map(([cls, gained]) =>
+  `${CLASSES[cls as ClassId].name}: ${Object.entries(gained).map(([id, levels]) => `${SKILLS[id as SkillId].name} +${levels}`).join(", ")}`);
+
+/** Cargas de treino gastas, uma linha por herói. */
+const wandLines = ({ wands }: Report): string[] => Object.entries(wands).filter(([, used]) => used >= 1).map(([cls, used]) =>
+  `${CLASSES[cls as ClassId].name}: ${whole(used)} cargas de treino gastas`);
+
+/** O que o rei fez, menos as peças. */
+export const workLines = ({ elixirs, work }: Report): string[] => [
+  ...(elixirs ? [`<b>${whole(elixirs)}</b> doses de elixir prontas`] : []),
+  ...Object.entries(work).map(([place, levels]) => `${place as Workshop === "forge" ? "Forja" : "Alquimia"}: +${levels} ${levels === 1 ? "nível" : "níveis"}`),
+];
+
+function pieceGrid(grid: number[][]): string {
+  const items = grid.flatMap((tiers, kind) => tiers.map((count, tier) => ({ kind: kind as Kind, tier: tier as Tier, count })))
     .filter((item) => item.count > 0)
     .sort((a, b) => b.tier - a.tier || a.kind - b.kind);
-  return `<p>Seu grupo caçou por <b>${duration(report.seconds)}</b>.${report.capped ? " O limite é de 12 horas por ausência." : ""}</p>
-    <ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados</li>${levels}</ul>
-    ${items.length ? `<div class="grid" inert>${items.map((i) => slotButton(i.kind, i.tier, i.count, false, "chest")).join("")}</div>` : "<p>Nenhum item desta vez.</p>"}`;
+  return items.length ? `<div class="grid">${items.map((i) => stillSlot(i.kind, i.tier, i.count)).join("")}</div>` : "";
+}
+
+const materialRow = ({ materials }: Report): string => `<div class="row">${(Object.entries(materials) as [MaterialId, number][]).map(([id, count]) =>
+  `<span class="row">${materialIcon(id)}<span><b>${whole(count)}</b> ${MATERIALS[id].name}</span></span>`).join("")}</div>`;
+
+function dungeonSummary(report: Report): string {
+  const levels = Object.entries(report.levels).map(([cls, gained]) => `<li>${CLASSES[cls as ClassId].name}: +${gained} ${gained === 1 ? "nível" : "níveis"}</li>`).join("");
+  return `<ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados, ${whole(report.bosses)} ${report.bosses === 1 ? "chefe" : "chefes"}</li>${levels}</ul>
+    ${materialRow(report)}${pieceGrid(report.items) || "<p>Nenhuma peça pronta caiu desta vez.</p>"}`;
+}
+
+function summary(report: Report): string {
+  const hunting = report.seconds - report.trainingSeconds;
+  const trained = [...skillLines(report), ...wandLines(report)];
+  const made = pieceGrid(report.made);
+  const worked = workLines(report);
+  return `<p>${[hunting >= 60 ? `Na masmorra por <b>${duration(hunting)}</b>.` : "", report.trainingSeconds ? `Treinando por <b>${duration(report.trainingSeconds)}</b>.` : ""].join(" ")}${report.capped ? " O limite é de 12 horas por ausência." : ""}</p>
+    ${report.kills || !report.trainingSeconds ? dungeonSummary(report) : ""}
+    ${trained.length ? `<h3>Maestrias</h3><ul>${trained.map((line) => `<li>${line}</li>`).join("")}</ul>` : ""}
+    ${made || worked.length ? `<h3>Trabalho do reino</h3>${worked.length ? `<ul>${worked.map((line) => `<li>${line}</li>`).join("")}</ul>` : ""}${made}` : ""}`;
 }
 
 export function setupChest(store: Store): () => void {
@@ -32,6 +64,6 @@ export function setupChest(store: Store): () => void {
       return;
     }
     paint(byId("chest-body"), summary(report));
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) openDialog(dialog);
   };
 }

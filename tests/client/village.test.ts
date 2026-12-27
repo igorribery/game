@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAP, PLACE_SPOTS, POND } from "../../client/src/novo/village-data.js";
+import { MAP, OVALS, PLACE_SPOTS } from "../../client/src/novo/village-data.js";
 import { createVillage, isFree, PLACE_IDS, type PlaceId, type Village } from "../../client/src/novo/village.js";
 
 const TICK = 1 / 60;
@@ -50,8 +50,11 @@ test("ninguém atravessa prédio, lago nem a borda da vila", () => {
     village.steer(dx, dy);
     run(village, 12); // run confere cada passo
   }
-  assert.equal(isFree(POND[0], POND[1]), false);
-  assert.equal(isFree(PLACE_SPOTS.temple[0], PLACE_SPOTS.temple[1] - 30), false);
+  for (const [x, y] of OVALS) assert.equal(isFree(x, y), false);
+  for (const id of PLACE_IDS) {
+    const [left, top, right, bottom] = PLACE_SPOTS[id].area;
+    assert.equal(isFree((left + right) / 2, (top + bottom) / 2 - 10), false, id);
+  }
 });
 
 test("de qualquer prédio se chega andando a qualquer outro", () => {
@@ -73,10 +76,11 @@ test("a chegada é avisada uma vez só", () => {
 
 test("tocar em um lugar ocupado leva ao ponto livre mais próximo", () => {
   const village = createVillage();
-  village.walkTo(POND[0], POND[1]);
+  const [x, y, , height] = OVALS[0];
+  village.walkTo(x, y);
   assert.equal(run(village, 15), null);
   assert.equal(village.walker.moving, false);
-  assert.ok(Math.hypot(village.walker.x - POND[0], village.walker.y - POND[1]) < 90);
+  assert.ok(Math.hypot(village.walker.x - x, village.walker.y - y) < height + 40);
 });
 
 test("usar as setas cancela o caminho em andamento", () => {

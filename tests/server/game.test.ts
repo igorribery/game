@@ -24,7 +24,7 @@ async function player(cls: string | null = "mage") {
     });
     return { status: res.status, body: await res.json() };
   };
-  if (cls) assert.equal((await call("/start", { cls })).status, 200);
+  if (cls) assert.equal((await call("/start", { cls, look: "king", name: "Teste" })).status, 200);
   return { userId, call, game: async () => (await call("")).body.game };
 }
 
@@ -45,9 +45,11 @@ test("a new account has no game until it picks a class, once", async () => {
   const p = await player(null);
   assert.deepEqual((await p.call("")).body, { ok: true, now, game: null });
   assert.equal((await p.call("/sell", { kind: 0, tier: 0, count: 1 })).status, 400);
-  assert.equal((await p.call("/start", { cls: "wizard" })).status, 400);
-  assert.equal((await p.call("/start", { cls: "druid" })).body.game.heroes[0].cls, "druid");
-  assert.equal((await p.call("/start", { cls: "mage" })).status, 400);
+  assert.equal((await p.call("/start", { cls: "wizard", look: "king", name: "Teste" })).status, 400);
+  for (const name of ["<img src=x>", "a", null, undefined]) assert.equal((await p.call("/start", { cls: "druid", look: "queen", name })).status, 400);
+  const { game: started } = (await p.call("/start", { cls: "druid", look: "queen", name: "Ana" })).body;
+  assert.deepEqual([started.heroes[0].cls, started.ruler], ["druid", { look: "queen", name: "Ana" }]);
+  assert.equal((await p.call("/start", { cls: "mage", look: "king", name: "Teste" })).status, 400);
   const game = await p.game();
   assert.equal(game.nextUnlock, 8);
   assert.equal("seed" in game || "requests" in game, false);
@@ -70,9 +72,9 @@ test("a repeated request counts once", async () => {
   const first = await p.call("/fuse", body);
   const second = await p.call("/fuse", body);
   assert.deepEqual([first.status, second.status], [200, 200]);
-  assert.deepEqual(first.body.result, { made: 1, failed: 0, spent: 100 });
+  assert.deepEqual(first.body.result, { made: 1, failed: 0, spent: 40 });
   assert.equal(second.body.game.bag[0][0], 6);
-  assert.equal(second.body.game.gold, 900);
+  assert.equal(second.body.game.gold, 960);
 });
 
 test("two open tabs earn the same as one", async () => {
@@ -90,23 +92,47 @@ test("two open tabs earn the same as one", async () => {
 
 test("no request creates gold, items or levels", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.bag[2][1] = 2; s.gold = 50; });
+  await edit(p.userId, (s) => { s.bag[49][1] = 2; s.gold = 50; });
   const before = await p.game();
   const attempts: [string, object][] = [
-    ...[-1, 1.5, "1e9", null, 3, true].map((count): [string, object] => ["/sell", { kind: 2, tier: 1, count }]),
-    ["/melt", { kind: 9, tier: 1, count: 1 }],
-    ["/sell", { kind: 2, tier: "ouro", count: 1 }],
+    ...[-1, 1.5, "1e9", null, 3, true].map((count): [string, object] => ["/sell", { kind: 49, tier: 1, count }]),
+    ["/melt", { kind: 378, tier: 1, count: 1 }],
+    ["/sell", { kind: 49, tier: "ouro", count: 1 }],
     ["/sell", { kind: "__proto__", tier: 1, count: 1 }],
-    ["/team", { team: ["mage", "druid", "warrior", "paladin"] }],
+    ["/team", { team: ["mage", "druid", "warrior", "archer"] }],
     ["/team", { team: "mage" }],
     ["/unlock", { cls: "druid" }],
+    ["/focus", { cls: "mage", skill: "attack" }],
+    ["/focus", { cls: "mage" }],
+    ["/ability", { cls: "mage", slot: 0, ability: "whirl" }],
+    ["/ability", { cls: "mage", slot: 2, ability: "chain" }],
+    ["/ability", { cls: "mage", slot: "0", ability: "chain" }],
+    ["/ability", { cls: "mage", slot: 0, ability: "__proto__" }],
+    ["/ability", { cls: "warrior", slot: 0, ability: "whirl" }],
     ["/hunt", { id: "dragons", floor: 80, locked: false }],
     ["/hunt", { id: "rats", floor: 2, locked: false }],
-    ["/equip", { cls: "mage", kind: 2, tier: 6 }],
-    ["/fuse", { kind: 2, tier: 1, boost: 0, all: false }],
-    ["/fuse", { kind: 2, tier: 1, boost: -4, all: false }],
-    ["/sell", { kind: 2, tier: 1, count: 1, requestId: "short" }],
-    ["/sell", { kind: 2, tier: 1, count: 1, requestId: null }],
+    ["/equip", { cls: "mage", kind: 49, tier: 6 }],
+    ["/fuse", { kind: 49, tier: 1, boost: 0, all: false }],
+    ["/fuse", { kind: 49, tier: 1, boost: -4, all: false }],
+    ["/unequip", { cls: "mage", slot: 0 }],
+    ["/unequip", { cls: "warrior", slot: 0 }],
+    ["/forge", { kind: 49, tier: 0, count: 1 }],
+    ["/forge", { kind: 49, tier: 0, count: -1 }],
+    ["/forge", { grade: 1, count: 1 }],
+    ["/brew", { grade: 1, count: -1 }],
+    ["/brew", { grade: "1", count: 1 }],
+    ["/cancel", { place: "forge", index: 0, kind: 49, tier: 0 }],
+    ["/work", { place: "market" }],
+    ...[-1, 0, 1.5, "1", null, 1e9].map((count): [string, object] => ["/buy", { skill: "fire", size: 0, count }]),
+    ["/buy", { skill: "fire", size: 3, count: 1 }],
+    ["/buy", { skill: "fire", size: "length", count: 1 }],
+    ["/buy", { skill: "attack", size: 0, count: 1 }],
+    ["/buy", { skill: "__proto__", size: 0, count: 1 }],
+    ["/buy", { skill: "fire", size: 0, count: 1 }],
+    ["/wand", { cls: "mage", skill: "fire" }],
+    ["/wand", { cls: "mage" }],
+    ["/sell", { kind: 49, tier: 1, count: 1, requestId: "short" }],
+    ["/sell", { kind: 49, tier: 1, count: 1, requestId: null }],
   ];
   for (const [path, body] of attempts) assert.equal((await p.call(path, body)).status, 400, path + JSON.stringify(body));
   assert.deepEqual(await p.game(), before);
@@ -116,7 +142,7 @@ test("no request creates gold, items or levels", async () => {
 
 test("legendary pieces ask for confirmation", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.bag[0][3] = 6; s.gold = 1e6; });
+  await edit(p.userId, (s) => { s.bag[0][3] = 6; s.gold = 1e6; s.materials.scale = 50; });
   for (const [path, body] of [["/sell", { count: 1 }], ["/melt", { count: 1 }], ["/fuse", { boost: 0, all: false }]] as const) {
     const refused = await p.call(path, { kind: 0, tier: 3, ...body });
     assert.equal(refused.status, 409);
@@ -128,11 +154,47 @@ test("legendary pieces ask for confirmation", async () => {
 test("a player goes from first item to a bigger group", async () => {
   const p = await player("warrior");
   await edit(p.userId, (s) => { s.heroes[0].level = 8; s.bag[0][2] = 1; s.record = 12; });
-  assert.equal((await p.call("/equip", { best: true })).body.game.heroes[0].gear[0], 2);
-  assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0], 0);
+  assert.equal((await p.call("/equip", { best: true })).body.game.heroes[0].gear[0].tier, 2);
+  assert.equal((await p.call("/focus", { cls: "warrior", skill: "defense" })).body.game.heroes[0].focus, "defense");
+  assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
+  assert.deepEqual((await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).body.game.heroes[0].abilities, ["bulwark", "ironAura"]);
   assert.equal((await p.call("/unlock", { cls: "mage" })).body.game.heroes.length, 2);
   assert.deepEqual((await p.call("/team", { team: ["mage", "warrior"] })).body.game.team, ["warrior", "mage"]);
   assert.equal((await p.call("/hunt", { id: "bugs", floor: 12, locked: true })).body.game.hunt.id, "bugs");
+});
+
+test("the group leaves the dungeon to train and goes back", async () => {
+  const p = await player();
+  assert.equal((await p.call("/train", {})).body.game.activity, "training");
+  assert.equal((await p.call("/train", {})).status, 400);
+  now += HOUR;
+  const { game, report } = (await p.call("")).body;
+  assert.deepEqual([game.kills, game.gold, report.trainingSeconds], [0, 0, 3600]);
+  assert.ok(game.heroes[0].skills.fire.level > 10);
+  assert.equal((await p.call("/hunt", { id: "rats", floor: 1, locked: false })).body.game.activity, "dungeon");
+});
+
+test("a player buys a wand and trains with it", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.gold = 2500; });
+  const { game: bought } = (await p.call("/buy", { skill: "fire", size: 0, count: 1, gold: 0 })).body;
+  assert.deepEqual([bought.gold, bought.wands.fire], [500, [1, 0, 0]]);
+  for (const skill of ["defense", "lightning"]) assert.equal((await p.call("/wand", { cls: "mage", skill })).status, 400);
+  assert.equal((await p.call("/wand", { cls: "mage", skill: "fire" })).body.game.heroes[0].wand, "fire");
+  await p.call("/train", {});
+  now += HOUR;
+  const { game, report } = (await p.call("")).body;
+  assert.ok(Math.abs(report.wands.mage - 500) < 1e-6);
+  assert.deepEqual([game.heroes[0].wand, game.heroes[0].charges, game.wands.fire], [null, {}, [0, 0, 0]]);
+  assert.ok(game.heroes[0].skills.fire.level > game.heroes[0].skills.lightning.level);
+});
+
+test("an older account crowns its ruler once", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.ruler = null; });
+  assert.equal((await p.call("/ruler", { look: "king", name: "<b>" })).status, 400);
+  assert.equal((await p.call("/ruler", { look: "queen", name: "Ana" })).body.game.ruler.name, "Ana");
+  assert.equal((await p.call("/ruler", { look: "king", name: "Outro" })).status, 400);
 });
 
 test("accounts never see each other's game", async () => {
@@ -165,4 +227,16 @@ test("coming back after twelve hours is quick and brings a chest", async () => {
   assert.equal(game.chest.seconds, 12 * 3600);
   assert.ok(game.chest.kills > 0);
   assert.equal((await p.call("/chest", {})).body.game.chest, null);
+});
+
+test("a new player forges and wears a first piece", async () => {
+  const p = await player("warrior");
+  await edit(p.userId, (s) => { s.gold = 60; s.materials.hide = 4; });
+  assert.equal((await p.call("/unequip", { cls: "warrior", slot: 0 })).body.game.bag[0][0], 1);
+  const { game: working } = (await p.call("/forge", { kind: 0, tier: 0, count: 1, seconds: 0 })).body;
+  assert.deepEqual([working.materials.hide, working.work.queues.forge], [0, [{ kind: 0, tier: 0, count: 1 }]]);
+  now += 121_000;
+  const done = await p.game();
+  assert.deepEqual([done.bag[0][0], done.work.queues.forge], [2, []]);
+  assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
 });

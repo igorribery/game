@@ -1,49 +1,69 @@
 // Tela da vila: desenha o mapa e recebe toque, clique e teclado. As regras de andar ficam em village.ts.
-import type { ClassId } from "../../../shared/catalog.js";
+import { WAND_IDS, type ClassId, type WandId } from "../../../shared/catalog.js";
+import type { Ruler } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { byId } from "./dom.js";
-import { Painter, SCALE, type SizeFor } from "./painter.js";
+import { currentHour, daylight } from "./daylight.js";
+import { byId, onAction, paint } from "./dom.js";
+import { art } from "./icons.js";
+import { Painter, type SizeFor } from "./painter.js";
 import { PLACES } from "./places.js";
-import { artOf, PLACE_IDS, type PlaceId, type Village } from "./village.js";
-import { ART, MAP, PLACE_SPOTS, PROPS } from "./village-data.js";
+import { cellOf, fileOf, sheetOf } from "./sheets.js";
+import { PLACE_IDS, type PlaceId, type Village } from "./village.js";
+import { busyAt } from "./workshop.js";
+import { COVERS, LIGHTS, MAP, NIGHT_LIGHTS, PLACE_SPOTS, SMOKE, SPARKLES, TRAINING_SPOTS, type Box } from "./village-data.js";
 
 export interface VillageScreen {
-  show(view: GameView): void;
+  /** `still`: só o desenho parado do mapa, sem nenhum quadro de animação. */
+  show(view: GameView, still: boolean): void;
   hide(): void;
 }
 
-interface Thing { art: string; x: number; y: number; place: PlaceId | null }
-
-const viewSize: SizeFor = (space) => (space < 620 ? [250, 290] : space < 900 ? [480, 320] : [640, 300]);
+const PHONE = 700;
+/** No computador a vila cabe inteira; no celular o mapa fica maior e a câmera segue o herói. Nunca mostra além da borda. */
+/** Maior passo de um quadro e intervalo entre as olhadas para a porta mais perto, em segundos. */
+const MAX_FRAME = 0.05;
+const ENTRANCE_EVERY = 0.15;
+const viewSize: SizeFor = (space, room) => {
+  const zoom = Math.max(space / MAP.width, room / MAP.height, space < PHONE ? 0.75 : 0);
+  return [Math.min(MAP.width, Math.ceil(space / zoom)), Math.min(MAP.height, Math.ceil(room / zoom))];
+};
 const KEYS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
 };
 const FOLDER = "vila/";
 const WALK_FRAME = 2;
 const WALK_FRAMES = 6;
-const ATTACK_FRAMES = [0, 0, 8, 9] as const;
-const HERO_SHADOW = 28;
+/** Segundos entre dois golpes de quem treina, e quanto dura cada um. */
+const DRILL = { every: 1.5, blow: 0.8 };
+const HERO_SHADOW = 40;
 const CAMERA_LIFT = 30;
-/** Onde treina quem não está caçando: boneco de palha, alvo e pátio. */
-const TRAINING_SPOTS = [[866, 452, false], [1100, 470, false], [960, 486, true]] as const;
-
-const THINGS: Thing[] = [
-  ...PLACE_IDS.map((id) => ({ art: artOf(id), x: PLACE_SPOTS[id][0], y: PLACE_SPOTS[id][1], place: id })),
-  ...PROPS.map(([art, x, y]) => ({ art, x, y, place: null })),
-].sort((a, b) => a.y - b.y);
-
+/** Espaço mínimo entre a placa de um prédio e a borda da tela, em pixels. */
+const SIGN_MARGIN = { x: 90, y: 46 };
+/** Sombras de nuvem: posição, raio e velocidade. */
+const CLOUDS = [[200, 260, 330, 13], [900, 620, 420, 9], [1500, 180, 300, 16]] as const;
+const FIREFLIES = 26;
+/** Lado de cada desenho em varinhas-maestrias.png. */
+const WAND_CELL = 64;
 const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
 
 /** `calm` respeita quem pede menos movimento: sem fumaça, sem luz tremendo e câmera direta. */
 export function createVillageScreen(village: Village, calm: boolean, open: (place: PlaceId) => void): VillageScreen {
   const canvas = byId<HTMLCanvasElement>("village-map");
   const enter = byId<HTMLButtonElement>("enter");
-  const painter = new Painter(canvas, viewSize, FOLDER);
+  const signs = byId("signs");
+  const stage = canvas.parentElement!;
+  paint(signs, PLACE_IDS.map((id) => `<button class="sign" data-key="sign-${id}" data-do="walk" data-place="${id}">${art(PLACES[id].icon)}${PLACES[id].name}</button>`).join(""));
+  const signOf = Object.fromEntries(PLACE_IDS.map((id, i) => [id, signs.children[i]])) as Record<PlaceId, HTMLElement>;
+  /** Pixels da página para cada ponto do mapa. */
+  let zoom = 1;
+  let checkedAt = -9;
+  const painter = new Painter(canvas, viewSize, FOLDER, 1);
   const held = new Set<string>();
   const camera = { x: MAP.start[0], y: MAP.start[1] };
   let listening: AbortController | null = null;
-  let me: ClassId = "warrior";
-  let training: ClassId[] = [];
+  let still = false;
+  let me: Ruler["look"] = "king";
+  let training: { cls: ClassId; wand: WandId | null }[] = [];
   let now = 0;
   let near: PlaceId | null = null;
   let target: { x: number; y: number } | null = null;
@@ -58,56 +78,92 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     camera.y += (goalY - camera.y) * part;
   }
 
-  function drawThing({ art, x, y }: Thing, left: number, top: number): void {
-    const image = painter.ready(`${FOLDER}${art}.png`);
-    if (!image) return;
-    const { foot, smoke } = ART[art];
-    const cornerX = x - foot[0] - left;
-    const cornerY = y - foot[1] - top;
-    if (cornerX > painter.width || cornerY > painter.height || cornerX + image.naturalWidth < 0 || cornerY + image.naturalHeight < 0) return;
-    painter.low.drawImage(image, cornerX, cornerY);
-    if (!calm) for (const [smokeX, smokeY] of smoke) drawSmoke(cornerX + smokeX, cornerY + smokeY);
+  /** Redesenha por cima do boneco o que está à frente dele. */
+  function drawCover([x, y, right, bottom]: Box, left: number, top: number): void {
+    const image = painter.ready(`${FOLDER}frente.png`);
+    if (image) painter.low.drawImage(image, x, y, right - x, bottom - y, x - left, y - top, right - x, bottom - y);
   }
 
   function drawSmoke(x: number, y: number): void {
-    for (let i = 0; i < 5; i++) {
-      const age = (now / 3.5 + i / 5) % 1;
-      painter.low.globalAlpha = 0.42 * (1 - age);
-      painter.disc(Math.round(x + Math.sin(age * 5 + i) * 5 + age * 12), Math.round(y - age * 46), 3 + age * 7, "#d8d4e0");
+    for (let i = 0; i < 6; i++) {
+      const age = (now / 4 + i / 6) % 1;
+      painter.low.globalAlpha = 0.34 * (1 - age);
+      painter.disc(x + Math.sin(age * 5 + i) * 7 + age * 30, y - age * 74, 4 + age * 12, "#e4e2ea");
     }
     painter.low.globalAlpha = 1;
   }
 
-  function drawFlame(x: number, y: number): void {
+  function drawSparkle(x: number, y: number, phase: number): void {
+    const strength = Math.sin(now * 1.7 + phase * 2.1);
+    if (strength <= 0) return;
     const { low } = painter;
-    for (const [color, width, height] of [["#d8371a", 9, 15], ["#ff9a2b", 6, 11], ["#fff3b0", 3, 6]] as const) {
-      const sway = calm ? 0 : Math.sin(now * 11 + x) * 2;
-      const tall = height + (calm ? 0 : Math.sin(now * 17 + x * 2) * 2);
-      low.fillStyle = color;
-      low.beginPath();
-      low.moveTo(x - width / 2, y + 5);
-      low.quadraticCurveTo(x - width / 2, y - tall / 3, x + sway, y + 5 - tall);
-      low.quadraticCurveTo(x + width / 2, y - tall / 3, x + width / 2, y + 5);
-      low.fill();
+    const size = 5 * strength;
+    low.globalAlpha = strength * 0.9;
+    low.fillStyle = "#e8fbff";
+    low.fillRect(x - size, y - 0.75, size * 2, 1.5);
+    low.fillRect(x - 0.75, y - size, 1.5, size * 2);
+    low.globalAlpha = 1;
+  }
+
+  function drawClouds(left: number, top: number, night: number): void {
+    const span = MAP.width + 1000;
+    for (const [x, y, radius, speed] of CLOUDS) {
+      painter.shade(((x + (calm ? 0 : now * speed)) % span) - 500 - left, y - top, radius, "#0a1430", 0.26 * (1 - night));
     }
   }
 
-  function drawLights(left: number, top: number): void {
-    for (const { art, x, y } of THINGS) {
-      const { foot, lights } = ART[art];
-      for (const [lightX, lightY, radius, color, fire] of lights) {
-        const px = x - foot[0] + lightX - left;
-        const py = y - foot[1] + lightY - top;
-        if (px < -radius || py < -radius || px > painter.width + radius || py > painter.height + radius) continue;
-        if (fire) drawFlame(px, py);
-        const flicker = calm ? 0 : Math.sin(now * 6 + x + lightX) * 0.05;
-        painter.glow(px, py, radius, color, 0.62 + flicker);
-      }
+  function drawFireflies(left: number, top: number, night: number): void {
+    for (let i = 0; i < FIREFLIES; i++) {
+      const x = ((i * 397) % MAP.width) + Math.sin(now * 0.5 + i) * 34;
+      const y = 190 + ((i * 211) % 720) + Math.cos(now * 0.7 + i * 2) * 22;
+      const strength = night * Math.max(0, Math.sin(now * 1.3 + i * 1.7));
+      painter.glow(x - left, y - top, 13, "#fff08a", strength);
+      if (strength > 0.3) painter.disc(x - left, y - top, 1.3, "#fffbd0");
     }
   }
 
-  function drawHero(cls: ClassId, frame: number, x: number, y: number, flip: boolean): void {
+  function glowAll(lights: typeof LIGHTS, strength: number, left: number, top: number): void {
+    lights.forEach(([x, y, radius, color], i) => {
+      const flicker = calm ? 0 : Math.sin(now * 5 + i * 1.9) * 0.08;
+      painter.glow(x - left, y - top, radius, color, strength * (1 + flicker));
+    });
+  }
+
+  function drawLights(left: number, top: number, night: number): void {
+    glowAll(LIGHTS, 0.4 + 0.5 * night, left, top);
+    if (night) {
+      glowAll(NIGHT_LIGHTS, night, left, top);
+      painter.glow(village.walker.x - left, village.walker.y - 34 - top, 80, "#ffd9a0", night * 0.4); // lanterna do rei
+    }
+    if (calm) return;
+    SMOKE.forEach(([x, y]) => drawSmoke(x - left, y - top));
+    SPARKLES.forEach(([x, y], i) => drawSparkle(x - left, y - top, i));
+    if (night) drawFireflies(left, top, night);
+  }
+
+  function drawHero(cls: Ruler["look"], frame: number, x: number, y: number, flip: boolean): void {
     painter.sprite(`heroi-${cls}`, frame, x, y, { flip, shadow: HERO_SHADOW });
+  }
+
+  /** A arma de treino flutua sobre quem treina com ela, soltando faíscas. */
+  function drawWand(id: WandId, x: number, y: number, i: number): void {
+    const sheet = painter.ready("varinhas-maestrias.png");
+    const lift = calm ? 0 : Math.sin(now * 2.4 + i) * 3;
+    painter.glow(x, y - 62 - lift, 26, "#ffe08a", 0.7);
+    if (sheet) painter.low.drawImage(sheet, WAND_CELL, WAND_IDS.indexOf(id) * WAND_CELL, WAND_CELL, WAND_CELL, x - 12, y - 74 - lift, 24, 24);
+    if (calm) return;
+    for (let k = 0; k < 4; k++) {
+      const age = (now * 0.8 + k / 4 + i * 0.13) % 1;
+      painter.disc(x + Math.sin(k * 2.4 + i) * 14, y - 50 + age * 34, 1.2 * (1 - age) + 0.4, "#fff0b0");
+    }
+  }
+
+  /** Por cima de tudo: senão o telhado do campo de treino esconde as armas. */
+  function drawWands(left: number, top: number): void {
+    training.forEach(({ wand }, i) => {
+      const [x, y] = TRAINING_SPOTS[i];
+      if (wand) drawWand(wand, x - left, y - top, i);
+    });
   }
 
   function drawMe(left: number, top: number): void {
@@ -116,11 +172,17 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     drawHero(me, frame, Math.round(x - left), Math.round(y - top), facing < 0);
   }
 
+  function drawTrainee(cls: ClassId, x: number, y: number, turn: number, flip: boolean): void {
+    const time = (now + turn * 0.37) % DRILL.every;
+    const pose = calm ? cellOf("idle", 0) : time < DRILL.blow ? cellOf("blow", time / DRILL.blow) : cellOf("idle", time);
+    painter.cel(fileOf(cls), sheetOf(cls), pose, x, y, { flip, shadow: HERO_SHADOW });
+  }
+
   function drawPeople(left: number, top: number, above: number, below: number): void {
-    training.forEach((cls, i) => {
+    training.forEach(({ cls }, i) => {
       const [x, y, flip] = TRAINING_SPOTS[i];
       if (y <= above || y > below) return;
-      drawHero(cls, calm ? 0 : ATTACK_FRAMES[Math.floor(now * 3 + i) % ATTACK_FRAMES.length], x - left, y - top, flip);
+      drawTrainee(cls, x - left, y - top, i, flip);
     });
     if (village.walker.y > above && village.walker.y <= below) drawMe(left, top);
   }
@@ -136,40 +198,53 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     low.stroke();
   }
 
-  function drawNames(left: number, top: number): void {
+  /** As placas são botões da página, presas ao telhado de cada prédio. Em telas grandes, a de um prédio fora da vista fica na borda. */
+  function placeSigns(): void {
+    const { width, height } = painter;
+    const everything = width * zoom >= PHONE;
     for (const id of PLACE_IDS) {
-      const [x, y] = PLACE_SPOTS[id];
-      const labelY = Math.max(22, (y - ART[artOf(id)].foot[1] - 6 - top) * SCALE);
-      if (y < top || y - top > painter.height + 150) continue;
-      painter.text(PLACES[id].name, (x - left) * SCALE, labelY, id === near ? 34 : 28, id === near ? "#ffe27a" : "#fff");
+      const [left, top, right, bottom] = PLACE_SPOTS[id].area;
+      const sign = signOf[id];
+      const visible = everything || (right > camera.x && left < camera.x + width && bottom > camera.y && top < camera.y + height);
+      sign.hidden = !visible;
+      if (!visible) continue;
+      const x = clamp(((left + right) / 2 - camera.x) * zoom, SIGN_MARGIN.x, width * zoom - SIGN_MARGIN.x);
+      const y = clamp((top - 4 - camera.y) * zoom, SIGN_MARGIN.y, height * zoom - 4);
+      sign.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
     }
   }
 
   function draw(): void {
     const left = Math.round(camera.x);
     const top = Math.round(camera.y);
-    const ground = painter.ready(`${FOLDER}chao.png`);
+    const ground = painter.ready(`${FOLDER}mapa.jpg`);
     if (ground) painter.low.drawImage(ground, -left, -top);
     drawTarget(left, top);
     let above = -Infinity;
-    for (const thing of THINGS) {
-      drawPeople(left, top, above, thing.y);
-      drawThing(thing, left, top);
-      above = thing.y;
+    for (const cover of COVERS) {
+      drawPeople(left, top, above, cover[3]);
+      drawCover(cover, left, top);
+      above = cover[3];
     }
     drawPeople(left, top, above, Infinity);
-    drawLights(left, top);
+    const { tint, night } = daylight(currentHour());
+    if (night < 1) drawClouds(left, top, night);
+    if (night) painter.tint(`rgb(${tint})`);
+    drawLights(left, top, night);
+    drawWands(left, top);
     painter.present(0, 0);
-    drawNames(left, top);
+    placeSigns();
   }
 
   // ---------- entrada ----------
   function showEntrance(): void {
+    if (!listening) return;
     const next = village.near();
     if (next === near) return;
     near = next;
     enter.hidden = !near;
     if (near) enter.textContent = `Entrar: ${PLACES[near].name}`;
+    for (const id of PLACE_IDS) signOf[id].classList.toggle("near", id === near);
   }
 
   function worldOf(event: MouseEvent): { x: number; y: number } {
@@ -180,16 +255,29 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     };
   }
 
-  /** Prédio debaixo do ponto. O mais à frente ganha. */
-  function placeAt({ x, y }: { x: number; y: number }): PlaceId | null {
-    for (const thing of [...THINGS].reverse()) {
-      const image = thing.place && painter.ready(`${FOLDER}${thing.art}.png`);
-      if (!image) continue;
-      const cornerX = thing.x - ART[thing.art].foot[0];
-      const cornerY = thing.y - ART[thing.art].foot[1];
-      if (x >= cornerX && x < cornerX + image.naturalWidth && y >= cornerY && y < cornerY + image.naturalHeight) return thing.place;
-    }
-    return null;
+  const placeAt = ({ x, y }: { x: number; y: number }): PlaceId | null =>
+    PLACE_IDS.find((id) => {
+      const [left, top, right, bottom] = PLACE_SPOTS[id].area;
+      return x >= left && x < right && y >= top && y < bottom;
+    }) ?? null;
+
+  onAction(signs, (_action, { place }) => {
+    if (still) return open(place as PlaceId);
+    target = null;
+    village.goTo(place as PlaceId);
+  });
+
+  function fit(): void {
+    if (painter.fit()) moveCamera(0);
+    zoom = canvas.clientWidth / painter.width;
+    if (still) drawStill();
+  }
+
+  /** O mapa como imagem de fundo, no mesmo lugar em que o desenho ficaria. */
+  function drawStill(): void {
+    stage.style.backgroundSize = `${MAP.width * zoom}px`;
+    stage.style.backgroundPosition = `${-camera.x * zoom}px ${-camera.y * zoom}px`;
+    placeSigns();
   }
 
   function click(event: MouseEvent): void {
@@ -231,44 +319,59 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   function listen(): void {
     listening = new AbortController();
     const { signal } = listening;
+    addEventListener("resize", fit, { signal });
+    if (still) return;
     canvas.addEventListener("click", click, { signal });
     canvas.addEventListener("pointermove", (event) => { canvas.style.cursor = placeAt(worldOf(event)) ? "pointer" : "default"; }, { signal });
     enter.addEventListener("click", () => near && open(near), { signal });
     addEventListener("keydown", keyDown, { signal });
     addEventListener("keyup", (event) => { if (held.delete(event.code)) steer(); }, { signal });
     addEventListener("blur", release, { signal });
-    addEventListener("resize", () => { if (painter.fit()) moveCamera(0); }, { signal });
   }
 
   // ---------- ciclo ----------
   function play(session: AbortController, last: number): void {
     requestAnimationFrame((time) => {
       if (session !== listening) return;
-      const seconds = Math.min(0.1, Math.max(0, (time - last) / 1000));
+      const seconds = Math.min(MAX_FRAME, Math.max(0, (time - last) / 1000));
       now += seconds;
       const arrived = village.tick(seconds);
       if (arrived) return open(arrived);
       moveCamera(seconds);
-      showEntrance();
+      if (now - checkedAt > ENTRANCE_EVERY) {
+        checkedAt = now;
+        setTimeout(showEntrance); // a página muda fora do quadro da animação
+      }
       draw();
       play(session, time);
     });
   }
 
+  function hide(): void {
+    release();
+    listening?.abort();
+    listening = null;
+  }
+
   return {
-    show({ heroes, team }) {
-      me = heroes[0].cls;
-      training = heroes.filter(({ cls }) => cls !== me && !team.includes(cls)).map(({ cls }) => cls);
+    show(view, nextStill) {
+      const { ruler, heroes, team, activity } = view;
+      const workplace = busyAt(view);
+      for (const id of PLACE_IDS) signOf[id].classList.toggle("working", id === workplace);
+      me = ruler!.look;
+      training = heroes.filter(({ cls }) => activity === "training" || !team.includes(cls)).map(({ cls, wand }) => ({ cls, wand }));
+      if (still !== nextStill) hide();
+      still = nextStill;
+      stage.classList.toggle("still", still);
       if (listening) return;
+      near = null;
+      enter.hidden = true;
       painter.fit();
       moveCamera(0);
+      fit();
       listen();
-      play(listening!, performance.now());
+      if (!still) play(listening!, performance.now());
     },
-    hide() {
-      release();
-      listening?.abort();
-      listening = null;
-    },
+    hide,
   };
 }

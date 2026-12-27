@@ -1,20 +1,32 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
+import type { ClassId } from "../../../shared/catalog.js";
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
-import { createBattle, type Battle } from "./battle.js";
+import { resetGrade } from "./alchemy.js";
+import { resetBag } from "./bag.js";
 import { setupChest } from "./chest.js";
 import { setupChoice } from "./choose.js";
-import { byId, onAction, paint } from "./dom.js";
-import { clearFeed, renderFeed } from "./feed.js";
-import { setForgeOpener } from "./forge.js";
-import { whole } from "./format.js";
-import { handleHunt, renderHunts, typeFloor } from "./hunts.js";
+import { chosenRuler, forgetRuler, setupCrown } from "./crown.js";
+import { byId, focusFirst, onAction, showInside } from "./dom.js";
+import { isSaving, toggleSaving } from "./energy.js";
+import { clearFeed, tellNews } from "./feed.js";
+import { createFightView } from "./fight-view.js";
+import { resetForge } from "./forge.js";
+import { resetGate } from "./gate.js";
+import { forgetHeroes, lookAt } from "./heroes.js";
+import { renderGroup } from "./hud.js";
+import { renderHunting, showVitals } from "./hunting.js";
+import { orderHunt, typeFloor } from "./hunts.js";
+import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
-import { createScene } from "./scene.js";
-import { GATE, huntStatus, PLACES } from "./places.js";
+import { renderMenu, renderProfile } from "./menu.js";
+import { setNavigator, type Screen } from "./nav.js";
+import { PLACES } from "./places.js";
+import { resetAmount } from "./shop.js";
 import { createStore, type Status } from "./store.js";
-import { essenceIcon, goldIcon, say } from "./ui.js";
-import { artOf, createVillage, PLACE_IDS, type PlaceId } from "./village.js";
+import { openDialog, say, TITLE, type After } from "./ui.js";
+import { createVillage } from "./village.js";
 import { createVillageScreen, type VillageScreen } from "./village-screen.js";
+import { busyAt, resetCount, tickWork } from "./workshop.js";
 
 const store = createStore(
   { read: readGame, act: gameAction },
@@ -22,149 +34,218 @@ const store = createStore(
 );
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** Prédio aberto. Nulo: andando pela vila. */
-let place: PlaceId | null = null;
+/** Abaixo disto as caixas ficam em uma coluna e a página rola. */
+const oneColumn = matchMedia("(max-width:1099px)");
+/** Intervalo entre duas escritas da vida no painel da Caçada. */
+const VITALS_MS = 250;
+let screen: Screen = "village";
+let shownPage = "";
 let village: VillageScreen | null = null;
-let battle: Battle | null = null;
-let playing = false;
-let lastFrame = 0;
 
-function playBattle(time: number): void {
-  if (!store.view || place !== GATE) {
-    playing = false;
-    return;
-  }
-  battle!.tick((time - lastFrame) / 1000);
-  lastFrame = time;
-  requestAnimationFrame(playBattle);
+/** A luta só é desenhada quando alguém pode vê-la: na Caçada ou no quadro da vila. */
+function showsBattle(): boolean {
+  if (!store.view?.ruler || store.view.activity !== "dungeon" || isSaving()) return false;
+  return screen === "battle" || (screen === "village" && !isFolded());
 }
+const fight = createFightView(calm, showsBattle);
 
-/** Começa a encenar quando a tela do jogo já está visível, para medir a largura certa. */
-function updateBattle(): void {
-  battle ??= createBattle(createScene(byId<HTMLCanvasElement>("scene"), calm), Math.random);
-  if (!playing) {
-    playing = true;
-    lastFrame = performance.now();
-    requestAnimationFrame(playBattle);
-  }
-  battle.setView(store.view!, store.report);
-}
-
-function screenOf(status: Status): string {
+function pageOf(status: Status): string {
   if (status === "signedOut") return "login";
-  if (store.view) return "game";
-  return status === "ready" ? "choose" : "loading";
+  if (store.view) return store.view.ruler ? "game" : "crown";
+  if (status !== "ready") return "loading";
+  return chosenRuler() ? "choose" : "crown";
 }
 
-function renderBar(): void {
-  const { gold, essence, record, kills } = store.view!;
-  paint(byId("bar"), `<span>${goldIcon}<b>${whole(gold)}</b> ouro</span><span>${essenceIcon}<b>${whole(essence)}</b> essência</span>
-    <span>Recorde: andar <b>${record}</b></span><span><b>${whole(kills)}</b> abates</span>`);
-}
-
+// ---------- telas ----------
 function renderVillage(): void {
-  village ??= createVillageScreen(createVillage(), calm, openPlace);
-  village.show(store.view!);
-  paint(byId("hunt-status"), huntStatus(store.view!));
+  const view = store.view!;
+  village ??= createVillageScreen(createVillage(busyAt(view)), calm, openScreen);
+  village.show(view, isSaving());
+  renderGroup(byId("group"), view);
+  renderLive(view);
+  fight.show("live-view", view, store.report);
 }
 
-function renderPlace(): void {
-  const { name, about, tab } = PLACES[place!];
-  paint(byId("place-head"), `<img src="/assets/novo/vila/${artOf(place!)}.png" alt=""><div><h2 id="place-title" tabindex="-1">${name}</h2><p>${about}</p></div>
-    <button class="btn go" data-key="leave" data-do="leave">Voltar à vila</button>`);
-  tab?.render(byId("panel"), store);
-  if (place !== GATE) return;
-  renderHunts(byId("zones"), byId("floors"), store);
-  renderFeed(byId("feed"), store.report);
-  updateBattle();
+function renderBattle(): void {
+  const view = store.view!;
+  renderHunting(store, !showsBattle());
+  fight.show("battle-view", view, store.report);
+  showVitals(view, fight.shown());
 }
 
-/** Mostra a vila ou o prédio aberto, nunca os dois. */
+/** Mostra uma tela por vez: a vila, a luta ou um prédio. */
 function renderGame(): void {
-  byId("village").hidden = place !== null;
-  byId("place").hidden = place === null;
-  byId("gate-room").hidden = place !== GATE;
-  byId("panel").hidden = place === GATE;
-  if (place === null) return renderVillage();
-  village?.hide();
-  renderPlace();
+  const panel = byId("panel");
+  tellNews(store.report);
+  byId("village").hidden = screen !== "village";
+  byId("battle").hidden = screen !== "battle";
+  panel.hidden = screen === "village" || screen === "battle";
+  renderMenu(byId("menu"), screen);
+  renderProfile(store.view!);
+  if (screen !== "village") village?.hide();
+  if (screen === "village") renderVillage();
+  else if (screen === "battle") renderBattle();
+  else {
+    const { tab } = PLACES[screen];
+    panel.className = `screen ${tab.layout}`;
+    tab.render(panel, store);
+  }
+  tickWork(store);
 }
 
-function openPlace(id: PlaceId): void {
-  place = id;
+/** Traz para a vista o que está escolhido em cada lista que rola. */
+function showChosen(): void {
+  const menu = byId("menu");
+  const current = menu.querySelector<HTMLElement>("[aria-current]");
+  if (current) showInside(menu, current);
+  for (const list of byId("panel").querySelectorAll<HTMLElement>("[data-scroll],[data-part]")) {
+    const chosen = list.scrollHeight > list.clientHeight ? list.querySelector<HTMLElement>('[aria-pressed="true"]') : null;
+    if (chosen) showInside(list, chosen);
+  }
+}
+
+/** O mapa recebe as setas do teclado. No modo energia ele some, e o foco vai para o título. */
+function focusTitle(): void {
+  const title = screen === "village" ? byId(isSaving() ? "village-title" : "village-map") : screen === "battle" ? byId("battle-title") : byId("panel").querySelector<HTMLElement>(TITLE);
+  title?.focus({ preventScroll: true });
+}
+
+function openScreen(next: Screen): void {
+  screen = next;
   say("");
+  resetGate();
+  resetGrade();
+  typeFloor("");
+  resetCount();
   renderGame();
-  dispatchEvent(new Event("resize")); // a cena da luta pode ter ficado escondida enquanto a tela mudava
-  byId("place-title").focus({ preventScroll: true });
+  dispatchEvent(new Event("resize")); // o desenho pode ter ficado escondido enquanto a tela mudava
+  focusTitle();
   scrollTo({ top: 0 });
+  showChosen();
 }
 
-function backToVillage(): void {
-  place = null;
-  renderGame();
-  byId("village-map").focus({ preventScroll: true });
+function forgetAccount(): void {
+  fight.reset();
+  village?.hide();
+  village = null;
+  screen = "village";
+  forgetHeroes();
+  clearFeed();
+  resetBag();
+  resetForge();
+  resetAmount();
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
+}
+
+/** Entrar, criar o reino, escolher o herói, jogar: cada página nova recebe o foco no título. */
+function followPage(page: string): void {
+  if (page === shownPage) return;
+  const first = shownPage === "" || shownPage === "loading";
+  shownPage = page;
+  if (first || page === "loading" || document.querySelector("dialog[open]")) return;
+  if (page === "game") focusTitle();
+  else byId(`${page}-title`).focus({ preventScroll: true });
 }
 
 function render(): void {
-  const screen = screenOf(store.status);
-  for (const id of ["login", "choose", "game", "loading"]) byId(id).hidden = id !== screen;
+  const page = pageOf(store.status);
+  for (const id of ["login", "crown", "choose", "game", "loading"]) byId(id).hidden = id !== page;
+  document.body.dataset.page = page;
+  document.body.toggleAttribute("data-saving", isSaving());
   byId("offline").hidden = store.status !== "offline";
-  byId("signout").hidden = screen === "login";
-  if (screen === "login") setToken(null);
-  updateChest();
-  if (!store.view) {
-    battle?.reset();
-    village?.hide();
-    village = null;
-    place = null;
-    return clearFeed();
-  }
-  renderBar();
+  byId("signout").hidden = page !== "choose" && page !== "crown";
+  for (const id of ["menu", "purse", "profile"]) byId(id).hidden = page !== "game";
+  byId("energy").setAttribute("aria-pressed", String(isSaving()));
+  byId("energy").classList.toggle("go", isSaving());
+  byId("energy").textContent = isSaving() ? "Ligado" : "Desligado";
+  if (page === "login") setToken(null);
+  if (page !== "crown") updateChest();
+  if (!store.view) forgetAccount();
+  else if (page === "game") renderGame();
+  followPage(page);
+}
+
+// ---------- ações ----------
+/** Com o teclado o foco segue para a próxima ação. Em uma coluna, a página vai até a ficha. */
+function follow(after: After | void, keyboard: boolean): void {
+  if (!after) return;
+  const panel = byId("panel");
+  if (after.reveal && oneColumn.matches) panel.querySelector(after.reveal)?.scrollIntoView({ behavior: calm || isSaving() ? "auto" : "smooth" });
+  if (keyboard && after.focus) focusFirst(panel, after.focus);
+}
+
+async function handlePanel(action: string, data: DOMStringMap, keyboard: boolean): Promise<void> {
+  if (screen === "village" || screen === "battle") return;
+  const from = screen;
+  const after = await PLACES[screen].tab.handle(action, data, store);
+  if (!store.view || screen !== from) return;
   renderGame();
+  follow(after, keyboard);
 }
 
-async function handlePanel(action: string, data: DOMStringMap): Promise<void> {
-  await PLACES[place!].tab!.handle(action, data, store);
+/** Botões da barra, da vila e da Caçada. */
+async function handleGame(action: string, data: DOMStringMap): Promise<void> {
+  if (action === "open") {
+    if (data.cls) lookAt(data.cls as ClassId);
+    return openScreen(data.screen as Screen);
+  }
+  if (action === "change") return openScreen("gate");
+  if (action === "watch") return openScreen("battle");
+  if (action === "fold") toggleFold();
+  else await orderHunt(action, data, store);
   if (store.view) renderGame();
 }
 
-async function handleSide(action: string, data: DOMStringMap): Promise<void> {
-  await handleHunt(action, data, store);
-  if (store.view) renderGame();
+/** Digitar ou escolher em um campo muda a tela na hora. */
+function readField(event: Event): void {
+  const { dataset, value } = event.target as HTMLInputElement | HTMLSelectElement;
+  if (screen === "battle") typeFloor(value);
+  else if (screen !== "village" && PLACES[screen].tab.input?.(dataset.key ?? "", value, store)) renderGame();
+}
+
+/** Enter no campo do andar aperta o botão dele. Esc, sem diálogo aberto, volta à vila. */
+function readKey(event: KeyboardEvent): void {
+  if (!store.view?.ruler || document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape" && screen !== "village") return openScreen("village");
+  const { confirm } = (event.target as HTMLElement).dataset;
+  if (event.key !== "Enter" || !confirm) return;
+  const button = byId("game").querySelector<HTMLButtonElement>(`[data-key="${confirm}"]`);
+  button?.focus(); // sai do campo antes de enviar, para ele poder ser redesenhado
+  button?.click();
+}
+
+function signIn(): void {
+  void store.sync();
+}
+
+function signOut(): void {
+  clearSession();
+  forgetRuler();
+  store.signOut();
 }
 
 const updateChest = setupChest(store);
-setForgeOpener(() => openPlace("forge"));
-onAction(byId("panel"), (action, data) => void handlePanel(action, data));
-onAction(byId("zones"), (action, data) => void handleSide(action, data));
-onAction(byId("floors"), (action, data) => void handleSide(action, data));
-onAction(byId("place-head"), backToVillage);
-paint(byId("places"), PLACE_IDS.map((id) => `<button data-key="place-${id}" data-do="open" data-place="${id}">${PLACES[id].name}</button>`).join(""));
-onAction(byId("places"), (_action, data) => openPlace(data.place as PlaceId));
-addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && place && store.view && !document.querySelector("dialog[open]")) backToVillage();
-});
-byId("panel").addEventListener("input", (event) => {
-  const field = event.target as HTMLInputElement;
-  PLACES[place!].tab?.input?.(field.dataset.key ?? "", field.value, store);
-});
-byId("floors").addEventListener("input", (event) => typeFloor((event.target as HTMLInputElement).value));
-byId("floors").addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || (event.target as HTMLElement).id !== "floor-input") return;
-  // Sai do campo antes de enviar, para ele poder ser redesenhado.
-  byId("floors").querySelector<HTMLButtonElement>('[data-do="go"]')!.focus();
-  void handleSide("go", {});
-});
+setNavigator(openScreen);
+onAction(byId("panel"), (action, data, keyboard) => void handlePanel(action, data, keyboard));
+for (const id of ["menu", "group", "live", "battle"]) onAction(byId(id), (action, data) => void handleGame(action, data));
+byId("game").addEventListener("input", readField);
+addEventListener("keydown", readKey);
 store.subscribe(render);
-setupLogin(() => void store.sync());
+setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
+setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
+setupLogin(signIn);
+setupCrown(store, render);
 setupChoice(store);
-byId("signout").addEventListener("click", () => {
-  clearSession();
-  store.signOut();
+byId("energy").addEventListener("click", () => {
+  toggleSaving();
+  render();
 });
+byId("profile").addEventListener("click", () => openDialog(byId<HTMLDialogElement>("profile-card")));
+byId("signout").addEventListener("click", signOut);
+byId("profile-signout").addEventListener("click", signOut);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && store.status !== "signedOut") void store.sync();
 });
 
-if (getToken()) void store.sync();
+if (getToken()) signIn();
 else store.signOut();

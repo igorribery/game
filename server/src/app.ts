@@ -96,16 +96,19 @@ export function createApp(): express.Express {
 
   app.use(
     express.static(config.publicDir, {
+      index: false,
       etag: !config.isDev,
       lastModified: !config.isDev,
       maxAge: config.isDev ? 0 : "1d",
     })
   );
 
-  app.get("/novo", (_req, res, next) => sendPage("novo.html", res, next));
+  // O jogo novo é a página inicial; o antigo continua em /antigo
+  app.get("/antigo", (_req, res, next) => sendPage("index.html", res, next));
+  app.get("/novo", (_req, res) => res.redirect("/"));
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) return next();
-    sendPage("index.html", res, next);
+    sendPage("novo.html", res, next);
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

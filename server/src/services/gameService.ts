@@ -2,7 +2,8 @@
 import { randomInt } from "node:crypto";
 import { advance } from "../../../shared/advance.js";
 import type { ClassId } from "../../../shared/catalog.js";
-import { newGame, RuleError, type GameState } from "../../../shared/state.js";
+import { newGame, newRuler, RuleError, type GameState, type Ruler } from "../../../shared/state.js";
+import { upgrade } from "../../../shared/upgrade.js";
 import { toView, type GameResponse } from "../../../shared/view.js";
 import { getDb } from "../db/database.js";
 import { HttpError } from "../utils/errors.js";
@@ -18,7 +19,7 @@ export function setClock(fn: () => number): void {
 
 function load(userId: number): GameState | null {
   const row = getDb().prepare("SELECT state_json FROM games WHERE user_id = ?").get(userId) as { state_json: string } | undefined;
-  return row ? (JSON.parse(row.state_json) as GameState) : null;
+  return row ? upgrade(JSON.parse(row.state_json)) : null;
 }
 
 function save(userId: number, state: GameState): void {
@@ -55,12 +56,12 @@ export function readGame(userId: number): GameResponse {
   });
 }
 
-export function startGame(userId: number, requestId: string, cls: ClassId): GameResponse {
+export function startGame(userId: number, requestId: string, cls: ClassId, look: Ruler["look"], name: string): GameResponse {
   return transact(() => {
     const now = clock();
     const existing = load(userId);
     if (existing && !existing.requests.includes(requestId)) throw new RuleError("started", "Você já começou o seu jogo.");
-    const state = existing ?? newGame(cls, now, randomInt(MAX_SEED));
+    const state = existing ?? newGame(cls, now, randomInt(MAX_SEED), newRuler(look, name));
     if (!existing) {
       remember(state, requestId);
       save(userId, state);

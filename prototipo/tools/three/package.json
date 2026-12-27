@@ -1,0 +1,8 @@
+{
+  "name": "ashoria-three-art",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "three": "^0.188.0"
+  }
+}

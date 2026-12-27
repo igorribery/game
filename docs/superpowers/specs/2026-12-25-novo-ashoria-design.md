@@ -215,6 +215,8 @@ Se o jogo pronto fugir mais de 25% dessa tabela, ajusta-se a XP, a chance de dro
 7. Tudo funciona em uma tela de 360 pixels de largura.
 8. O jogo antigo continua abrindo.
 
+**Animação refeita em 26/12/2026, a pedido do Igor:** heróis e monstros aparecem de lado, com folhas de 60 a 70 quadros feitas em `prototipo/tools/arte3d` (Go só desenha a arte; a luta roda em TypeScript, em `client/src/novo/scene.ts` e `magic.ts`). O passo da corrida acompanha a distância andada, o guerreiro corre até o alvo e encosta para bater, e cada magia tem desenho próprio. Isso substitui o modelo `prototipo/scene.js`. three.js, PixiJS e Phaser foram avaliados e não entraram: o ganho era pequeno para o peso, e ainda seria preciso modelar os bonecos.
+
 **Fica a critério de quem constrói:** nomes internos, divisão dos arquivos, formato exato das respostas, detalhes de animação e textos curtos.
 
 ## 9. Escolhas minhas, aceitas com a aprovação
@@ -228,3 +230,75 @@ Se o jogo pronto fugir mais de 25% dessa tabela, ajusta-se a XP, a chance de dro
 7. **Mercado por último**, e só se você quiser.
 
 As regras gerais do `CLAUDE.md`, que ainda descrevem um "Tibia idle", serão atualizadas para este desenho no fim da etapa 1.
+
+## 10. Vila e vocações (26/12/2026)
+
+Pedido do Igor depois da etapa 1. Onde esta seção discorda da seção 5, vale esta. Os números são escolha minha, feita com os limites de balanceamento já aprovados, e esperam o teste dele.
+
+**Vila.** É a tela inicial. O desenho é original: `prototipo/tools/arte3d` modela tudo em 3D e grava em pixel art, junto com as posições em `client/src/novo/village-layout.ts`. Cada prédio terá três fases; o benefício de cada uma ainda será decidido.
+
+**Vocações.** Sete, uma de cada por conta. A primeira é escolhida; as outras chegam nos níveis 8, 20, 35, 50, 65 e 80.
+
+| Vocação | Dano | Vida | Skills | Papel |
+|---|---|---|---|---|
+| Guerreiro | 1,02 | 1,25 | Ataque, Defesa | Tanque |
+| Sacerdote | 1,00 | 0,98 | Cura, Bênção | Cura e fortalece |
+| Mago | 1,05 | 0,94 | Fogo, Raio | Área ou alvo único |
+| Druida | 1,00 | 1,05 | Luz, Terra | Alvo único ou área |
+| Mago das Trevas | 1,05 | 0,90 | Escuridão | Área, com dreno de vida |
+| Arqueiro | 0,85 | 1,10 | Arco | Área, lentidão e quebra de armadura |
+| Besteiro (nome provisório) | 1,35 | 1,05 | Besta | Dano em um alvo |
+
+**Fórmulas**
+
+| O quê | Fórmula |
+|---|---|
+| Dano por segundo | `(nível × 2 + skill × 3) × arma × vocação × golpe × elemento` |
+| Golpe | Raio e Luz 1,18; os outros 1 |
+| Elemento | Fraqueza ×1,25; resistência ×0,75 |
+| Área, em cada um dos outros monstros | Fogo, Terra e Arco 30%; Escuridão 20%; Ataque, Raio e Luz 12%; Besta e Cura 0 |
+| Força dos apoios | `teto × skill ÷ (skill + 60)`: metade do teto na skill 60 |
+| Tetos | Defesa −40% do golpe recebido (metade contra elementos); Cura 4% da vida por segundo; Bênção +20% de dano do grupo e −20% do golpe recebido |
+| Arqueiro no grupo | Golpe recebido −10%; dano do grupo +8% |
+| Mago das Trevas no grupo | Devolve 0,8% da vida por segundo a quem está na frente |
+
+- As magias são automáticas. Quem tem dois elementos usa o que mais fere o monstro, contando a área.
+- Os pontos de treino continuam 24 por minuto caçando e 30 na vila. São divididos entre as skills da vocação, ou vão todos para a skill em foco.
+- Ordem da frente: Guerreiro, Arqueiro, Besteiro, Druida, Sacerdote, Mago, Mago das Trevas.
+- Arqueiro e Besteiro dividem o item "Arco ou besta" até a etapa da economia.
+
+| Hunt | Ataca com | Fraco a | Resiste a |
+|---|---|---|---|
+| Porão | Físico | | |
+| Toca | Terra | Fogo | Terra |
+| Raízes | Físico | Físico | Trevas |
+| Caverna | Físico | Luz | Raio |
+| Acampamento | Fogo | Trevas | Fogo |
+| Labirinto | Raio | Terra | Luz |
+| Covil | Fogo | Raio | Fogo |
+
+**Ritmo medido** com 7 jogadores simulados: nível 100 em 22 dias (trio) e de 28 a 30 dias sozinho (Mago, Sacerdote, Mago das Trevas, Arqueiro e Besteiro).
+
+**Próximas etapas:** poções e economia; hunts novas, com gelo; evolução dos prédios.
+
+## 11. Interface e masmorras (26/12/2026)
+
+Pedido do Igor. Onde esta seção discorda das anteriores, vale esta.
+
+**Visual.** Ardósia escura com molduras de bronze, conforme `.claude/skills/ashoria_art_style_skill.md`. Os ícones saem das folhas de `docs/art-references` por `prototipo/tools/icons_cut.py`.
+
+**Menu no alto**, sempre visível: Vila, Caçada, Masmorras, Heróis, Inventário, Forja, Alquimia e Templo. Chefes, Mercado e Ranking aparecem apagados, como "em breve". O perfil mostra conta, herói mais forte, nível e XP, e abre um resumo.
+
+**Masmorras** (antes "Portão"). Entrar exige o nível do herói mais forte da conta, e não mais o andar recorde. Os níveis ficam perto de onde os jogadores simulados já estavam quando cada hunt abria. Quem já caça em um lugar pode continuar nele.
+
+| Hunt | Monstro | Nível mínimo | Defesa |
+|---|---|---|---|
+| Porão | Rato | 1 | 0% |
+| Toca | Besouro | 5 | 10% |
+| Raízes | Verme | 10 | 5% |
+| Caverna | Troll | 15 | 10% |
+| Acampamento | Orc | 25 | 15% |
+| Labirinto | Minotauro | 40 | 20% |
+| Covil | Dragão | 60 | 25% |
+
+**Defesa.** Bloqueia parte do dano: `dano × (1 − defesa)`. Quem tem defesa tem menos vida na mesma medida: `vida do andar × (1 − defesa)`. O tempo para derrubar cada monstro não muda, e a força continua dependendo só do andar.

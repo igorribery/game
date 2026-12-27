@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { around, checkPace } from "./pace.js";
 
-test("a lone mage progresses at the pace of the design", () => {
-  checkPace(39, "mage", { level8: around(1 / 24), level20: around(1), level50: around(7), level100: around(30), firstDivine: [6, 16], firstLegendary: [4 / 24, 20 / 24] });
+// O jogo é para 3 heróis: sozinho dá para jogar, mas mais devagar que o trio.
+test("a lone mage progresses, slower than a trio", async () => {
+  await checkPace(46, "mage", { level8: around(1 / 24), level20: [0.8, 1.5], level50: [8.75, 13], level100: [31, 45], firstRare: [2 / 24, 1.5], firstLegendary: [0.5, 6] });
 });

@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARMOR, HELMET, STAFF, SWORD } from "../../shared/catalog.js";
-import { equip, equipBest, fuse, fuseChance, melt, sell } from "../../shared/items.js";
-import { newGame, RuleError, unlockHero, type GameState } from "../../shared/state.js";
+import { kindOf, slotsOf } from "../../shared/catalog.js";
+import { equip, equipBest, fuse, fuseChance, melt, sell, unequip } from "../../shared/items.js";
+import { newGame, RuleError, unlockHero, toFighter, type GameState } from "../../shared/state.js";
+
+/** Peças do primeiro nível de item. */
+const [SWORD, , HELMET, ARMOR] = slotsOf("warrior").map((slot) => kindOf(slot, 0));
+const [STAFF, HOOD, ROBE] = slotsOf("mage").map((slot) => kindOf(slot, 0));
+const [SWORD_SLOT, , HELMET_SLOT, ARMOR_SLOT] = slotsOf("warrior");
+const [STAFF_SLOT, HOOD_SLOT, ROBE_SLOT] = slotsOf("mage");
 
 const start = () => newGame("warrior", 0, 42);
 const refusesUnchanged = (s: GameState, fn: () => void) => {
@@ -14,10 +20,11 @@ const refusesUnchanged = (s: GameState, fn: () => void) => {
 test("selling and melting pay the design values", () => {
   const s = start();
   s.bag[SWORD][2] = 3;
-  assert.equal(sell(s, SWORD, 2, 1), 1500);
-  assert.equal(melt(s, SWORD, 2, 2), 36);
-  assert.equal(s.gold, 1500);
-  assert.equal(s.essence, 36);
+  assert.equal(sell(s, SWORD, 2, 1), 12);
+  assert.equal(melt(s, SWORD, 2, 2), 16);
+  assert.equal(s.gold, 12);
+  assert.equal(s.essence, 16);
+  assert.deepEqual([s.materials.chitin, s.materials.iron], [8, 8], "um quarto da receita de cada peça");
   assert.equal(s.bag[SWORD][2], 0);
 });
 
@@ -26,7 +33,7 @@ test("selling and melting refuse impossible amounts", () => {
   s.bag[SWORD][0] = 2;
   for (const action of [sell, melt]) {
     for (const count of [0, -1, 1.5, NaN, Infinity, 3, "1" as never]) refusesUnchanged(s, () => action(s, SWORD, 0, count));
-    refusesUnchanged(s, () => action(s, 9 as never, 0, 1));
+    refusesUnchanged(s, () => action(s, 378, 0, 1));
     refusesUnchanged(s, () => action(s, SWORD, 7 as never, 1));
   }
 });
@@ -36,7 +43,7 @@ test("equipping swaps with the bag and respects the class", () => {
   s.bag[SWORD][3] = 1;
   s.bag[STAFF][3] = 1;
   equip(s, "warrior", SWORD, 3);
-  assert.equal(s.heroes[0].gear[SWORD], 3);
+  assert.deepEqual(s.heroes[0].gear[SWORD_SLOT], { kind: SWORD, tier: 3 });
   assert.equal(s.bag[SWORD][3], 0);
   assert.equal(s.bag[SWORD][0], 1);
   refusesUnchanged(s, () => equip(s, "warrior", STAFF, 3));
@@ -44,27 +51,64 @@ test("equipping swaps with the bag and respects the class", () => {
   refusesUnchanged(s, () => equip(s, "mage", STAFF, 3));
 });
 
-test("equipping the best never downgrades and serves the team in front order", () => {
+test("equipping the best never downgrades and gives each class its own pieces", () => {
   const s = start();
   s.heroes[0].level = 8;
   unlockHero(s, "mage");
-  s.team = ["mage"];
-  s.heroes[0].gear[ARMOR] = 4;
-  s.bag[HELMET][2] = 1;
-  s.bag[ARMOR][3] = 2;
+  s.heroes[0].gear[ARMOR_SLOT] = { kind: ARMOR, tier: 4 };
+  s.bag[HOOD][2] = 1;
+  s.bag[ROBE][3] = 2;
+  s.bag[ARMOR][3] = 1;
   equipBest(s);
-  assert.equal(s.heroes[1].gear[HELMET], 2);
-  assert.equal(s.heroes[1].gear[ARMOR], 3);
-  assert.equal(s.heroes[0].gear[HELMET], 0);
-  assert.equal(s.heroes[0].gear[ARMOR], 4);
-  assert.equal(s.bag[ARMOR][3], 1);
+  assert.deepEqual([s.heroes[1].gear[HOOD_SLOT]!.tier, s.heroes[1].gear[ROBE_SLOT]!.tier], [2, 3]);
+  assert.deepEqual([s.heroes[0].gear[HELMET_SLOT]!.tier, s.heroes[0].gear[ARMOR_SLOT]!.tier], [0, 4]);
+  assert.deepEqual([s.bag[ROBE][3], s.bag[ARMOR][3]], [1, 1]);
 });
 
-test("three commons always become one uncommon for 100 gold", () => {
+test("a piece asks for its level, and the best one is chosen among levels and rarities", () => {
+  const s = start();
+  const [level10, level25] = [1, 2].map((rank) => kindOf(SWORD_SLOT, rank));
+  s.heroes[0].level = 24;
+  s.bag[SWORD][1] = s.bag[level10][1] = s.bag[level25][6] = 1;
+  refusesUnchanged(s, () => equip(s, "warrior", level25, 6));
+  equipBest(s);
+  assert.deepEqual(s.heroes[0].gear[SWORD_SLOT], { kind: level10, tier: 1 });
+  s.heroes[0].level = 25;
+  equipBest(s);
+  assert.deepEqual(s.heroes[0].gear[SWORD_SLOT], { kind: level25, tier: 6 });
+  assert.equal(s.bag[level10][1], 1);
+});
+
+test("fusing dearer levels costs more and keeps the level", () => {
+  const s = start();
+  const last = kindOf(SWORD_SLOT, 6);
+  s.bag[last][0] = 3;
+  s.gold = 479;
+  refusesUnchanged(s, () => fuse(s, last, 0, 0, false));
+  s.gold = 480;
+  fuse(s, last, 0, 0, false);
+  assert.deepEqual([s.bag[last][1], s.gold], [1, 0]);
+});
+
+test("a hero takes a piece off, fights weaker without it and puts it back", () => {
+  const s = start();
+  unequip(s, "warrior", SWORD_SLOT);
+  assert.equal(s.heroes[0].gear[SWORD_SLOT], undefined);
+  assert.equal(s.bag[SWORD][0], 1);
+  const { weapon } = toFighter(s.heroes[0]);
+  assert.ok(Math.abs(weapon - (0.75 * 0.7 + 0.25)) < 1e-9, "a espada vale três quartos do dano, e o anel o resto");
+  refusesUnchanged(s, () => unequip(s, "warrior", SWORD_SLOT));
+  refusesUnchanged(s, () => unequip(s, "warrior", STAFF_SLOT));
+  refusesUnchanged(s, () => unequip(s, "mage", STAFF_SLOT));
+  equip(s, "warrior", SWORD, 0);
+  assert.deepEqual([s.heroes[0].gear[SWORD_SLOT], s.bag[SWORD][0]], [{ kind: SWORD, tier: 0 }, 0]);
+});
+
+test("three commons always become one uncommon for 40 gold", () => {
   const s = start();
   s.bag[SWORD][0] = 3;
-  s.gold = 100;
-  assert.deepEqual(fuse(s, SWORD, 0, 0, false), { made: 1, failed: 0, spent: 100 });
+  s.gold = 40;
+  assert.deepEqual(fuse(s, SWORD, 0, 0, false), { made: 1, failed: 0, spent: 40 });
   assert.deepEqual([s.bag[SWORD][0], s.bag[SWORD][1], s.gold], [0, 1, 0]);
 });
 
@@ -72,16 +116,34 @@ test("a failed fusion costs one piece and raises the next chance; success resets
   const s = start();
   s.bag[SWORD][5] = 200;
   s.gold = 1e9;
+  s.materials.scale = 1e6;
   let failures = 0;
   while (fuse(s, SWORD, 5, 0, false).failed) {
     failures++;
     assert.equal(s.pity[5], failures * 10);
     assert.equal(s.bag[SWORD][5], 200 - failures);
-    assert.equal(s.gold, 1e9 - failures * 550_000);
+    assert.equal(s.gold, 1e9 - failures * 220_000);
   }
   assert.ok(failures > 0 && failures <= 8);
   assert.equal(s.pity[5], 0);
   assert.equal(s.bag[SWORD][6], 1);
+});
+
+test("an experienced smith fuses better, up to 10 points", () => {
+  const s = start();
+  const chanceAt = (level: number) => { s.work.skills.forge.level = level; return fuseChance(s, 5, 0); };
+  assert.deepEqual([30, 31, 50, 90].map(chanceAt), [20, 20.5, 30, 30]);
+});
+
+test("high fusions also spend scales", () => {
+  const s = start();
+  Object.assign(s, { gold: 1e9 });
+  s.bag[SWORD][3] = 30;
+  s.materials.scale = 19;
+  refusesUnchanged(s, () => fuse(s, SWORD, 3, 0, false));
+  s.materials.scale = 48;
+  const { made, failed } = fuse(s, SWORD, 3, 0, true);
+  assert.deepEqual([made + failed, s.materials.scale], [2, 8]);
 });
 
 test("essence raises the chance by 5 points per level, up to 100%", () => {
@@ -91,7 +153,7 @@ test("essence raises the chance by 5 points per level, up to 100%", () => {
   s.pity[2] = 20;
   assert.equal(fuseChance(s, 2, 4), 100);
   s.bag[SWORD][2] = 3;
-  s.gold = 1625;
+  s.gold = 650;
   s.essence = 18;
   fuse(s, SWORD, 2, 2, false);
   assert.equal(s.essence, 0);
@@ -100,7 +162,7 @@ test("essence raises the chance by 5 points per level, up to 100%", () => {
 test("fusion refuses what it cannot do and changes nothing", () => {
   const s = start();
   s.bag[SWORD] = [3, 2, 3, 0, 0, 0, 9];
-  s.gold = 99;
+  s.gold = 39;
   refusesUnchanged(s, () => fuse(s, SWORD, 0, 0, false));
   s.gold = 1e9;
   refusesUnchanged(s, () => fuse(s, SWORD, 1, 0, false));
@@ -115,12 +177,12 @@ test("fusing everything stops when pieces or gold run out", () => {
   const s = start();
   s.bag[SWORD][0] = 11;
   s.gold = 1000;
-  assert.deepEqual(fuse(s, SWORD, 0, 0, true), { made: 3, failed: 0, spent: 300 });
+  assert.deepEqual(fuse(s, SWORD, 0, 0, true), { made: 3, failed: 0, spent: 120 });
   assert.equal(s.bag[SWORD][0], 2);
   s.bag[SWORD][0] = 30;
-  s.gold = 250;
+  s.gold = 100;
   assert.equal(fuse(s, SWORD, 0, 0, true).made, 2);
-  assert.equal(s.gold, 50);
+  assert.equal(s.gold, 20);
 });
 
 test("uncommon fusion succeeds about 90% of the time", () => {

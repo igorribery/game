@@ -1,7 +1,9 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
-import { equip, equipBest, fuse, melt, sell } from "../../../shared/items.js";
-import { setHunt, setTeam, unlockHero, type GameState } from "../../../shared/state.js";
+import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
+import { crown, setAbility, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
+import { buyWand, setWand } from "../../../shared/wands.js";
+import { cancelOrder, goToWork, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
 import { readGame, startGame, withGame } from "../services/gameService.js";
 import { asyncHandler, HttpError } from "../utils/errors.js";
@@ -11,10 +13,22 @@ type Body = Record<string, any>;
 type Action = (state: GameState, body: Body, now: number) => unknown;
 
 const actions: Record<string, Action> = {
+  ruler: (state, { look, name }) => crown(state, look, name),
   unlock: (state, { cls }) => unlockHero(state, cls),
   team: (state, { team }, now) => setTeam(state, team, now),
+  focus: (state, { cls, skill }) => setFocus(state, cls, skill),
+  ability: (state, { cls, slot, ability }) => setAbility(state, cls, slot, ability),
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
+  train: (state, _body, now) => startTraining(state, now),
   equip: (state, { best, cls, kind, tier }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier)),
+  unequip: (state, { cls, slot }) => unequip(state, cls, slot),
+  // Só os campos conhecidos entram na fila, que fica gravada no save.
+  forge: (state, { kind, tier, count }) => order(state, { kind, tier, count }),
+  brew: (state, { grade, count }) => order(state, { grade, count }),
+  cancel: (state, { place, index, kind, tier, grade }) => cancelOrder(state, place, index, place === "forge" ? { kind, tier, count: 1 } : { grade, count: 1 }),
+  work: (state, { place }) => goToWork(state, place),
+  buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
+  wand: (state, { cls, skill }) => setWand(state, cls, skill),
   sell: confirmed((state, { kind, tier, count }) => sell(state, kind, tier, count)),
   melt: confirmed((state, { kind, tier, count }) => melt(state, kind, tier, count)),
   fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
@@ -47,7 +61,8 @@ router.get("/", asyncHandler(async (req, res) => {
 }));
 
 router.post("/start", asyncHandler(async (req, res) => {
-  res.json(startGame(req.user!.id, requestIdOf(req), req.body.cls));
+  const { cls, look, name } = req.body;
+  res.json(startGame(req.user!.id, requestIdOf(req), cls, look, name));
 }));
 
 for (const [name, action] of Object.entries(actions)) {

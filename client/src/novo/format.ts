@@ -20,4 +20,8 @@ export function duration(seconds: number): string {
 
 /** Número inteiro completo até 10 milhões; daí em diante, curto. */
 export const whole = (n: number): string => (n < 1e7 ? Math.floor(n + ROUNDING).toLocaleString("pt-BR") : short(n));
+/** Multiplicador, com até duas casas. Ex.: 2,32. */
+export const factor = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+/** Parte de 1 em porcentagem, com uma casa. Ex.: 7,1%. */
+export const percent = (part: number): string => `${decimal(part * 100)}%`;
 export const decimal = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });

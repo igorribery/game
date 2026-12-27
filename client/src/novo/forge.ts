@@ -1,66 +1,170 @@
-// Aba Forja: três peças iguais viram uma da raridade seguinte.
-import { KINDS, TIERS, type Kind, type Tier } from "../../../shared/catalog.js";
+// Forja: fazer peças com material das masmorras, ou fundir três iguais em uma da raridade seguinte.
+import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, PIECES, placeName, placeOf, rankOf, slotAt, TIERS, type ClassId, type Kind, type Rank, type Tier } from "../../../shared/catalog.js";
 import { boostCost, FUSE_PIECES, fuseChance, fuseCost, MAX_BOOST, type FuseResult } from "../../../shared/items.js";
-import { paint } from "./dom.js";
-import { whole } from "./format.js";
-import { itemIcon, itemName, say, sendItem, slotButton, stillSlot, type Tab } from "./ui.js";
+import { bestLevel } from "../../../shared/state.js";
+import type { GameView } from "../../../shared/view.js";
+import { PIECE_RECIPES } from "../../../shared/work.js";
+import { heroIn } from "./classes.js";
+import { paintParts } from "./dom.js";
+import { decimal, whole } from "./format.js";
+import { art } from "./icons.js";
+import { goTo } from "./nav.js";
+import { pieceHead, pieceStats } from "./piece-info.js";
+import { DOLL, placesOf } from "./pieces.js";
+import { itemIcon, itemName, stackSlot, stillSlot } from "./slots.js";
+import type { Store } from "./store.js";
+import { materialIcon, portrait, say, screenTitle, sendItem, toggle, type Tab } from "./ui.js";
+import { boardTitle, handleWork, recipeSheet, resetCount, typeCount, workBoard } from "./workshop.js";
 
-let kind: Kind = 0;
+let mode: "make" | "fuse" = "make";
+/** Nulo: ainda na peça sugerida, a primeira do time. */
+let picked: Kind | null = null;
 let tier: Tier = 0;
 let boost = 0;
 let effect: "" | "ok" | "no" = "";
-let onOpen: () => void = () => {};
 
-export function setForgeOpener(open: () => void): void {
-  onOpen = open;
+/** Outra conta começa na peça sugerida. */
+export function resetForge(): void {
+  mode = "make";
+  picked = null;
+  tier = 0;
+  boost = 0;
 }
 
 export function openForgeWith(nextKind: Kind, nextTier: Tier): void {
-  kind = nextKind;
+  picked = nextKind;
+  mode = "fuse";
   tier = nextTier;
   boost = 0;
-  onOpen();
+  goTo("forge");
+}
+
+const FRAME = `<section class="box pieces"><header>${screenTitle("Peça", "Forja: peça")}<div class="row" role="group" aria-label="O que fazer" data-part="modes"></div></header>
+    <div class="in"><div class="classes" role="group" aria-label="Vocação" data-part="classes"></div><div class="places" role="group" aria-label="Espaço" data-part="places"></div>
+      <div class="row ranks" role="group" aria-label="Nível do item" data-part="ranks"></div><div class="row tiers" role="group" aria-label="Raridade" data-part="tiers"></div><div class="fill" data-part="about"></div></div></section>
+  <section class="box recipe"><header><h2 data-part="title"></h2></header><div class="in" data-part="recipe"></div></section>
+  <section class="box work"><header><h2 data-part="board-title"></h2></header><div class="in" data-part="board"></div></section>`;
+
+/** O maior nível de item que o herói da classe já usa. */
+const rankFor = (view: GameView, cls: ClassId): Rank => {
+  const level = heroIn(view, cls)?.level ?? 1;
+  return ITEM_LEVELS.findLastIndex((needed) => needed <= level);
+};
+const firstOf = (view: GameView, cls: ClassId): Kind => kindOf(slotAt(cls, "weapon")!, rankFor(view, cls));
+const kindNow = (view: GameView): Kind => picked ?? firstOf(view, view.team[0]);
+const tierNow = (): Tier => (mode === "make" ? (Math.min(tier, PIECE_RECIPES.length - 1) as Tier) : tier);
+
+/** Quem ainda não foi recrutado aparece apagado, mas dá para fazer peças para ele. */
+const classRow = (view: GameView, cls: ClassId): string => CLASS_IDS.map((id) =>
+  `<button class="${heroIn(view, id) ? "" : "absent"}" data-key="class-${id}" data-do="class" data-cls="${id}" aria-pressed="${id === cls}">${portrait(id)}<span>${CLASSES[id].name}</span></button>`).join("");
+
+const placeRow = (view: GameView, kind: Kind, shown: Tier): string => placesOf(PIECES[kind].cls, [...DOLL.left, ...DOLL.right]).map((place) => {
+  const one = kindOf(slotAt(PIECES[kind].cls, place)!, rankOf(kind));
+  return stackSlot(one, shown, view.bag[one][shown], one === kind, "kind");
+}).join("");
+
+const rankRow = (view: GameView, kind: Kind): string => {
+  const { cls, slot } = PIECES[kind];
+  return `<span>Nível</span>${ITEM_LEVELS.map((level, i) => `<button class="btn sm ${i === rankOf(kind) ? "go" : level > bestLevel(view) ? "far" : ""}" data-key="level-${level}" data-do="kind" data-kind="${kindOf(slot, i)}"
+    aria-label="${placeName(cls, placeOf(slot))} de nível ${level}" aria-pressed="${i === rankOf(kind)}">${level}</button>`).join("")}`;
+};
+
+/** Só até Lendário dá para fazer, e a Celestial não funde. */
+const tierRow = (shown: Tier): string => TIERS.slice(0, mode === "make" ? PIECE_RECIPES.length : TIERS.length - 1).map((t, i) =>
+  `<button class="btn sm ${i === shown ? "go" : "tint"}" style="--c:${t.color}" data-key="tier-${i}" data-do="tier" data-tier="${i}" aria-pressed="${i === shown}">${t.name}</button>`).join("");
+
+/** A ficha da peça, comparada com a que o herói usa. */
+function aboutPiece(view: GameView, kind: Kind, shown: Tier): string {
+  const { cls, slot } = PIECES[kind];
+  const { name } = CLASSES[cls];
+  const hero = heroIn(view, cls);
+  const worn = hero?.gear[slot];
+  const now = !hero ? `${name} ainda não foi recrutado.` : `${name} usa agora: ${worn ? itemName(worn.kind, worn.tier) : "nada"}.`;
+  return `${pieceHead(kind, shown, `<br><small class="mut">${now}</small>`)}${pieceStats(kind, shown, hero)}`;
+}
+
+// ---------- fusão ----------
+function missingToFuse(view: GameView, kind: Kind): string {
+  const owned = view.bag[kind][tier];
+  if (owned < FUSE_PIECES) return `Faltam ${FUSE_PIECES - owned} para fundir.`;
+  if (view.gold < fuseCost(kind, tier)) return "Falta ouro.";
+  if (view.materials.scale < TIERS[tier].fuseScales) return "Falta escama.";
+  return view.essence < boostCost(tier, boost) ? "Falta essência para este reforço." : "";
+}
+
+const boostRow = (): string => Array.from({ length: MAX_BOOST + 1 }, (_, i) =>
+  toggle(i === boost, i ? `+${i * 5}% (${whole(boostCost(tier, i))})` : "sem", `boost-${i}`, "boost", `data-boost="${i}"`)).join("");
+
+function fusePanel(view: GameView, kind: Kind): string {
+  const owned = view.bag[kind][tier];
+  const { fuseScales } = TIERS[tier];
+  const missing = missingToFuse(view, kind);
+  const pity = view.pity[tier];
+  return `<div class="fuse ${effect}">${[0, 1, 2].map((i) => `<span class="slot" style="--c:${TIERS[tier].color}">${owned > i ? itemIcon(kind, tier) : ""}</span>`).join("")}<span class="arrow" aria-hidden="true">›</span>${stillSlot(kind, (tier + 1) as Tier)}</div>
+    <p><span class="chance">${decimal(fuseChance(view, tier, boost))}%</span> de virar ${TIERS[tier + 1].name}${pity ? `, já com +${pity} pelas falhas` : ""}.</p>
+    <ul class="cost"><li>${art("gold")}<span>Ouro<small class="mut">Você tem / precisa</small></span><b>${whole(view.gold)} / ${whole(fuseCost(kind, tier))}</b></li>
+      ${fuseScales ? `<li>${materialIcon("scale")}<span>Escamas</span><b>${whole(view.materials.scale)} / ${fuseScales}</b></li>` : ""}</ul>
+    <div class="row" role="group" aria-label="Reforço com essência"><span>Essência</span>${boostRow()}</div>
+    <div class="row"><button class="btn go" data-key="fuse" data-do="fuse" ${missing ? "disabled" : ""}>${art("forge", true)}Fundir 3</button>
+      <button class="btn" data-key="fuseall" data-do="fuseall" ${missing || boost ? "disabled" : ""}>Fundir tudo que der</button><span class="missing">${missing}</span></div>
+    <small class="mut">Fundir é na hora e não treina a forja. Se falhar, você perde 1 das 3 peças. “Fundir tudo” não usa essência.</small>`;
 }
 
 const plural = (n: number, one: string, many: string): string => `${whole(n)} ${n === 1 ? one : many}`;
 
-function describe(result: FuseResult | undefined, all: boolean): void {
+function describe(kind: Kind, result: FuseResult | undefined, all: boolean): void {
   if (!result) return say("Fusão feita. Confira suas peças.", "good"); // a resposta se perdeu e veio só o jogo atual
   effect = result.made ? "ok" : "no";
-  const next = itemName(kind, (tier + 1) as Tier);
   if (all) say(`${plural(result.made, "fusão deu certo", "fusões deram certo")} e ${plural(result.failed, "falhou", "falharam")}. Custou ${whole(result.spent)} de ouro.`, result.made ? "good" : "bad");
-  else if (result.made) say(`Deu certo! ${next} foi para a mochila.`, "good");
+  else if (result.made) say(`Deu certo! ${itemName(kind, (tier + 1) as Tier)} foi para o inventário.`, "good");
   else say("Falhou. Você perdeu 1 peça, e a próxima chance subiu 10 pontos.", "bad");
 }
 
+async function fusePieces(all: boolean, store: Store): Promise<void> {
+  const kind = kindNow(store.view!);
+  const pieces = all ? "todas as peças que der" : "3 peças";
+  const done = await sendItem(store, "/fuse", tier, `Fundir ${pieces} de ${itemName(kind, tier)}? A chance é de ${decimal(fuseChance(store.view!, tier, boost))}%.`, { kind, boost, all });
+  if (done) describe(kind, done.result, all);
+}
+
+const makePanel = (view: GameView, kind: Kind, shown: Tier): string =>
+  `${recipeSheet(view, { kind, tier: shown, count: 1 }, "Quantidade")}<small class="mut">De Mítico para cima, só fundindo.</small>`;
+
 export const forgeTab: Tab = {
+  layout: "craft",
   render(root, store) {
     const view = store.view!;
-    const owned = view.bag[kind][tier];
-    const cost = fuseCost(tier);
-    const missing = owned < FUSE_PIECES ? `Faltam ${FUSE_PIECES - owned} para fundir.` : view.gold < cost ? "Falta ouro." : view.essence < boostCost(tier, boost) ? "Falta essência para este reforço." : "";
-    const pity = view.pity[tier];
-    paint(root, `<div class="grid six">${KINDS.map((_, k) => slotButton(k as Kind, tier, view.bag[k][tier], k === kind, "kind")).join("")}</div>
-      <div class="row" role="group" aria-label="Raridade">${TIERS.filter((t) => t.fuse).map((t, i) => `<button class="tag" style="--c:${t.color}" data-key="tier-${i}" data-do="tier" data-tier="${i}" aria-pressed="${i === tier}">${t.name}</button>`).join("")}</div>
-      <div class="fuse ${effect}">${[0, 1, 2].map((i) => `<span class="slot" style="--c:${TIERS[tier].color}">${owned > i ? itemIcon(kind, tier) : ""}</span>`).join("")}<span class="arrow" aria-hidden="true">›</span>${stillSlot(kind, (tier + 1) as Tier)}</div>
-      <p><span class="chance">${fuseChance(view, tier, boost)}%</span> de virar ${TIERS[tier + 1].name}${pity ? `, já com +${pity} pelas falhas` : ""}. Custa ${whole(cost)} de ouro.</p>
-      <div class="row" role="group" aria-label="Reforço com essência"><span>Essência:</span>${Array.from({ length: MAX_BOOST + 1 }, (_, i) => `<button class="btn ${i === boost ? "go" : ""}" data-key="boost-${i}" data-do="boost" data-boost="${i}" aria-pressed="${i === boost}">${i ? `+${i * 5}% (${whole(boostCost(tier, i))})` : "sem"}</button>`).join("")}</div>
-      <div class="row"><button class="btn go" data-key="fuse" data-do="fuse" ${missing ? "disabled" : ""}>Fundir 3</button>
-        <button class="btn" data-key="fuseall" data-do="fuseall" ${missing || boost ? "disabled" : ""}>Fundir tudo que der</button><span>${missing}</span></div>
-      <p class="mut">Se falhar, você perde 1 das 3 peças. “Fundir tudo” não usa essência.</p>`);
+    const kind = kindNow(view), shown = tierNow();
+    const modeButton = (id: typeof mode, label: string) => toggle(mode === id, label, `mode-${id}`, "mode", `data-mode="${id}"`);
+    paintParts(root, FRAME, {
+      modes: modeButton("make", "Fazer") + modeButton("fuse", "Fundir"),
+      classes: classRow(view, PIECES[kind].cls), places: placeRow(view, kind, shown), ranks: rankRow(view, kind), tiers: tierRow(shown), about: aboutPiece(view, kind, shown),
+      title: mode === "make" ? "Receita" : "Fusão", recipe: mode === "make" ? makePanel(view, kind, shown) : fusePanel(view, kind),
+      "board-title": boardTitle(view, "forge"), board: workBoard(view, "forge"),
+    });
     effect = "";
   },
   async handle(action, data, store) {
-    if (action === "kind") kind = Number(data.kind) as Kind;
-    else if (action === "tier") {
-      tier = Number(data.tier) as Tier;
-      boost = 0;
-    } else if (action === "boost") boost = Number(data.boost);
-    else if (action === "fuse" || action === "fuseall") {
-      const all = action === "fuseall";
-      const pieces = all ? "todas as peças que der" : "3 peças";
-      const done = await sendItem(store, "/fuse", tier, `Fundir ${pieces} de ${itemName(kind, tier)}? A chance é de ${fuseChance(store.view!, tier, boost)}%.`, { kind, boost, all });
-      if (done) describe(done.result, all);
+    const view = store.view!;
+    if (action === "mode") mode = data.mode as typeof mode;
+    else if (action === "class") picked = firstOf(view, data.cls as ClassId);
+    else if (action === "kind") picked = Number(data.kind);
+    else if (action === "tier") tier = Number(data.tier) as Tier;
+    else if (action === "boost") {
+      boost = Number(data.boost);
+      return;
+    } else if (action === "fuse" || action === "fuseall") return fusePieces(action === "fuseall", store);
+    else {
+      await handleWork(action, data, { kind: kindNow(view), tier: tierNow(), count: 1 }, store);
+      return;
     }
+    // Trocar de peça não leva junto o que foi pedido para a outra.
+    boost = 0;
+    resetCount();
+  },
+  input(key, value) {
+    if (key !== "make") return false;
+    typeCount(value);
+    return true;
   },
 };

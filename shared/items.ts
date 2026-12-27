@@ -1,17 +1,18 @@
-// Equipar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
-import { CLASSES, KINDS, TIERS, type ClassId, type Kind, type Tier } from "./catalog.js";
-import { heroOf, nextRandom, RuleError, type GameState, type Hero } from "./state.js";
+// Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
+import { CLASSES, LEVEL_GOLD, PIECES, powerOf, rankOf, slotsOf, TIERS, type ClassId, type Kind, type MaterialId, type Slot, type Tier } from "./catalog.js";
+import { heroOf, nextRandom, RuleError, type GameState, type Hero, type Worn } from "./state.js";
+import { quality } from "./stats.js";
+import { fusionBonus, salvage } from "./work.js";
 
 export const FUSE_PIECES = 3;
 export const MAX_BOOST = 4;
 const BOOST_POINTS = 5;
 const PITY_POINTS = 10;
-const FUSE_COST_RATE = 0.25;
 
 const isIndex = (value: unknown, length: number): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
 
 function assertItem(kind: Kind, tier: Tier): void {
-  if (!isIndex(kind, KINDS.length) || !isIndex(tier, TIERS.length)) throw new RuleError("item", "Item desconhecido.");
+  if (!isIndex(kind, PIECES.length) || !isIndex(tier, TIERS.length)) throw new RuleError("item", "Peça desconhecida.");
 }
 
 function assertAvailable(state: GameState, kind: Kind, tier: Tier, count: number): void {
@@ -33,40 +34,66 @@ export function melt(state: GameState, kind: Kind, tier: Tier, count: number): n
   const essence = TIERS[tier].melt * count;
   state.bag[kind][tier] -= count;
   state.essence += essence;
+  for (const [id, back] of Object.entries(salvage(tier, count)) as [MaterialId, number][]) state.materials[id] += back;
   return essence;
 }
 
-export const slotsOf = (cls: ClassId): Kind[] => [CLASSES[cls].weapon, ...CLASSES[cls].armor];
-
 function swapGear(state: GameState, hero: Hero, kind: Kind, tier: Tier): void {
-  const worn = hero.gear[kind];
-  if (worn !== undefined) state.bag[kind][worn]++;
+  const { slot } = PIECES[kind];
+  const worn = hero.gear[slot];
+  if (worn) state.bag[worn.kind][worn.tier]++;
   state.bag[kind][tier]--;
-  hero.gear[kind] = tier;
+  hero.gear[slot] = { kind, tier };
 }
 
 export function equip(state: GameState, cls: ClassId, kind: Kind, tier: Tier): void {
   assertAvailable(state, kind, tier, 1);
   const hero = heroOf(state, cls);
-  if (!slotsOf(cls).includes(kind)) throw new RuleError("class", `${CLASSES[cls].name} não usa ${KINDS[kind].toLowerCase()}.`);
+  if (PIECES[kind].cls !== cls) throw new RuleError("class", `${CLASSES[cls].name} não usa ${PIECES[kind].name}.`);
+  if (hero.level < PIECES[kind].level) throw new RuleError("level", `${PIECES[kind].name} exige nível ${PIECES[kind].level}.`);
   swapGear(state, hero, kind, tier);
 }
 
-/** Veste o melhor da bolsa, primeiro em quem está caçando. Nunca piora uma peça. */
+export function unequip(state: GameState, cls: ClassId, slot: Slot): void {
+  const hero = heroOf(state, cls);
+  const worn = slotsOf(cls).includes(slot) ? hero.gear[slot] : undefined;
+  if (!worn) throw new RuleError("empty", "Não há peça nesse espaço.");
+  delete hero.gear[slot];
+  state.bag[worn.kind][worn.tier]++;
+}
+
+/** Quanto os atributos de uma peça perfeita valem perto do dano ou da vida dela. */
+const STATS_WORTH = 0.3;
+/** Nota para comparar peças do mesmo espaço. */
+export const worthOf = ({ kind, tier }: Worn): number => powerOf(kind, tier) * (1 + STATS_WORTH * quality(kind, tier));
+
+/** A melhor peça guardada que o herói já pode usar no espaço. */
+function bestInBag(state: GameState, hero: Hero, slot: Slot): Worn | null {
+  let best: Worn | null = null;
+  PIECES.forEach((piece, kind) => {
+    if (piece.slot !== slot || piece.level > hero.level) return;
+    const tier = state.bag[kind].findLastIndex((count) => count > 0) as Tier;
+    if (tier >= 0 && (!best || worthOf({ kind, tier }) > worthOf(best))) best = { kind, tier };
+  });
+  return best;
+}
+
+/** Veste o melhor da bolsa que o herói já pode usar, primeiro em quem está caçando. Nunca piora uma peça. */
 export function equipBest(state: GameState): void {
   const bench = state.heroes.filter((h) => !state.team.includes(h.cls));
   for (const hero of [...state.team.map((cls) => heroOf(state, cls)), ...bench]) {
-    for (const kind of slotsOf(hero.cls)) {
-      const best = state.bag[kind].findLastIndex((count) => count > 0);
-      if (best > (hero.gear[kind] ?? -1)) swapGear(state, hero, kind, best as Tier);
+    for (const slot of slotsOf(hero.cls)) {
+      const best = bestInBag(state, hero, slot);
+      const worn = hero.gear[slot];
+      if (best && (!worn || worthOf(best) > worthOf(worn))) swapGear(state, hero, best.kind, best.tier);
     }
   }
 }
 
-export const fuseCost = (tier: Tier): number => (TIERS[tier + 1]?.sell ?? 0) * FUSE_COST_RATE;
+export const fuseCost = (kind: Kind, tier: Tier): number => TIERS[tier].fuseGold * LEVEL_GOLD[rankOf(kind)];
 export const boostCost = (tier: Tier, boost: number): number => 3 ** tier * boost;
-export const fuseChance = (state: Pick<GameState, "pity">, tier: Tier, boost: number): number =>
-  Math.min(100, TIERS[tier].fuse + state.pity[tier] + boost * BOOST_POINTS);
+export const fuseChance = (state: Pick<GameState, "pity" | "work">, tier: Tier, boost: number): number =>
+  Math.min(100, TIERS[tier].fuse + state.pity[tier] + boost * BOOST_POINTS + fusionBonus(state.work.skills.forge.level));
 
 export interface FuseResult {
   made: number;
@@ -79,13 +106,15 @@ function assertFusible(state: GameState, kind: Kind, tier: Tier, boost: number, 
   if (TIERS[tier].fuse === 0) throw new RuleError("fuse", "Celestial é a raridade máxima.");
   if (!isIndex(boost, MAX_BOOST + 1) || (all && boost > 0)) throw new RuleError("boost", "Reforço de essência inválido.");
   if (state.bag[kind][tier] < FUSE_PIECES) throw new RuleError("count", "Junte 3 peças iguais para fundir.");
-  if (state.gold < fuseCost(tier)) throw new RuleError("gold", "Falta ouro para esta fusão.");
+  if (state.gold < fuseCost(kind, tier)) throw new RuleError("gold", "Falta ouro para esta fusão.");
+  if (state.materials.scale < TIERS[tier].fuseScales) throw new RuleError("scale", `Esta fusão gasta ${TIERS[tier].fuseScales} escamas.`);
   if (state.essence < boostCost(tier, boost)) throw new RuleError("essence", "Falta essência para este reforço.");
 }
 
 function fuseOnce(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
   const success = nextRandom(state) * 100 < fuseChance(state, tier, boost);
-  state.gold -= fuseCost(tier);
+  state.gold -= fuseCost(kind, tier);
+  state.materials.scale -= TIERS[tier].fuseScales;
   state.essence -= boostCost(tier, boost);
   state.bag[kind][tier] -= success ? FUSE_PIECES : 1;
   if (success) state.bag[kind][tier + 1]++;
@@ -99,7 +128,7 @@ export function fuse(state: GameState, kind: Kind, tier: Tier, boost: number, al
   do {
     if (fuseOnce(state, kind, tier, boost)) result.made++;
     else result.failed++;
-    result.spent += fuseCost(tier);
-  } while (all && state.bag[kind][tier] >= FUSE_PIECES && state.gold >= fuseCost(tier));
+    result.spent += fuseCost(kind, tier);
+  } while (all && state.bag[kind][tier] >= FUSE_PIECES && state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales);
   return result;
 }

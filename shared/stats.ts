@@ -1,0 +1,133 @@
+// Atributos das peças: o que cada espaço dá, quanto cresce com nível e raridade, e os tetos.
+import { ELEMENTS, ITEM_LEVELS, rankOf, slotOf, TIERS, type Element, type Kind, type Tier } from "./catalog.js";
+
+export type ResistId = Exclude<Element, "fisico">;
+export type StatId = "attackSpeed" | "cooldown" | "cast" | "crit" | "critDamage" | "pierce" | "heal" | "drain" | "armor" | "all" | ResistId | "speed";
+/** Efeito de cada atributo, de 0 a 1. */
+export type Stats = Partial<Record<StatId, number>>;
+/** O que cada fonte dá. Vira efeito em `effectsOf`. */
+export type Points = Partial<Record<StatId, number>>;
+
+export const STATS: Readonly<Record<StatId, { name: string; about: string }>> = {
+  attackSpeed: { name: "Velocidade de ataque", about: "Mais golpes por segundo." },
+  cooldown: { name: "Recarga", about: "Encurta a espera entre magias." },
+  cast: { name: "Lançamento", about: "Encurta o tempo parado lançando." },
+  crit: { name: "Crítico", about: "Chance de o golpe valer mais." },
+  critDamage: { name: "Dano crítico", about: "Aumenta o golpe crítico." },
+  pierce: { name: "Penetração", about: "Ignora parte da defesa do monstro." },
+  heal: { name: "Cura", about: "Mais vida devolvida." },
+  drain: { name: "Dreno", about: "Mais vida roubada." },
+  armor: { name: "Armadura", about: "Reduz golpes físicos." },
+  all: { name: "Defesa Elemental", about: "Reduz golpes dos seis elementos. É rara." },
+  fogo: { name: "Defesa contra fogo", about: "Reduz golpes de fogo." },
+  gelo: { name: "Defesa contra gelo", about: "Reduz golpes de gelo." },
+  raio: { name: "Defesa contra raio", about: "Reduz golpes de raio." },
+  terra: { name: "Defesa contra terra", about: "Reduz golpes de terra." },
+  luz: { name: "Defesa contra luz", about: "Reduz golpes de luz." },
+  trevas: { name: "Defesa contra trevas", about: "Reduz golpes das trevas." },
+  speed: { name: "Velocidade", about: "O time anda mais rápido entre as lutas." },
+};
+export const STAT_IDS = Object.keys(STATS) as StatId[];
+
+/** Máximo de cada atributo, com todas as fontes juntas: nada chega a 100%.
+ * Peças, poções e prédios dão pontos, e `effectsOf` chega perto do máximo aos poucos: sempre há o que ganhar. */
+const ARMOR_LIMIT = 0.6;
+/** Vale também para a maestria Defesa Elemental somada às peças. */
+export const ELEMENTAL_LIMIT = 0.7;
+export const STAT_LIMITS: Readonly<Record<StatId, number>> = {
+  attackSpeed: 0.7, cooldown: 0.5, cast: 0.5, crit: 0.3, critDamage: 0.5, pierce: 0.6, heal: 0.5, drain: 0.5, speed: 0.5, armor: ARMOR_LIMIT,
+  all: ELEMENTAL_LIMIT, fogo: ELEMENTAL_LIMIT, gelo: ELEMENTAL_LIMIT, raio: ELEMENTAL_LIMIT, terra: ELEMENTAL_LIMIT, luz: ELEMENTAL_LIMIT, trevas: ELEMENTAL_LIMIT,
+};
+export const isElemental = (id: StatId): boolean => id === "all" || id in ELEMENTS;
+/** Bônus de dano somam entre si, nunca se multiplicam. */
+export const DAMAGE_BONUS_LIMIT = 0.5;
+
+/** Pontos que cada espaço dá no nível 100 Celestial, na ordem de SLOTS.
+ * Defesa elemental é rara: só duas peças de cada vocação a dão, a do peito (no Guerreiro, o escudo) e o acessório. */
+const SLOT_STATS: readonly Points[] = [
+  { attackSpeed: 12, pierce: 11 },
+  { armor: 29, all: 6 },
+  { crit: 8, armor: 12 },
+  { armor: 22 },
+  { cast: 20, heal: 12 },
+  { cooldown: 7, armor: 4 },
+  { armor: 10, luz: 13 },
+  { cast: 26, crit: 15 },
+  { cooldown: 12, armor: 4 },
+  { armor: 10, fogo: 13 },
+  { cooldown: 12, cast: 16 },
+  { cooldown: 12, armor: 4 },
+  { armor: 10, terra: 13 },
+  { cooldown: 9, drain: 14 },
+  { cooldown: 13, cast: 12, armor: 4 },
+  { armor: 10, trevas: 13 },
+  { attackSpeed: 36, crit: 17 },
+  { attackSpeed: 8, crit: 10, armor: 6, speed: 15 },
+  { attackSpeed: 10, armor: 14, gelo: 13 },
+  { pierce: 21, critDamage: 24 },
+  { crit: 15, armor: 6, speed: 15 },
+  { pierce: 9, armor: 14, raio: 13 },
+  { armor: 14 },
+  { armor: 7 },
+  { pierce: 9, crit: 14 },
+  { all: 9 },
+  { armor: 6 },
+  { armor: 6, cast: 8 },
+  { cast: 12, cooldown: 10 },
+  { all: 8 },
+  { heal: 14, cooldown: 9 },
+  { armor: 7 },
+  { armor: 5, cast: 17 },
+  { cast: 17, cooldown: 14 },
+  { all: 8 },
+  { cooldown: 14, crit: 15 },
+  { armor: 6 },
+  { armor: 6, speed: 60 },
+  { cooldown: 16, cast: 14 },
+  { all: 8, speed: 30 },
+  { cast: 10, crit: 15 },
+  { armor: 7 },
+  { armor: 5, cast: 12 },
+  { cooldown: 12, cast: 16 },
+  { all: 8 },
+  { drain: 12, crit: 22 },
+  { armor: 8 },
+  { armor: 7, speed: 75 },
+  { attackSpeed: 14, crit: 13 },
+  { attackSpeed: 12, all: 8 },
+  { armor: 8 },
+  { armor: 7, speed: 75 },
+  { pierce: 13, crit: 15 },
+  { critDamage: 16, all: 8 },
+];
+
+const WORST = 0.1;
+const STEP = (1 - WORST) / (ITEM_LEVELS.length + TIERS.length - 2);
+/** Parte do máximo que a peça dá: 10% no pior item, 100% no nível 100 Celestial. */
+export const quality = (kind: Kind, tier: Tier): number => WORST + STEP * (rankOf(kind) + tier);
+
+/** Os pontos da peça. */
+export function statsOf(kind: Kind, tier: Tier): Readonly<Points> {
+  return (KNOWN_STATS[kind * TIERS.length + tier] ??= countStats(kind, tier));
+}
+/** Uma conta por peça e raridade: a luta pergunta por elas milhares de vezes por hora simulada. */
+const KNOWN_STATS: Readonly<Points>[] = [];
+function countStats(kind: Kind, tier: Tier): Points {
+  const part = quality(kind, tier);
+  return Object.fromEntries(Object.entries(SLOT_STATS[slotOf(kind)]).map(([id, most]) => [id, most * part]));
+}
+
+/** Pontos que valem metade do máximo. */
+const HALF_EFFECT_POINTS = 60;
+const effectOf = (id: StatId, points: number): number => (STAT_LIMITS[id] * points) / (points + HALF_EFFECT_POINTS);
+
+/** Soma os pontos de todas as fontes e diz quanto eles valem. Defesa Elemental conta junto com a de cada elemento. */
+export function effectsOf(sources: readonly Points[]): Stats {
+  const sum: Points = {};
+  for (const points of sources) for (const [id, value] of Object.entries(points) as [StatId, number][]) sum[id] = (sum[id] ?? 0) + value;
+  return Object.fromEntries((Object.entries(sum) as [StatId, number][]).map(([id, points]) => [id, effectOf(id, points + (id in ELEMENTS ? sum.all ?? 0 : 0))]));
+}
+
+/** Parte do golpe que as peças seguram. */
+export const guardAgainst = (stats: Stats, attack: Element | null): number =>
+  attack === null || attack === "fisico" ? Math.min(ARMOR_LIMIT, stats.armor ?? 0) : Math.min(ELEMENTAL_LIMIT, stats[attack] ?? stats.all ?? 0);

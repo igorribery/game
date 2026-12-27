@@ -1,0 +1,115 @@
+// Habilidades dos heróis: quatro por vocação, e cada herói leva duas para a luta.
+// Só as do Sacerdote fortalecem o time: as dos outros valem para quem as usa.
+// O dano é medido em segundos: 5 vale cinco segundos de tudo o que a maestria do herói causa.
+import { CLASS_IDS, type ClassId, type SkillId } from "./catalog.js";
+
+export type AbilityId =
+  | "whirl" | "ironAura" | "warAura" | "bulwark"
+  | "judgment" | "mending" | "aegis" | "resurrection"
+  | "meteor" | "thunderbolt" | "combustion" | "chain"
+  | "iceLances" | "spikes" | "blizzard" | "quake"
+  | "siphon" | "plague" | "weakness" | "bloodPact"
+  | "arrowRain" | "lightArrow" | "hunterMark" | "rapidFire"
+  | "piercing" | "explosive" | "finisher" | "stunBolt";
+
+/** Quando o herói usa a habilidade pronta. Sem gatilho, assim que ela recarrega. */
+export type Trigger =
+  /** A vida dele está abaixo da metade. */
+  | "hurt"
+  /** Alguém do time está abaixo de 70% da vida. */
+  | "wounded"
+  /** Alguém do time caiu. */
+  | "fallen"
+  /** A vida dele está acima da metade. */
+  | "healthy";
+export const TRIGGER_LIFE = { hurt: 0.5, wounded: 0.7, healthy: 0.5 };
+
+/** Força (de 0 a 1) e duração de um efeito. A força cheia só vem com maestria alta: ver `strengthOf`. */
+interface Lasting { part: number; seconds: number }
+
+export interface AbilityDef {
+  name: string;
+  about: string;
+  cls: ClassId;
+  /** Maestria que a fortalece e dá o elemento dela. */
+  skill: SkillId;
+  /** Segundos entre um uso e outro, e parado lançando. */
+  cooldown: number;
+  cast: number;
+  /** Começa a ser lançada de longe, ainda na caminhada até a onda. */
+  far?: boolean;
+  trigger?: Trigger;
+  /** Dano no alvo e em cada um dos outros. */
+  hit?: number;
+  splash?: number;
+  /** Quantas vezes o dano vale mais em quem está com pouca vida. */
+  execute?: { below: number; times: number };
+  /** Dano por segundo no alvo e nos outros, depois do acerto. */
+  burn?: { hit: number; splash: number; seconds: number };
+  /** Segundos sem atacar. No chefe, a metade. `all`: a onda inteira. */
+  stun?: { seconds: number; all: boolean };
+  /** Os monstros atacam menos. Duas ao mesmo tempo não somam: vale a mais forte. */
+  slow?: Lasting;
+  /** O alvo recebe mais dano deste herói. */
+  mark?: Lasting;
+  /** O time inteiro recebe menos dano. */
+  teamGuard?: Lasting;
+  /** Só para ele: menos dano recebido, mais dano, golpes mais rápidos, e segundos sem sofrer nada. */
+  ownGuard?: Lasting;
+  ownDamage?: Lasting;
+  ownHaste?: Lasting;
+  immune?: number;
+  /** Parte da vida devolvida: a todos, ao mais ferido, ou a quem caiu e se levanta. */
+  healAll?: number;
+  drain?: number;
+  revive?: number;
+  /** Parte da própria vida que ele paga. */
+  cost?: number;
+}
+
+export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
+  whirl: { name: "Corte Giratório", about: "Gira a espada e corta todos os monstros.", cls: "warrior", skill: "attack", cooldown: 8, cast: 0, hit: 1.75, splash: 0.95 },
+  ironAura: { name: "Aura de Ferro", about: "Ele recebe muito menos dano.", cls: "warrior", skill: "defense", cooldown: 22, cast: 0, ownGuard: { part: 0.45, seconds: 8 } },
+  warAura: { name: "Aura de Guerra", about: "Ele causa muito mais dano.", cls: "warrior", skill: "attack", cooldown: 21, cast: 0, ownDamage: { part: 0.9, seconds: 8 } },
+  bulwark: { name: "Muralha Viva", about: "Com menos de metade da vida, fica imune a tudo.", cls: "warrior", skill: "resistance", cooldown: 52, cast: 0, trigger: "hurt", immune: 5 },
+
+  judgment: { name: "Julgamento", about: "Uma coluna de luz cai sobre o alvo.", cls: "priest", skill: "healing", cooldown: 9, cast: 1, hit: 4 },
+  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 18, cast: 1, trigger: "wounded", healAll: 0.14 },
+  aegis: { name: "Égide Sagrada", about: "Um escudo de luz protege o time inteiro.", cls: "priest", skill: "blessing", cooldown: 27, cast: 0.5, teamGuard: { part: 0.6, seconds: 6 } },
+  resurrection: { name: "Ressurreição", about: "Levanta um herói que caiu.", cls: "priest", skill: "healing", cooldown: 115, cast: 2, trigger: "fallen", revive: 0.6 },
+
+  meteor: { name: "Meteoro", about: "Demora a lançar, mas começa de longe. Esmaga e queima a onda toda.", cls: "mage", skill: "fire", cooldown: 18, cast: 3, far: true, hit: 7.4, splash: 4.7 },
+  thunderbolt: { name: "Relâmpago", about: "Um raio forte em um alvo só.", cls: "mage", skill: "lightning", cooldown: 8, cast: 1.2, hit: 4.6, splash: 0.5 },
+  combustion: { name: "Combustão", about: "Bate pouco, mas deixa todos queimando.", cls: "mage", skill: "fire", cooldown: 12, cast: 1, hit: 0.8, splash: 0.4, burn: { hit: 1, splash: 0.6, seconds: 6 } },
+  chain: { name: "Corrente de Raios", about: "O raio salta de um monstro para o outro.", cls: "mage", skill: "lightning", cooldown: 10, cast: 0.8, hit: 2.95, splash: 1.95 },
+
+  iceLances: { name: "Lanças de Gelo", about: "Estacas de gelo atravessam o alvo.", cls: "druid", skill: "ice", cooldown: 8, cast: 1.2, hit: 3.8, splash: 0.5 },
+  spikes: { name: "Espinhos de Pedra", about: "O chão se abre sob todos os monstros.", cls: "druid", skill: "earth", cooldown: 13, cast: 2, hit: 4.5, splash: 3 },
+  blizzard: { name: "Nevasca", about: "Fere todos e deixa os monstros lentos.", cls: "druid", skill: "ice", cooldown: 16, cast: 1.5, hit: 2.1, splash: 1.55, slow: { part: 0.4, seconds: 6 } },
+  quake: { name: "Terremoto", about: "Atordoa a onda inteira. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 1.8, splash: 1.3, stun: { seconds: 3.5, all: true } },
+
+  siphon: { name: "Dreno Sombrio", about: "Fere todos e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1.5, hit: 2.6, splash: 1.3, drain: 0.065 },
+  plague: { name: "Praga", about: "Uma doença consome todos os monstros aos poucos.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1.2, hit: 0.4, splash: 0.4, burn: { hit: 0.72, splash: 0.5, seconds: 8 } },
+  weakness: { name: "Maldição da Fraqueza", about: "Os monstros amaldiçoados batem mais fraco.", cls: "warlock", skill: "dark", cooldown: 17, cast: 1, hit: 1.8, splash: 1, slow: { part: 0.4, seconds: 7 } },
+  bloodPact: { name: "Pacto de Sangue", about: "Paga com a própria vida para causar muito mais dano.", cls: "warlock", skill: "dark", cooldown: 21, cast: 0, trigger: "healthy", cost: 0.04, ownDamage: { part: 1.7, seconds: 8 } },
+
+  arrowRain: { name: "Chuva de Flechas", about: "Flechas caem sobre todos os monstros.", cls: "archer", skill: "bow", cooldown: 13, cast: 0.8, hit: 3.3, splash: 2.55 },
+  lightArrow: { name: "Flecha de Luz", about: "Magia dos elfos: um tiro de luz em um alvo.", cls: "archer", skill: "holy", cooldown: 9, cast: 0.8, hit: 3.8, splash: 0.5 },
+  hunterMark: { name: "Marca do Caçador", about: "O alvo marcado recebe mais dano das flechas dele.", cls: "archer", skill: "bow", cooldown: 12, cast: 0.4, hit: 1.05, mark: { part: 0.9, seconds: 8 } },
+  rapidFire: { name: "Rajada Élfica", about: "Atira muito mais rápido por um tempo.", cls: "archer", skill: "bow", cooldown: 17, cast: 0, ownHaste: { part: 1.8, seconds: 7 } },
+
+  piercing: { name: "Tiro Perfurante", about: "Um virote pesado em um alvo só.", cls: "arbalist", skill: "crossbow", cooldown: 10, cast: 1.2, hit: 4.5 },
+  explosive: { name: "Virote Explosivo", about: "Estoura no alvo e fere quem está em volta.", cls: "arbalist", skill: "crossbow", cooldown: 13, cast: 1, hit: 3.05, splash: 2.05 },
+  finisher: { name: "Tiro de Misericórdia", about: "Fere muito mais quem está com pouca vida.", cls: "arbalist", skill: "crossbow", cooldown: 9, cast: 0.8, hit: 2.5, execute: { below: 0.4, times: 2.5 } },
+  stunBolt: { name: "Virote Atordoante", about: "Fere e atordoa o alvo. Atordoado não ataca.", cls: "arbalist", skill: "crossbow", cooldown: 14, cast: 0.8, hit: 2.45, stun: { seconds: 4, all: false } },
+};
+
+/** Quantas o herói leva para a luta. */
+export const ABILITY_SLOTS = 2;
+export type Loadout = readonly AbilityId[];
+const ALL = Object.keys(ABILITIES) as AbilityId[];
+const OF_CLASS = Object.fromEntries(CLASS_IDS.map((cls) => [cls, ALL.filter((id) => ABILITIES[id].cls === cls)])) as unknown as Record<ClassId, readonly AbilityId[]>;
+export const abilitiesOf = (cls: ClassId): readonly AbilityId[] => OF_CLASS[cls];
+const STARTING = Object.fromEntries(CLASS_IDS.map((cls) => [cls, OF_CLASS[cls].slice(0, ABILITY_SLOTS)])) as unknown as Record<ClassId, Loadout>;
+/** As duas com que o herói chega. */
+export const startingAbilities = (cls: ClassId): Loadout => STARTING[cls];

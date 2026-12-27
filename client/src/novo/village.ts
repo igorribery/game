@@ -1,16 +1,15 @@
 // Regras de andar pela vila: caminho, obstáculos e chegada aos prédios. Sem tela.
-import { ART, MAP, PLACE_SPOTS, POND, PROPS } from "./village-data.js";
+import { MAP, OVALS, PLACE_SPOTS, SOLIDS, type Oval } from "./village-data.js";
 
 export type PlaceId = keyof typeof PLACE_SPOTS;
 export const PLACE_IDS = Object.keys(PLACE_SPOTS) as PlaceId[];
 
-const SPEED = 165;
+const SPEED = 210;
 const LONGEST_STEP = 0.1;
 /** Área andável, dentro da mata e da paliçada. */
-const EDGE = { left: 66, right: MAP.width - 66, top: 211, bottom: 900 };
-const BODY = { x: 9, y: 4 };
-const DOOR_DISTANCE = 14;
-const NEAR = 44;
+const EDGE = { left: 124, right: 1498, top: 180, bottom: 908 };
+const BODY = { x: 12, y: 4 };
+const NEAR = 48;
 /** Folga para o arredondamento não prender quem encosta em algo. */
 const TOUCH = 1e-6;
 const CELL = 16;
@@ -33,22 +32,19 @@ export interface Village {
   near(): PlaceId | null;
 }
 
-/** Fase do desenho de cada prédio. Muda quando as evoluções existirem. */
-export const artOf = (place: PlaceId): string => `${place}-1`;
-export const doorOf = (place: PlaceId): Point => ({ x: PLACE_SPOTS[place][0], y: PLACE_SPOTS[place][1] + DOOR_DISTANCE });
+export const doorOf = (place: PlaceId): Point => ({ x: PLACE_SPOTS[place].door[0], y: PLACE_SPOTS[place].door[1] });
 
-const solids = [...PLACE_IDS.map((id) => [artOf(id), ...PLACE_SPOTS[id]] as const), ...PROPS].flatMap(([art, x, y]) => {
-  const { solid } = ART[art];
-  return solid ? [{ left: x - solid[0] / 2 - BODY.x, right: x + solid[0] / 2 + BODY.x, top: y - solid[1], bottom: y + BODY.y }] : [];
-});
+const solids = SOLIDS.map(([left, top, right, bottom]) => ({ left: left - BODY.x, right: right + BODY.x, top, bottom: bottom + BODY.y }));
 
-/** Posição medida em raios do lago, com a margem de pedra: dentro do lago, a distância ao centro é menor que 1. */
-const inPond = ({ x, y }: Point): Point => ({ x: (x - POND[0]) / (POND[2] * 1.12 + BODY.x), y: (y - POND[1]) / (POND[3] * 1.12 + BODY.y) });
+/** Posição medida em raios da água: dentro dela, a distância ao centro é menor que 1. */
+const inOval = ({ x, y }: Point, oval: Oval): Point => ({ x: (x - oval[0]) / (oval[2] + BODY.x), y: (y - oval[1]) / (oval[3] + BODY.y) });
 
 export function isFree(x: number, y: number): boolean {
   if (x < EDGE.left || x > EDGE.right || y < EDGE.top || y > EDGE.bottom) return false;
-  const pond = inPond({ x, y });
-  if (Math.hypot(pond.x, pond.y) < 1 - TOUCH) return false;
+  for (const oval of OVALS) {
+    const spot = inOval({ x, y }, oval);
+    if (Math.hypot(spot.x, spot.y) < 1 - TOUCH) return false;
+  }
   return !solids.some((s) => x > s.left + TOUCH && x < s.right - TOUCH && y > s.top + TOUCH && y < s.bottom - TOUCH);
 }
 
@@ -73,9 +69,9 @@ function crosses(a: Point, b: Point, s: (typeof solids)[number]): boolean {
   return enter < leave;
 }
 
-function crossesPond(a: Point, b: Point): boolean {
-  const from = inPond(a);
-  const to = inPond(b);
+function crossesOval(a: Point, b: Point, oval: Oval): boolean {
+  const from = inOval(a, oval);
+  const to = inOval(b, oval);
   const change = { x: to.x - from.x, y: to.y - from.y };
   const length = change.x ** 2 + change.y ** 2 || 1;
   const part = Math.max(0, Math.min(1, -(from.x * change.x + from.y * change.y) / length));
@@ -83,7 +79,7 @@ function crossesPond(a: Point, b: Point): boolean {
 }
 
 const clearLine = (a: Point, b: Point): boolean =>
-  isFree(a.x, a.y) && isFree(b.x, b.y) && !crossesPond(a, b) && !solids.some((s) => crosses(a, b, s));
+  isFree(a.x, a.y) && isFree(b.x, b.y) && !OVALS.some((oval) => crossesOval(a, b, oval)) && !solids.some((s) => crosses(a, b, s));
 
 const linked = new Map<number, number[]>();
 /** Células vizinhas aonde dá para ir em linha reta. Calculadas uma vez. */
@@ -148,8 +144,10 @@ function straighten(from: Point, points: Point[]): Point[] {
   return path;
 }
 
-export function createVillage(): Village {
-  const walker: Walker = { x: MAP.start[0], y: MAP.start[1], facing: 1, moving: false };
+/** O rei começa na porta de onde trabalha, ou no meio da vila. */
+export function createVillage(workplace: PlaceId | null = null): Village {
+  const start = workplace ? doorOf(workplace) : { x: MAP.start[0], y: MAP.start[1] };
+  const walker: Walker = { ...start, facing: 1, moving: false };
   let direction = { x: 0, y: 0 };
   let path: Point[] = [];
   let goal: PlaceId | null = null;
@@ -204,7 +202,7 @@ export function createVillage(): Village {
     },
     tick(seconds) {
       const reach = Math.min(seconds, LONGEST_STEP) * SPEED;
-      if (direction.x || direction.y) moveBySteering(Math.min(reach, 8));
+      if (direction.x || direction.y) moveBySteering(reach);
       else moveAlongPath(reach);
       if (!goal || path.length) return null;
       const arrived = goal;

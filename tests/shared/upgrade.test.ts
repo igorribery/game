@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ABILITIES } from "../../shared/abilities.js";
+import { advance } from "../../shared/advance.js";
+import { CLASS_IDS, PIECES, placeOf, powerOf, slotAt, slotsOf, TIERS, type ClassId } from "../../shared/catalog.js";
+import { newGame, noMaterials, STATE_VERSION, toFighter, type GameState, type Hero } from "../../shared/state.js";
+import { upgrade } from "../../shared/upgrade.js";
+
+/** Mochila como as versões 1 a 3 gravavam: 6 tipos de peça, sem classe. */
+const oldBag = () => Array.from({ length: 6 }, () => TIERS.map(() => 0));
+
+/** Mochila da versão 4: 22 peças sem nível. */
+const bagOf4 = () => Array.from({ length: 22 }, () => TIERS.map(() => 0));
+/** Só as peças dos espaços que já existiam até a versão 7. */
+const oldGear = ({ gear }: Hero) => Object.fromEntries(Object.entries(gear).filter(([slot]) => Number(slot) < 22));
+const oldStock = (state: GameState) => state.bag.slice(0, 22 * 7).flat().reduce((a, b) => a + b);
+/** Varinhas até a versão 9: guardadas por vocação, e a aberta com a maestria escolhida. */
+const classWands = (): any => Object.fromEntries(CLASS_IDS.map((cls) => [cls, [0, 0, 0]]));
+const noWand = { skill: null, charges: 0 };
+const worn = (kind: number, tier: number) => ({ kind, tier });
+
+/** Jogo como a versão 1 gravava. */
+const old = () => ({
+  ...newGame("mage", 0, 9), bag: oldBag(), version: 1, team: ["paladin", "mage"], record: 26, gold: 900,
+  heroes: [
+    { cls: "mage", level: 30, xp: 12, skill: 41, skillPoints: 7, gear: { 2: 1, 4: 0, 5: 0 } },
+    { cls: "paladin", level: 21, xp: 0, skill: 33, skillPoints: 0, gear: { 1: 2, 4: 0, 5: 0 } },
+  ],
+  chest: { ...advance(newGame("mage", 0, 9), 60_000), items: oldBag(), made: undefined, levels: { paladin: 2, mage: 1 } },
+});
+
+test("a game saved before the vocations keeps everything it had", () => {
+  const saved: any = old();
+  delete saved.chest.made;
+  const state = upgrade(saved);
+  assert.equal(state.version, STATE_VERSION);
+  assert.deepEqual(state.team, ["archer", "mage"]);
+  assert.deepEqual({ ...state.heroes[0], gear: oldGear(state.heroes[0]) }, { cls: "mage", level: 30, xp: 12, skills: { fire: { level: 41, points: 7 }, lightning: { level: 41, points: 7 } }, focus: null, wand: null, charges: {}, gear: { 7: worn(51, 1), 8: worn(56, 0), 9: worn(63, 0) }, abilities: ["meteor", "thunderbolt"] });
+  assert.deepEqual(state.heroes[1].skills, { bow: { level: 33, points: 0 }, holy: { level: 33, points: 0 } });
+  assert.deepEqual(state.chest!.levels, { archer: 2, mage: 1 });
+  assert.deepEqual([state.record, state.gold], [26, 900]);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("a current game is not touched", () => {
+  const state: GameState = newGame("priest", 0, 1);
+  assert.equal(upgrade(state), state);
+});
+
+test("a game saved before the ruler keeps heroes, items and record, and restarts its floor", () => {
+  const { ruler: _ruler, activity: _activity, ...rest } = newGame("mage", 0, 9);
+  const chest: any = advance(newGame("mage", 0, 9), 600_000);
+  for (const key of ["bosses", "trainingSeconds", "skills", "materials", "made", "elixirs", "work", "wands"]) delete chest[key];
+  chest.items = oldBag();
+  const saved: any = { ...structuredClone(rest), bag: oldBag(), version: 2, record: 26, gold: 900, chest, hunt: { id: "bugs", floor: 25, home: 26, locked: true, wins: 7, need: 10 } };
+  saved.bag[2][3] = 4;
+  saved.heroes[0].gear = { 2: 3, 4: 1, 5: 0 };
+  const state = upgrade(structuredClone(saved));
+  assert.deepEqual([state.version, state.ruler, state.activity, state.record, state.gold], [STATE_VERSION, null, "dungeon", 26, 900]);
+  assert.deepEqual([oldGear(state.heroes[0]), state.bag[53][3], state.heroes[0].level], [{ 7: worn(53, 3), 8: worn(58, 1), 9: worn(63, 0) }, 4, saved.heroes[0].level]);
+  assert.deepEqual(state.hunt, { id: "bugs", floor: 25, home: 26, locked: true, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false });
+  advance(state, 3_600_000);
+  assert.equal(state.chest!.seconds, 600 + 3600);
+});
+
+test("pieces that served many classes go to the heroes of the account, and none is lost", () => {
+  const saved: any = { ...newGame("mage", 500, 9), version: 3, bag: oldBag(), gold: 900, essence: 70 };
+  saved.heroes = [
+    { ...saved.heroes[0], gear: { 2: 3, 4: 1, 5: 0 } },
+    { ...newGame("warrior", 0, 1).heroes[0], gear: { 0: 2, 3: 0, 4: 0, 5: 4 } },
+  ];
+  saved.bag[4][2] = 5; // elmos: divididos entre os dois
+  saved.bag[2][1] = 3; // cajados: só o mago usa
+  saved.bag[1][6] = 2; // arcos: ninguém usa ainda
+  for (const key of ["materials", "elixirs", "work"]) delete saved[key];
+  const state = upgrade(structuredClone(saved));
+  const owned = (name: string, tier: number) => state.bag[PIECES.findIndex((piece) => piece.name === name)][tier];
+  assert.deepEqual([owned("Elmo do Touro", 2), owned("Chapéu do Mestre", 2)], [3, 2]);
+  assert.deepEqual([owned("Cajado de Fogo", 1), owned("Vento do Norte", 6)], [3, 2]);
+  assert.equal(oldStock(state), 10);
+  assert.deepEqual(state.heroes.map(oldGear), [{ 7: worn(53, 3), 8: worn(58, 1), 9: worn(63, 0) }, { 0: worn(3, 2), 1: worn(7, 0), 2: worn(14, 0), 3: worn(26, 4) }]);
+  assert.deepEqual([state.gold, state.essence, state.materials, state.work.clock], [900, 70, noMaterials(), 500]);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("pieces without level get the lowest one that keeps their strength, and queue and chest follow", () => {
+  const saved: any = { ...newGame("warrior", 0, 9), version: 4, bag: bagOf4() };
+  saved.heroes[0].gear = { 0: 0, 1: 0, 2: 0, 3: 2 };
+  saved.hunt = { ...saved.hunt, vitals: undefined, wave: 3, life: 0.4, floor: 9, wins: 2, need: 3 };
+  saved.work.queues.forge = [{ kind: 3, tier: 2, count: 2 }];
+  saved.chest = { ...advance(newGame("warrior", 0, 9), 60_000), items: bagOf4(), made: bagOf4() };
+  saved.chest.made[3][1] = 2;
+  const OLD = [1, 1.4, 2, 3, 4.5, 7, 11];
+  saved.bag.forEach((row: number[]) => row.forEach((_, tier) => { row[tier] = tier + 1; }));
+  const state = upgrade(structuredClone(saved));
+  assert.equal(oldStock(state), 22 * 28);
+  state.bag.forEach((row, kind) => row.forEach((count, tier) => {
+    if (count && tier < 5) assert.ok(powerOf(kind, tier as 0) >= OLD[tier]);
+    if (count && tier >= 5) assert.equal(PIECES[kind].level, 100);
+  }));
+  assert.deepEqual(state.heroes[0].gear[3], worn(24, 2));
+  assert.ok(toFighter(state.heroes[0]).armor >= (1 + 1 + 2) / 3);
+  assert.deepEqual([state.hunt.wave, state.hunt.vitals, state.hunt.floor, state.hunt.wins], [0, [], 9, 2]);
+  assert.ok(!("life" in state.hunt));
+  assert.deepEqual(state.work.queues.forge.map((order) => "kind" in order && PIECES[order.kind].name), ["Peitoral Gasto", "Perneiras Gastas"]);
+  assert.equal(state.chest!.made.flat().reduce((a, b) => a + b), 2);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("a game saved before the wands keeps its skills, and the warrior learns resistance", () => {
+  const saved: any = { ...newGame("warrior", 0, 9), version: 5 };
+  delete saved.wands;
+  delete saved.heroes[0].wand;
+  saved.heroes[0].skills = { attack: { level: 41, points: 7 }, defense: { level: 33, points: 2 } };
+  saved.hunt = { ...saved.hunt, floor: 9, wave: 3, wins: 1, need: 3 };
+  saved.record = 12;
+  saved.chest = { ...advance(newGame("warrior", 0, 9), 60_000), wands: undefined };
+  delete saved.chest.wands;
+  const state = upgrade(structuredClone(saved));
+  assert.deepEqual(state.heroes[0].skills, { ...saved.heroes[0].skills, resistance: { level: 10, points: 0 } });
+  assert.deepEqual([state.version, state.record, state.hunt.floor, state.hunt.wave, state.hunt.wins], [STATE_VERSION, 12, 9, 0, 1]);
+  assert.deepEqual([state.heroes[0].wand, state.wands.attack, state.chest!.wands], [null, [0, 0, 0], {}]);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("the druid's light becomes ice at the same level, and the archer learns light without slowing the bow", () => {
+  const { heroes: [druid] } = newGame("druid", 0, 9);
+  const { heroes: [archer] } = newGame("archer", 0, 9);
+  const saved: any = { ...newGame("druid", 0, 9), version: 6, wands: classWands(), heroes: [
+    { ...druid, skills: { light: { level: 44, points: 3 }, earth: { level: 30, points: 1 } }, focus: "light", wand: { skill: "light", charges: 90 } },
+    { ...archer, skills: { bow: { level: 50, points: 2 } }, wand: noWand },
+  ] };
+  saved.chest = { ...advance(newGame("druid", 0, 9), 60_000), skills: { druid: { light: 2 } } };
+  const state = upgrade(structuredClone(saved));
+  assert.deepEqual(state.heroes[0].skills, { ice: { level: 44, points: 3 }, earth: { level: 30, points: 1 } });
+  assert.deepEqual([state.heroes[0].focus, state.heroes[0].wand, state.heroes[0].charges], ["ice", "ice", { ice: 90 }]);
+  assert.deepEqual([state.heroes[1].skills, state.heroes[1].focus], [{ bow: { level: 50, points: 2 }, holy: { level: 10, points: 0 } }, "bow"]);
+  assert.deepEqual(state.chest!.skills, { druid: { ice: 2 } });
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("a game with four pieces gets the other four at the same strength, on every hero and in the bag", () => {
+  for (const cls of CLASS_IDS) {
+    const { heroes: [hero], ...rest } = newGame(cls, 0, 9);
+    const saved: any = { ...rest, version: 7, wands: classWands(), bag: Array.from({ length: 154 }, () => TIERS.map(() => 0)), heroes: [{ ...hero, level: 40, wand: noWand }] };
+    const first = slotsOf(cls)[0];
+    saved.heroes[0].gear = Object.fromEntries(slotsOf(cls).filter((slot) => slot < 22).map((slot) => [slot, worn(slot * 7 + 3, 3)]));
+    saved.bag[first * 7 + 4][2] = 3;
+    saved.work.queues.forge = [{ kind: first * 7, tier: 1, count: 2 }];
+    saved.chest = { ...advance(newGame(cls, 0, 9), 600_000), items: structuredClone(saved.bag), made: structuredClone(saved.bag) };
+    const state = upgrade(structuredClone(saved));
+    const fighter = toFighter(state.heroes[0]);
+    const power = powerOf(first * 7 + 3, 3);
+    assert.equal(Object.keys(state.heroes[0].gear).length, slotsOf(cls).length, cls);
+    assert.ok(Math.abs(fighter.weapon - power) < 1e-9 && Math.abs(fighter.armor - power) < 1e-9, cls);
+    assert.equal(state.bag[slotAt(cls, "ring")! * 7 + 4][2], 3, "o anel acompanha a arma guardada");
+    assert.deepEqual([state.bag.length, state.chest!.items.length, state.chest!.made.length], [378, 378, 378]);
+    assert.ok(state.work.queues.forge.length >= 2);
+    assert.ok(advance(state, 3_600_000).kills > 0);
+  }
+});
+
+test("an empty place stays empty after the new places arrive", () => {
+  const { heroes: [hero], ...rest } = newGame("druid", 0, 9);
+  const [branch] = slotsOf("druid");
+  const state = upgrade({ ...rest, version: 7, wands: classWands(), heroes: [{ ...hero, wand: noWand, gear: { [branch]: worn(branch * 7, 2) } }] });
+  assert.deepEqual(Object.keys(state.heroes[0].gear).map((slot) => placeOf(Number(slot))).sort(), ["off", "ring", "weapon"]);
+});
+
+test("a game with one spell per hero gets two abilities on each, and restarts its floor", () => {
+  const heroes = CLASS_IDS.map((cls) => {
+    const { abilities, ...hero } = newGame(cls, 0, 9).heroes[0];
+    return { ...hero, wand: noWand };
+  });
+  const game = newGame("mage", 0, 9);
+  const saved: any = { ...game, version: 8, wands: classWands(), heroes, team: ["warrior", "priest", "mage"], hunt: { ...game.hunt, wave: 3, vitals: [{ life: 0.4, ready: 2 }, { life: 1, ready: 0 }, { life: 1, ready: 1 }] } };
+  const state = upgrade(structuredClone(saved));
+  assert.equal(state.version, STATE_VERSION);
+  for (const { cls, abilities } of state.heroes) {
+    assert.equal(new Set(abilities).size, 2, cls);
+    assert.ok(abilities.every((id) => ABILITIES[id].cls === cls), cls);
+  }
+  assert.deepEqual([state.hunt.floor, state.hunt.wave, state.hunt.vitals], [game.hunt.floor, 0, []]);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("a game with one wand per vocation keeps every skill and charge, and the new skills start as strong as the old ones", () => {
+  const before = (cls: ClassId, skills: object, more = {}): any => ({ ...newGame(cls, 0, 9).heroes[0], level: 13, skills, focus: null, wand: noWand, charges: undefined, ...more });
+  const saved: any = { ...newGame("warrior", 0, 9), version: 9, wands: { ...classWands(), mage: [2, 1, 0], arbalist: [0, 0, 3] }, team: ["warrior"], heroes: [
+    before("warrior", { attack: { level: 55, points: 4 }, defense: { level: 28, points: 1 }, resistance: { level: 47, points: 2 } }, { focus: "resistance", wand: { skill: "resistance", charges: 40 } }),
+    before("mage", { fire: { level: 49, points: 8 }, lightning: { level: 55, points: 9 } }, { focus: "lightning", wand: { skill: "fire", charges: 120 } }),
+    before("warlock", { dark: { level: 55, points: 30 } }),
+    before("arbalist", { crossbow: { level: 54, points: 7 } }, { wand: { skill: null, charges: 60 } }),
+  ] };
+  const state = upgrade(structuredClone(saved));
+  assert.equal(state.version, STATE_VERSION);
+  const [warrior, mage, warlock, arbalist] = state.heroes;
+  assert.deepEqual([warrior.skills, mage.skills], [saved.heroes[0].skills, saved.heroes[1].skills]);
+  assert.deepEqual(warlock.skills, { dark: { level: 55, points: 30 }, lifesteal: { level: 55, points: 0 } });
+  assert.deepEqual(arbalist.skills, { crossbow: { level: 54, points: 7 }, penetration: { level: 54, points: 0 } });
+  assert.deepEqual([warrior.focus, mage.focus], [null, "lightning"], "o foco do Guerreiro valia só para um lado do treino");
+  assert.deepEqual([warrior.wand, warrior.charges], ["attack", { attack: 40 }], "cargas baratas não viram escudo elemental");
+  assert.deepEqual([mage.wand, mage.charges, state.wands.fire, state.wands.lightning], ["fire", { fire: 120 }, [2, 1, 0], [0, 0, 0]]);
+  assert.deepEqual([arbalist.wand, arbalist.charges, state.wands.crossbow], [null, { crossbow: 60 }, [0, 0, 3]]);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});

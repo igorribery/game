@@ -1,57 +1,50 @@
-// Escolha da hunt e do andar.
-import { HUNTS, KINDS, type HuntDef, type HuntId } from "../../../shared/catalog.js";
+// Ordens da caçada: ir, travar, entrar e sair. O andar digitado vale nas Masmorras e na Caçada.
+import { maxFloorOf } from "../../../shared/combat.js";
+import { HUNT_TYPES, wingsOf, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
+import { bestLevel, fighters } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { paint } from "./dom.js";
 import type { Store } from "./store.js";
 import { say, send } from "./ui.js";
 
 /** Andar digitado e ainda não enviado. */
 let wantedFloor: number | null = null;
-
-const percent = (value: number, name: string): string => {
-  const change = Math.round((value - 1) * 100);
-  return change ? `${change > 0 ? "+" : "−"}${Math.abs(change)}% ${name}` : "";
-};
-
-function benefits(hunt: HuntDef): string {
-  const favorite = hunt.favorite === null ? "2× dourados" : `2× ${KINDS[hunt.favorite].toLowerCase()}`;
-  return [percent(hunt.xp, "XP"), percent(hunt.gold, "ouro"), favorite].filter(Boolean).join(", ");
-}
-
-function floorNote({ floor, home, locked, wins, need }: GameView["hunt"]): string {
-  if (!locked) return `${wins} de ${need} vitórias para subir.`;
-  return floor === home ? "O grupo fica neste andar." : `O grupo recuou. ${wins} de ${need} vitórias para voltar.`;
-}
-
-export function renderHunts(zones: HTMLElement, floors: HTMLElement, store: Store): void {
-  const { hunt, record } = store.view!;
-  paint(zones, HUNTS.map((h) => {
-    const locked = h.record > record;
-    return `<button data-key="hunt-${h.id}" data-do="hunt" data-id="${h.id}" aria-pressed="${h.id === hunt.id}" ${locked ? "disabled" : ""}>
-      <b>${h.name}</b><small>${locked ? `Abre no andar ${h.record}` : benefits(h)}</small></button>`;
-  }).join(""));
-  paint(floors, `<div class="row">
-    <label class="row" for="floor-input">Andar</label>
-    <input id="floor-input" data-key="floor" type="number" inputmode="numeric" min="1" max="${record}" value="${wantedFloor ?? hunt.floor}">
-    <button class="btn" data-key="go" data-do="go">Ir</button>
-    <button class="btn ${hunt.locked ? "go" : ""}" data-key="lock" data-do="lock" aria-pressed="${hunt.locked}">${hunt.locked ? `Travado no andar ${hunt.home}` : "Travar neste andar"}</button>
-  </div>
-  <p class="mut">${floorNote(hunt)} Recorde: andar ${record}.</p>`);
-}
-
+export const typedFloor = (): number | null => wantedFloor;
 export function typeFloor(value: string): void {
   wantedFloor = value === "" ? null : Number(value);
 }
 
-export async function handleHunt(action: string, { id }: DOMStringMap, store: Store): Promise<void> {
+const reaches = new WeakMap<GameView, Map<HuntId, number>>();
+/** Último andar que o time vence na masmorra, com elixir quando o ar é pesado. A conta é longa: vale até a próxima resposta do servidor. */
+export function reachIn(view: GameView, hunt: HuntDef): number {
+  let known = reaches.get(view);
+  if (!known) reaches.set(view, (known = new Map()));
+  if (!known.has(hunt.id)) known.set(hunt.id, maxFloorOf(fighters(view), wingsOf(hunt)));
+  return known.get(hunt.id)!;
+}
+
+/** Quem já caça em um lugar pode continuar nele, mesmo que a exigência tenha mudado. */
+export const isOpen = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id || hunt.level <= bestLevel(view);
+export const isThere = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id && view.activity === "dungeon";
+export const hasHeavyAir = (hunt: HuntDef): boolean => HUNT_TYPES[hunt.type].heavyAir;
+
+/** Campo do andar. Enter aperta o botão que tem a chave `confirm`. */
+export const floorField = (id: string, floor: number, record: number, confirm: string): string =>
+  `<label for="${id}">Andar</label><input id="${id}" class="floor" data-key="${id}" data-confirm="${confirm}" type="number" inputmode="numeric" min="1" max="${record}" value="${wantedFloor ?? floor}">`;
+
+/** Envia uma ordem de caçada. Devolve se o servidor aceitou. */
+export async function orderHunt(action: string, { id }: DOMStringMap, store: Store): Promise<boolean> {
+  if (action === "train") return (await send(store, "/train", {})) !== null;
   const { hunt, record } = store.view!;
   const current = Math.min(hunt.floor, record);
+  const wanted = wantedFloor ?? current;
   const orders: Record<string, { id: HuntId; floor: number; locked: boolean }> = {
-    hunt: { id: id as HuntId, floor: Math.min(hunt.locked ? hunt.home : hunt.floor, record), locked: hunt.locked },
-    go: { id: hunt.id, floor: wantedFloor ?? current, locked: hunt.locked },
+    enter: { id: (id ?? hunt.id) as HuntId, floor: wanted, locked: hunt.locked },
+    return: { id: hunt.id, floor: current, locked: hunt.locked },
+    go: { id: hunt.id, floor: wanted, locked: hunt.locked },
     lock: { id: hunt.id, floor: current, locked: !hunt.locked },
   };
-  if (!(await send(store, "/hunt", orders[action]))) return;
+  if (!orders[action] || !(await send(store, "/hunt", orders[action]))) return false;
   say("");
   wantedFloor = null;
+  return true;
 }

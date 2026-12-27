@@ -1,0 +1,173 @@
+// Traz jogos gravados em versões antigas para o formato atual.
+import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, powerOf, rankOf, slotAt, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { startingAbilities } from "./abilities.js";
+import { STARTING_SKILL } from "./balance.js";
+import { emptyItems, newHunt, newWork, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
+
+/** Até a versão 4 havia uma peça por espaço, sem nível, com estes multiplicadores por raridade. */
+const OLD_POWER = [1, 1.4, 2, 3, 4.5, 7, 11];
+const emptyStacks = (): number[][] => SLOTS.map(() => TIERS.map(() => 0));
+
+/** Versão 1: uma skill por herói, e o Arqueiro se chamava "paladin" por dentro. */
+function fromVersion1(old: any): any {
+  const rename = (cls: string) => (cls === "paladin" ? "archer" : cls) as ClassId;
+  const chest = old.chest && { ...old.chest, levels: Object.fromEntries(Object.entries(old.chest.levels).map(([cls, gained]) => [rename(cls), gained])) };
+  const heroes = old.heroes.map(({ skill, skillPoints, ...hero }: any) => {
+    const cls = rename(hero.cls);
+    const skills = Object.fromEntries(CLASSES[cls].skills.map((id) => [id, { level: skill, points: skillPoints }]));
+    return { ...hero, cls, skills, focus: null };
+  });
+  return { ...old, version: 2, heroes, team: old.team.map(rename), chest };
+}
+
+/** Versão 2: sem rei, sem treino do grupo, e cada andar era uma sequência de ondas soltas. */
+function fromVersion2(old: any): any {
+  const { id, floor, home, locked } = old.hunt;
+  const chest = old.chest && { bosses: 0, trainingSeconds: 0, skills: {}, ...old.chest };
+  return { ...old, version: 3, ruler: null, activity: "dungeon", hunt: { ...newHunt(id, floor, locked), home }, chest };
+}
+
+/** Versão 3: a peça servia a várias vocações, e não havia material nem trabalho do rei. */
+function fromVersion3(old: any): any {
+  const owned: ClassId[] = old.heroes.map((hero: any) => hero.cls);
+  const pieceOf = (cls: ClassId, part: number): Slot => SLOTS.findIndex((piece) => piece.cls === cls && piece.part === part);
+  const heroes = old.heroes.map((hero: any) => ({
+    ...hero, gear: Object.fromEntries(Object.entries(hero.gear).map(([part, tier]) => [pieceOf(hero.cls, Number(part)), tier])),
+  }));
+  const { id, floor, home, locked } = old.hunt;
+  const chest = old.chest && { materials: {}, made: emptyStacks(), elixirs: 0, work: {}, ...old.chest, items: splitPieces(old.chest.items, owned) };
+  return {
+    ...old, version: 4, heroes, bag: splitPieces(old.bag, owned), chest,
+    materials: noMaterials(), elixirs: {}, work: newWork(old.seenAt), hunt: { ...newHunt(id, floor, locked), home },
+  };
+}
+
+/** Divide cada pilha antiga entre os heróis da conta que usam a peça. Sem nenhum, vai para a primeira vocação que usa. */
+function splitPieces(stacks: number[][], owned: ClassId[]): number[][] {
+  const bag = emptyStacks();
+  stacks.forEach((tiers, part) => {
+    const fitting = SLOTS.flatMap((slot, i) => (slot.part === part ? [i] : []));
+    const mine = fitting.filter((kind) => owned.includes(SLOTS[kind].cls));
+    const heirs = mine.length ? mine : fitting.slice(0, 1);
+    tiers.forEach((count, tier) => heirs.forEach((kind, i) => {
+      bag[kind][tier] += Math.floor(count / heirs.length) + (i < count % heirs.length ? 1 : 0);
+    }));
+  });
+  return bag;
+}
+
+/** O nível mais baixo em que a peça antiga não fica mais fraca. As duas melhores raridades vão para o último. */
+function rankFor(tier: Tier): Rank {
+  const rank = ITEM_LEVELS.findIndex((_, i) => powerOf(kindOf(0, i), tier) >= OLD_POWER[tier]);
+  return rank < 0 ? ITEM_LEVELS.length - 1 : rank;
+}
+const kindFor = (slot: Slot, tier: Tier): Kind => kindOf(slot, rankFor(tier));
+
+function withLevels(stacks: number[][]): number[][] {
+  const bag = emptyItems();
+  stacks.forEach((tiers, slot) => tiers.forEach((count, tier) => { bag[kindFor(slot, tier as Tier)][tier] += count; }));
+  return bag;
+}
+
+/** Versão 4: as peças não tinham nível, e só o herói da frente tinha vida. O andar recomeça. */
+function fromVersion4(old: any): any {
+  const heroes = old.heroes.map((hero: any) => ({
+    ...hero, gear: Object.fromEntries(Object.entries(hero.gear).map(([slot, tier]) => [slot, { kind: kindFor(Number(slot), tier as Tier), tier }])),
+  }));
+  const forge = old.work.queues.forge.map((order: any) => ({ ...order, kind: kindOf(order.kind, 0) }));
+  const { life: _life, ...hunt } = old.hunt;
+  const chest = old.chest && { ...old.chest, items: withLevels(old.chest.items), made: withLevels(old.chest.made) };
+  return {
+    ...old, version: 5, heroes, bag: withLevels(old.bag), chest,
+    hunt: { ...hunt, wave: 0, vitals: [] }, work: { ...old.work, queues: { ...old.work.queues, forge } },
+  };
+}
+
+/** Versão 5: sem varinhas, e a Defesa do Guerreiro valia também contra elementos. O andar recomeça, porque a força dos dois lados mudou. */
+function fromVersion5(old: any): any {
+  const heroes = old.heroes.map((hero: any) => ({
+    ...hero, wand: { skill: null, charges: 0 }, skills: hero.cls === "warrior" ? { ...hero.skills, resistance: { level: STARTING_SKILL, points: 0 } } : hero.skills,
+  }));
+  const chest = old.chest && { wands: {}, ...old.chest };
+  return { ...old, version: 6, heroes, chest, wands: Object.fromEntries(CLASS_IDS.map((cls) => [cls, [0, 0, 0]])), hunt: { ...old.hunt, wave: 0, vitals: [] } };
+}
+
+/** Versão 6: o Druida usava luz no lugar do gelo, e o Arqueiro só tinha o arco. */
+function fromVersion6(old: any): any {
+  const renamed = (id: string | null) => (id === "light" ? "ice" : id);
+  const heroes = old.heroes.map((hero: any) => {
+    if (hero.cls === "archer") return withHoly(hero);
+    if (hero.cls !== "druid") return hero;
+    return { ...hero, skills: iceForLight(hero.skills), focus: renamed(hero.focus), wand: { ...hero.wand, skill: renamed(hero.wand.skill) } };
+  });
+  const gained = old.chest?.skills.druid;
+  const chest = gained ? { ...old.chest, skills: { ...old.chest.skills, druid: iceForLight(gained) } } : old.chest;
+  return { ...old, version: 7, heroes, chest };
+}
+const iceForLight = ({ light, ...skills }: any): any => (light === undefined ? skills : { ice: light, ...skills });
+/** A Luz começa do zero, e o foco segue no arco para ele não treinar mais devagar. */
+const withHoly = (hero: any): any => (hero.skills.holy ? hero : { ...hero, skills: { ...hero.skills, holy: { level: STARTING_SKILL, points: 0 } }, focus: "bow" });
+
+/** Peças que nascem junto de cada peça antiga, quando 3 ou 4 espaços viram 7 ou 8. */
+const COMPANIONS: Readonly<Partial<Record<Place, readonly Place[]>>> = { weapon: ["ring"], helmet: ["boots"], armor: ["legs", "charm"] };
+/** Os espaços da versão 7: a arma, a cabeça, o corpo e o escudo de cada vocação. */
+const OLD_SLOTS = 22;
+
+function companionsOf(slot: Slot): Slot[] {
+  const { cls } = SLOTS[slot];
+  const place = (["weapon", "off", "helmet", "armor"] as const).find((at) => slotAt(cls, at) === slot)!;
+  const off = slotAt(cls, "off");
+  const born = place === "off" ? [slotAt(cls, "charm")!] : COMPANIONS[place]!.filter((at) => at !== "charm" || cls !== "warrior").map((at) => slotAt(cls, at)!);
+  return place === "weapon" && off !== null && SLOTS[off].part === ORB ? [...born, off] : born;
+}
+/** A mesma peça, no mesmo nível, em outro espaço. */
+const movedTo = (slot: Slot, kind: Kind): Kind => kindOf(slot, rankOf(kind));
+const padded = (stacks: number[][]): number[][] => PIECES.map((_, kind) => [...(stacks[kind] ?? TIERS.map(() => 0))]);
+
+/** Versão 7: cada herói tinha 3 ou 4 peças. A força de cada uma foi dividida, então a peça antiga traz as companheiras. */
+function fromVersion7(old: any): any {
+  const bag = padded(old.bag);
+  const heroes = old.heroes.map((hero: any) => {
+    const gear = { ...hero.gear };
+    for (const [slot, worn] of Object.entries(hero.gear) as [string, any][]) {
+      if (Number(slot) < OLD_SLOTS) for (const born of companionsOf(Number(slot))) gear[born] = { kind: movedTo(born, worn.kind), tier: worn.tier };
+    }
+    return { ...hero, gear };
+  });
+  old.bag.slice(0, kindOf(OLD_SLOTS, 0)).forEach((tiers: number[], kind: Kind) => tiers.forEach((count, tier) => {
+    if (count) for (const born of companionsOf(Math.floor(kind / ITEM_LEVELS.length))) bag[movedTo(born, kind)][tier] += count;
+  }));
+  const forge = old.work.queues.forge.flatMap((order: any) => [order, ...companionsOf(PIECES[order.kind].slot).map((born) => ({ ...order, kind: movedTo(born, order.kind) }))]);
+  const chest = old.chest && { ...old.chest, items: padded(old.chest.items), made: padded(old.chest.made) };
+  const work = { ...old.work, queues: { ...old.work.queues, forge }, elapsed: { ...old.work.elapsed, forge: 0 } };
+  return { ...old, version: 8, heroes, bag, chest, work };
+}
+
+/** Versão 8: cada herói tinha uma magia só, ligada à maestria. O andar recomeça, porque agora são duas recargas. */
+function fromVersion8(old: any): any {
+  const heroes = old.heroes.map((hero: any) => ({ ...hero, abilities: [...startingAbilities(hero.cls)] }));
+  return { ...old, version: 9, heroes, hunt: { ...old.hunt, wave: 0, vitals: [] } };
+}
+
+/** Versão 9: o Besteiro e o Mago das Trevas tinham uma maestria só, a varinha era da vocação, e o foco do Guerreiro valia só para um lado do treino. */
+function fromVersion9(old: any): GameState {
+  const wands = noWands();
+  const heroes = old.heroes.map(({ wand, ...hero }: any) => {
+    const known: SkillId[] = CLASSES[hero.cls as ClassId].skills.slice();
+    // A maestria nova chega no nível da antiga: ninguém fica mais fraco.
+    const skills = Object.fromEntries(known.map((id) => [id, hero.skills[id] ?? { level: hero.skills[known[0]].level, points: 0 }]));
+    // A do Guerreiro vira espada: o escudo elemental custa bem mais, e as cargas antigas não pagaram por ele.
+    const used: WandId = hero.cls === "warrior" ? "attack" : wand.skill ?? hero.focus ?? known[0];
+    wands[used] = old.wands[hero.cls];
+    return { ...hero, skills, focus: hero.cls === "warrior" ? null : hero.focus, wand: wand.skill && used, charges: wand.charges ? { [used]: wand.charges } : {} };
+  });
+  return { ...old, version: STATE_VERSION, heroes, wands };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9 };
+
+export function upgrade(saved: any): GameState {
+  let state = saved;
+  while (STEPS[state.version]) state = STEPS[state.version](state);
+  return state;
+}

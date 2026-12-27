@@ -1,52 +1,83 @@
-// Peças de tela usadas por todas as abas: ícones, avisos, confirmação e envio de ações.
-import { CONFIRM_TIER, KINDS, TIERS, type Kind, type Tier } from "../../../shared/catalog.js";
-import { byId } from "./dom.js";
-import { whole } from "./format.js";
+// Peças de tela usadas por todas as telas: ícones, barras, avisos, confirmação e envio de ações.
+import { CONFIRM_TIER, ELEMENTS, MATERIAL_IDS, TIERS, type ClassId, type Element, type MaterialId, type Tier } from "../../../shared/catalog.js";
+import { byId, focusFirst } from "./dom.js";
+import { art } from "./icons.js";
 import type { Store } from "./store.js";
 
-const ICON_ESSENCE = [3, 7] as const;
-const ICON_GOLD = [5, 7] as const;
+/** O que fazer depois de redesenhar a tela. */
+export interface After {
+  /** Só com o teclado: leva o foco ao primeiro destes seletores que existir. */
+  focus?: readonly string[];
+  /** Em telas estreitas a ficha fica longe da lista: leva o jogador até ela. */
+  reveal?: string;
+}
 
 export interface Tab {
+  /** Classe do CSS que arruma as caixas da tela. */
+  layout: string;
   render(root: HTMLElement, store: Store): void;
-  handle(action: string, data: DOMStringMap, store: Store): void | Promise<void>;
-  /** Campo digitado, identificado por `data-key`. */
-  input?(key: string, value: string, store: Store): void;
+  handle(action: string, data: DOMStringMap, store: Store): void | After | Promise<void | After>;
+  /** Campo digitado ou escolhido, identificado por `data-key`. Devolve se a tela precisa ser redesenhada. */
+  input?(key: string, value: string, store: Store): boolean;
 }
 
-const icon = (row: number, column: number): string =>
-  `<span class="ic" style="background-position:${(column / 7) * 100}% ${(row / 5) * 100}%"></span>`;
-export const itemIcon = (kind: Kind, tier: Tier): string => icon(kind, tier);
-export const essenceIcon = icon(...ICON_ESSENCE);
-export const goldIcon = icon(...ICON_GOLD);
+/** Título da caixa que dá nome à tela: recebe o foco quando ela abre. */
+export const screenTitle = (text: string, label = text): string => `<h2 data-key="title" tabindex="-1" aria-label="${label}">${text}</h2>`;
+export const TITLE = '[data-key="title"]';
 
-export const itemName = (kind: Kind, tier: Tier): string => `${KINDS[kind]} (${TIERS[tier].name})`;
-export const tierTag = (tier: Tier): string => `<span class="tag" style="--c:${TIERS[tier].color}">${TIERS[tier].name}</span>`;
-export const stillSlot = (kind: Kind, tier: Tier): string =>
-  `<span class="slot" role="img" aria-label="${itemName(kind, tier)}" title="${itemName(kind, tier)}" style="--c:${TIERS[tier].color}">${itemIcon(kind, tier)}</span>`;
+/** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/variants_art.py. */
+export const materialIcon = (id: MaterialId): string => `<span class="mat" style="--i:${MATERIAL_IDS.indexOf(id)}" aria-hidden="true"></span>`;
+export const elementIcon = (element: Element): string => `<img class="el" src="/assets/novo/elementos/${element}.png" alt="">`;
+/** Ícone e nome do elemento. */
+export const elementTag = (element: Element): string => `<span class="element">${elementIcon(element)} ${ELEMENTS[element].name}</span>`;
+export const portrait = (who: ClassId | "king" | "queen"): string => `<img src="/assets/novo/${who}.jpg" alt="">`;
+export const tierName = (tier: Tier): string => `<span class="tier" style="--c:${TIERS[tier].color}">${TIERS[tier].name}</span>`;
 
-export function slotButton(kind: Kind, tier: Tier, count: number, pressed: boolean, action: string): string {
-  return `<button class="slot${count ? "" : " empty"}" style="--c:${TIERS[tier].color}" aria-label="${itemName(kind, tier)}, ${count}" aria-pressed="${pressed}"
-    data-key="${action}-${kind}-${tier}" data-do="${action}" data-kind="${kind}" data-tier="${tier}">${itemIcon(kind, tier)}<i>${whole(count)}</i></button>`;
-}
+const fill = (part: number): number => Math.max(0, Math.min(100, Math.floor(part * 100)));
+/** Barra cheia até `part`, de 0 a 1. */
+export const bar = (part: number, color: string, more = ""): string => `<span class="bar" style="--v:${fill(part)}%;--c:var(${color})" ${more}><i></i></span>`;
 
-export const meter = (part: number, color: string): string =>
-  `<div class="meter" style="--f:${color}"><div style="width:${Math.min(100, Math.floor(part * 100))}%"></div></div>`;
+/** Botão que liga e desliga. Ligado, fica dourado. */
+export const toggle = (on: boolean, label: string, key: string, action: string, data = "", more = ""): string =>
+  `<button class="btn sm ${on ? "go" : ""}" data-key="${key}" data-do="${action}" ${data} aria-pressed="${on}" ${more}>${label}</button>`;
 
+/** Vale para o time inteiro, e o texto do botão não diz isso. */
+export const bestButton = (small = false): string =>
+  `<button class="btn go ${small ? "sm" : ""}" data-key="best" data-do="best" title="Vale para todos os heróis" aria-label="Equipar os melhores em todos os heróis">${art("bag", true)}Equipar os melhores</button>`;
+
+// ---------- avisos ----------
+const MESSAGE_MS = { good: 5000, bad: 8000 };
+let hiding: ReturnType<typeof setTimeout> | undefined;
+
+/** Mostra um aviso por alguns segundos. O novo troca o anterior; vazio apaga. */
 export function say(text: string, tone: "" | "good" | "bad" = ""): void {
   const line = byId("message");
   line.textContent = text;
   line.className = `message ${tone}`;
+  clearTimeout(hiding);
+  if (text) hiding = setTimeout(() => { line.textContent = ""; }, tone === "bad" ? MESSAGE_MS.bad : MESSAGE_MS.good);
 }
 
-function askConfirmation(text: string): Promise<boolean> {
-  const dialog = byId<HTMLDialogElement>("confirm");
-  byId("confirm-text").textContent = text;
-  dialog.returnValue = "no";
+// ---------- diálogos ----------
+/** Abre o diálogo e, ao fechar, devolve o foco ao botão que o abriu, mesmo que ele tenha sido redesenhado. */
+export function openDialog(dialog: HTMLDialogElement): void {
+  const key = (document.activeElement as HTMLElement | null)?.dataset.key;
+  dialog.addEventListener("close", () => {
+    if (key && document.activeElement === document.body) focusFirst(document, [`[data-key="${key}"]`]);
+  }, { once: true });
+  dialog.returnValue = "";
   dialog.showModal();
+}
+
+export function confirmed(text: string, title = "Peça valiosa"): Promise<boolean> {
+  const dialog = byId<HTMLDialogElement>("confirm");
+  byId("confirm-title").textContent = title;
+  byId("confirm-text").textContent = text;
+  openDialog(dialog);
   return new Promise((resolve) => dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true }));
 }
 
+// ---------- ações ----------
 let busy = false;
 
 /** Envia uma ação. Cliques repetidos enquanto ela não termina são ignorados. */
@@ -66,6 +97,6 @@ export async function send(store: Store, path: string, body: object): Promise<{ 
 /** Como `send`, mas pergunta antes de gastar peças lendárias ou melhores. */
 export async function sendItem(store: Store, path: string, tier: Tier, question: string, body: object): Promise<{ result: any } | null> {
   if (tier < CONFIRM_TIER) return send(store, path, { ...body, tier });
-  if (busy || !(await askConfirmation(question))) return null;
+  if (busy || !(await confirmed(question))) return null;
   return send(store, path, { ...body, tier, confirm: true });
 }

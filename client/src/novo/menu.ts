@@ -1,0 +1,66 @@
+// Barra do alto: o menu com os ícones de cada tela, o ouro, a essência e o perfil do jogador.
+import { bestLevel } from "../../../shared/state.js";
+import { CLASS_IDS, MAX_TEAM } from "../../../shared/catalog.js";
+import type { GameView } from "../../../shared/view.js";
+import { titleOf } from "./crown.js";
+import { byId, paint } from "./dom.js";
+import { whole } from "./format.js";
+import { art, type IconId } from "./icons.js";
+import type { Screen } from "./nav.js";
+import { portrait } from "./ui.js";
+
+interface Entry {
+  label: string;
+  icon: IconId;
+  /** Nulo: ainda não existe. */
+  screen: Screen | null;
+}
+
+const MENU: readonly (readonly Entry[])[] = [
+  [
+    { label: "Vila", icon: "village", screen: "village" },
+    { label: "Caçada", icon: "battle", screen: "battle" },
+    { label: "Masmorras", icon: "dungeon", screen: "gate" },
+    { label: "Chefes", icon: "boss", screen: null },
+  ],
+  [
+    { label: "Heróis", icon: "heroes", screen: "heroes" },
+    { label: "Treino", icon: "attack", screen: "training" },
+    { label: "Inventário", icon: "bag", screen: "depot" },
+    { label: "Forja", icon: "forge", screen: "forge" },
+    { label: "Alquimia", icon: "alchemy", screen: "alchemy" },
+    { label: "Templo", icon: "temple", screen: "temple" },
+  ],
+  [
+    { label: "Loja", icon: "chest", screen: "shop" },
+    { label: "Mercado", icon: "market", screen: null },
+    { label: "Ranking", icon: "ranking", screen: null },
+  ],
+];
+
+const entryButton = ({ label, icon, screen }: Entry, current: Screen): string => screen
+  ? `<button data-key="menu-${screen}" data-do="open" data-screen="${screen}" ${screen === current ? 'aria-current="page"' : ""}>${art(icon)}<span>${label}</span></button>`
+  : `<button disabled title="${label}, em breve" aria-label="${label}, em breve">${art(icon)}<span>${label}</span></button>`;
+
+/** Um traço separa os grupos. */
+export function renderMenu(root: HTMLElement, current: Screen): void {
+  paint(root, MENU.map((entries) => entries.map((entry) => entryButton(entry, current)).join("")).join("<i></i>"));
+}
+
+const coin = (icon: IconId, name: string, amount: number): string =>
+  `<span title="${name}: ${whole(amount)}" role="img" aria-label="${name}: ${whole(amount)}">${art(icon)}${whole(amount)}</span>`;
+
+/** O nome só aceita letras, números e espaços: o servidor recusa o resto. */
+export function renderProfile({ ruler, heroes, team, record, kills, gold, essence }: GameView): void {
+  const { look, name } = ruler!;
+  const title = titleOf(ruler!);
+  paint(byId("purse"), coin("gold", "Ouro", gold) + coin("essence", "Essência", essence));
+  const profile = byId("profile");
+  profile.setAttribute("aria-label", `Perfil de ${name}`);
+  profile.title = name;
+  paint(profile, `${portrait(look)}<span><b>${name}</b><small class="mut">${title}</small></span>`);
+  const fact = (icon: IconId, label: string, value: string) => `<div>${art(icon)}<dt>${label}</dt><dd>${value}</dd></div>`;
+  paint(byId("profile-body"), `<div class="row">${portrait(look)}<div><h3>${name}</h3><p>${title} de Ashoria</p></div></div>
+    <dl class="facts">${fact("floor", "Recorde", `Andar ${record}`)}${fact("kills", "Abates", whole(kills))}${fact("heroes", "Heróis", `${heroes.length} de ${CLASS_IDS.length}`)}
+      ${fact("battle", "No time", `${team.length} de ${MAX_TEAM}`)}${fact("attack", "Mais forte", `Nível ${bestLevel({ heroes })}`)}</dl>`);
+}

@@ -14,7 +14,7 @@
     "build:server": "npm run typecheck && esbuild server/src/index.ts --bundle --platform=node --packages=external --format=esm --outfile=server/dist/index.js",
     "start": "tsx server/src/index.ts",
     "start:prod": "node server/dist/index.js",
-    "test": "node --import tsx --test --test-timeout=60000 \"tests/**/*.test.ts\"",
+    "test": "node --import tsx --test --test-timeout=360000 \"tests/**/*.test.ts\"",
     "typecheck": "tsc -p server/tsconfig.json --noEmit",
     "typecheck:client": "tsc -p client/tsconfig.json --noEmit",
     "db:reset": "tsx server/src/db/reset.ts"

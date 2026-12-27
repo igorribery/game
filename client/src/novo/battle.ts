@@ -1,24 +1,43 @@
 // Encena a caça. Usa as mesmas fórmulas do servidor para o ritmo, mas não decide nada:
 // ouro, itens, níveis e andar vêm sempre da GameView.
-import { damage, front, healing, life, mob, PACK_SIZE, REST_SECONDS, wave } from "../../../shared/balance.js";
-import { FRONT_ORDER, huntById, type ClassId, type HuntId, type Kind, type Tier } from "../../../shared/catalog.js";
-import { fighters, type Report } from "../../../shared/state.js";
+import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
+import { foesAt, forceOf, matchup, REST_SECONDS, type FoeUnit, type Striker } from "../../../shared/balance.js";
+import { fight, type CombatEvent, type FightResult, type HeroEffect, type MobEffect } from "../../../shared/combat.js";
+import { SKILLS, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
+import { areaName, floorWaves, foeOf, HUNT_TYPES, huntById, monsterIn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
+import { elixirFor, fighters, nextHunt, type Hunt, type Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
+import type { Role } from "../../../shared/waves.js";
+import { spriteOf } from "./icons.js";
 
 const MAX_TICK = 0.05;
+/** A luta anda sempre neste passo; a tela mostra o ponto entre dois passos. */
+const STEP = 1 / 60;
+/** Micro-pausa do golpe forte, descanso entre duas e quanto a luta acelera depois para não se atrasar do servidor. */
+const HITSTOP = { crit: 0.035, strong: 0.045, rest: 0.35, repay: 0.12 };
 const MARCH_SECONDS = 1.9;
-const MOB_ATTACK_EVERY = 2;
-const HEAL_EVERY = 2.5;
-const CRIT_CHANCE = 0.15;
+/** Aviso antes de um ataque que pega todos. */
+const WARNING_SECONDS = 0.9;
 const LUCK_SPREAD = 0.05;
-/** Tempo entre o gesto e o acerto: o guerreiro bate de perto, os outros atiram. */
-const REACH = { melee: 0.16, ranged: 0.42 };
+/** Tempo entre o gesto e o acerto: o guerreiro corre até o alvo, os outros atiram, a magia forte ainda cai do céu, e o meteoro vem de longe. */
+const REACH = { melee: 0.34, ranged: 0.44, spell: 0.6, far: 1.1 };
+/** O gesto que vem logo depois de uma magia é curto, para não cortar a pose dela. */
+const QUICK = 0.14;
+/** O mesmo, para o golpe e para o tiro dos monstros. */
+const MOB_REACH = 0.36;
+const MOB_SHOT = 0.75;
+/** O primeiro gesto da onda pode começar ainda no fim da marcha. */
+const LEAD = 0.4;
 /** Depois de uma ausência longa, só os itens mais raros aparecem na luta. O baú mostra todos. */
 const MAX_DROPS_SHOWN = 6;
+const MAX_GOLDEN_SHOWN = 3;
 
 export interface SceneMob {
   sprite: string;
+  role: Role;
+  element: Element;
   golden: boolean;
+  boss: boolean;
   hp: number;
   max: number;
 }
@@ -28,24 +47,68 @@ export interface Drop {
   tier: Tier;
 }
 
+export type Lives = Partial<Record<ClassId, number>>;
+
 export interface Hud {
   team: readonly ClassId[];
-  front: ClassId;
-  /** Vida do herói da frente, de 0 a 1. */
-  life: number;
+  /** Vida de cada herói, de 0 a 1. */
+  lives: Lives;
   place: string;
+  floor: number;
+  /** Luta do andar, a partir de 0. Depois das `waves` ondas vem o chefe. */
+  stage: number;
+  waves: number;
+  boss: { name: string; mob: SceneMob } | null;
+}
+
+export interface Impact {
+  crit: boolean;
+  /** Nulo: golpe comum. */
+  ability: AbilityId | null;
+  /** Maior que 1: pegou na fraqueza. Menor que 1: o monstro resistiu. */
+  edge: number;
 }
 
 export interface BattleScene {
-  wave(hunt: HuntId, mobs: SceneMob[], fresh: boolean): void;
-  attack(cls: ClassId, mob: SceneMob, crit: boolean, delay: number): void;
-  hit(mob: SceneMob, cls: ClassId, amount: number, crit: boolean): void;
-  mobAttack(mob: SceneMob, target: ClassId, amount: number): void;
-  heal(from: ClassId, target: ClassId, amount: number): void;
+  /** Desenhos que o andar vai usar. */
+  prepare(mobs: readonly { sprite: string; boss: boolean }[]): void;
+  wave(hunt: HuntId, mobs: SceneMob[], fresh: boolean, march: number): void;
+  /** Começa a lançar a habilidade. */
+  cast(cls: ClassId, ability: AbilityId, lasts: number): void;
+  /** O golpe comum parte agora e acerta depois de `delay` segundos. */
+  attack(cls: ClassId, skill: SkillId, mob: SceneMob, delay: number): void;
+  /** O mesmo, para uma habilidade de dano. */
+  unleash(cls: ClassId, ability: AbilityId, mob: SceneMob, delay: number): void;
+  hit(mob: SceneMob, skill: SkillId, amount: number, how: Impact): void;
+  /** A habilidade em um monstro que esperava a vez. */
+  splash(mob: SceneMob, ability: AbilityId, amount: number): void;
+  /** Um segundo de queimadura ou de praga. */
+  burn(mob: SceneMob, ability: AbilityId, amount: number): void;
+  /** Efeito que fica no monstro por `lasts` segundos. */
+  curse(mob: SceneMob, ability: AbilityId, effect: MobEffect, lasts: number): void;
+  /** Efeito que fica nos heróis por `lasts` segundos. */
+  aura(from: ClassId, ability: AbilityId, effect: HeroEffect, heroes: readonly ClassId[], lasts: number): void;
+  /** O herói paga com a própria vida. */
+  pay(cls: ClassId, amount: number): void;
+  revive(from: ClassId, target: ClassId): void;
+  /** Estes monstros preparam um ataque em área. */
+  warn(name: string, element: Element, mobs: SceneMob[]): void;
+  /** Os monstros começam o golpe, que acerta depois de `delay` segundos. */
+  mobGesture(mobs: SceneMob[], target: ClassId, delay: number): void;
+  /** O monstro atira em um herói; o tiro acerta depois de `delay` segundos. */
+  mobShoot(mob: SceneMob, target: ClassId, delay: number): void;
+  /** `sweep`: elemento do ataque em área, ou nulo no golpe comum. */
+  mobAttack(mobs: SceneMob[], hits: { cls: ClassId; amount: number }[], sweep: Element | null): void;
+  /** Sem `ability`, é a cura contínua. */
+  heal(from: ClassId, target: ClassId, amount: number, ability?: AbilityId): void;
+  fall(cls: ClassId): void;
   kill(mob: SceneMob, drop: Drop | null): void;
   levelUp(cls: ClassId, level: number): void;
   banner(text: string, color: string): void;
-  draw(now: number, dt: number, hud: Hud): void;
+  /** Um passo fixo do movimento. */
+  step(now: number, dt: number, hud: Hud): void;
+  /** `dt` é o tempo de tela; `part`, quanto falta mostrar entre o passo anterior (0) e o último (1). */
+  draw(now: number, dt: number, hud: Hud, part: number): void;
 }
 
 interface Cue {
@@ -56,91 +119,241 @@ interface Cue {
 export interface Battle {
   setView(view: GameView, report: Report | null): void;
   tick(dtSeconds: number): void;
+  /** Vida e onda que a cena mostra agora. Nulo enquanto não há luta. */
+  shown(): Hud | null;
   /** Saiu da conta: esquece a luta, mas o relógio segue, porque a cena guarda horários dele. */
   reset(): void;
 }
 
-export function createBattle(scene: BattleScene, random: () => number): Battle {
+/** `hitstop` liga a micro-pausa dos golpes fortes. */
+export function createBattle(scene: BattleScene, random: () => number, { hitstop = false } = {}): Battle {
   let view: GameView | null = null;
+  /** Caçada encenada. Segue sozinha entre as respostas do servidor. */
+  let hunt: Hunt;
+  /** Caçada do servidor, quando a encenação se afastou dela. Entra na próxima luta. */
+  let ahead: Hunt | null = null;
+  let result: FightResult;
   let now = 0;
   let startedAt = 0;
   let endsAt = 0;
   let cues: Cue[] = [];
-  let lifeAt: (fightTime: number) => number = () => 1;
+  let march = MARCH_SECONDS;
+  let lives: Lives = {};
   let place = "";
+  let waves = 0;
+  let boss: Hud["boss"] = null;
   let drops: Drop[] = [];
   let golden = 0;
+  /** O último relatório já contado: a tela é redesenhada várias vezes com o mesmo. */
+  let collected: Report | null = null;
+  /** Tempo de tela que ainda não virou passo, pausa em curso e atraso que ela causou. */
+  let owed = 0;
+  let pause = 0;
+  let late = 0;
+  let pausedAt = -9;
 
-  function startWave(fresh: boolean): void {
-    const { hunt, team } = view!;
-    const squad = fighters(view!);
-    const enemy = mob(hunt.floor);
-    const luck = 1 + (random() * 2 - 1) * LUCK_SPREAD;
-    const { win, seconds } = wave(squad, hunt.floor, luck);
-    const fight = seconds - REST_SECONDS;
-    const secondsPerMob = enemy.hp / (squad.reduce((sum, f) => sum + damage(f), 0) * luck);
-    const mobs = Array.from({ length: PACK_SIZE }, () => newMob(huntById(hunt.id).monster, enemy.hp));
-    const tank = front(squad);
-    const maxLife = life(tank);
-    const heal = healing(squad);
+  function startFight(fresh: boolean): void {
+    const { floor, wave, vitals } = hunt;
+    const def = huntById(hunt.id);
+    const foe = foeOf(def, floor);
+    const force = forceOf(fighters(view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
+    const events: CombatEvent[] = [];
+    result = fight(force, floor, wave, { luck: 1 + (random() * 2 - 1) * LUCK_SPREAD, roll: random, vitals, on: (event) => events.push(event) });
+    const { win, seconds } = result;
+    const lasts = seconds - force.rest;
+    const mobs = foesAt(floor, wave, force).map((unit) => newMob(foe, unit));
+    waves = stagesOn(def, floor);
+    if (fresh || wave === 0) scene.prepare(spritesOn(foe, floorWaves(def, floor).flat()));
 
     startedAt = now;
     endsAt = now + seconds;
-    place = `${huntById(hunt.id).name} · Andar ${hunt.floor}`;
-    lifeAt = (time) => frontLife(time, fight, secondsPerMob, enemy.atk, heal, maxLife) / maxLife;
+    march = (MARCH_SECONDS * force.rest) / REST_SECONDS;
+    place = `${def.name} · Andar ${floor}`;
+    boss = mobs[0].boss ? { name: `Chefe ${foe.name}`, mob: mobs[0] } : null;
+    lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
+    const released = force.strikers.map(() => -Infinity);
     cues = [
-      ...mobs.flatMap((target, i) => heroBlows(target, i * secondsPerMob, secondsPerMob, team)),
-      ...mobs.flatMap((attacker, i) => mobBlows(attacker, i, Math.min(fight, (i + 1) * secondsPerMob), enemy.atk, tank.cls)),
-      ...(team.includes("druid") && heal > 0 ? heals(fight, heal, tank.cls) : []),
-      { at: fight, play: () => (win ? undefined : scene.banner("Recuo", "#ff8a7a")) },
-    ]
-      .filter((cue) => cue.at <= fight + 1e-9)
-      .sort((a, b) => a.at - b.at);
-    scene.wave(hunt.id, mobs, fresh);
-    scene.banner(place, "#fff");
+      ...events.flatMap((event) => stage(event, force.strikers, mobs, foe, released)),
+      { at: lasts, play: () => announceEnd(win) },
+    ].sort((a, b) => a.at - b.at);
+    scene.wave(hunt.id, mobs, fresh, march);
+    if (boss) scene.banner(boss.name, "#ff8a7a");
+    else scene.banner(wave ? `Onda ${wave + 1} de ${waves}` : place, "#fff");
   }
 
-  function newMob(monster: string, hp: number): SceneMob {
-    const isGolden = golden > 0;
+  /** Segura a cena por um instante no golpe forte. */
+  function holdHit(crit: boolean, strong: boolean): void {
+    if (!hitstop || !(crit || strong) || now - pausedAt < HITSTOP.rest) return;
+    pausedAt = now;
+    pause = strong ? HITSTOP.strong : HITSTOP.crit;
+  }
+
+  /** Desconta a pausa e devolve quanto tempo a luta anda neste quadro. */
+  function played(dt: number): number {
+    const held = Math.min(pause, dt);
+    pause -= held;
+    late += held;
+    const back = Math.min(late, (dt - held) * HITSTOP.repay);
+    late -= back;
+    return dt - held + back;
+  }
+
+  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: hunt.wave, waves, boss });
+
+  function advance(): void {
+    now += STEP;
+    scene.step(now, STEP, hud());
+    const time = now - startedAt - march;
+    while (cues.length && cues[0].at <= time) cues.shift()!.play();
+    if (now >= endsAt) nextFight();
+  }
+
+  function announceEnd(win: boolean): void {
+    if (!win) scene.banner("O grupo caiu", "#ff8a7a");
+    else if (boss) scene.banner("Chefe derrotado", "#ffe27a");
+  }
+
+  function nextFight(): void {
+    const { win, vitals } = result;
+    hunt = ahead ?? nextHunt(hunt, win, vitals);
+    ahead = null;
+    if (hunt.wave === 0) hunt = { ...hunt, shielded: drinks(hunt) };
+    startFight(!win);
+  }
+
+  /** Encena a dose bebida no começo do andar. Quem gasta o estoque é o servidor. */
+  const drinks = ({ id, floor, shielded }: Hunt): boolean => shielded || (HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, floor) !== null);
+
+  /** Mantém a encenação perto do servidor: uma luta de diferença é normal, mais que isso realinha. */
+  function follow(server: Hunt): void {
+    ahead = fightsBetween(server, hunt) > 1 ? server : null;
+    const { home, locked, wins, need, falls, shielded } = server;
+    hunt = server.floor === hunt.floor ? { ...hunt, home, locked, wins, need, falls, shielded } : { ...hunt, home, locked };
+  }
+
+  /** Quantas lutas separam duas caçadas na mesma masmorra. */
+  function fightsBetween(a: Hunt, b: Hunt): number {
+    if (a.floor === b.floor) return Math.abs(a.wave - b.wave);
+    const [low, high] = a.floor < b.floor ? [a, b] : [b, a];
+    if (high.floor - low.floor > 1) return Infinity;
+    return stagesOn(huntById(low.id), low.floor) + 1 - low.wave + high.wave;
+  }
+
+  const spriteIn = (foe: WingFoe, role: Role): string => spriteOf({ monster: monsterIn(foe, role), element: foe.element });
+  const spritesOn = (foe: WingFoe, roles: readonly Role[]): { sprite: string; boss: boolean }[] =>
+    [...new Set<Role>([...roles, "boss"])].map((role) => ({ sprite: spriteIn(foe, role), boss: role === "boss" }));
+
+  function newMob(foe: WingFoe, { role, hp }: FoeUnit): SceneMob {
+    const boss = role === "boss";
+    const isGolden = golden > 0 && !boss;
     if (isGolden) golden--;
-    const roll = random();
-    const look = isGolden ? "-dourado" : roll < 0.12 ? "-sombra" : roll < 0.27 ? "-gelo" : "";
-    return { sprite: monster + look, golden: isGolden, hp, max: hp };
+    return { sprite: isGolden ? `${monsterIn(foe, role)}-dourado` : spriteIn(foe, role), role, element: foe.element, golden: isGolden, boss, hp, max: hp };
   }
 
-  /** Reparte a vida do monstro em golpes, com o último exatamente na hora em que ele cai. */
-  function heroBlows(target: SceneMob, from: number, lasts: number, team: readonly ClassId[]): Cue[] {
-    const count = Math.max(1, Math.round(lasts * team.length));
-    return Array.from({ length: count }, (_, n) => n + 1).flatMap((n) => {
-      const cls = team[n % team.length];
-      const crit = random() < CRIT_CHANCE;
-      const amount = (target.max / count) * (0.85 + random() * 0.3) * (crit ? 1.5 : 1);
-      const lands = from + (lasts * n) / count;
-      const delay = Math.min(lands, cls === "warrior" ? REACH.melee : REACH.ranged);
-      const land = () => {
-        target.hp = target.max * (1 - n / count);
-        scene.hit(target, cls, amount, crit);
-        if (n === count) scene.kill(target, drops.shift() ?? null);
-      };
-      return [{ at: lands - delay, play: () => scene.attack(cls, target, crit, delay) }, { at: lands, play: land }];
-    });
+  /** Gesto do herói um pouco antes do golpe. `since`: segundos desde a última habilidade dele. */
+  function gesture(at: number, { cls, skill, every }: Striker, mob: SceneMob, since: number): Cue {
+    const delay = Math.min(at + LEAD, every * 0.9, cls === "warrior" ? REACH.melee : REACH.ranged, Math.max(QUICK, since));
+    return { at: at - delay, play: () => scene.attack(cls, skill, mob, delay) };
   }
 
-  function mobBlows(attacker: SceneMob, index: number, until: number, attack: number, target: ClassId): Cue[] {
-    const cues: Cue[] = [];
-    for (let at = 0.6 + index * 0.5; at < until; at += MOB_ATTACK_EVERY) {
-      const amount = attack * MOB_ATTACK_EVERY * (0.85 + random() * 0.3);
-      cues.push({ at, play: () => scene.mobAttack(attacker, target, amount) });
+  /** O mesmo, para a habilidade: nunca antes de ele começar a lançar. */
+  function unleash(at: number, { cls }: Striker, ability: AbilityId, mob: SceneMob): Cue {
+    const { cast, far } = ABILITIES[ability];
+    const reach = far ? REACH.far : cls === "warrior" ? REACH.melee : REACH.spell;
+    const delay = Math.min(at + (far ? REACH.far : LEAD), reach, cast ? Math.max(QUICK, cast * 0.8) : Infinity);
+    return { at: at - delay, play: () => scene.unleash(cls, ability, mob, delay) };
+  }
+
+  /** O que a cena mostra para cada acontecimento da luta. `released`: quando cada herói soltou a última habilidade. */
+  function stage(event: CombatEvent, heroes: readonly Striker[], mobs: SceneMob[], foe: WingFoe, released: number[]): Cue[] {
+    const { at } = event;
+    if (event.type === "mobs") return mobsBlow(event, heroes, mobs, foe);
+    if (event.type === "shots") return mobShots(event, heroes, mobs);
+    if (event.type === "kill") return [{ at, play: () => scene.kill(mobs[event.mob], drops.shift() ?? null) }];
+    const hero = heroes[event.hero];
+    const { cls, skill } = hero;
+    const edgeOf = (id: SkillId): number => matchup(SKILLS[id].element!, foe);
+    switch (event.type) {
+      case "cast":
+        released[event.hero] = at + event.lasts;
+        return [{ at, play: () => scene.cast(cls, event.ability, event.lasts) }];
+      case "hit": {
+        const mob = mobs[event.mob];
+        return [gesture(at, hero, mob, at - released[event.hero]), { at, play: () => {
+          mob.hp = event.hp;
+          scene.hit(mob, skill, event.amount, { crit: event.crit, ability: null, edge: edgeOf(skill) });
+          holdHit(event.crit, false);
+        } }];
+      }
+      case "spell": {
+        const { ability } = event;
+        const { skill: used } = ABILITIES[ability];
+        released[event.hero] = at;
+        return [unleash(at, hero, ability, mobs[event.mob]), { at, play: () => {
+          for (const { mob, amount, hp } of event.hits) {
+            mobs[mob].hp = hp;
+            if (mob === event.mob) scene.hit(mobs[mob], used, amount, { crit: event.crit, ability, edge: edgeOf(used) });
+            else scene.splash(mobs[mob], ability, amount);
+          }
+          holdHit(event.crit, true);
+        } }];
+      }
+      case "burn":
+        return [{ at, play: () => {
+          for (const { mob, amount, hp } of event.hits) {
+            mobs[mob].hp = hp;
+            scene.burn(mobs[mob], event.ability, amount);
+          }
+        } }];
+      case "curse":
+        return [{ at, play: () => {
+          for (const { mob, lasts } of event.mobs) scene.curse(mobs[mob], event.ability, event.effect, lasts);
+        } }];
+      case "aura":
+        return [{ at, play: () => scene.aura(cls, event.ability, event.effect, event.heroes.map((one) => heroes[one].cls), event.lasts) }];
+      case "pay":
+        return [{ at, play: () => {
+          lives[cls] = event.life;
+          scene.pay(cls, event.amount);
+        } }];
+      case "revive":
+        return [{ at, play: () => {
+          const target = heroes[event.target].cls;
+          lives[target] = event.life;
+          scene.revive(cls, target);
+        } }];
+      case "heal":
+        return [{ at, play: () => {
+          const target = heroes[event.target].cls;
+          lives[target] = event.life;
+          scene.heal(cls, target, event.amount, event.ability);
+        } }];
+      case "fall":
+        return [{ at, play: () => scene.fall(cls) }];
     }
-    return cues;
   }
 
-  function heals(fight: number, perSecond: number, target: ClassId): Cue[] {
-    const cues: Cue[] = [];
-    for (let at = HEAL_EVERY; at < fight; at += HEAL_EVERY) {
-      cues.push({ at, play: () => scene.heal("druid", target, perSecond * HEAL_EVERY) });
-    }
-    return cues;
+  /** Os monstros atacam juntos. O ataque em área avisa antes. */
+  function mobsBlow({ at, mobs: attackers, area, hits }: Extract<CombatEvent, { type: "mobs" }>, heroes: readonly Striker[], mobs: SceneMob[], foe: WingFoe): Cue[] {
+    const blow: Cue = { at, play: () => {
+      for (const { hero, life } of hits) lives[heroes[hero].cls] = life;
+      scene.mobAttack(attackers.map((mob) => mobs[mob]), hits.map(({ hero, amount }) => ({ cls: heroes[hero].cls, amount })), area ? foe.element : null);
+    } };
+    const delay = Math.min(at + LEAD, MOB_REACH);
+    const gesture: Cue = { at: at - delay, play: () => scene.mobGesture(attackers.map((mob) => mobs[mob]), heroes[hits[0]?.hero ?? 0].cls, delay) };
+    if (!area) return [gesture, blow];
+    const chanting = attackers.map((mob) => mobs[mob]).filter(({ role }) => role === "caster" || role === "boss");
+    const name = areaName(monsterIn(foe, chanting[0].role));
+    return [{ at: at - WARNING_SECONDS, play: () => scene.warn(name, foe.element, chanting) }, gesture, blow];
+  }
+
+  /** Cada atirador solta o tiro antes, para todos chegarem juntos. */
+  function mobShots({ at, shots }: Extract<CombatEvent, { type: "shots" }>, heroes: readonly Striker[], mobs: SceneMob[]): Cue[] {
+    const gestures = shots.map(({ mob, hero }): Cue => ({ at: at - MOB_SHOT, play: () => scene.mobShoot(mobs[mob], heroes[hero].cls, MOB_SHOT) }));
+    return [...gestures, { at, play: () => {
+      for (const { hero, life } of shots) lives[heroes[hero].cls] = life;
+      scene.mobAttack(shots.map(({ mob }) => mobs[mob]), shots.map(({ hero, amount }) => ({ cls: heroes[hero].cls, amount })), null);
+    } }];
   }
 
   function collect(report: Report): void {
@@ -151,21 +364,26 @@ export function createBattle(scene: BattleScene, random: () => number): Battle {
       }
     }
     drops = drops.sort((a, b) => b.tier - a.tier).slice(0, MAX_DROPS_SHOWN);
-    golden = Math.min(golden, PACK_SIZE);
+    golden = Math.min(golden, MAX_GOLDEN_SHOWN);
   }
 
   return {
     setView(next, report) {
       const last = view;
       view = next;
-      if (report) collect(report);
-      const moved = !last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join();
-      if (moved) startWave(true);
+      if (report && report !== collected) collect(report);
+      collected = report ?? collected;
+      if (!last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join()) {
+        hunt = next.hunt;
+        ahead = null;
+        startFight(true);
+      } else follow(next.hunt);
       for (const hero of last ? next.heroes : []) {
         const before = last!.heroes.find((h) => h.cls === hero.cls);
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
     },
+    shown: () => view && hud(),
     reset() {
       view = null;
       cues = [];
@@ -175,23 +393,13 @@ export function createBattle(scene: BattleScene, random: () => number): Battle {
     tick(dtSeconds) {
       if (!view) return;
       const dt = Math.min(MAX_TICK, dtSeconds);
-      now += dt;
-      const time = now - startedAt - MARCH_SECONDS;
-      while (cues.length && cues[0].at <= time) cues.shift()!.play();
-      scene.draw(now, dt, { team: view.team, front: FRONT_ORDER.find((cls) => view!.team.includes(cls))!, life: lifeAt(time), place });
-      if (now >= endsAt) startWave(lifeAt(time) <= 0);
+      owed += played(dt);
+      while (owed >= STEP && pause <= 0) {
+        owed -= STEP;
+        advance();
+      }
+      const ahead = Math.min(owed, STEP);
+      scene.draw(now + ahead, dt, hud(), ahead / STEP);
     },
   };
-}
-
-/** Vida do herói da frente em cada instante, igual à conta de wave(). */
-function frontLife(time: number, fight: number, secondsPerMob: number, attack: number, heal: number, maxLife: number): number {
-  let hp = maxLife;
-  let left = Math.max(0, Math.min(time, fight));
-  for (let alive = PACK_SIZE; alive > 0 && left > 0; alive--) {
-    const span = Math.min(left, secondsPerMob);
-    hp = Math.min(maxLife, hp - (attack * alive - heal) * span);
-    left -= span;
-  }
-  return hp < maxLife * 1e-6 ? 0 : hp;
 }

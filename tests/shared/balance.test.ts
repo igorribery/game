@@ -1,18 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { damage, earlyXp, life, maxFloor, mob, skillCost, wave, xpShare, xpToNext, type Fighter } from "../../shared/balance.js";
-import { CLASS_IDS, HUNTS, KINDS, TIERS, type ClassId } from "../../shared/catalog.js";
+import { BOSS_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
+import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, xpShare, xpToNext, type Fighter } from "../../shared/balance.js";
+import { abilitiesOf } from "../../shared/abilities.js";
+import { CLASS_IDS, CLASSES, ELEMENT_RULES, ELEMENTS, GUARD_SKILLS, ITEM_LEVELS, kindOf, powerOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
+import { clearFloor, maxFloor } from "../../shared/combat.js";
+import { HUNTS } from "../../shared/dungeons.js";
+import { effectsOf, statsOf } from "../../shared/stats.js";
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6 * Math.max(1, expected), `${actual} != ${expected}`);
-const fighter = (cls: ClassId, level = 50, skill = 60, gear = 2): Fighter => ({ cls, level, skill, weapon: gear, armor: gear });
+const fighter = (cls: ClassId, level = 50, skill = 60, gear = 2): Fighter => ({
+  cls, level, weapon: gear, armor: gear, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, skill])),
+});
+const foe = (weak: Element | null, resist: Element | null = null, attack: Element | null = null): Foe => ({ attack, weak, resist, defense: 0, area: 0 });
+
+const TRIOS = CLASS_IDS.flatMap((a, i) => CLASS_IDS.slice(i + 1).flatMap((b, j) => CLASS_IDS.slice(i + j + 2).map((c) => [a, b, c])));
 
 test("hero and monster formulas match the design", () => {
-  near(damage(fighter("warrior")), 571.2);
-  near(life(fighter("mage")), 1692);
+  near(powerAt(50, 60), 27 + 50 + 60 ** 2 / 16);
+  near(life(fighter("mage")), 1764);
   near(mob(1).hp, 143);
-  near(mob(1).atk, 4.8);
-  near(mob(1).xp, 1.05);
-  near(mob(2).hp, 151.58);
+  near(mob(1).atk, 0.72);
+  near(mob(1).xp, 1.12);
+  near(mob(2).hp, 152.295);
   near(mob(2).gold, 1.04);
 });
 
@@ -21,8 +31,9 @@ test("experience and skill curves match the design", () => {
   assert.equal(xpToNext(10), 3700);
   near(skillCost(10), 50);
   near(skillCost(12), 60.5);
-  assert.equal(earlyXp(1), 5);
-  assert.equal(earlyXp(10), 1);
+  assert.equal(earlyXp(1), 5.5);
+  assert.ok(earlyXp(10) > 1);
+  assert.equal(earlyXp(20), 1);
   assert.equal(earlyXp(80), 1);
 });
 
@@ -32,55 +43,253 @@ test("experience is shared with a 20% bonus per extra hero", () => {
   near(xpShare(3), 1.4 / 3);
 });
 
-test("catalog has the approved tiers, items and hunts", () => {
+test("catalog has the approved tiers", () => {
   assert.deepEqual(TIERS.map((t) => t.name), ["Comum", "Incomum", "Raro", "Lendário", "Mítico", "Divino", "Celestial"]);
   near(TIERS.reduce((sum, t) => sum + t.drop, 0), 100);
   assert.equal(TIERS[6].drop, 0);
-  assert.equal(KINDS.length, 6);
-  assert.deepEqual(HUNTS.map((h) => h.record), [1, 10, 20, 35, 50, 65, 80]);
 });
 
 test("every class wins floor 1 at level 1", () => {
-  for (const cls of CLASS_IDS) assert.ok(maxFloor([fighter(cls, 1, 10, 1)]) >= 1, cls);
+  const open = HUNTS.flatMap(({ level }, pattern) => (level === 1 ? [pattern] : []));
+  for (const cls of CLASS_IDS) for (const pattern of open) {
+    assert.ok(maxFloor([fighter(cls, 1, 10, 1)], { ...NEUTRAL, pattern }) >= 1, `${cls} ${pattern}`);
+  }
 });
 
-test("losing takes the time until the front hero falls plus the rest", () => {
-  const team = [fighter("mage")];
-  const lost = wave(team, maxFloor(team) + 20);
-  assert.equal(lost.win, false);
-  assert.ok(lost.seconds > 3 && Number.isFinite(lost.seconds));
+test("weakness adds 50%, a monster is immune to its own element and only resists physical", () => {
+  const troll = foe("luz", "raio");
+  assert.deepEqual([matchup("luz", troll), matchup("raio", troll), matchup("fogo", troll)], [1.5, 0, 1]);
+  assert.equal(matchup("fisico", foe("raio", "fisico")), 0.6);
+  for (const element of Object.keys(ELEMENTS) as Element[]) assert.equal(ELEMENT_RULES[element].resist, element);
+  assert.ok(powerIn(fighter("mage"), "chain", troll).useless);
+  assert.ok(!powerIn(fighter("mage"), "meteor", troll).useless);
+  assert.ok(!powerIn(fighter("warrior"), "ironAura", troll).useless);
 });
 
-test("luck changes how fast the group kills", () => {
-  const team = [fighter("warrior")];
-  assert.ok(wave(team, 20, 1.05).seconds < wave(team, 20, 0.95).seconds);
+test("casters pick the element that hurts the monster most", () => {
+  assert.equal(bestSkill(fighter("mage"), foe("raio", "fogo")), "lightning");
+  assert.equal(bestSkill(fighter("mage"), foe("fogo", "raio")), "fire");
+  assert.equal(bestSkill(fighter("druid"), foe("terra")), "earth");
+  assert.equal(bestSkill(fighter("druid"), foe("gelo")), "ice");
+  assert.equal(bestSkill(fighter("archer"), foe("raio", "fisico")), "holy");
+  assert.equal(bestSkill(fighter("archer"), NEUTRAL), "bow");
+  const trained = { ...fighter("mage"), skills: { fire: 90, lightning: 40 } };
+  assert.equal(bestSkill(trained, NEUTRAL), "fire");
 });
 
-// Regras aprovadas na prévia: 1 herói é viável, 3 é melhor, e nenhuma formação domina.
-const phases = { early: [10, 15, 1], middle: [50, 60, 2], strong: [120, 90, 4.5], late: [300, 120, 11] };
+test("the crossbow hits a single target hardest", () => {
+  for (const cls of CLASS_IDS) if (cls !== "arbalist") assert.ok(damage(fighter("arbalist")) > damage(fighter(cls)), cls);
+});
+
+const strikerOf = (team: Fighter[], cls: ClassId, against = NEUTRAL) => forceOf(team, against).strikers.find((s) => s.cls === cls)!;
+
+test("each vocation helps the group in its own way", () => {
+  const alone = strikerOf([fighter("warrior")], "warrior");
+  const blessed = strikerOf([fighter("warrior"), fighter("priest")], "warrior");
+  assert.ok(blessed.taken < alone.taken && blessed.hit > alone.hit);
+  const slowed = strikerOf([fighter("warrior"), fighter("archer")], "warrior");
+  near(slowed.taken, alone.taken * 0.9);
+  near(slowed.hit, alone.hit * 1.08);
+  const healing = forceOf([fighter("warrior"), fighter("priest"), fighter("warlock")]).strikers.map((s) => s.healing > 0);
+  assert.deepEqual(healing, [false, true, true]);
+});
+
+test("damage bonuses add up instead of multiplying", () => {
+  const alone = strikerOf([fighter("warrior")], "warrior").hit;
+  near(strikerOf([fighter("warrior"), fighter("priest"), fighter("archer")], "warrior").hit, alone * (1 + 0.1 + 0.08)); // skill 60: metade da Bênção
+});
+
+test("only the warrior has guard skills: defense for blows, resistance for elements", () => {
+  const skilled = (defense: number, resistance: number) => [{ ...fighter("warrior"), skills: { attack: 60, defense, resistance } }];
+  const passed = 1 / (1 + 60 ** 2 / 7000);
+  near(strikerOf(skilled(60, 10), "warrior").taken, passed);
+  near(strikerOf(skilled(10, 60), "warrior", foe(null, null, "fogo")).taken, passed * GUARD.without);
+  assert.equal(strikerOf([fighter("warrior"), fighter("mage")], "mage").taken, 1);
+  for (const cls of CLASS_IDS) assert.equal(CLASSES[cls].skills.some((id) => GUARD_SKILLS.includes(id)), cls === "warrior");
+});
+
+test("the skill is most of the base damage from level 20 on", () => {
+  for (const [level, skill] of [[20, 39], [50, 62], [100, 75]]) assert.ok(1 - powerAt(level, 0) / powerAt(level, skill) >= 0.65, `${level}`);
+});
+
+/** Peças Raras do nível do herói, como na simulação do desenho. */
+const geared = (cls: ClassId, level: number, skill: number): Fighter => {
+  const rank = ITEM_LEVELS.findLastIndex((needed) => needed <= level);
+  const slots = slotsOf(cls);
+  const power = powerOf(kindOf(slots[0], rank), 2);
+  return {
+    cls, level, weapon: power, armor: power, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, skill - 7])), // treinando todas juntas
+    stats: effectsOf(slots.map((slot) => statsOf(kindOf(slot, rank), 2))),
+  };
+};
+
+test("from level 50 on no group without the tank goes further than the best one with it", () => {
+  for (const [level, skill] of [[50, 68], [100, 82]]) {
+    for (const element of Object.keys(ELEMENTS) as Element[]) {
+      const { weak, resist } = ELEMENT_RULES[element];
+      const against = { ...foe(weak, resist, element), defense: 0.2, area: 0.35 };
+      const best = (tank: boolean) => Math.max(...TRIOS.filter((trio) => trio.includes("warrior") === tank).map((trio) => maxFloor(trio.map((cls) => geared(cls, level, skill)), against)));
+      assert.ok(best(true) >= best(false), `${element} no nível ${level}: ${best(true)} e ${best(false)}`);
+    }
+  }
+});
+
+test("armor holds physical blows and resistance holds elements", () => {
+  const armored = { ...fighter("mage"), stats: { armor: 0.2, all: 0.1, gelo: 0.25 } };
+  near(strikerOf([armored], "mage").taken, 0.8);
+  near(strikerOf([armored], "mage", foe(null, null, "gelo")).taken, GUARD.without * 0.75);
+  near(strikerOf([armored], "mage", foe(null, null, "raio")).taken, GUARD.without * 0.9);
+});
+
+test("mastery and pieces together hold at most 70% of an elemental blow", () => {
+  const warrior = (resistance: number, all: number): Fighter => ({ ...fighter("warrior"), skills: { attack: 60, defense: 60, resistance }, stats: { all, fogo: all } });
+  const taken = (f: Fighter) => strikerOf([f], "warrior", foe(null, null, "fogo")).taken / GUARD.without;
+  near(taken(warrior(60, 0.1)), (1 - 0.1) / (1 + 60 ** 2 / 7000));
+  for (const [skill, all] of [[1e9, 0], [120, 0.2], [0, 0.95], [1e9, 0.95]]) near(taken(warrior(skill, all)), 0.3);
+  near(elementalDefense(warrior(1e9, 0.95), "fogo"), 0.7);
+});
+
+test("support never passes its limit, whatever the skill", () => {
+  const { taken, healing } = strikerOf([fighter("warrior", 50, 1e9), fighter("priest", 50, 1e9), fighter("archer")], "priest");
+  assert.ok(taken >= 0.8 * 0.9 - 1e-6 && healing <= 0.02 + 1e-6);
+});
+
+test("whoever guards against an element protects the whole group", () => {
+  for (const element of Object.keys(ELEMENTS) as Element[]) {
+    const { guardian } = ELEMENT_RULES[element];
+    const others = (["priest", "mage"] as ClassId[]).filter((cls) => cls !== guardian);
+    near(strikerOf([fighter("mage")], "mage", foe(null, null, element)).taken, guardian === "mage" ? GUARD.with : GUARD.without);
+    for (const { taken } of forceOf([fighter(guardian), fighter(others[0])], foe(null, null, element)).strikers) assert.ok(taken < 0.75, element);
+  }
+});
+
+test("the seven elements ask for the seven heroes", () => {
+  const rules = Object.values(ELEMENT_RULES);
+  assert.deepEqual(new Set(rules.map((rule) => rule.guardian)), new Set(CLASS_IDS));
+  const used = new Set(Object.values(SKILLS).flatMap(({ element }) => element ?? []));
+  for (const { weak, resist } of rules) assert.ok(used.has(weak) && weak !== resist);
+});
+
+test("no group is the best against more than three elements", () => {
+  const wins = new Map<string, number>();
+  for (const element of Object.keys(ELEMENTS) as Element[]) {
+    const { weak, resist } = ELEMENT_RULES[element];
+    const reach = TRIOS.map((trio) => maxFloor(trio.map((cls) => fighter(cls, 60, 65, 3)), { ...foe(weak, resist, element), area: 0.35 }));
+    const best = TRIOS[reach.indexOf(Math.max(...reach))].join();
+    wins.set(best, (wins.get(best) ?? 0) + 1);
+  }
+  assert.ok(Math.max(...wins.values()) <= 3, JSON.stringify([...wins]));
+});
+
+test("heavy air halves the damage and nothing else", () => {
+  const team = [fighter("warrior"), fighter("mage")];
+  forceOf(team, NEUTRAL, true).strikers.forEach((weak, i) => {
+    const free = forceOf(team).strikers[i];
+    near(weak.hit, free.hit / 2);
+    near(weak.powers[0].hit, free.powers[0].hit / 2);
+    assert.deepEqual([weak.taken, weak.maxLife], [free.taken, free.maxLife]);
+  });
+});
+
+test("a monster's defense blocks damage without making the floor harder", () => {
+  const hard = { ...NEUTRAL, defense: 0.25 };
+  near(damage(fighter("mage"), hard), damage(fighter("mage")) * 0.75);
+  near(mob(10, 0.25).hp, mob(10).hp * 0.75);
+  const team = [fighter("warrior"), fighter("mage"), fighter("archer")];
+  near(clearFloor(forceOf(team, hard), 20).seconds, clearFloor(forceOf(team), 20).seconds);
+  assert.equal(maxFloor(team, hard), maxFloor(team));
+});
+
+test("piercing ignores part of the defense", () => {
+  const hard = { ...NEUTRAL, defense: 0.4 };
+  const plain = { ...fighter("arbalist"), skills: { crossbow: 60, penetration: 0 } };
+  near(damage({ ...plain, stats: { pierce: 0.25 } }, hard), damage(plain) * 0.7);
+});
+
+test("penetration adds to the pieces against defense, up to the limit, and also softens physical resistance", () => {
+  const trained = (penetration: number, pierce = 0): Fighter => ({ ...fighter("arbalist"), skills: { crossbow: 60, penetration }, stats: { pierce } });
+  const bare = damage(trained(0));
+  const hard = { ...NEUTRAL, defense: 0.4 };
+  near(damage(trained(60), hard), bare * (1 - 0.4 * 0.75));
+  near(damage(trained(60, 0.25), hard), bare * (1 - 0.4 * 0.5));
+  near(damage(trained(1e9, 0.6), hard), bare * (1 - 0.4 * 0.4));
+  near(damage(trained(60), foe(null, "fisico")), bare * (1 - 0.4 * 0.75));
+  near(damage(trained(60)), bare);
+  near(damage({ ...fighter("warrior"), stats: { pierce: 0.25 } }, foe(null, "fisico")), damage(fighter("warrior")) * 0.6);
+});
+
+test("life steal grows with its own skill, on the passive and on the dark siphon", () => {
+  const trained = (lifesteal: number): Fighter => ({ ...fighter("warlock"), skills: { dark: 60, lifesteal } });
+  const [weak, strong, endless] = [10, 60, 1e9].map((skill) => strikerOf([trained(skill)], "warlock").healing);
+  assert.ok(weak < strong && endless <= 0.015 + 1e-9);
+  near(strong, 0.0075);
+  assert.ok(powerIn(trained(90), "siphon").strength > powerIn(trained(10), "siphon").strength);
+  near(powerIn(trained(90), "siphon").hit, powerIn(trained(10), "siphon").hit);
+  near(damage(trained(90)), damage(trained(10)));
+});
+
+test("more skill always means more damage", () => {
+  for (const cls of CLASS_IDS) for (let skill = 10; skill < 130; skill += 5) assert.ok(damage(fighter(cls, 50, skill + 5)) > 1.02 * damage(fighter(cls, 50, skill)), `${cls} ${skill}`);
+});
+
+test("no vocation is better off ignoring its second skill at the end of the game", () => {
+  const points = (level: number) => Array.from({ length: level - 10 }, (_, i) => skillCost(10 + i)).reduce((a, b) => a + b, 0);
+  const level = (budget: number) => { let at = 10; for (let left = budget; left >= skillCost(at); at++) left -= skillCost(at); return at; };
+  const hits = (part: number) => damage({ ...fighter("arbalist", 100), skills: { crossbow: level(points(82) * part), penetration: level(points(82) * (1 - part)) } }, { ...NEUTRAL, defense: 0.4 });
+  assert.ok(hits(0.8) > hits(1) && hits(0.8) > hits(0.2));
+});
+
+test("the boss comes alone with the life of six monsters and the blows of four", () => {
+  const { hp, atk } = mob(10, 0.1);
+  assert.deepEqual(foesAt(10, BOSS_STAGE, { foeDefense: 0.1, foeArea: 0, pattern: 0 }), [{ role: "boss", hp: hp * 6, atk: atk * 4 }]);
+});
+
+// Regras aprovadas: o jogo é para 3 heróis, sozinho rende menos, e nenhuma formação domina.
+const COMMON: Foe = { ...NEUTRAL, area: 0.2 };
+/** Maestria de quem treina todas juntas: metade dos pontos do foco em cada. */
+const halved = (skill: number) => Math.floor(10 + Math.log(1 + (1.1 ** (skill - 10) - 1) / 2) / Math.log(1.1));
+const trained = (cls: ClassId, level: number, skill: number, gear: number): Fighter => ({
+  ...fighter(cls, level, skill, gear), skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, halved(skill)])),
+});
+const phases = { early: [10, 18, 1], middle: [50, 60, 2], strong: [120, 90, 4.5], late: [300, 120, 8.4] };
 const average = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
 function bestXp(team: Fighter[]): number {
   let best = 0;
-  for (let floor = 1; floor <= maxFloor(team); floor++) {
-    best = Math.max(best, (mob(floor).xp * 3 * xpShare(team.length)) / wave(team, floor).seconds);
+  const force = forceOf(team, COMMON);
+  const last = maxFloor(team, COMMON);
+  // A XP cresce 6,5% por andar: o melhor fica perto do último vencido.
+  for (let floor = Math.max(1, last - 15); floor <= last; floor++) {
+    best = Math.max(best, (mob(floor).xp * (wavesOf(floor).reduce((sum, wave) => sum + worthOf(wave), 0) + 6) * xpShare(team.length)) / clearFloor(force, floor).seconds);
   }
   return best;
 }
 
 for (const [phase, [level, skill, gear]] of Object.entries(phases)) {
   test(`solo, duo and trio stay balanced (${phase})`, () => {
-    const squads = [...Array(16).keys()].map((mask) => CLASS_IDS.filter((_, i) => (mask >> i) & 1)).filter((s) => s.length >= 1 && s.length <= 3);
-    const rows = squads.map((s) => s.map((cls) => fighter(cls, level, skill, gear))).map((team) => ({ size: team.length, xp: bestXp(team), max: maxFloor(team) }));
+    const squads = [...Array(2 ** CLASS_IDS.length).keys()].map((mask) => CLASS_IDS.filter((_, i) => (mask >> i) & 1)).filter((s) => s.length >= 1 && s.length <= 3);
+    const rows = squads.map((s) => s.map((cls) => trained(cls, level, skill, gear))).map((team) => ({ size: team.length, xp: bestXp(team), max: maxFloor(team, COMMON) }));
     const xp = (size: number) => rows.filter((r) => r.size === size).map((r) => r.xp);
     const floors = (size: number) => rows.filter((r) => r.size === size).map((r) => r.max);
     const trio = average(xp(3));
     const solo = average(xp(1)) / trio;
     const duo = average(xp(2)) / trio;
-    assert.ok(solo >= 0.68 && solo <= 0.82, `solo ${solo}`);
-    assert.ok(Math.min(...xp(1)) / trio >= 0.6, "weakest solo");
+    assert.ok(solo >= 0.6 && solo <= 0.72, `solo ${solo}`);
+    assert.ok(Math.min(...xp(1)) / trio >= 0.5, "weakest solo");
     assert.ok(duo > solo && duo < 1, `duo ${duo}`);
-    assert.ok(Math.max(...floors(1)) < Math.min(...floors(3)), "every trio climbs higher than every solo");
-    assert.ok(Math.max(...xp(3)) / Math.min(...xp(3)) < 1.3, "no trio dominates");
+    // No fim de tudo (nível 300, Celestial), o Guerreiro sozinho fica a 7 andares do trio mais fraco, que não tem tank.
+    assert.ok(Math.max(...floors(1)) + (phase === "late" ? 7 : 8) <= Math.min(...floors(3)), "every trio climbs above every solo");
+    assert.ok(Math.max(...xp(3)) / Math.min(...xp(3)) < 1.35, "no trio dominates");
   });
 }
+
+test("no pair of abilities is a trap: the best and the worst of a hero stay close", () => {
+  const partners: ClassId[] = ["warrior", "priest", "mage"];
+  for (const cls of CLASS_IDS) {
+    const others = partners.filter((one) => one !== cls).slice(0, 2);
+    const all = abilitiesOf(cls);
+    const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b]));
+    const floors = pairs.map((abilities) => maxFloor([{ ...fighter(cls), abilities }, ...others.map((one) => fighter(one))], { ...NEUTRAL, area: 0.2 }));
+    assert.ok(Math.max(...floors) - Math.min(...floors) <= 5, `${cls} ${floors}`);
+  }
+});

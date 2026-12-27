@@ -11,6 +11,14 @@ O foco é:
 - Skills clássicas de Tibia (sword, club, axe, distance, magic level, shielding, etc.)
 - Sistema de vocações (Knight, Paladin, Sorcerer, Druid + possíveis variações)
 
+## Princípios da Economia (decididos pelo Igor, valem acima de qualquer mecânica)
+- **Tudo tem um propósito.** Nenhum item, material ou moeda entra no jogo sem um uso claro.
+- **Materiais e itens só vêm das masmorras.** Os materiais caem lá, e o rei/rainha os transforma em itens, poções e venenos. Nada disso é vendido por loja do jogo. Única exceção, aprovada pelo Igor: a Loja vende varinhas de treino, só por ouro ganho jogando, e não compra de volta.
+- **O menos pay to win possível.** Na dúvida, a opção que não vende vantagem.
+- **Economia totalmente liberal.** Quem define preço e troca são os jogadores, não o jogo.
+- **A economia tem que girar, e muito.** Toda mecânica nova deve dizer o que ela coloca na economia e o que ela tira.
+- **O rei/rainha é a representação do jogador:** não tem nível e não luta. Trabalha em um lugar do reino por vez, e a skill daquele lugar só sobe fazendo itens.
+
 ## Regras de Desenvolvimento
 - Sempre priorize código limpo, legível e bem organizado.
 - Use TypeScript se o projeto já estiver em TS.
