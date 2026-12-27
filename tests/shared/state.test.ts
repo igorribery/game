@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CLASS_IDS, slotsOf } from "../../shared/catalog.js";
 import { huntById, stagesOn } from "../../shared/dungeons.js";
-import { ABILITIES } from "../../shared/abilities.js";
+import { ABILITIES, type AbilityId } from "../../shared/abilities.js";
 import { crown, fighters, newGame, newHunt, newRuler, nextHunt, nextRandom, nextUnlock, RuleError, setAbility, setFocus, setHunt, setTeam, startTraining, unlockHero, type Hunt } from "../../shared/state.js";
 
 const NOW = 1_000_000;
@@ -65,6 +65,7 @@ test("a hero focuses only on skills of the vocation", () => {
 test("a hero takes two of its four abilities, never the same one twice", () => {
   const s = start();
   const [hero] = s.heroes;
+  startTraining(s, NOW);
   setAbility(s, "warrior", 1, "warAura");
   assert.deepEqual(hero.abilities, ["whirl", "warAura"]);
   setAbility(s, "warrior", 0, "warAura");
@@ -79,16 +80,18 @@ test("a hero takes two of its four abilities, never the same one twice", () => {
   assert.deepEqual(hero.abilities, ["warAura", "whirl"]);
 });
 
-test("changing abilities in the middle of a floor never gives a free charge", () => {
+test("abilities only change with the hero in the village", () => {
   const s = start();
-  s.hunt.wave = 2;
-  s.hunt.vitals = [{ life: 0.5, ready: [4, 9] }];
+  s.heroes[0].level = 35;
+  unlockHero(s, "mage");
+  refuses(() => setAbility(s, "warrior", 0, "bulwark"));
+  assert.deepEqual(s.heroes[0].abilities, ["whirl", "ironAura"]);
+  const spare = (Object.keys(ABILITIES) as AbilityId[]).find((id) => ABILITIES[id].cls === "mage" && !s.heroes[1].abilities.includes(id))!;
+  setAbility(s, "mage", 0, spare); // quem ficou na vila pode trocar
+  assert.equal(s.heroes[1].abilities[0], spare);
+  startTraining(s, NOW);
   setAbility(s, "warrior", 0, "bulwark");
-  assert.deepEqual(s.hunt.vitals[0].ready, [ABILITIES.bulwark.cooldown, 9]);
-  setAbility(s, "warrior", 1, "bulwark");
-  assert.deepEqual([s.heroes[0].abilities, s.hunt.vitals[0].ready], [["ironAura", "bulwark"], [9, ABILITIES.bulwark.cooldown]]);
-  setAbility(s, "warrior", 0, "whirl");
-  assert.deepEqual(s.hunt.vitals[0].ready, [ABILITIES.whirl.cooldown, ABILITIES.bulwark.cooldown]);
+  assert.deepEqual(s.heroes[0].abilities, ["bulwark", "ironAura"]);
 });
 
 test("the team has one to three different unlocked heroes", () => {

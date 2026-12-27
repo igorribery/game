@@ -6,7 +6,7 @@ import { forgeTab, openForgeWith } from "../../client/src/novo/forge.js";
 import { gateTab, resetGate } from "../../client/src/novo/gate.js";
 import { forgetHeroes, heroesTab, lookAt } from "../../client/src/novo/heroes.js";
 import { orderHunt, typeFloor } from "../../client/src/novo/hunts.js";
-import { huntControls, huntDock, huntFrame } from "../../client/src/novo/hunting.js";
+import { huntControls, huntDock, huntFrame, wingNotes } from "../../client/src/novo/hunting.js";
 import { showCustomer, shopTab } from "../../client/src/novo/shop.js";
 import { trainingTab } from "../../client/src/novo/training.js";
 import { PLACES } from "../../client/src/novo/places.js";
@@ -210,7 +210,10 @@ test("the dock has three places: the team and the free ones", () => {
   const html = huntDock(toView(newGame("warrior", 0, 1)));
   assert.equal(html.match(/data-hero=/g)!.length, 1);
   assert.equal(html.match(/Espaço livre/g)!.length, 2);
-  assert.match(html, /Agora:.*Guerreiro protege|Agora:.*sem /);
+  assert.equal(html.match(/<li class="on"/g)!.length, 2);
+  assert.equal(html.match(/<li class="off"/g)!.length, 2);
+  assert.doesNotMatch(html, /data-do="ability"/, "na masmorra não se troca habilidade");
+  assert.match(wingNotes(toView(newGame("warrior", 0, 1))), /Agora:.*Guerreiro protege|Agora:.*sem /);
 });
 
 test("a refused floor stays typed, so the button still asks for what the field shows", async () => {
@@ -338,7 +341,7 @@ test("every screen draws a full account without holes, and no two controls share
   for (const hero of state.heroes) for (const place of ["weapon", "helmet", "legs", "ring"] as const) hero.gear[slotAt(hero.cls, place)!] = { kind: piece(hero.cls, place, 1), tier: 3 };
   state.work.queues.forge = Array.from({ length: 10 }, (_, i) => ({ kind: i * 9, tier: 1 as const, count: 2 }));
   state.work.queues.alchemy = [{ grade: 1, count: 2 }];
-  const screens: [string, string][] = [["hunt", huntFrame(toView(state)) + huntControls(toView(state)) + huntDock(toView(state))]];
+  const screens: [string, string][] = [["hunt", huntFrame(toView(state)) + huntControls(toView(state)) + huntDock(toView(state)) + wingNotes(toView(state))]];
   const draw = (name: string, tab: (typeof PLACES)["gate"]["tab"]): void => {
     const { fake, root } = newRoot();
     tab.render(root, storeOf(state));

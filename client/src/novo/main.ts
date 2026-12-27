@@ -1,8 +1,8 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
-import type { ClassId } from "../../../shared/catalog.js";
+import type { ClassId, Tier } from "../../../shared/catalog.js";
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
 import { resetGrade } from "./alchemy.js";
-import { resetBag } from "./bag.js";
+import { openBagWith, resetBag } from "./bag.js";
 import { setupChest } from "./chest.js";
 import { setupChoice } from "./choose.js";
 import { chosenRuler, forgetRuler, setupCrown } from "./crown.js";
@@ -14,13 +14,14 @@ import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { forgetHeroes, lookAt } from "./heroes.js";
 import { renderGroup } from "./hud.js";
-import { renderHunting, showVitals } from "./hunting.js";
+import { renderHunting, showVitals, toggleWide } from "./hunting.js";
 import { orderHunt, typeFloor } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
 import { renderMenu, renderProfile } from "./menu.js";
 import { setNavigator, type Screen } from "./nav.js";
 import { PLACES } from "./places.js";
+import { showShelf } from "./bag-stock.js";
 import { resetAmount } from "./shop.js";
 import { createStore, type Status } from "./store.js";
 import { openDialog, say, TITLE, type After } from "./ui.js";
@@ -191,9 +192,16 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   }
   if (action === "change") return openScreen("gate");
   if (action === "watch") return openScreen("battle");
+  if (action === "pick") {
+    openBagWith(Number(data.kind), Number(data.tier) as Tier);
+    return openScreen("depot");
+  }
   if (action === "fold") toggleFold();
+  else if (action === "widen") toggleWide();
+  else if (action === "shelf") showShelf(data.shelf!);
   else await orderHunt(action, data, store);
   if (store.view) renderGame();
+  if (action === "widen") dispatchEvent(new Event("resize")); // a área da luta mudou de tamanho
 }
 
 /** Digitar ou escolher em um campo muda a tela na hora. */

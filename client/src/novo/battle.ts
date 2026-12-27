@@ -61,6 +61,11 @@ export interface Hud {
   boss: { name: string; mob: SceneMob } | null;
 }
 
+/** O que os painéis mostram além da cena: segundos que faltam para cada habilidade levada, na ordem dos lugares. */
+export interface Shown extends Hud {
+  waits: Partial<Record<ClassId, number[]>>;
+}
+
 export interface Impact {
   crit: boolean;
   /** Nulo: golpe comum. */
@@ -119,8 +124,8 @@ interface Cue {
 export interface Battle {
   setView(view: GameView, report: Report | null): void;
   tick(dtSeconds: number): void;
-  /** Vida e onda que a cena mostra agora. Nulo enquanto não há luta. */
-  shown(): Hud | null;
+  /** Vida, onda e recargas que a cena mostra agora. Nulo enquanto não há luta. */
+  shown(): Shown | null;
   /** Saiu da conta: esquece a luta, mas o relógio segue, porque a cena guarda horários dele. */
   reset(): void;
 }
@@ -139,6 +144,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let cues: Cue[] = [];
   let march = MARCH_SECONDS;
   let lives: Lives = {};
+  /** Momento em que cada habilidade fica pronta. */
+  let readyAt: Partial<Record<ClassId, number[]>> = {};
   let place = "";
   let waves = 0;
   let boss: Hud["boss"] = null;
@@ -199,6 +206,9 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   }
 
   const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: hunt.wave, waves, boss });
+
+  const waits = (): Shown["waits"] =>
+    Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, times.map((at) => Math.max(0, at - now))]));
 
   function advance(): void {
     now += STEP;
@@ -328,6 +338,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
           lives[target] = event.life;
           scene.heal(cls, target, event.amount, event.ability);
         } }];
+      case "recharge":
+        return [{ at, play: () => { (readyAt[cls] ??= [])[event.slot] = now + event.seconds; } }];
       case "fall":
         return [{ at, play: () => scene.fall(cls) }];
     }
@@ -383,7 +395,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
     },
-    shown: () => view && hud(),
+    shown: () => view && { ...hud(), waits: waits() },
     reset() {
       view = null;
       cues = [];

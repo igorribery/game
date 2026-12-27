@@ -1,7 +1,7 @@
 // A luta desenhada: um canvas só, que fica na Caçada ou no quadro da vila, e o ciclo de quadros dele.
 import type { Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { createBattle, type Battle, type Hud } from "./battle.js";
+import { createBattle, type Battle, type Shown } from "./battle.js";
 import { byId } from "./dom.js";
 import { createScene, type Scene } from "./scene.js";
 
@@ -9,7 +9,7 @@ export interface FightView {
   /** Põe a luta na tela pedida. Começa a encenar com ela visível, para medir a largura certa. */
   show(home: "live-view" | "battle-view", view: GameView, report: Report | null): void;
   /** O que a cena mostra agora. Nulo quando ela está parada. */
-  shown(): Hud | null;
+  shown(): Shown | null;
   /** Saiu da conta: esquece a luta. */
   reset(): void;
 }

@@ -61,6 +61,12 @@ export function resetBag(): void {
   choose(null);
 }
 
+/** Abre a tela já com esta pilha escolhida. */
+export function openBagWith(kind: number, tier: Tier): void {
+  filter = EVERYTHING;
+  choose({ kind, tier });
+}
+
 /** A escolha e a quantidade não passam para outra peça. */
 function choose(next: Chosen | null): void {
   chosen = next;

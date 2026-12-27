@@ -59,6 +59,8 @@ export type CombatEvent = { at: number } & (
   | { type: "shots"; shots: { mob: number; hero: number; amount: number; life: number }[] }
   | { type: "heal"; hero: number; target: number; amount: number; life: number; ability?: AbilityId }
   | { type: "fall"; hero: number }
+  /** Faltam `seconds` para a habilidade deste lugar. Sai no começo da luta e a cada uso. */
+  | { type: "recharge"; hero: number; slot: number; seconds: number }
 );
 
 export interface FightOptions {
@@ -199,6 +201,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   function release(actor: Actor): void {
     const power = actor.is.powers[actor.casting];
     actor.ready[actor.casting] = now + power.cooldown;
+    on?.({ at: now, type: "recharge", hero: actor.id, slot: actor.casting, seconds: power.cooldown });
     actor.nextHit = Math.max(actor.nextHit + power.cast, now); // parado lançando, o golpe seguinte espera o mesmo tempo
     actor.casting = -1;
     help(actor, power);
@@ -407,6 +410,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     vitals: actors.map((actor) => ({ life: actor.hp / actor.is.maxLife, ready: readyNext(actor) })),
   });
 
+  for (const { id: hero, ready } of actors) ready.forEach((at, slot) => on?.({ at: 0, type: "recharge", hero, slot, seconds: Math.max(0, at) }));
   // Quem lança de longe já chega com a magia começada.
   for (const actor of actors) {
     const slot = actor.ready.findIndex((ready, i) => ready < 0 && isWanted(actor, actor.is.powers[i]));

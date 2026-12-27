@@ -59,6 +59,7 @@ function passiveFacts(cls: ClassId, fighter?: Fighter): string[] {
   ].filter((fact): fact is string => Boolean(fact));
 }
 
+const LOCKED = "Saia da masmorra para trocar as habilidades.";
 const factsLine = (facts: readonly string[]): string => `<small class="facts-line">${facts.map((fact) => `<span>${fact}</span>`).join("")}</small>`;
 
 function passiveRow(cls: ClassId, fighter?: Fighter): string {
@@ -66,21 +67,21 @@ function passiveRow(cls: ClassId, fighter?: Fighter): string {
   return `<div class="passive">${abilityIcon(cls)}<div><div class="row apart"><b>${name}</b><small class="mut">Passiva, sempre ativa</small></div><small class="about">${about}</small>${factsLine(passiveFacts(cls, fighter))}</div></div>`;
 }
 
-/** Um botão por lugar. O ligado mostra onde a habilidade está. */
-const slotButtons = (hero: Hero, id: AbilityId): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
+/** Um botão por lugar. O ligado mostra onde a habilidade está. Na masmorra eles só informam. */
+const slotButtons = (hero: Hero, id: AbilityId, locked: boolean): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
   const on = hero.abilities[slot] === id;
   const label = on ? `${ABILITIES[id].name} está no lugar ${slot + 1}` : `Usar ${ABILITIES[id].name} no lugar ${slot + 1}, que hoje é de ${ABILITIES[hero.abilities[slot]].name}`;
-  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}"`, `aria-label="${label}" title="${label}"`);
+  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}"`, `aria-label="${label}" title="${locked ? LOCKED : label}" ${locked ? "disabled" : ""}`);
 }).join("");
 
-/** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. */
-export function abilityList(cls: ClassId, hero?: Hero): string {
+/** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `locked`: ele está na masmorra. */
+export function abilityList(cls: ClassId, hero?: Hero, locked = false): string {
   const fighter = hero && toFighter(hero);
-  return `${passiveRow(cls, fighter)}<ul class="abilities">${abilitiesOf(cls).map((id) => {
+  return `${locked ? `<p class="mut">${LOCKED}</p>` : ""}${passiveRow(cls, fighter)}<ul class="abilities">${abilitiesOf(cls).map((id) => {
     const def = ABILITIES[id];
     const facts = fighter ? powerFacts(fighter, id) : paceFacts(def);
     return `<li class="${hero?.abilities.includes(id) ? "on" : ""}">${abilityIcon(id)}<div><div class="row apart"><b>${def.name}</b><small class="mut" title="Fica mais forte com a maestria ${SKILLS[def.skill].name}">${skillIcon(def.skill)} ${SKILLS[def.skill].name}</small></div>
-      <small>${def.about}</small>${factsLine(facts)}</div>${hero ? `<div class="use" role="group" aria-label="Lugar de ${def.name}">${slotButtons(hero, id)}</div>` : ""}</li>`;
+      <small>${def.about}</small>${factsLine(facts)}</div>${hero ? `<div class="use" role="group" aria-label="Lugar de ${def.name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;
   }).join("")}</ul>`;
 }
 

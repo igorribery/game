@@ -2,6 +2,7 @@
 import { xpShare } from "../../../shared/balance.js";
 import { CLASS_IDS, CLASSES, MAX_TEAM, placeName, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
 import { huntById } from "../../../shared/dungeons.js";
+import { isInDungeon } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { abilityList, useAbility } from "./abilities.js";
 import { arrivalNote, canCall, classRow, heroIn } from "./classes.js";
@@ -82,7 +83,7 @@ function partsFor(view: GameView, cls: ClassId): Record<string, string> {
     nums: hero ? heroNumbers(hero, view) : absentNumbers(cls),
     piece: pickedPiece(view, hero, picked),
     team: hero ? teamButtons(view, hero) : callButton(view, cls),
-    abilities: abilityList(cls, hero),
+    abilities: abilityList(cls, hero, isInDungeon(view, cls)),
     stats: (hero && statSheet(hero)) || '<li class="mut">Nenhuma peça com atributos.</li>',
     "bag-head": `<h2>Peças de ${name}</h2><small class="mut">${kinds} ${kinds === 1 ? "tipo" : "tipos"}</small>`,
     tabs: tabRow(cls),

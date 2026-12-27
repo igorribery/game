@@ -275,18 +275,18 @@ export function setFocus(state: GameState, cls: ClassId, skill: SkillId | null):
   hero.focus = skill;
 }
 
-/** Põe uma habilidade em um dos lugares. Se ela já está no outro, as duas trocam. No meio do andar, a que entra começa descarregada. */
+/** O herói está na masmorra agora, e não na vila. */
+export const isInDungeon = ({ team, activity }: Pick<GameState, "team" | "activity">, cls: ClassId): boolean => activity === "dungeon" && team.includes(cls);
+
+/** Põe uma habilidade em um dos lugares, só com o herói na vila. Se ela já está no outro, as duas trocam. */
 export function setAbility(state: GameState, cls: ClassId, slot: number, ability: AbilityId): void {
   const hero = heroOf(state, cls);
   if (!Number.isInteger(slot) || slot < 0 || slot >= ABILITY_SLOTS) throw new RuleError("slot", `Cada herói leva ${ABILITY_SLOTS} habilidades.`);
   if (typeof ability !== "string" || !Object.hasOwn(ABILITIES, ability) || ABILITIES[ability].cls !== cls) throw new RuleError("ability", `${CLASSES[hero.cls].name} não tem essa habilidade.`);
-  const wait = state.hunt.vitals[state.team.indexOf(cls)]?.ready;
+  if (isInDungeon(state, cls)) throw new RuleError("activity", "Saia da masmorra para trocar as habilidades.");
   const other = hero.abilities.indexOf(ability);
   if (other === slot) return;
-  if (other >= 0) {
-    hero.abilities[other] = hero.abilities[slot];
-    if (wait) [wait[slot], wait[other]] = [wait[other], wait[slot]];
-  } else if (wait) wait[slot] = ABILITIES[ability].cooldown;
+  if (other >= 0) hero.abilities[other] = hero.abilities[slot];
   hero.abilities[slot] = ability;
 }
 

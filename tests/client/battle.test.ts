@@ -291,3 +291,20 @@ test("strong blows hold the scene for an instant without delaying the fight", ()
   assert.equal(waves[0].length, waves[1].length);
   waves[0].forEach((at, i) => assert.ok(Math.abs(at - waves[1][i]) < 0.12, `onda ${i}`));
 });
+
+test("the panel counts down each ability from its last use", () => {
+  const view = viewOf(["mage"], 50, 40);
+  const { battle, of, run } = setup();
+  battle.setView(view, null);
+  run(2.2);
+  const { cooldown } = powerIn(fighters(view)[0], view.heroes[0].abilities[0]);
+  const first = battle.shown()!.waits.mage!;
+  assert.equal(first.length, 2);
+  assert.ok(first[0] > 0 && first[0] <= cooldown / 2, "começa meio carregada");
+  run(1);
+  assert.ok(Math.abs(first[0] - 1 - battle.shown()!.waits.mage![0]) < 0.06);
+  let peak = 0;
+  for (let i = 0; i < 400; i++) { run(TICK); peak = Math.max(peak, battle.shown()!.waits.mage![0]); }
+  assert.ok(of("unleash").length > 0);
+  assert.ok(peak > cooldown * 0.9 && peak <= cooldown + 1e-9, "volta ao começo depois do uso");
+});

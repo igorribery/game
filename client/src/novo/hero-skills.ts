@@ -1,7 +1,7 @@
 // Maestrias do herói: nível, o que elas valem, foco do treino e arma de treino.
 import { drainAt, penetrationAt, powerAt, reach, skillCost, throughGuard } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type SkillId, type WandId } from "../../../shared/catalog.js";
-import { trainingRate, type Hero } from "../../../shared/state.js";
+import { isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
 import type { GameView } from "../../../shared/view.js";
 import { chargesOf, SECONDS_PER_CHARGE, trainerName, WAND_POINTS_PER_MINUTE, wandOf } from "../../../shared/wands.js";
@@ -15,8 +15,7 @@ export const skillIcon = (id: SkillId): string => {
   return element ? elementIcon(element) : art(PLAIN_ICONS[id] ?? "defense", true);
 };
 
-const isHunting = (view: GameView, { cls }: Hero): boolean => view.team.includes(cls) && view.activity === "dungeon";
-export const trainingNote = (view: GameView, hero: Hero): string => (isHunting(view, hero) ? "Na masmorra: ganha XP, não treina" : "Treinando na vila");
+export const trainingNote = (view: GameView, hero: Hero): string => (isInDungeon(view, hero.cls) ? "Na masmorra: ganha XP, não treina" : "Treinando na vila");
 
 function focusButton({ cls, focus }: Hero, id: SkillId): string {
   const on = focus === id;
@@ -46,7 +45,7 @@ function pace(view: GameView, hero: Hero, id: SkillId, charges: number): string 
   const { level, points } = hero.skills[id]!;
   const boosted = hero.wand === wandOf(id) && charges > 0;
   const rate = trainingRate(hero, id) + (boosted ? WAND_POINTS_PER_MINUTE : 0);
-  if (isHunting(view, hero)) return "Espera o herói voltar à vila";
+  if (isInDungeon(view, hero.cls)) return "Espera o herói voltar à vila";
   return rate ? `Próximo nível em ${duration(((skillCost(level) - points) / rate) * 60)}` : "Parada: o foco está em outra";
 }
 
