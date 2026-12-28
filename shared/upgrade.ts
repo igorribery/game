@@ -2,6 +2,7 @@
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, powerOf, rankOf, slotAt, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { startingAbilities } from "./abilities.js";
 import { STARTING_SKILL } from "./balance.js";
+import { materialOf, type Family, type MaterialId } from "./materials.js";
 import { emptyItems, newHunt, newWork, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
 
 /** Até a versão 4 havia uma peça por espaço, sem nível, com estes multiplicadores por raridade. */
@@ -150,7 +151,7 @@ function fromVersion8(old: any): any {
 }
 
 /** Versão 9: o Besteiro e o Mago das Trevas tinham uma maestria só, a varinha era da vocação, e o foco do Guerreiro valia só para um lado do treino. */
-function fromVersion9(old: any): GameState {
+function fromVersion9(old: any): any {
   const wands = noWands();
   const heroes = old.heroes.map(({ wand, ...hero }: any) => {
     const known: SkillId[] = CLASSES[hero.cls as ClassId].skills.slice();
@@ -161,10 +162,23 @@ function fromVersion9(old: any): GameState {
     wands[used] = old.wands[hero.cls];
     return { ...hero, skills, focus: hero.cls === "warrior" ? null : hero.focus, wand: wand.skill && used, charges: wand.charges ? { [used]: wand.charges } : {} };
   });
-  return { ...old, version: STATE_VERSION, heroes, wands };
+  return { ...old, version: 10, heroes, wands };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9 };
+/** Os materiais que serviam a peças de qualquer nível, e a família que ficou no lugar de cada um. */
+const OLD_MATERIALS: Readonly<Record<string, Family>> = { hide: "leather", chitin: "gem", iron: "metal", fang: "bone" };
+
+/** Versão 10: a receita não olhava a peça nem o nível. O estoque vira material da maior faixa que os heróis já usam. */
+function fromVersion10(old: any): GameState {
+  const level = Math.max(...old.heroes.map((hero: any) => hero.level));
+  const rank = ITEM_LEVELS.findLastIndex((needed) => needed <= level);
+  const converted = (stock: Record<string, number>): Partial<Record<MaterialId, number>> =>
+    Object.fromEntries(Object.entries(stock).map(([id, count]) => [OLD_MATERIALS[id] ? materialOf(OLD_MATERIALS[id], rank) : id, count]));
+  const chest = old.chest && { ...old.chest, materials: converted(old.chest.materials) };
+  return { ...old, version: STATE_VERSION, materials: { ...noMaterials(), ...converted(old.materials) }, chest };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

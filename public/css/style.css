@@ -23,8 +23,8 @@
   --r-legendary: #ff9f1c;
   --r-mythic: #ff4d9a;
 
-  --font-ui: "JetBrains Mono", ui-monospace, monospace;
-  --font-pixel: "Press Start 2P", system-ui, sans-serif;
+  --font-ui: "Google Sans", sans-serif;
+  --font-pixel: "Google Sans", sans-serif;
   --radius: 12px;
   --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   --topbar-h: 52px;
@@ -95,6 +95,7 @@ body {
 
 .world-title {
   font-family: var(--font-pixel);
+  font-weight: 700;
   font-size: 18px;
   letter-spacing: 2px;
   background: linear-gradient(90deg, #7ad7ff, #5b8cff, #b56bff);
@@ -982,6 +983,7 @@ button.doll-slot:hover {
 
 .logo {
   font-family: var(--font-pixel);
+  font-weight: 700;
   font-size: 26px;
   text-align: center;
   letter-spacing: 3px;
@@ -1293,7 +1295,8 @@ input[type="password"] {
 
 .logo-sm {
   font-family: var(--font-pixel);
-  font-size: 10px;
+  font-weight: 700;
+  font-size: 14px;
   width: 36px;
   height: 36px;
   display: grid;
@@ -1305,7 +1308,8 @@ input[type="password"] {
 
 .game-title {
   font-family: var(--font-pixel);
-  font-size: 8px;
+  font-weight: 700;
+  font-size: 12px;
   letter-spacing: 1px;
   color: #7ad7ff;
   margin-bottom: 1px;

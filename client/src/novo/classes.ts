@@ -22,8 +22,8 @@ export const heroIn = ({ heroes }: Pick<GameView, "heroes">, cls: ClassId): Hero
 /** Um herói novo já pode ser chamado. */
 export const canCall = (view: GameView): boolean => view.nextUnlock !== null && bestLevel(view) >= view.nextUnlock;
 /** Quando chega quem falta. O nível é o mesmo para todas as vocações que faltam. */
-export const arrivalNote = (view: GameView): string => (canCall(view) ? "Já pode ser chamado em Heróis" : `Chega no nível ${view.nextUnlock}`);
+export const arrivalNote = (view: GameView): string => (canCall(view) ? "Já pode ser chamado" : `Chega no nível ${view.nextUnlock}`);
 
-/** Linha da lista de vocações, em Heróis e na escolha do primeiro herói. */
+/** Linha da lista de vocações, na escolha do primeiro herói. */
 export const classRow = (cls: ClassId, { action, current, note = "", tag = "", look = "" }: { action: string; current: boolean; note?: string; tag?: string; look?: string }): string =>
   `<button class="${look}" data-key="hero-${cls}" data-do="${action}" data-cls="${cls}" aria-label="${[CLASSES[cls].name, note, tag.replace(/<[^>]*>/g, "")].filter(Boolean).join(", ")}" ${current ? 'aria-current="true"' : ""}>${portrait(cls)}<span><b>${CLASSES[cls].name}</b>${note ? `<small class="mut">${note}</small>` : ""}</span>${tag}</button>`;

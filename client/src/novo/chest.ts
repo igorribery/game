@@ -1,5 +1,6 @@
 // O baú: resumo do que rendeu a ausência.
-import { CLASSES, MATERIALS, SKILLS, type ClassId, type Kind, type MaterialId, type SkillId, type Tier } from "../../../shared/catalog.js";
+import { CLASSES, SKILLS, type ClassId, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
+import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import type { Report, Workshop } from "../../../shared/state.js";
 import { byId, paint } from "./dom.js";
 import { duration, whole } from "./format.js";

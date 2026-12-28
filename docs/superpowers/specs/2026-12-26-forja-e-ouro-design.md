@@ -240,3 +240,25 @@ O simulador joga sozinho por 33 dias, com o trio e com vocações solo.
 - **Ouro parado:** de 4 a 9 horas de renda, dentro da meta de menos de 24 horas. O trio passa de 30% a 42% do tempo em masmorras de ouro. Um herói sozinho chega a 65%.
 - **Primeira peça forjada:** de 14 a 27 minutos na mediana, conforme a vocação. O pior caso em 84 contas simuladas foi de 48 minutos.
 - **Ninho de Brasas:** tem duas alas de fogo, como no mapa aprovado, e por isso só dois elementos diferentes.
+
+## 15. Materiais por faixa de nível (28/12/2026)
+
+Pedido do Igor. **Vale no lugar das seções 6 e 8** no que discordar. Os nomes e as quantidades são proposta do Claude.
+
+- **42 materiais de forja:** seis famílias (metal, madeira, couro, tecido, osso e gema) em sete faixas. As peças de nível 1, 10, 25, 40, 55, 70 e 100 têm como faixa as masmorras de nível 1, 8, 20, 35, 50, 65 e 80.
+- **Mistura de faixas:** o material principal é da faixa da peça, e os outros vêm das faixas de baixo, para toda masmorra valer alguma coisa em qualquer nível. Fórmula do material `i` (de 1 a `n − 1`, com `n` materiais): `faixa = piso(faixaDaPeça × (n − 1 − i + d) ÷ (n − 1))`, com `d` entre 0 e 1, fixo para cada peça de cada vocação. Exemplo: em um Lendário de nível 100, 35% do material é da faixa 100 e cada faixa de baixo fica com 8% a 14%, na média das peças. A Comum leva um material só, o da faixa dela.
+- **Cada peça tem a sua ordem de famílias**, em `shared/materials.ts`. A raridade diz quantas entram: Comum 1, Incomum 2, Raro 3, Lendário 4, Mítico 5 e Divino 6.
+- **Queda:** 5% por monstro para cada material da masmorra. As de XP e de Itens soltam dois, e as três que já soltavam Escama continuam soltando. Muco, Pó de chifre e Escama não mudaram.
+- **Mítico e Divino saem da forja**, por um preço nunca menor que o de fundir. Celestial só nasce da fusão.
+- **Fusão de Comum para Incomum:** 90%, e não 100%.
+
+| Peça | Material | Ouro (nível 1) | Tempo | Nível de forja |
+|---|---|---|---|---|
+| Comum | 4 | 20 | 48 s | 1 |
+| Incomum | 6 + 4 | 100 | 2 min | 5 |
+| Rara | 13 + 10 + 9 | 600 | 8 min | 15 |
+| Lendária | 42 + 32 + 26 + 20 | 4.000 | 48 min | 30 |
+| Mítica | 330 + 260 + 220 + 180 + 150 | 45.000 | 7 h | 40 |
+| Divina | 3.300 + 2.600 + 2.200 + 1.900 + 1.600 + 1.400 | 600.000 | 80 h | 55 |
+
+O ouro cresce com o nível do item, como antes: ×1, 1,5, 2,5, 4, 6, 8 e 12.

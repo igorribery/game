@@ -282,7 +282,7 @@ test("a ready piece is uncommon or better, never celestial, and always serves a 
   for (let i = 0; i < 1000; i++) assert.equal(rollItem(s, 1, 0).tier, 1);
 });
 
-test("common monsters drop the dungeon's material and only bosses and golden ones drop pieces", () => {
+test("common monsters drop the dungeon's materials and only bosses and golden ones drop pieces", () => {
   const s = squad(["warrior", "archer", "mage"], 300, 10);
   setHunt(s, "rats", 10, true, 0);
   let kills = 0, bosses = 0, golden = 0;
@@ -292,8 +292,8 @@ test("common monsters drop the dungeon's material and only bosses and golden one
   }
   const falloff = 1.06 ** (10 - s.record);
   const rolls = kills + bosses * 5;
-  near(s.materials.hide / rolls, 0.05 * falloff, 0.05);
-  assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.hide);
+  for (const id of ["leather0", "cloth0"] as const) near(s.materials[id] / rolls, 0.05 * falloff, 0.05);
+  assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.leather0 + s.materials.cloth0);
   assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * 0.05 * falloff + 5);
 });
 

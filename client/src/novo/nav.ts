@@ -1,8 +1,8 @@
 // Troca de tela pedida de dentro de outra tela. Quem mostra as telas (main.ts) diz como.
 import type { PlaceId } from "./village.js";
 
-/** Telas com nome e painel: os prédios da vila e as que só ficam no menu, Heróis e Loja. */
-export type RoomId = PlaceId | "heroes" | "shop";
+/** Telas com nome e painel: os prédios da vila, mais o Inventário e a Loja, que só ficam no menu. O Depósito abre a tela Heróis. */
+export type RoomId = PlaceId | "inventory" | "shop";
 /** Tela aberta: a vila, a luta ou um prédio. */
 export type Screen = "village" | "battle" | RoomId;
 

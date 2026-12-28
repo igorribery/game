@@ -12,7 +12,7 @@ import { advanceWork } from "./work.js";
 export const OFFLINE_CAP_MS = 12 * 3_600_000;
 export const CHEST_AFTER_MS = 5 * 60_000;
 const LUCK_SPREAD = 0.05;
-/** Chance de material por monstro. O chefe tenta várias vezes. */
+/** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
 const MATERIAL_CHANCE = 0.05;
 /** Chance de o chefe soltar uma peça pronta, incomum ou melhor. */
 export const BOSS_PIECE_CHANCE = 0.025;
@@ -165,7 +165,7 @@ function lootMob(state: GameState, hunt: HuntDef, baseGold: number, worth: numbe
   for (let i = 0; i < GOLDEN_PIECES; i++) dropItem(state, hunt, report);
 }
 
-/** O chefe paga como vários monstros comuns, com uma chance de material por cada um. */
+/** O chefe paga como vários monstros comuns, com uma chance de cada material por cada um. */
 function lootBoss(state: GameState, hunt: HuntDef, baseGold: number, report: Report): void {
   countKill(state, report);
   report.bosses++;
@@ -188,10 +188,12 @@ function earnGold(state: GameState, gold: number, report: Report): void {
 /** Andares muito abaixo do recorde quase não soltam nada. */
 const falloff = (state: GameState): number => Math.min(1, DROP_FALLOFF ** (state.hunt.floor - state.record));
 
-function dropMaterial(state: GameState, { material }: HuntDef, report: Report, worth = 1): void {
-  if (nextRandom(state) >= MATERIAL_CHANCE * worth * falloff(state)) return;
-  state.materials[material]++;
-  report.materials[material] = (report.materials[material] ?? 0) + 1;
+function dropMaterial(state: GameState, { materials }: HuntDef, report: Report, worth = 1): void {
+  for (const id of materials) {
+    if (nextRandom(state) >= MATERIAL_CHANCE * worth * falloff(state)) continue;
+    state.materials[id]++;
+    report.materials[id] = (report.materials[id] ?? 0) + 1;
+  }
 }
 
 function dropItem(state: GameState, hunt: HuntDef, report: Report): void {

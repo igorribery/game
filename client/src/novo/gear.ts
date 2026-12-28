@@ -1,4 +1,4 @@
-// Equipar e tirar peças: as mesmas ações em Heróis e no Inventário.
+// Equipar e tirar peças na tela Heróis.
 import { CLASSES, PIECES, slotAt, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
 import { heroIn } from "./classes.js";

@@ -1,8 +1,7 @@
 // Quadro de cada herói na Caçada: vida, XP e as habilidades, com as que ele levou e a recarga delas. Aqui nada se troca.
-import { ABILITIES, abilitiesOf, type AbilityId } from "../../../shared/abilities.js";
+import { choiceInfo, choicesOf, isPassive, type ChoiceId } from "../../../shared/abilities.js";
 import { life, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, type ClassId } from "../../../shared/catalog.js";
-import { PASSIVES } from "../../../shared/passives.js";
 import { toFighter, type Hero } from "../../../shared/state.js";
 import type { Lives, Shown } from "./battle.js";
 import { whole } from "./format.js";
@@ -11,14 +10,18 @@ import { bar, portrait } from "./ui.js";
 
 const READY = "Pronta";
 
-const kitItem = (id: AbilityId | ClassId, { name, about }: { name: string; about: string }, look: string, note: string, more = ""): string =>
-  `<li class="${look}" title="${name}: ${about}" ${more}>${abilityIcon(id)}<span><b>${name}</b><small>${note}</small></span></li>`;
+function kitItem(id: ChoiceId, look: string, note: string, more = ""): string {
+  const { name, about } = choiceInfo(id);
+  return `<li class="${look}" title="${name}: ${about}" ${more}>${abilityIcon(id)}<span><b>${name}</b><small>${note}</small></span></li>`;
+}
 
-/** As levadas primeiro, na ordem dos lugares, depois as que ficaram e a passiva. */
+/** As levadas primeiro, na ordem dos lugares, depois as que ficaram. A passiva não recarrega: a luta só conta as outras. */
 function kit({ cls, abilities }: Hero, training: boolean): string {
-  const left = abilitiesOf(cls).filter((id) => !abilities.includes(id));
-  return `<ul class="kit" aria-label="Habilidades de ${CLASSES[cls].name}">${abilities.map((id, slot) => kitItem(id, ABILITIES[id], "on", training ? "Escolhida" : READY, `data-slot="${slot}"`)).join("")}
-    ${left.map((id) => kitItem(id, ABILITIES[id], "off", "Não levada")).join("")}${kitItem(cls, PASSIVES[cls], "always", "Passiva, sempre ativa")}</ul>`;
+  const cast = abilities.filter((id) => !isPassive(id));
+  const taken = (id: ChoiceId): string => (isPassive(id) ? kitItem(id, "on", "Passiva") : kitItem(id, "on", training ? "Escolhida" : READY, `data-slot="${cast.indexOf(id)}"`));
+  const left = choicesOf(cls).filter((id) => !abilities.includes(id));
+  return `<ul class="kit" aria-label="Habilidades de ${CLASSES[cls].name}">${abilities.map(taken).join("")}
+    ${left.map((id) => kitItem(id, "off", "Não levada")).join("")}</ul>`;
 }
 
 /** A vida e as recargas entram depois, em `showHeroes`: elas mudam junto com a luta. */

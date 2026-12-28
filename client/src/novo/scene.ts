@@ -7,6 +7,7 @@ import type { HuntId } from "../../../shared/dungeons.js";
 import type { BattleScene, Drop, Hud, Lives, SceneMob } from "./battle.js";
 import { short } from "./format.js";
 import type { Role } from "../../../shared/waves.js";
+import { biteLeap, frontOf, isRanged, placeQueue, swordStep } from "./formation.js";
 import { clamp01, easeInOutSine, easeInQuad, easeOutBack, easeOutCubic, easeOutElastic } from "./easing.js";
 import { colorsOf, createMagic, GOLD, HEALING, paletteOf, TINTS, type Palette, type Point } from "./magic.js";
 import { blend, moveGauge, newBody, newGauge, place, remember, settle, stretchOfBlow, wobble, type Body, type Gauge, type Stretch } from "./motion.js";
@@ -33,20 +34,14 @@ const HERO_GAPS = { wide: { guard: 112, others: 84 }, narrow: { guard: 66, other
 const MOB_LANES = [388, 398, 378, 402, 384, 394, 376];
 /** Tamanho de cada função, em cima do tamanho da criatura. */
 const ROLE_SIZE: Readonly<Record<Role, number>> = { common: 1, small: 0.78, brute: 1.18, shooter: 0.95, caster: 1, boss: 1 };
-/** Atiradores ficam afastados do primeiro herói mesmo quando a frente morre. */
+/** Quem ataca de longe fica afastado do primeiro herói mesmo quando a frente morre. */
 const SHOOTER_AT = { wide: 210, narrow: 90 };
-/** Menor espaço entre dois monstros quando a fila não cabe na tela, em parte do corpo. */
-const TIGHTEST = 0.42;
 /** Distância do herói da frente à borda esquerda, em parte da tela. */
 const FRONT_AT = 0.36;
-/** Espaço entre o herói da frente e o corpo do primeiro monstro. */
-const FRONT_GAP = 44;
-/** Espaço entre os corpos dos monstros. */
-const MOB_GAP = 10;
-/** Até onde a espada alcança, a partir do meio do corpo do guerreiro. */
-const SWORD_REACH = 20;
 /** Folga no fim da marcha, para todos já estarem parados no primeiro golpe. */
 const SETTLE_SECONDS = 0.55;
+/** Quem vem atrasado nunca sai pela esquerda: fica no mínimo a esta distância da borda. */
+const EDGE = 30;
 /** Linha dos nomes das habilidades do herói da frente, em pontos da tela. */
 const NAMES_Y = (LANES[0] - HERO_TOP - 84) * SCALE;
 /** Segundos de volta à guarda depois do golpe. */
@@ -79,9 +74,12 @@ interface Actor extends Body { speed: number; moving: boolean; gauge: Gauge }
 interface HeroActor extends Actor {
   cls: ClassId; visible: boolean; rank: number;
   attackAt: number; reach: number; dash: number; dashFrom: number; raised: boolean;
+  /** Até quando vem atrasado, num passo que o faz chegar nessa hora. */
+  arriveAt: number;
   hurtAt: number; calls: { ability: AbilityId; at: number }[]; casting: AbilityId; auras: Partial<Record<HeroEffect, Lasting>>; chantAt: number; chantUntil: number; fallen: boolean; fellAt: number;
 }
-interface MobActor extends Actor { ref: SceneMob; curses: Partial<Record<MobEffect, Lasting>>; attackAt: number; reach: number; dash: number; raised: boolean; chantAt: number; chantUntil: number; hitAt: number; hitColor: string; bornAt: number; landed: boolean; diedAt: number | null; phase: number; chest: number }
+/** `post`: onde fica quem ataca de longe; nulo para quem bate de perto e vem até o herói. */
+interface MobActor extends Actor { ref: SceneMob; post: number | null; curses: Partial<Record<MobEffect, Lasting>>; attackAt: number; reach: number; dash: number; raised: boolean; chantAt: number; chantUntil: number; hitAt: number; hitColor: string; bornAt: number; landed: boolean; diedAt: number | null; phase: number; chest: number }
 interface FloatingText { owner: Actor; text: string; color: string; size: number; big: boolean; at: number; x: number; y: number; lasts: number }
 interface Loot extends Body { vx: number; vy: number; floor: number; at: number; drop: Drop | null }
 interface Mote { x: number; y: number; depth: number; phase: number }
@@ -134,6 +132,8 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   /** A câmera anda como os bonecos: em passos fixos, com o quadro entre dois deles. */
   const eye = newBody(0, 0);
   let goal = 0;
+  /** Onde o herói da frente para. Só cresce: quem avançou não volta. */
+  let vanguard = 0;
   let shake = 0;
   /** Pontos por segundo da marcha até a próxima onda. */
   let pace = { hero: 165, mob: 165 };
@@ -221,14 +221,14 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   /** De onde sai o tiro: o arco, a besta ou a ponta do cajado. */
   const muzzleOf = ({ cls, x, y }: HeroActor): Point => (cls === "archer" ? { x: x + 32, y: y - 54 } : cls === "arbalist" ? { x: x + 30, y: y - 45 } : { x: x + 44, y: y - 52 });
 
-  /** Começa o gesto que acerta depois de `delay` segundos. O Guerreiro corre até o alvo. */
+  /** Começa o gesto que acerta depois de `delay` segundos. O Guerreiro dá um passo até o alvo. */
   function beginBlow(hero: HeroActor, mob: MobActor | undefined, delay: number, raised: boolean): void {
     const melee = hero.cls === "warrior";
     hero.dashFrom = heroX(hero) - hero.x;
     hero.attackAt = now;
     hero.raised = raised;
     hero.reach = melee ? Math.max(0.14, delay) : Math.min(0.35, Math.max(0.14, delay * 0.5));
-    hero.dash = melee && mob ? Math.max(0, mob.x - halfOf(mob.ref) - SWORD_REACH - hero.x) : 0;
+    hero.dash = melee && mob ? swordStep(mob.x - halfOf(mob.ref) - hero.x) : 0;
     hero.chantUntil = Math.min(hero.chantUntil, now);
   }
 
@@ -245,6 +245,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   }
 
   /** Quem caiu vai para o fim da fila, e o próximo assume a frente. */
+  const shooterAt = (): number => (painter.width < NARROW ? SHOOTER_AT.narrow : SHOOTER_AT.wide);
+  const queueOf = (refs: readonly SceneMob[]): number[] =>
+    placeQueue(refs.map((ref) => ({ role: ref.role, half: halfOf(ref) })), shooterAt(), painter.width * (1 - FRONT_AT));
+
   function moveHeroes(team: readonly ClassId[], lives: Lives, dt: number): void {
     line = FRONT_ORDER.filter((cls) => team.includes(cls)).map((cls) => heroes[cls]);
     for (const hero of line) hero.fallen = lives[hero.cls] === 0;
@@ -252,13 +256,17 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     const { guard, others } = painter.width < NARROW ? HERO_GAPS.narrow : HERO_GAPS.wide;
     const behind = (rank: number): number => (rank ? (line[0].cls === "warrior" ? guard : others) + (rank - 1) * others : 0);
     for (const hero of Object.values(heroes)) if (!line.includes(hero)) hero.visible = false;
+    vanguard = frontOf(vanguard, goal, rangedAhead(line[0]));
     line.forEach((hero, rank) => {
       if (!hero.visible || Math.abs(hero.x - goal) > 900) {
         hero.visible = true;
         place(hero, Math.min(goal - WAVE_DISTANCE, eye.x) - 20 - behind(rank), LANES[rank]);
       }
       const down = now - hero.fellAt < FALL_SECONDS + 0.3;
-      if (!down) walk(hero, goal - behind(rank), pace.hero + rank * 4, dt);
+      const spot = vanguard - behind(rank);
+      const top = now < hero.arriveAt ? Math.min(pace.hero, (spot - hero.x) / (hero.arriveAt - now)) : pace.hero + rank * 4;
+      if (!down) walk(hero, spot, Math.max(0, top), dt);
+      if (now < hero.arriveAt) hero.x = Math.max(hero.x, eye.x + EDGE);
       hero.y += (LANES[rank] - hero.y) * Math.min(1, dt * 8);
       hero.kick *= Math.exp(-dt * 11);
       hero.rank = rank;
@@ -266,10 +274,18 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     });
   }
 
+  const living = (): MobActor[] => [...actors.values()].filter(({ diedAt }) => diedAt === null);
+
+  /** O próximo alvo do Guerreiro, se ele ataca de longe: onde está o corpo dele. */
+  function rangedAhead(front: HeroActor): { role: Role; left: number } | undefined {
+    const [first] = living();
+    if (front.cls !== "warrior" || front.fallen || !first || first.post === null) return;
+    return { role: first.ref.role, left: first.post - halfOf(first.ref) - goal };
+  }
+
   function moveMobs(dt: number): void {
-    const alive = [...actors.values()].filter(({ diedAt }) => diedAt === null);
-    const packed = packing(alive);
-    let spot = goal + FRONT_GAP;
+    const lefts = queueOf(living().map(({ ref }) => ref));
+    let turn = 0;
     for (const [ref, mob] of actors) {
       mob.kick *= Math.exp(-dt * 10);
       if (mob.diedAt !== null) {
@@ -278,22 +294,12 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       }
       const half = halfOf(ref);
       const walked = mob.walked;
-      if (ref.role === "shooter") spot = Math.max(spot, goal + (painter.width < NARROW ? SHOOTER_AT.narrow : SHOOTER_AT.wide) - half);
-      walk(mob, spot + half, pace.mob, dt);
+      const left = lefts[turn++];
+      walk(mob, mob.post ?? vanguard + left + half, pace.mob, dt);
       moveGauge(ref.boss ? bossGauge : mob.gauge, ref.hp / ref.max, dt);
       if (ref.boss) shakeBySteps(mob, walked);
       if (ref.boss && !mob.landed && now - mob.bornAt >= APPEAR_SECONDS) land(mob);
-      spot += (half * 2 + MOB_GAP) * packed;
     }
-  }
-
-  /** Aperta a fila quando os monstros não cabem entre o grupo e a borda da tela. */
-  function packing(alive: readonly MobActor[]): number {
-    if (alive.length < 2) return 1;
-    const last = halfOf(alive[alive.length - 1].ref) * 2;
-    const room = painter.width * (1 - FRONT_AT) - FRONT_GAP - last;
-    const needed = alive.slice(0, -1).reduce((sum, { ref }) => sum + halfOf(ref) * 2 + MOB_GAP, 0);
-    return Math.max(TIGHTEST, Math.min(1, room / needed));
   }
 
   /** O chefe entra caindo do alto: poeira e tremor quando pousa. */
@@ -706,7 +712,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     prepare(mobs) {
       for (const { sprite, boss } of mobs) painter.prepare(fileOf(sprite, boss));
     },
-    wave(nextHunt, mobs, fresh, march) {
+    wave(nextHunt, mobs, fresh, march, late) {
       if (fresh || nextHunt !== hunt) {
         fadeAt = now;
         hunt = nextHunt;
@@ -718,18 +724,20 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       for (const hero of Object.values(heroes)) {
         hero.chantUntil = now;
         hero.auras = {};
+        hero.arriveAt = late[hero.cls] ? now + march + late[hero.cls]! : now;
       }
-      goal += WAVE_DISTANCE;
+      goal = Math.max(goal, vanguard) + WAVE_DISTANCE;
       for (const [ref, mob] of actors) if (mob.diedAt === null) actors.delete(ref);
       // Os monstros surgem logo depois da borda da tela e chegam junto com o grupo.
       const spawn = goal + Math.min(SPAWN_DISTANCE, Math.max(90, painter.width * (1 - FRONT_AT) - WAVE_DISTANCE + 50));
       const walking = Math.max(0.5, march - SETTLE_SECONDS);
       pace = { hero: WAVE_DISTANCE / walking, mob: (spawn - goal - 50) / walking };
+      const lefts = queueOf(mobs);
       mobs.forEach((ref, i) => {
         painter.prepare(fileOf(ref.sprite, ref.boss));
         if (ref.boss) Object.assign(bossGauge, newGauge());
         actors.set(ref, {
-          ...newBody(spawn + i * 66, MOB_LANES[i % MOB_LANES.length]), gauge: newGauge(), ref, curses: {}, speed: 0, walked: i * 17, landed: false, moving: true, attackAt: -9, reach: 0.3, dash: 0, raised: false,
+          ...newBody(spawn + i * 66, MOB_LANES[i % MOB_LANES.length]), gauge: newGauge(), ref, post: isRanged(ref.role) ? goal + lefts[i] + halfOf(ref) : null, curses: {}, speed: 0, walked: i * 17, landed: false, moving: true, attackAt: -9, reach: 0.3, dash: 0, raised: false,
           chantAt: -9, chantUntil: -9, hitAt: -9, hitColor: "#fff", bornAt: now, diedAt: null, phase: between(0, 6), chest: tallOf(ref) * 0.47,
         });
       });
@@ -853,8 +861,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
           if (!mob.raised) launch(mob, hero, mob.reach);
           continue;
         }
-        // Quem está atrás avança menos, para não atravessar os da frente.
-        mob.dash = Math.max(0, Math.min(46, mob.x - hero.x - halfOf(mob.ref) - 26));
+        mob.dash = biteLeap(mob.x - halfOf(mob.ref) - hero.x);
         if (!mob.raised) magic.slash(mob, halfOf(mob.ref) + mob.dash, effectSize(mob.ref), mob.reach * 0.7);
       }
     },
@@ -894,9 +901,12 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     heal(from, target, amount, ability) {
       const healer = heroes[from], hero = heroes[target], spot = spotOf(hero);
       const drains = from === "warlock";
+      // O Toque de Luz sai no meio de qualquer coisa: não interrompe a magia que ela lança.
+      const instant = ability !== undefined && ABILITIES[ability].instant === true;
       if (!drains) {
         // A cura contínua não interrompe quem está lançando.
-        if (ability || now >= healer.chantUntil) beginBlow(healer, undefined, 0.2, ability !== undefined);
+        if (instant && now >= healer.chantUntil) callOut(healer, ability);
+        if ((ability && !instant) || now >= healer.chantUntil) beginBlow(healer, undefined, 0.2, ability !== undefined && !instant);
         magic.show("cura", spot, { lasts: 0.9, scale: ability ? 1.2 : 1 });
         magic.flare(spot, HEALING[1], ability ? 90 : 60, 0.6);
         magic.embers(spot.x, spot.y, HEALING, ability ? 24 : 12, 18);
@@ -986,5 +996,5 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
 }
 
 function newHero(cls: ClassId): HeroActor {
-  return { ...newBody(-60, LANES[0]), gauge: newGauge(), cls, speed: 0, moving: false, visible: false, rank: 0, attackAt: -9, reach: 0.3, dash: 0, dashFrom: 0, raised: false, hurtAt: -9, calls: [], casting: "whirl", auras: {}, chantAt: -9, chantUntil: -9, fallen: false, fellAt: -9 };
+  return { ...newBody(-60, LANES[0]), gauge: newGauge(), cls, speed: 0, moving: false, visible: false, rank: 0, attackAt: -9, reach: 0.3, dash: 0, dashFrom: 0, raised: false, arriveAt: 0, hurtAt: -9, calls: [], casting: "whirl", auras: {}, chantAt: -9, chantUntil: -9, fallen: false, fellAt: -9 };
 }

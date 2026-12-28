@@ -3,7 +3,6 @@
 Lê os pares de monstro e elemento de shared/dungeons.ts e cria em public/assets/novo:
 - cena/<monstro>.png de esqueleto, ciclope e demônio, recortados de docs/art-references/hunts-tileset.jpeg;
 - cena/<monstro>-<elemento>.png de cada par usado e cena/<monstro>-dourado.png;
-- materiais.png, com o ícone provisório de cada material.
 uso: python prototipo/tools/variants_art.py
 """
 import os
@@ -13,7 +12,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -21,7 +20,7 @@ OUT = ROOT / "public/assets/novo"
 SCENE = OUT / "cena"
 sys.path.insert(0, str(HERE))
 from icons_cut import without_backdrop  # noqa: E402
-from scene_art import INK, legs, small  # noqa: E402
+from scene_art import legs, small  # noqa: E402
 
 ramp = lambda text: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in text.split()], float)
 
@@ -95,60 +94,10 @@ def pairs() -> set[tuple[str, str]]:
     return set(re.findall(r'\["(\w+)", "(\w+)"\]', source))
 
 
-def materials() -> None:
-    """Um ícone de 24 pontos por material, na ordem de MATERIAL_IDS."""
-    def icon(draw_it) -> Image.Image:
-        cell = Image.new("RGBA", (24, 24))
-        draw_it(ImageDraw.Draw(cell))
-        a = np.array(cell)
-        solid = a[..., 3] > 0
-        edge = np.pad(solid, 1)
-        edge = (edge[:-2, 1:-1] | edge[2:, 1:-1] | edge[1:-1, :-2] | edge[1:-1, 2:]) & ~solid
-        a[edge] = (*INK, 255)
-        return Image.fromarray(a).resize((72, 72), Image.NEAREST)
-
-    def hide(d):
-        d.polygon([(4, 3), (8, 5), (15, 5), (19, 3), (21, 7), (18, 10), (18, 15), (21, 19), (17, 21), (13, 18), (10, 18), (6, 21), (2, 19), (5, 15), (5, 10), (2, 7)], "#8a5a34")
-        d.polygon([(6, 6), (17, 6), (16, 10), (16, 15), (13, 16), (9, 16), (7, 14), (7, 10)], "#b98450")
-        d.line([(9, 8), (13, 8)], "#e0b47c"); d.line([(8, 11), (8, 13)], "#e0b47c"); d.point([(12, 12), (14, 13), (11, 14)], "#8a5a34")
-
-    def chitin(d):
-        d.ellipse((3, 4, 20, 20), "#1f6b46"); d.ellipse((5, 5, 17, 16), "#38a062"); d.ellipse((7, 6, 13, 10), "#8ae8a0")
-        d.line([(11, 5), (11, 20)], "#154a34"); d.line([(4, 13), (19, 13)], "#1f6b46")
-
-    def iron(d):
-        d.polygon([(3, 14), (7, 7), (13, 4), (19, 8), (21, 15), (17, 20), (7, 20)], "#5c6878")
-        d.polygon([(7, 8), (13, 5), (15, 10), (9, 13)], "#a9b4c4"); d.polygon([(15, 10), (19, 9), (20, 15), (16, 15)], "#7c8a9c")
-        d.line([(8, 9), (12, 6)], "#e6eef6"); d.rectangle((8, 15, 10, 16), "#c07840"); d.point([(14, 17), (17, 12), (13, 8)], "#c07840")
-
-    def fang(d):
-        d.polygon([(6, 3), (16, 3), (17, 9), (14, 16), (8, 21), (10, 14), (8, 9)], "#d8c8a0")
-        d.polygon([(8, 4), (12, 4), (13, 10), (10, 17), (11, 11)], "#fff8e0"); d.rectangle((6, 3, 16, 5), "#b06a5a")
-
-    def slime(d):
-        d.ellipse((3, 11, 20, 21), "#6c9426"); d.ellipse((6, 5, 17, 18), "#94c23a"); d.ellipse((8, 6, 13, 11), "#dcf48c")
-        d.rectangle((5, 18, 7, 20), "#94c23a"); d.point([(15, 13), (12, 16), (16, 18)], "#dcf48c")
-
-    def horn(d):
-        d.polygon([(2, 20), (7, 14), (12, 11), (17, 14), (21, 20)], "#8c6cc0"); d.polygon([(6, 18), (10, 13), (14, 13), (16, 18)], "#c9a6ff")
-        d.point([(10, 14), (12, 16), (8, 17), (6, 9), (17, 8), (12, 6), (15, 11)], "#fff0ff"); d.rectangle((9, 8, 10, 9), "#c9a6ff")
-
-    def scale(d):
-        d.polygon([(11, 2), (18, 6), (20, 12), (11, 21), (3, 12), (5, 6)], "#a83420"); d.polygon([(11, 4), (16, 7), (17, 12), (11, 18), (6, 12), (7, 7)], "#e85c34")
-        d.polygon([(11, 5), (14, 7), (11, 12), (8, 8)], "#ffb078"); d.line([(11, 12), (11, 18)], "#a83420")
-
-    icons = [icon(f) for f in (hide, chitin, iron, fang, slime, horn, scale)]
-    atlas = Image.new("RGBA", (72 * len(icons), 72))
-    for i, cell in enumerate(icons):
-        atlas.paste(cell, (72 * i, 0))
-    atlas.save(OUT / "materiais.png", optimize=True)
-
-
 if __name__ == "__main__":
     for name in CREATURES:
         creature(name)
     for name, element in sorted(pairs() | {(m, "dourado") for m in CREATURES}):
         if element != "fisico":
             save(painted(Image.open(SCENE / f"{name}.png"), TINTS[element], .97 if element == "luz" else .82, True), SCENE / f"{name}-{element}.png", 40)
-    materials()
     print("ok")

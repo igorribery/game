@@ -59,6 +59,10 @@ export function fileOf(name: string, boss = false): string {
   return `luta/${monster}${boss ? "-chefe" : ""}${element ? `-${element}` : ""}.${DRAWN.has(monster) ? "webp" : "png"}`;
 }
 
+/** O mesmo boneco para os menus, recortado por prototipo/tools/menu_figures.py: a folha inteira ocupa até 28 MB aberta. */
+export const menuFileOf = (name: string, still: boolean): string => `luta/menu/${name}${still ? "-quieto" : ""}.webp`;
+export const IDLE_FRAMES = MOVES.idle[1];
+
 /** Quadro de um movimento em `t`, de 0 a 1. */
 export function cellOf(move: Move, t: number): readonly [column: number, row: number] {
   const [row, frames] = MOVES[move];

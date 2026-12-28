@@ -24,7 +24,7 @@ test("selling and melting pay the design values", () => {
   assert.equal(melt(s, SWORD, 2, 2), 16);
   assert.equal(s.gold, 12);
   assert.equal(s.essence, 16);
-  assert.deepEqual([s.materials.chitin, s.materials.iron], [8, 8], "um quarto da receita de cada peça");
+  assert.deepEqual([s.materials.metal0, s.materials.leather0, s.materials.bone0], [6, 5, 4], "um quarto da receita de cada peça");
   assert.equal(s.bag[SWORD][2], 0);
 });
 
@@ -82,7 +82,7 @@ test("a piece asks for its level, and the best one is chosen among levels and ra
 test("fusing dearer levels costs more and keeps the level", () => {
   const s = start();
   const last = kindOf(SWORD_SLOT, 6);
-  s.bag[last][0] = 3;
+  s.bag[last][0] = 5;
   s.gold = 479;
   refusesUnchanged(s, () => fuse(s, last, 0, 0, false));
   s.gold = 480;
@@ -104,15 +104,15 @@ test("a hero takes a piece off, fights weaker without it and puts it back", () =
   assert.deepEqual([s.heroes[0].gear[SWORD_SLOT], s.bag[SWORD][0]], [{ kind: SWORD, tier: 0 }, 0]);
 });
 
-test("three commons always become one uncommon for 40 gold", () => {
+test("five commons always become one uncommon for 40 gold", () => {
   const s = start();
-  s.bag[SWORD][0] = 3;
+  s.bag[SWORD][0] = 5;
   s.gold = 40;
   assert.deepEqual(fuse(s, SWORD, 0, 0, false), { made: 1, failed: 0, spent: 40 });
   assert.deepEqual([s.bag[SWORD][0], s.bag[SWORD][1], s.gold], [0, 1, 0]);
 });
 
-test("a failed fusion costs one piece and raises the next chance; success resets it", () => {
+test("a failed fusion costs all five pieces and raises the next chance; success resets it", () => {
   const s = start();
   s.bag[SWORD][5] = 200;
   s.gold = 1e9;
@@ -121,7 +121,7 @@ test("a failed fusion costs one piece and raises the next chance; success resets
   while (fuse(s, SWORD, 5, 0, false).failed) {
     failures++;
     assert.equal(s.pity[5], failures * 10);
-    assert.equal(s.bag[SWORD][5], 200 - failures);
+    assert.equal(s.bag[SWORD][5], 200 - failures * 5);
     assert.equal(s.gold, 1e9 - failures * 220_000);
   }
   assert.ok(failures > 0 && failures <= 8);
@@ -152,7 +152,7 @@ test("essence raises the chance by 5 points per level, up to 100%", () => {
   assert.equal(fuseChance(s, 2, 2), 85);
   s.pity[2] = 20;
   assert.equal(fuseChance(s, 2, 4), 100);
-  s.bag[SWORD][2] = 3;
+  s.bag[SWORD][2] = 5;
   s.gold = 650;
   s.essence = 18;
   fuse(s, SWORD, 2, 2, false);
@@ -161,7 +161,7 @@ test("essence raises the chance by 5 points per level, up to 100%", () => {
 
 test("fusion refuses what it cannot do and changes nothing", () => {
   const s = start();
-  s.bag[SWORD] = [3, 2, 3, 0, 0, 0, 9];
+  s.bag[SWORD] = [5, 4, 5, 0, 0, 0, 9];
   s.gold = 39;
   refusesUnchanged(s, () => fuse(s, SWORD, 0, 0, false));
   s.gold = 1e9;
@@ -169,16 +169,22 @@ test("fusion refuses what it cannot do and changes nothing", () => {
   refusesUnchanged(s, () => fuse(s, SWORD, 6, 0, false));
   refusesUnchanged(s, () => fuse(s, SWORD, 2, 1, false));
   for (const boost of [-1, 5, 0.5, NaN]) refusesUnchanged(s, () => fuse(s, SWORD, 0, boost, false));
-  s.essence = 1000;
-  refusesUnchanged(s, () => fuse(s, SWORD, 0, 1, true));
+});
+
+test("fusing everything spends essence on each try and stops when it runs out", () => {
+  const s = start();
+  Object.assign(s, { gold: 1e6, essence: 2 });
+  s.bag[SWORD][0] = 20;
+  assert.deepEqual(fuse(s, SWORD, 0, 1, true), { made: 2, failed: 0, spent: 80 });
+  assert.deepEqual([s.essence, s.bag[SWORD][0]], [0, 10]);
 });
 
 test("fusing everything stops when pieces or gold run out", () => {
   const s = start();
   s.bag[SWORD][0] = 11;
   s.gold = 1000;
-  assert.deepEqual(fuse(s, SWORD, 0, 0, true), { made: 3, failed: 0, spent: 120 });
-  assert.equal(s.bag[SWORD][0], 2);
+  assert.deepEqual(fuse(s, SWORD, 0, 0, true), { made: 2, failed: 0, spent: 80 });
+  assert.equal(s.bag[SWORD][0], 1);
   s.bag[SWORD][0] = 30;
   s.gold = 100;
   assert.equal(fuse(s, SWORD, 0, 0, true).made, 2);
@@ -190,7 +196,7 @@ test("uncommon fusion succeeds about 90% of the time", () => {
   s.gold = 1e12;
   let made = 0;
   for (let i = 0; i < 20_000; i++) {
-    s.bag[SWORD][1] = 3;
+    s.bag[SWORD][1] = 5;
     s.pity[1] = 0;
     made += fuse(s, SWORD, 1, 0, false).made;
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, abilitiesOf, startingAbilities, type AbilityId, type Loadout } from "../../shared/abilities.js";
+import { ABILITIES, abilitiesOf, choicesOf, isPassive, startingAbilities, type ChoiceId, type Loadout } from "../../shared/abilities.js";
 import { PASSIVES } from "../../shared/passives.js";
 import { damage, foesAt, forceOf, life, mob, NEUTRAL, powerIn, rhythmOf, strengthOf, type Fighter } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, type ClassId, type Foe } from "../../shared/catalog.js";
@@ -37,7 +37,7 @@ test("a long fight deals what the formula says", () => {
     sturdy.strikers = sturdy.strikers.map((s) => ({ ...s, maxLife: 1e12 }));
     let dealt = 0;
     const { seconds } = fight(sturdy, 150, BOSS_STAGE, { on: (e) => { if (e.type === "hit") dealt += e.amount; if (e.type === "spell" || e.type === "burn") dealt += e.hits[0].amount; } });
-    near(dealt / (seconds - 3), damage(hero) * (cls === "priest" ? 1.1 : cls === "archer" ? 1.08 : 1 + (PASSIVES[cls].bossDamage ?? 0)), 0.07); // a fórmula não conta uma habilidade esperando a outra
+    near(dealt / (seconds - 3), damage(hero), 0.07); // a fórmula não conta uma habilidade esperando a outra
   }
 });
 
@@ -66,8 +66,37 @@ test("haste of each kind speeds up what it says", () => {
   near(quick.hit, plain.hit);
 });
 
-test("speed shortens the walk by the average of the group", () => {
-  near(forceOf([fighter("archer", { speed: 0.3 }), fighter("mage")]).rest, 3 * 0.85);
+test("each hero walks at his own pace", () => {
+  const [archer, mage] = forceOf([fighter("archer"), fighter("mage")]).strikers;
+  near(archer.walk, 3 / 1.15);
+  near(mage.walk, 3 / 0.9);
+  near(forceOf([fighter("warrior", { speed: 0.3 })]).strikers[0].walk, 2.1);
+});
+
+/** Quando o herói faz a primeira coisa na luta. */
+const firstAct = (events: CombatEvent[], hero: number): number =>
+  Math.min(...events.flatMap((e) => ((e.type === "hit" || e.type === "cast" || e.type === "spell") && e.hero === hero ? [e.at] : [])));
+
+test("a slow hero joins late and loses his blows", () => {
+  const events = eventsOf([fighter("warrior"), fighter("mage")], 60, NEUTRAL, BOSS_STAGE);
+  const [late] = only(events, "late");
+  assert.equal(late.hero, 1);
+  near(late.seconds, 3 / 0.9 - 3);
+  assert.ok(firstAct(events, 1) >= late.seconds - 1e-9);
+});
+
+test("a fast hero never passes the front one", () => {
+  assert.deepEqual(only(eventsOf([fighter("warrior"), fighter("archer")], 60), "late"), []);
+});
+
+test("monsters ignore who has not arrived, even with the front one down", () => {
+  const events: CombatEvent[] = [];
+  const team = [fighter("warrior"), fighter("mage", { speed: -3 })];
+  const result = fight(forceOf(team), 60, BOSS_STAGE, { vitals: [{ life: 0.001, ready: READY }, { life: 1, ready: READY }], on: (e) => events.push(e) });
+  const [{ seconds }] = only(events, "late");
+  assert.ok(only(events, "fall").some((e) => e.hero === 0 && e.at < seconds));
+  assert.ok(only(events, "mobs").every((e) => e.at >= seconds || e.hits[0].hero === 0));
+  assert.ok(result.seconds > seconds);
 });
 
 test("common blows hit only the front, and the area attack reaches everyone", () => {
@@ -193,7 +222,7 @@ test("monsters keep the life and the strength of their role", () => {
 });
 
 // ---------- habilidades ----------
-const armed = (cls: ClassId, ...abilities: AbilityId[]): Fighter => ({ ...fighter(cls), abilities: abilities as Loadout });
+const armed = (cls: ClassId, ...abilities: ChoiceId[]): Fighter => ({ ...fighter(cls), abilities: abilities as Loadout });
 /** As recargas prontas ou longe de ficar: só a habilidade testada entra na luta. */
 const READY = [0, 999];
 const run = (team: Fighter[], floor: number, stage: number, vitals: Vital[], foe = NEUTRAL) => {
@@ -203,10 +232,13 @@ const run = (team: Fighter[], floor: number, stage: number, vitals: Vital[], foe
 };
 const s60 = strengthOf(60);
 
-test("every hero has four abilities of the vocation and brings two", () => {
+test("every hero has four abilities and one passive of the vocation, and brings two of the five", () => {
   for (const cls of CLASS_IDS) {
-    assert.equal(abilitiesOf(cls).length, 4, cls);
+    const count = cls === "priest" ? 5 : 4; // o Toque de Luz é a quinta dela
+    assert.equal(abilitiesOf(cls).length, count, cls);
     assert.deepEqual(startingAbilities(cls), abilitiesOf(cls).slice(0, 2));
+    const [passive, ...more] = choicesOf(cls).filter(isPassive);
+    assert.deepEqual([PASSIVES[passive].cls, more.length, choicesOf(cls).length], [cls, 0, count + 1]);
     for (const id of abilitiesOf(cls)) assert.ok(CLASSES[cls].skills.includes(ABILITIES[id].skill), id);
   }
 });
@@ -234,25 +266,39 @@ test("the warrior's auras are only his", () => {
 
 test("only the priest strengthens the team", () => {
   for (const [id, { cls, teamGuard, healAll }] of Object.entries(ABILITIES)) if (teamGuard || healAll) assert.equal(cls, "priest", id);
-  for (const cls of CLASS_IDS) assert.equal(Boolean(PASSIVES[cls].blessing), cls === "priest", cls);
+  for (const { cls, blessing } of Object.values(PASSIVES)) assert.equal(Boolean(blessing), cls === "priest", cls);
   const { events } = run([fighter("warrior"), armed("priest", "aegis", "judgment"), fighter("mage")], 60, BOSS_STAGE, [{ life: 1, ready: [999, 999] }, { life: 1, ready: READY }, { life: 1, ready: [999, 999] }]);
   assert.deepEqual(only(events, "aura")[0].heroes, [0, 1, 2]);
 });
 
+test("a passive is worth nothing until it takes one of the two places", () => {
+  const passives = Object.entries(PASSIVES) as [keyof typeof PASSIVES, (typeof PASSIVES)[keyof typeof PASSIVES]][];
+  for (const [id, { cls }] of passives) {
+    const [first] = abilitiesOf(cls);
+    const [without] = forceOf([fighter(cls)]).strikers;
+    assert.deepEqual([without.passive, without.powers.length], [{}, 2], cls);
+    for (const pair of [[id, first], [first, id]] as const) {
+      const [striker] = forceOf([armed(cls, ...pair)]).strikers;
+      assert.equal(striker.passive, PASSIVES[id], cls);
+      assert.deepEqual(striker.powers.map((power) => power.id), [first], cls);
+    }
+  }
+});
+
 test("each passive does what it says", () => {
-  const idle = { life: 1, ready: [999, 999] };
-  const boss = only(run([fighter("arbalist")], 40, BOSS_STAGE, [idle]).events, "hit")[0].amount;
-  const wave = only(run([fighter("arbalist")], 40, 0, [idle]).events, "hit")[0].amount;
-  near(boss / wave, 1 + PASSIVES.arbalist.bossDamage!);
+  const idle = { life: 1, ready: [999] };
+  const boss = only(run([armed("arbalist", "bossHunt", "piercing")], 40, BOSS_STAGE, [idle]).events, "hit")[0].amount;
+  const wave = only(run([armed("arbalist", "bossHunt", "piercing")], 40, 0, [idle]).events, "hit")[0].amount;
+  near(boss / wave, 1 + PASSIVES.bossHunt.bossDamage!);
 
-  const own = only(run([fighter("druid")], 30, BOSS_STAGE, [{ life: 0.5, ready: [999, 999] }]).events, "heal")[0];
-  near(own.amount / life(fighter("druid")), PASSIVES.druid.regen! * 2);
+  const own = only(run([armed("druid", "livingBark", "quake")], 30, BOSS_STAGE, [{ life: 0.5, ready: [999] }]).events, "heal")[0];
+  near(own.amount / life(fighter("druid")), PASSIVES.livingBark.regen! * 2);
 
-  const blowAt = (part: number) => only(run([fighter("warrior")], 40, BOSS_STAGE, [{ life: part, ready: [999, 999] }]).events, "mobs")[0].hits[0].amount;
-  near(blowAt(0.4) / blowAt(1), 1 - PASSIVES.warrior.lastStand!.guard);
+  const blowAt = (part: number) => only(run([armed("warrior", "whirl", "lastStand")], 40, BOSS_STAGE, [{ life: part, ready: [999] }]).events, "mobs")[0].hits[0].amount;
+  near(blowAt(0.4) / blowAt(1), 1 - PASSIVES.lastStand.lastStand!.guard);
 
-  const shielded = (part: number) => only(run([fighter("mage")], 40, BOSS_STAGE, [{ life: part, ready: [999, 999] }]).events, "mobs")[0].hits[0].amount;
-  near(shielded(1) / shielded(0.4), 1 - PASSIVES.mage.manaShield!.guard);
+  const shielded = (part: number) => only(run([armed("mage", "manaShield", "chain")], 40, BOSS_STAGE, [{ life: part, ready: [999] }]).events, "mobs")[0].hits[0].amount;
+  near(shielded(1) / shielded(0.4), 1 - PASSIVES.manaShield.manaShield!.guard);
 });
 
 test("the living wall waits for danger and then nothing hurts for five seconds", () => {
@@ -344,7 +390,69 @@ test("rapid fire shortens the time between blows", () => {
 });
 
 test("the finisher hurts more whoever is almost dead", () => {
-  const { events } = run([armed("arbalist", "finisher", "explosive")], 50, BOSS_STAGE, [{ life: 1, ready: [0, 9999] }]);
+  const { events } = run([armed("arbalist", "finisher", "explosive")], 48, BOSS_STAGE, [{ life: 1, ready: [0, 9999] }]);
   const shots = only(events, "spell").filter((e) => e.hits[0].hp > 0).map((e) => e.hits[0].amount);
   near(Math.max(...shots) / shots[0], ABILITIES.finisher.execute!.times);
+});
+
+// ---------- quem ataca de longe ----------
+const rangedIn = (floor: number, stage: number): number => waveAt(floor, stage).filter((role) => role === "shooter" || role === "caster").length;
+function stageRanged(count: number): [floor: number, stage: number] {
+  for (let floor = 9; ; floor++) for (let stage = 0; stage < wavesOf(floor).length; stage++) if (rangedIn(floor, stage) >= count) return [floor, stage];
+}
+
+test("the warrior walks to who attacks from range before hitting them, and the next one is closer", () => {
+  const [floor, stage] = stageRanged(2);
+  const events = eventsOf([armed("warrior", "lastStand")], floor, AREA, stage); // sem golpe em área, um alvo de cada vez
+  const walks = only(events, "approach");
+  assert.deepEqual(walks.map((e) => e.seconds), [1, 0.3]);
+  for (const walk of walks) assert.ok(only(events, "hit").filter((e) => e.mob === walk.mob).every((e) => e.at >= walk.at + walk.seconds - 1e-9));
+});
+
+test("ranged heroes do not walk to anyone", () => {
+  const [floor, stage] = stageRanged(1);
+  assert.deepEqual(only(eventsOf([fighter("mage"), fighter("archer")], floor, AREA, stage), "approach"), []);
+});
+
+// ---------- Toque de Luz ----------
+/** Sacerdote pronta para curar, atrás de um Guerreiro que não usa nada. */
+const healed = (vitals: Vital[], priest = armed("priest", "lightTouch", "blessing"), tank = armed("warrior", "lastStand")) => {
+  const events: CombatEvent[] = [];
+  fight(forceOf([tank, priest]), 60, BOSS_STAGE, { vitals, on: (e) => events.push(e) });
+  return events;
+};
+const touches = (events: CombatEvent[]) => only(events, "heal").filter((e) => e.ability === "lightTouch");
+const full = { life: 1, ready: READY };
+
+test("the light touch heals the front hero the instant he is hit", () => {
+  const events = healed([full, full]);
+  const [blow] = only(events, "mobs");
+  const [touch] = touches(events);
+  assert.equal(touch.target, 0);
+  assert.equal(touch.at, blow.at);
+});
+
+test("with the front hero full it heals the most wounded", () => {
+  const [touch] = touches(healed([full, { life: 0.5, ready: [0, 999] }]));
+  assert.equal(touch.target, 1);
+});
+
+test("the light touch is not spent when nobody is hurt, and waits for the priest to arrive", () => {
+  const events = healed([full, { life: 1, ready: READY }], armed("priest", "lightTouch", "blessing"), armed("warrior", "lastStand"));
+  assert.ok(touches(events).every((e) => e.at >= only(events, "mobs")[0].at));
+  const [late] = only(events, "late");
+  assert.ok(touches(healed([{ life: 0.5, ready: READY }, full])).every((e) => e.at >= late.seconds - 1e-9));
+});
+
+test("it works while the priest is casting and does not stop the cast", () => {
+  const events = healed([full, { life: 1, ready: [0, 0] }], armed("priest", "lightTouch", "judgment"));
+  const casting = only(events, "cast").filter((e) => e.ability === "judgment");
+  const during = touches(events).filter((t) => casting.some((c) => t.at > c.at && t.at < c.at + c.lasts));
+  const released = only(events, "spell").filter((e) => e.ability === "judgment");
+  assert.ok(touches(events).length > 0);
+  if (during.length) assert.ok(released.length > 0);
+});
+
+test("luz curativa has no cast", () => {
+  assert.equal(ABILITIES.mending.cast, 0);
 });

@@ -2,7 +2,7 @@
 import type { ClassId, Tier } from "../../../shared/catalog.js";
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
 import { resetGrade } from "./alchemy.js";
-import { openBagWith, resetBag } from "./bag.js";
+import { openBagWith, resetBag, showHero } from "./bag.js";
 import { setupChest } from "./chest.js";
 import { setupChoice } from "./choose.js";
 import { chosenRuler, forgetRuler, setupCrown } from "./crown.js";
@@ -12,18 +12,20 @@ import { clearFeed, tellNews } from "./feed.js";
 import { createFightView } from "./fight-view.js";
 import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
-import { forgetHeroes, lookAt } from "./heroes.js";
 import { renderGroup } from "./hud.js";
 import { renderHunting, showVitals, toggleWide } from "./hunting.js";
 import { orderHunt, typeFloor } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
-import { renderMenu, renderProfile } from "./menu.js";
+import { labelOf, renderMenu, renderProfile } from "./menu.js";
 import { setNavigator, type Screen } from "./nav.js";
 import { PLACES } from "./places.js";
 import { showShelf } from "./bag-stock.js";
+import { pathOf, screenAt } from "./routes.js";
 import { resetAmount } from "./shop.js";
 import { createStore, type Status } from "./store.js";
+import { setupTips } from "./tips.js";
+import { enterScreen, popIn } from "./transitions.js";
 import { openDialog, say, TITLE, type After } from "./ui.js";
 import { createVillage } from "./village.js";
 import { createVillageScreen, type VillageScreen } from "./village-screen.js";
@@ -39,7 +41,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const oneColumn = matchMedia("(max-width:1099px)");
 /** Intervalo entre duas escritas da vida no painel da Caçada. */
 const VITALS_MS = 250;
-let screen: Screen = "village";
+let screen: Screen = screenAt(location.pathname);
 let shownPage = "";
 let village: VillageScreen | null = null;
 
@@ -81,6 +83,7 @@ function renderGame(): void {
   byId("village").hidden = screen !== "village";
   byId("battle").hidden = screen !== "battle";
   panel.hidden = screen === "village" || screen === "battle";
+  document.title = `${labelOf(screen)} · Ashoria`;
   renderMenu(byId("menu"), screen);
   renderProfile(store.view!);
   if (screen !== "village") village?.hide();
@@ -92,6 +95,12 @@ function renderGame(): void {
     tab.render(panel, store);
   }
   tickWork(store);
+}
+
+/** A entrada da tela que acabou de abrir. */
+function animateScreen(): void {
+  enterScreen(document.querySelectorAll("#game > :not([hidden]) .box, #game > :not([hidden]) .stage, #dock > *"));
+  popIn(byId("menu").querySelector("[aria-current] .art"), 0.6);
 }
 
 /** Traz para a vista o que está escolhido em cada lista que rola. */
@@ -111,7 +120,25 @@ function focusTitle(): void {
   title?.focus({ preventScroll: true });
 }
 
+/** Troca de tela pedida no jogo: o endereço acompanha e entra no histórico do navegador. */
 function openScreen(next: Screen): void {
+  if (pathOf(next) !== location.pathname) history.pushState(null, "", pathOf(next));
+  showScreen(next);
+}
+
+/** Voltar e avançar do navegador: o endereço já mudou, falta a tela. */
+function followAddress(): void {
+  const next = screenAt(location.pathname);
+  if (next === screen) return;
+  if (!store.view?.ruler) {
+    screen = next;
+    return;
+  }
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
+  showScreen(next);
+}
+
+function showScreen(next: Screen): void {
   screen = next;
   say("");
   resetGate();
@@ -123,14 +150,14 @@ function openScreen(next: Screen): void {
   focusTitle();
   scrollTo({ top: 0 });
   showChosen();
+  animateScreen();
 }
 
 function forgetAccount(): void {
   fight.reset();
   village?.hide();
   village = null;
-  screen = "village";
-  forgetHeroes();
+  screen = screenAt(location.pathname); // quem entra de novo volta para a tela do endereço
   clearFeed();
   resetBag();
   resetForge();
@@ -143,6 +170,10 @@ function followPage(page: string): void {
   if (page === shownPage) return;
   const first = shownPage === "" || shownPage === "loading";
   shownPage = page;
+  if (page === "game") {
+    showChosen();
+    animateScreen();
+  }
   if (first || page === "loading" || document.querySelector("dialog[open]")) return;
   if (page === "game") focusTitle();
   else byId(`${page}-title`).focus({ preventScroll: true });
@@ -152,6 +183,7 @@ function render(): void {
   const page = pageOf(store.status);
   for (const id of ["login", "crown", "choose", "game", "loading"]) byId(id).hidden = id !== page;
   document.body.dataset.page = page;
+  if (page !== "game") document.title = "Ashoria";
   document.body.toggleAttribute("data-saving", isSaving());
   byId("offline").hidden = store.status !== "offline";
   byId("signout").hidden = page !== "choose" && page !== "crown";
@@ -187,7 +219,7 @@ async function handlePanel(action: string, data: DOMStringMap, keyboard: boolean
 /** Botões da barra, da vila e da Caçada. */
 async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   if (action === "open") {
-    if (data.cls) lookAt(data.cls as ClassId);
+    if (data.cls) showHero(data.cls as ClassId);
     return openScreen(data.screen as Screen);
   }
   if (action === "change") return openScreen("gate");
@@ -229,6 +261,7 @@ function signIn(): void {
 function signOut(): void {
   clearSession();
   forgetRuler();
+  history.replaceState(null, "", pathOf("village"));
   store.signOut();
 }
 
@@ -238,9 +271,11 @@ onAction(byId("panel"), (action, data, keyboard) => void handlePanel(action, dat
 for (const id of ["menu", "group", "live", "battle"]) onAction(byId(id), (action, data) => void handleGame(action, data));
 byId("game").addEventListener("input", readField);
 addEventListener("keydown", readKey);
+addEventListener("popstate", followAddress);
 store.subscribe(render);
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
+setupTips();
 setupLogin(signIn);
 setupCrown(store, render);
 setupChoice(store);

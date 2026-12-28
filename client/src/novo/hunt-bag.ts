@@ -1,11 +1,11 @@
-// O inventário ao lado da luta: peças guardadas e estoque. Clicar em uma peça abre a tela Inventário com ela escolhida.
+// O inventário ao lado da luta: peças guardadas e estoque. Clicar em uma peça abre a tela Heróis com ela escolhida; "Abrir" vai ao Inventário.
 import type { GameView } from "../../../shared/view.js";
 import { stockBox } from "./bag-stock.js";
 import { paintParts } from "./dom.js";
 import { stacksOf } from "./pieces.js";
 import { stackSlot } from "./slots.js";
 
-const FRAME = `<header><h2>Inventário</h2><button class="btn sm" data-key="open-bag" data-do="open" data-screen="depot">Abrir</button></header>
+const FRAME = `<header><h2>Inventário</h2><button class="btn sm" data-key="open-bag" data-do="open" data-screen="inventory">Abrir</button></header>
   <div class="in"><div class="fill" data-part="grid"></div><div class="stock" data-part="stock"></div></div>`;
 
 export function huntBag(root: HTMLElement, view: GameView): void {

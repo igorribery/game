@@ -204,3 +204,13 @@ test("a game with one wand per vocation keeps every skill and charge, and the ne
   assert.deepEqual([arbalist.wand, arbalist.charges, state.wands.crossbow], [null, { crossbow: 60 }, [0, 0, 3]]);
   assert.ok(advance(state, 3_600_000).kills > 0);
 });
+
+test("the old materials become those of the best band the heroes can use, and none is lost", () => {
+  const game = newGame("mage", 0, 9);
+  const saved: any = { ...game, version: 10, heroes: [{ ...game.heroes[0], level: 27 }], materials: { hide: 7, chitin: 5, iron: 3, fang: 2, slime: 9, horn: 1, scale: 4 } };
+  saved.chest = { ...advance(newGame("mage", 0, 9), 60_000), materials: { hide: 2, slime: 1 } };
+  const state = upgrade(structuredClone(saved));
+  assert.deepEqual(state.materials, { ...noMaterials(), leather2: 7, gem2: 5, metal2: 3, bone2: 2, slime: 9, horn: 1, scale: 4 });
+  assert.deepEqual([state.version, state.chest!.materials], [STATE_VERSION, { leather2: 2, slime: 1 }]);
+  assert.ok(advance(state, 3_600_000).kills > 0);
+});

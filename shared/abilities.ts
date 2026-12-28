@@ -1,11 +1,12 @@
-// Habilidades dos heróis: quatro por vocação, e cada herói leva duas para a luta.
+// Habilidades dos heróis: quatro por vocação, mais a passiva dela (passives.ts). Cada herói leva duas das cinco para a luta.
 // Só as do Sacerdote fortalecem o time: as dos outros valem para quem as usa.
 // O dano é medido em segundos: 5 vale cinco segundos de tudo o que a maestria do herói causa.
 import { CLASS_IDS, type ClassId, type SkillId } from "./catalog.js";
+import { PASSIVES, type PassiveId } from "./passives.js";
 
 export type AbilityId =
   | "whirl" | "ironAura" | "warAura" | "bulwark"
-  | "judgment" | "mending" | "aegis" | "resurrection"
+  | "judgment" | "mending" | "lightTouch" | "aegis" | "resurrection"
   | "meteor" | "thunderbolt" | "combustion" | "chain"
   | "iceLances" | "spikes" | "blizzard" | "quake"
   | "siphon" | "plague" | "weakness" | "bloodPact"
@@ -18,6 +19,8 @@ export type Trigger =
   | "hurt"
   /** Alguém do time está abaixo de 70% da vida. */
   | "wounded"
+  /** Alguém do time perdeu vida, qualquer quanto. */
+  | "scratched"
   /** Alguém do time caiu. */
   | "fallen"
   /** A vida dele está acima da metade. */
@@ -61,6 +64,9 @@ export interface AbilityDef {
   immune?: number;
   /** Parte da vida devolvida: a todos, ao mais ferido, ou a quem caiu e se levanta. */
   healAll?: number;
+  healOne?: number;
+  /** Age no instante do gatilho, mesmo lançando outra magia, sem interrompê-la. */
+  instant?: boolean;
   drain?: number;
   revive?: number;
   /** Parte da própria vida que ele paga. */
@@ -74,7 +80,7 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   bulwark: { name: "Muralha Viva", about: "Com menos de metade da vida, fica imune a tudo.", cls: "warrior", skill: "resistance", cooldown: 52, cast: 0, trigger: "hurt", immune: 5 },
 
   judgment: { name: "Julgamento", about: "Uma coluna de luz cai sobre o alvo.", cls: "priest", skill: "healing", cooldown: 9, cast: 1, hit: 4 },
-  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 18, cast: 1, trigger: "wounded", healAll: 0.14 },
+  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 18, cast: 0, trigger: "wounded", healAll: 0.14 },
   aegis: { name: "Égide Sagrada", about: "Um escudo de luz protege o time inteiro.", cls: "priest", skill: "blessing", cooldown: 27, cast: 0.5, teamGuard: { part: 0.6, seconds: 6 } },
   resurrection: { name: "Ressurreição", about: "Levanta um herói que caiu.", cls: "priest", skill: "healing", cooldown: 115, cast: 2, trigger: "fallen", revive: 0.6 },
 
@@ -102,14 +108,24 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   explosive: { name: "Virote Explosivo", about: "Estoura no alvo e fere quem está em volta.", cls: "arbalist", skill: "crossbow", cooldown: 13, cast: 1, hit: 3.05, splash: 2.05 },
   finisher: { name: "Tiro de Misericórdia", about: "Fere muito mais quem está com pouca vida.", cls: "arbalist", skill: "crossbow", cooldown: 9, cast: 0.8, hit: 2.5, execute: { below: 0.4, times: 2.5 } },
   stunBolt: { name: "Virote Atordoante", about: "Fere e atordoa o alvo. Atordoado não ataca.", cls: "arbalist", skill: "crossbow", cooldown: 14, cast: 0.8, hit: 2.45, stun: { seconds: 4, all: false } },
+
+  // No fim, para as duas iniciais da Sacerdote não mudarem.
+  lightTouch: { name: "Toque de Luz", about: "Cura na hora quem apanhou, primeiro o da frente.", cls: "priest", skill: "healing", cooldown: 5, cast: 0, trigger: "scratched", instant: true, healOne: 0.06 },
 };
 
-/** Quantas o herói leva para a luta. */
+/** O que ocupa um lugar do herói: habilidade ou passiva. */
+export type ChoiceId = AbilityId | PassiveId;
+export const isPassive = (id: ChoiceId): id is PassiveId => Object.hasOwn(PASSIVES, id);
+export const choiceInfo = (id: ChoiceId): { name: string; about: string } => (isPassive(id) ? PASSIVES[id] : ABILITIES[id]);
+/** Quantas o herói leva para a luta, contando a passiva. */
 export const ABILITY_SLOTS = 2;
-export type Loadout = readonly AbilityId[];
+export type Loadout = readonly ChoiceId[];
 const ALL = Object.keys(ABILITIES) as AbilityId[];
 const OF_CLASS = Object.fromEntries(CLASS_IDS.map((cls) => [cls, ALL.filter((id) => ABILITIES[id].cls === cls)])) as unknown as Record<ClassId, readonly AbilityId[]>;
 export const abilitiesOf = (cls: ClassId): readonly AbilityId[] => OF_CLASS[cls];
-const STARTING = Object.fromEntries(CLASS_IDS.map((cls) => [cls, OF_CLASS[cls].slice(0, ABILITY_SLOTS)])) as unknown as Record<ClassId, Loadout>;
-/** As duas com que o herói chega. */
-export const startingAbilities = (cls: ClassId): Loadout => STARTING[cls];
+const CHOICES = Object.fromEntries(CLASS_IDS.map((cls) => [cls, [...OF_CLASS[cls], ...(Object.keys(PASSIVES) as PassiveId[]).filter((id) => PASSIVES[id].cls === cls)]])) as unknown as Record<ClassId, readonly ChoiceId[]>;
+/** As habilidades (quatro; a Sacerdote tem cinco) e a passiva. */
+export const choicesOf = (cls: ClassId): readonly ChoiceId[] => CHOICES[cls];
+const STARTING = Object.fromEntries(CLASS_IDS.map((cls) => [cls, OF_CLASS[cls].slice(0, ABILITY_SLOTS)])) as unknown as Record<ClassId, readonly AbilityId[]>;
+/** As duas com que o herói chega. A passiva ele escolhe depois. */
+export const startingAbilities = (cls: ClassId): readonly AbilityId[] => STARTING[cls];

@@ -1,4 +1,4 @@
-// Dados do jogo: vocações, maestrias, elementos, peças, raridades e materiais. Os números vêm do desenho.
+// Dados do jogo: vocações, maestrias, elementos, peças e raridades. Os materiais ficam em materials.ts. Os números vêm do desenho.
 
 export type ClassId = "warrior" | "priest" | "mage" | "druid" | "warlock" | "archer" | "arbalist";
 export type SkillId = "attack" | "defense" | "resistance" | "healing" | "blessing" | "fire" | "lightning" | "ice" | "earth" | "dark" | "bow" | "holy" | "crossbow" | "penetration" | "lifesteal";
@@ -33,7 +33,7 @@ export interface TierDef {
 }
 
 export const TIERS: readonly TierDef[] = [
-  { name: "Comum", color: "#a9a196", power: 1, drop: 70, sell: 1, melt: 1, fuse: 100, fuseGold: 40, fuseScales: 0 },
+  { name: "Comum", color: "#a9a196", power: 1, drop: 70, sell: 1, melt: 1, fuse: 90, fuseGold: 40, fuseScales: 0 },
   { name: "Incomum", color: "#57c878", power: 1.2, drop: 22, sell: 3, melt: 3, fuse: 90, fuseGold: 150, fuseScales: 0 },
   { name: "Raro", color: "#6ea6ff", power: 1.45, drop: 6.5, sell: 12, melt: 8, fuse: 75, fuseGold: 650, fuseScales: 0 },
   { name: "Lendário", color: "#ffb02e", power: 1.75, drop: 1.3, sell: 50, melt: 22, fuse: 55, fuseGold: 3500, fuseScales: 20 },
@@ -79,13 +79,13 @@ export const SKILLS: Readonly<Record<SkillId, SkillDef>> = {
   defense: { name: "Defesa", about: "Reduz os golpes físicos que ele recebe.", element: null },
   resistance: { name: "Defesa Elemental", about: "Reduz os golpes de elemento que ele recebe.", element: null },
   healing: { name: "Cura", about: "Cura o mais ferido o tempo todo. O dano vale nos golpes e magias de luz.", element: "luz" },
-  blessing: { name: "Bênção", about: "O time causa mais dano e recebe menos, o tempo todo.", element: null },
+  blessing: { name: "Bênção", about: "Fortalece a passiva Bênção e a Égide Sagrada.", element: null },
   fire: { name: "Fogo", about: "Vale só nos golpes e magias de fogo.", element: "fogo" },
   lightning: { name: "Raio", about: "Vale só nos golpes e magias de raio.", element: "raio" },
   ice: { name: "Gelo", about: "Vale só nos golpes e magias de gelo.", element: "gelo" },
   earth: { name: "Terra", about: "Vale só nos golpes e magias de terra.", element: "terra" },
   dark: { name: "Escuridão", about: "Vale só nos golpes e magias das trevas.", element: "trevas" },
-  lifesteal: { name: "Roubo de Vida", about: "Rouba mais vida dos monstros para o mais ferido, o tempo todo e no Dreno Sombrio.", element: null },
+  lifesteal: { name: "Roubo de Vida", about: "Fortalece a passiva Toque Vampírico e o Dreno Sombrio.", element: null },
   bow: { name: "Arco", about: "Vale só nos golpes e habilidades de flecha.", element: "fisico" },
   holy: { name: "Luz", about: "Magia dos elfos. Vale só nos golpes e habilidades de luz.", element: "luz" },
   crossbow: { name: "Besta", about: "Vale nos golpes e habilidades de virote.", element: "fisico" },
@@ -226,19 +226,21 @@ export interface ClassDef {
   life: number;
   /** Golpes por segundo. */
   speed: number;
+  /** Passo na caminhada: quem tem menos chega depois na luta. */
+  pace: number;
   /** Parte do dano que sai nos golpes comuns. O resto vem das habilidades. */
   hits: number;
   skills: readonly SkillId[];
 }
 
 export const CLASSES: Readonly<Record<ClassId, ClassDef>> = {
-  warrior: { name: "Guerreiro", damage: 1.05, life: 1.12, speed: 0.8, hits: 0.75, skills: ["attack", "defense", "resistance"] },
-  priest: { name: "Sacerdote", damage: 0.99, life: 0.95, speed: 0.6, hits: 0.76, skills: ["healing", "blessing"] },
-  mage: { name: "Mago", damage: 1.02, life: 0.98, speed: 0.5, hits: 0.45, skills: ["fire", "lightning"] },
-  druid: { name: "Druida", damage: 0.99, life: 1.1, speed: 0.6, hits: 0.55, skills: ["ice", "earth"] },
-  warlock: { name: "Mago das Trevas", damage: 1.12, life: 0.9, speed: 0.6, hits: 0.45, skills: ["dark", "lifesteal"] },
-  archer: { name: "Arqueiro", damage: 0.82, life: 1.1, speed: 1.6, hits: 0.65, skills: ["bow", "holy"] },
-  arbalist: { name: "Besteiro", damage: 1.18, life: 1.05, speed: 0.5, hits: 0.55, skills: ["crossbow", "penetration"] },
+  warrior: { name: "Guerreiro", damage: 1.05, life: 1.12, speed: 0.8, pace: 1, hits: 0.75, skills: ["attack", "defense", "resistance"] },
+  priest: { name: "Sacerdote", damage: 0.99, life: 0.95, speed: 0.6, pace: 0.9, hits: 0.76, skills: ["healing", "blessing"] },
+  mage: { name: "Mago", damage: 1.02, life: 0.98, speed: 0.5, pace: 0.9, hits: 0.45, skills: ["fire", "lightning"] },
+  druid: { name: "Druida", damage: 0.99, life: 1.1, speed: 0.6, pace: 0.95, hits: 0.55, skills: ["ice", "earth"] },
+  warlock: { name: "Mago das Trevas", damage: 1.12, life: 0.9, speed: 0.6, pace: 0.95, hits: 0.45, skills: ["dark", "lifesteal"] },
+  archer: { name: "Arqueiro", damage: 0.82, life: 1.1, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
+  arbalist: { name: "Besteiro", damage: 1.18, life: 1.05, speed: 0.5, pace: 0.95, hits: 0.55, skills: ["crossbow", "penetration"] },
 };
 /** Só o tank treina defesa. A das outras classes vem dos itens. */
 export const GUARD_SKILLS: readonly SkillId[] = ["defense", "resistance"];
@@ -262,15 +264,3 @@ export interface Foe {
   /** Sequência de ondas da masmorra. */
   pattern?: number;
 }
-
-export type MaterialId = "hide" | "chitin" | "iron" | "fang" | "slime" | "horn" | "scale";
-export const MATERIALS: Readonly<Record<MaterialId, { name: string; use: string; color: string }>> = {
-  hide: { name: "Pele", use: "Peças comuns e incomuns", color: "#b98a5a" },
-  chitin: { name: "Quitina", use: "Peças incomuns e raras", color: "#57c878" },
-  iron: { name: "Ferro bruto", use: "Peças raras e lendárias", color: "#a9b4c4" },
-  fang: { name: "Presa", use: "Peças lendárias", color: "#efe2c0" },
-  slime: { name: "Muco", use: "Elixir até o grau 8", color: "#b4d84a" },
-  horn: { name: "Pó de chifre", use: "Elixir do grau 9 em diante", color: "#c9a6ff" },
-  scale: { name: "Escama", use: "Fundir de Lendário para cima", color: "#ff7a4a" },
-};
-export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];

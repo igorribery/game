@@ -1,7 +1,8 @@
 // Ficha de uma masmorra: o que ela paga, as alas, os monstros e as ondas do andar, e a entrada.
 import { GOLDEN_GOLD, BOSS_PIECE_CHANCE, GOLDEN_PIECES } from "../../../shared/advance.js";
 import { forceOf, mob, MOB_GROWTH, WING_FLOORS } from "../../../shared/balance.js";
-import { CLASSES, ELEMENTS, ITEM_LEVELS, MATERIALS } from "../../../shared/catalog.js";
+import { CLASSES, ELEMENTS, ITEM_LEVELS } from "../../../shared/catalog.js";
+import { MATERIALS } from "../../../shared/materials.js";
 import { clearFloor } from "../../../shared/combat.js";
 import { floorWaves, foeOf, GOLDEN_RATE, HUNT_TYPES, monsterIn, nameOf, rankIn, wingAt, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
 import { bestLevel, elixirFor, fighters } from "../../../shared/state.js";
@@ -24,7 +25,7 @@ export const floorShown = (hunt: HuntDef, view: GameView): number =>
 
 export function dungeonBanner(hunt: HuntDef, foe: WingFoe): string {
   const { about, xp, gold } = HUNT_TYPES[hunt.type];
-  return `<div class="t"><h2>${hunt.name}</h2><div class="pay">${typeChip(hunt.type)}<span>Nível <b>${hunt.level}</b></span><span>XP <b>${times(xp)}</b></span><span>Ouro <b>${times(gold)}</b></span><span>${materialIcon(hunt.material)} ${MATERIALS[hunt.material].name}</span></div>
+  return `<div class="t"><h2>${hunt.name}</h2><div class="pay">${typeChip(hunt.type)}<span>Nível <b>${hunt.level}</b></span><span>XP <b>${times(xp)}</b></span><span>Ouro <b>${times(gold)}</b></span>${hunt.materials.map((id) => `<span>${materialIcon(id)} ${MATERIALS[id].name}</span>`).join("")}</div>
     <small>${about}</small></div>${figure(foe.monster, null, "idle", elementVariant(foe.element))}`;
 }
 
@@ -39,7 +40,7 @@ function wingRow(hunt: HuntDef, wing: number, current: number, view: GameView): 
   const foe = wingFoe(hunt, wing);
   const first = wing * WING_FLOORS + 1, next = first + 3 * WING_FLOORS;
   const area = areaNote(foe), useless = uselessNames(foe, view);
-  return `<tr class="${wing === current ? "now" : ""}"><td class="m">${figure(foe.monster, null, "idle", elementVariant(foe.element))}</td>
+  return `<tr class="${wing === current ? "now" : ""}"><td class="m">${figure(foe.monster, null, wing === current ? "idle" : "still", elementVariant(foe.element))}</td>
     <td class="who"><b>${foe.name}</b><small class="mut">Andares ${first} a ${first + WING_FLOORS - 1}, ${next} a ${next + WING_FLOORS - 1}…</small>${area ? `<small>${area}</small>` : ""}${useless ? `<small class="down">Não causa dano aqui: ${useless}</small>` : ""}</td>
     <td data-label="Fraco a">${elementTag(foe.weak!)}</td><td data-label="${isImmune(foe) ? "Imune a" : "Resiste a"}">${elementTag(foe.resist!)}${isImmune(foe) ? "" : '<small class="mut wide-only">só resiste</small>'}</td><td data-label="Quem protege">${guardCell(foe, view)}</td></tr>`;
 }
@@ -68,7 +69,7 @@ function monsterRow(hunt: HuntDef, foe: WingFoe, floor: number, kind: Kind): str
   const monster = monsterIn(foe, role);
   const title = golden ? `${nameOf(monster, "fisico")} dourado` : nameOf(monster, foe.element);
   const cell = (label: string, value: string) => `<td class="r" data-label="${label}">${value}</td>`;
-  return `<tr class="${kind}"><td class="m" style="--k:${SIZES[kind] ?? 1}">${figure(monster, null, "idle", golden ? "-dourado" : elementVariant(foe.element))}</td>
+  return `<tr class="${kind}"><td class="m" style="--k:${SIZES[kind] ?? 1}">${figure(monster, null, "still", golden ? "-dourado" : elementVariant(foe.element))}</td>
     <td class="who"><b>${title}</b>${golden ? "" : ` <span class="role ${role}">${name}</span>`}<small class="mut">${noteOf(hunt, kind)}</small></td>
     ${cell("Vida", whole(hp * life))}${cell("Ataque", `${decimal(atk * power)}/s`)}${cell("Defesa", `${Math.round(hunt.defense * 100)}%`)}${cell("XP", decimal(xp * pays.xp * worth))}${cell("Ouro", decimal(gold * pays.gold * worth * (golden ? GOLDEN_GOLD : 1)))}</tr>`;
 }
@@ -85,7 +86,7 @@ function waveRow(foe: WingFoe, wave: Wave, index: number): string {
 }
 
 const waveList = (hunt: HuntDef, foe: WingFoe, waves: readonly Wave[]): string => `<ul class="waves">${waves.map((wave, i) => waveRow(foe, wave, i)).join("")}<li><b>Por último:</b> ${nameOf(foe.monster, foe.element)} chefe</li></ul>
-  <p class="mut">A vida do grupo não volta entre as ondas, só com cura. A cada andar mudam as ondas, e os monstros ganham ${decimal((MOB_GROWTH - 1) * 100)}% de vida e de ataque. ${MATERIALS[hunt.material].name} serve para: ${MATERIALS[hunt.material].use.toLowerCase()}.</p>`;
+  <p class="mut">A vida do grupo não volta entre as ondas, só com cura. A cada andar mudam as ondas, e os monstros ganham ${decimal((MOB_GROWTH - 1) * 100)}% de vida e de ataque. ${hunt.materials.map((id) => `${MATERIALS[id].name} serve para: ${MATERIALS[id].use.toLowerCase()}.`).join(" ")}</p>`;
 
 export function floorPanel(hunt: HuntDef, floor: number, tab: FloorTab): string {
   const foe = foeOf(hunt, floor), waves = floorWaves(hunt, floor);

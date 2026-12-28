@@ -1,10 +1,10 @@
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { bagTab } from "../../client/src/novo/bag.js";
+import { bagTab, inventoryTab, resetBag, showHero } from "../../client/src/novo/bag.js";
 import { paint, paintParts } from "../../client/src/novo/dom.js";
 import { forgeTab, openForgeWith } from "../../client/src/novo/forge.js";
 import { gateTab, resetGate } from "../../client/src/novo/gate.js";
-import { forgetHeroes, heroesTab, lookAt } from "../../client/src/novo/heroes.js";
 import { orderHunt, typeFloor } from "../../client/src/novo/hunts.js";
 import { huntControls, huntDock, huntFrame, wingNotes } from "../../client/src/novo/hunting.js";
 import { showCustomer, shopTab } from "../../client/src/novo/shop.js";
@@ -15,6 +15,7 @@ import { ABILITIES } from "../../shared/abilities.js";
 import { PASSIVES } from "../../shared/passives.js";
 import { mob } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
+import { HUNTS } from "../../shared/dungeons.js";
 import { newGame, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 
@@ -24,6 +25,7 @@ class FakeElement {
   scrollLeft = 0;
   value = "";
   disabled = false;
+  style = { order: "", setProperty(): void {} };
   private html = "";
   private children: FakeElement[] = [];
   constructor(readonly tagName = "DIV", readonly dataset: Record<string, string> = {}) {}
@@ -116,8 +118,8 @@ test("each hero has the right places: shield, orb, or both hands taken by the we
   state.heroes.push(newGame("mage", 0, 1).heroes[0], newGame("archer", 0, 1).heroes[0]);
   const screenOf = (cls: ClassId): string => {
     const { fake, root } = newRoot();
-    lookAt(cls);
-    heroesTab.render(root, storeOf(state));
+    showHero(cls);
+    bagTab.render(root, storeOf(state));
     return fake.querySelector('[data-part="left"]')!.innerHTML + fake.querySelector('[data-part="right"]')!.innerHTML;
   };
   const placesIn = (html: string): string[] => [...html.matchAll(/data-place="(\w+)"/g)].map(([, place]) => place);
@@ -127,44 +129,51 @@ test("each hero has the right places: shield, orb, or both hands taken by the we
   const archer = screenOf("archer");
   assert.deepEqual(placesIn(archer), ["helmet", "armor", "legs", "boots", "weapon", "ring", "charm"]);
   assert.match(archer, /<div class="slot two"[\s\S]*>2 mãos</);
-  forgetHeroes();
+  resetBag();
 });
 
 test("with a single hero the other six say when they arrive, and the team cannot be emptied", () => {
   const { fake, root } = newRoot();
-  heroesTab.render(root, storeOf(newGame("warrior", 0, 1)));
-  assert.equal(fake.shown.match(/Chega no nível 8</g)!.length, 6);
+  showHero("warrior");
+  bagTab.render(root, storeOf(newGame("warrior", 0, 1)));
+  resetBag();
+  assert.equal(fake.shown.match(/<small>Chega no nível 8</g)!.length, 6);
   assert.match(fake.shown, /data-do="team"[^>]*disabled/);
   assert.match(fake.shown, /O time precisa de 1 herói/);
 });
 
-test("each hero shows four abilities, says which two it takes, and asks the server to change them", async () => {
+test("each hero shows four abilities and its passive, says which two it takes, and asks the server to change them", async () => {
   const state = newGame("mage", 0, 1);
   const { fake, root } = newRoot();
-  heroesTab.render(root, storeOf(state));
-  const shown = fake.querySelector('[data-part="abilities"]')!.innerHTML;
+  showHero("mage");
+  bagTab.render(root, storeOf(state));
+  const shown = fake.querySelector('[data-part="content"]')!.innerHTML;
   for (const { cls, name } of Object.values(ABILITIES)) assert.equal(shown.includes(`<b>${name}</b>`), cls === "mage", name);
-  for (const { name } of Object.values(PASSIVES)) assert.equal(shown.includes(`<b>${name}</b>`), name === PASSIVES.mage.name, name);
+  for (const { cls, name } of Object.values(PASSIVES)) assert.equal(shown.includes(`<b>${name}</b>`), cls === "mage", name);
   assert.equal(shown.match(/<li class="on">/g)!.length, 2);
-  assert.equal(shown.match(/data-do="ability"/g)!.length, 8);
+  assert.equal(shown.match(/data-do="ability"/g)!.length, 10, "a passiva também se escolhe");
   assert.equal(shown.match(/aria-pressed="true"/g)!.length, 2);
   assert.doesNotMatch(fake.shown, /data-do="focus"/, "o treino fica na tela dele");
   const asked: unknown[] = [];
   const store = { view: toView(state), act: async (path: string, body: object) => { asked.push([path, body]); } } as unknown as Store;
-  await heroesTab.handle("ability", { cls: "mage", ability: "meteor", slot: "0" }, store);
+  await bagTab.handle("ability", { cls: "mage", ability: "meteor", slot: "0" }, store);
   assert.deepEqual(asked, [], "ela já está nesse lugar");
-  await heroesTab.handle("ability", { cls: "mage", ability: "chain", slot: "1" }, store);
+  await bagTab.handle("ability", { cls: "mage", ability: "chain", slot: "1" }, store);
   assert.deepEqual(asked, [["/ability", { cls: "mage", slot: 1, ability: "chain" }]]);
 });
 
-test("the training screen shows what every hero trains", () => {
+test("the training screen shows only the heroes that are training now", () => {
   const state = newGame("warrior", 0, 1);
   state.heroes.push(newGame("druid", 0, 1).heroes[0]);
   const { fake, root } = newRoot();
   trainingTab.render(root, storeOf(state));
-  for (const name of ["Ataque", "Defesa", "Defesa Elemental", "Gelo", "Terra"]) assert.match(fake.shown, new RegExp(`<b>${name} 10</b>`));
+  for (const name of ["Gelo", "Terra"]) assert.match(fake.shown, new RegExp(`<b>${name} 10</b>`));
+  assert.doesNotMatch(fake.shown, /<b>Ataque 10<\/b>/, "o Guerreiro está na masmorra");
   assert.match(fake.shown, /data-do="focus"/);
   assert.match(fake.shown, /data-do="train"/);
+  state.activity = "training";
+  trainingTab.render(root, storeOf(state));
+  for (const name of ["Ataque", "Defesa", "Defesa Elemental", "Gelo", "Terra"]) assert.match(fake.shown, new RegExp(`<b>${name} 10</b>`));
 });
 
 // ---------- inventário ----------
@@ -197,6 +206,56 @@ test("a piece shows its level, its attributes and how it compares with the one i
   assert.match(fake.shown, /data-do="equip"/);
 });
 
+test("each hero is a card, and clicking it opens its pieces, abilities, masteries and stats", async () => {
+  const state = newGame("warrior", 0, 1);
+  state.heroes.push(newGame("mage", 0, 1).heroes[0]);
+  state.bag[piece("warrior", "ring", 0)][0] = 1;
+  state.bag[piece("mage", "ring", 0)][0] = 1;
+  const { fake, root } = newRoot();
+  const store = storeOf(state);
+  const click = async (action: string, data: Record<string, string> = {}): Promise<string> => {
+    await bagTab.handle(action, data, store);
+    bagTab.render(root, store);
+    return fake.shown;
+  };
+  const stored = (html: string): number => html.match(/data-do="pick"/g)?.length ?? 0;
+  resetBag();
+  bagTab.render(root, store);
+  assert.equal(fake.shown.match(/data-do="card"/g)!.length, CLASS_IDS.length);
+  assert.doesNotMatch(fake.shown, /data-do="worn"/);
+  assert.equal(stored(fake.shown), 2);
+
+  const mage = await click("card", { cls: "mage" });
+  assert.equal(mage.match(/data-do="worn"/g)!.length, 8);
+  assert.equal(mage.match(/data-do="ability"/g)!.length, 10);
+  assert.equal(stored(mage), 1, "só as peças que o Mago usa");
+  assert.match(await click("page", { page: "masteries" }), /<b>Fogo 10<\/b>/);
+  assert.match(await click("page", { page: "stats" }), /Golpes por segundo/);
+
+  const absent = await click("card", { cls: "druid" });
+  assert.doesNotMatch(absent, /data-do="(worn|ability)"/, "quem não chegou não tem o que trocar");
+  assert.match(absent, /Chega no nível/);
+  const closed = await click("card", { cls: "druid" });
+  assert.doesNotMatch(closed, /class="open-sheet/);
+  assert.equal(stored(closed), 2);
+  resetBag();
+});
+
+test("a hero that can already be called shows it on the card, and the call goes to the server", async () => {
+  const state = newGame("warrior", 0, 1);
+  state.heroes[0].level = 8;
+  const { fake, root } = newRoot();
+  showHero("druid");
+  bagTab.render(root, storeOf(state));
+  assert.equal(fake.shown.match(/class="tag call">Chamar</g)!.length, 6);
+  assert.match(fake.shown, /data-do="unlock" data-cls="druid"/);
+  const asked: unknown[] = [];
+  const store = { view: toView(state), act: async (path: string, body: object) => { asked.push([path, body]); } } as unknown as Store;
+  await bagTab.handle("unlock", { cls: "druid" }, store);
+  assert.deepEqual(asked, [["/unlock", { cls: "druid" }]]);
+  resetBag();
+});
+
 // ---------- caçada ----------
 test("a locked group that fell shows where it returns to", () => {
   const state = newGame("warrior", 0, 1);
@@ -211,7 +270,11 @@ test("the dock has three places: the team and the free ones", () => {
   assert.equal(html.match(/data-hero=/g)!.length, 1);
   assert.equal(html.match(/Espaço livre/g)!.length, 2);
   assert.equal(html.match(/<li class="on"/g)!.length, 2);
-  assert.equal(html.match(/<li class="off"/g)!.length, 2);
+  assert.equal(html.match(/<li class="off"/g)!.length, 3);
+  const calm = newGame("warrior", 0, 1);
+  calm.heroes[0].abilities = ["lastStand", "whirl"];
+  const slots = huntDock(toView(calm)).match(/data-slot="\d"/g);
+  assert.deepEqual(slots, ['data-slot="0"'], "a passiva não recarrega, e a recarga da outra é a primeira da luta");
   assert.doesNotMatch(html, /data-do="ability"/, "na masmorra não se troca habilidade");
   assert.match(wingNotes(toView(newGame("warrior", 0, 1))), /Agora:.*Guerreiro protege|Agora:.*sem /);
 });
@@ -318,7 +381,7 @@ test("the forge offers the seven levels and blocks those no hero can use", async
   const { fake, root } = newRoot();
   const state = newGame("warrior", 0, 1);
   state.ruler = { look: "king", name: "Teste" };
-  Object.assign(state, { gold: 1e6, materials: { ...state.materials, hide: 1000 } });
+  Object.assign(state, { gold: 1e6, materials: { ...state.materials, metal6: 1000 } });
   await forgeTab.handle("mode", { mode: "make" }, storeOf(state));
   await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
   await forgeTab.handle("kind", { kind: String(piece("warrior", "weapon", 6)) }, storeOf(state));
@@ -347,16 +410,20 @@ test("every screen draws a full account without holes, and no two controls share
     tab.render(root, storeOf(state));
     screens.push([name, fake.shown]);
   };
-  for (const cls of CLASS_IDS) {
-    lookAt(cls);
-    draw(`heroes ${cls}`, heroesTab);
-  }
   for (const [name, { tab }] of Object.entries(PLACES)) draw(name, tab);
   for (const cls of CLASS_IDS) {
     showCustomer(cls);
     draw(`shop ${cls}`, shopTab);
     for (const id of WAND_IDS.filter((one) => CLASSES[cls].skills.includes(one))) assert.match(screens.at(-1)![1], new RegExp(`data-key="buy-${id}-2"`));
   }
+  for (const cls of CLASS_IDS) {
+    await bagTab.handle("card", { cls }, storeOf(state));
+    for (const page of ["abilities", "masteries", "stats"]) {
+      await bagTab.handle("page", { page }, storeOf(state));
+      draw(`bag ${cls} ${page}`, bagTab);
+    }
+  }
+  resetBag();
   for (const shelf of ["elixirs", "wands"]) {
     await bagTab.handle("shelf", { shelf }, storeOf(state));
     draw(`bag ${shelf}`, bagTab);
@@ -366,7 +433,7 @@ test("every screen draws a full account without holes, and no two controls share
     const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key);
     assert.deepEqual(keys.filter((key, i) => keys.indexOf(key) !== i), [], name);
   }
-  forgetHeroes();
+  resetBag();
 });
 
 test("when the used button goes away, the focus stays in the same part", () => {
@@ -375,4 +442,44 @@ test("when the used button goes away, the focus stays in the same part", () => {
   fake.querySelector('[data-key="cancel-0"]')!.focus();
   paint(root, '<button data-key="off" disabled>Fazer</button><button data-key="other">Outro</button>');
   assert.equal((page.activeElement as FakeElement).dataset.key, "other");
+});
+
+test("the dungeon screen only opens the small menu figures, and all of them exist", () => {
+  const state = newGame("warrior", 0, 1);
+  const files = new Set<string>();
+  for (const { id } of HUNTS) {
+    const { fake, root } = newRoot();
+    void PLACES.gate.tab.handle("view", { id }, storeOf(state));
+    PLACES.gate.tab.render(root, storeOf(state));
+    for (const [, file] of fake.shown.matchAll(/novo\/(luta\/[^)]+)\)/g)) files.add(file);
+  }
+  assert.ok(files.size > 28);
+  for (const file of files) {
+    assert.match(file, /^luta\/menu\//, "a folha inteira da luta trava a tela");
+    assert.ok(existsSync(`public/assets/novo/${file}`), file);
+  }
+});
+
+test("the team comes first among the hero cards", () => {
+  resetBag();
+  const state = newGame("warrior", 0, 1);
+  state.heroes.push(newGame("druid", 0, 1).heroes[0]);
+  state.team = ["warrior", "druid"];
+  const { fake, root } = newRoot();
+  bagTab.render(root, storeOf(state));
+  const orderOf = (cls: ClassId): string => fake.querySelector(`[data-part="card-${cls}"]`)!.style.order;
+  assert.deepEqual([orderOf("warrior"), orderOf("druid"), orderOf("priest")], ["0", "1", "2"]);
+});
+
+test("the inventory has pieces and supplies, no heroes, and keeps its own filter", () => {
+  resetBag();
+  const state = newGame("warrior", 0, 1);
+  state.bag[piece("mage", "weapon")][1] = 1;
+  showHero("warrior"); // filtra só a tela Heróis
+  const { fake, root } = newRoot();
+  inventoryTab.render(root, storeOf(state));
+  assert.match(fake.shown, /Inventário/);
+  assert.match(fake.shown, /data-do="pick"/);
+  assert.match(fake.shown, /Materiais e poções/);
+  assert.doesNotMatch(fake.shown, /data-do="card"/);
 });

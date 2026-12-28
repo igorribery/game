@@ -1,4 +1,4 @@
-"""Desenha os ícones das 28 habilidades e das 7 passivas.
+"""Desenha os ícones das 29 habilidades e das 7 passivas.
 
 Gera public/assets/novo/habilidades.png: uma linha, na ordem de ICONS, que é a de ABILITIES em shared/abilities.ts e depois a de PASSIVES em shared/passives.ts.
 Cada ícone junta um fundo da cor da habilidade, quadros das magias do próprio jogo (arte3d) e uma figura simples.
@@ -232,6 +232,7 @@ ICONS = {
     "explosive": ("fogo", spell("golpe-fogo", 5, .8, .66, .36), figure(arrow(.42, .58, .84, .8, "#ffd28a", "#ff7a3a"), glow="#ff9a2b")),
     "finisher": ("sangue", figure(skull(.5, .46, .98), glow="#ff5a48"), figure(arrow(.5, .52, 1.0, .8, "#fff", "#e8413a", "#5a3a2a"))),
     "stunBolt": ("raio", figure(arrow(.44, .6, .84, .8, "#fff6b8", "#ffe45c"), glow="#ffe45c"), figure(star(.7, .22, .13, "#ffe45c")), figure(star(.86, .44, .1, "#ffe45c")), figure(star(.46, .16, .1, "#ffe45c"))),
+    "lightTouch": ("cura", rays("#fff3b0", 8), figure(heart(.5, .58, .66, "#fffbe4", "#f0c860"), glow="#fff3b0"), figure(star(.5, .2, .2, "#fffbe4", 4, .3), glow="#fff3b0")),
     # passivas, uma por vocação
     "warrior": ("sangue", figure(shield(.5, .5, 1.12, "#dfe9f3", "#7f9ab6"), glow="#ff5a48"), figure(drop(.5, .52, .6, "#ffb0b0", "#d83440"))),
     "priest": ("luz", rays("#fff3b0"), figure(star(.5, .5, .36, "#fffbe4", 4, .32), glow="#fff3b0"), figure(star(.2, .24, .1, "#ffe27a", 4, .35)), figure(star(.8, .76, .1, "#ffe27a", 4, .35))),

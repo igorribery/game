@@ -1,5 +1,6 @@
-// O que não é peça no Inventário: materiais, elixires e armas de treino, em abas.
-import { MATERIAL_IDS, MATERIALS, WAND_IDS } from "../../../shared/catalog.js";
+// O que não é peça na tela Heróis: materiais, elixires e armas de treino, em abas.
+import { WAND_IDS } from "../../../shared/catalog.js";
+import { MATERIAL_IDS, MATERIALS } from "../../../shared/materials.js";
 import type { GameView } from "../../../shared/view.js";
 import { WAND_SIZES, wandName } from "../../../shared/wands.js";
 import { FLOORS_PER_GRADE } from "../../../shared/work.js";
@@ -19,7 +20,8 @@ const stockItem = (icon: string, name: string, use: string, count: number): stri
   `<li class="${count ? "" : "none"}" title="${use}">${icon}<span>${name}<small class="use">${use}</small></span><em>${whole(count)}</em></li>`;
 
 const LISTS: Readonly<Record<Shelf, (view: GameView) => string>> = {
-  materials: ({ materials }) => MATERIAL_IDS.map((id) => stockItem(materialIcon(id), MATERIALS[id].name, MATERIALS[id].use, materials[id])).join(""),
+  materials: ({ materials }) => MATERIAL_IDS.filter((id) => materials[id]).map((id) => stockItem(materialIcon(id), MATERIALS[id].name, MATERIALS[id].use, materials[id])).join("")
+    || '<li class="wide-note">Nenhum material ainda. Eles caem dos monstros nas masmorras.</li>',
   elixirs: ({ elixirs }) => Object.entries(elixirs).filter(([, doses]) => doses).map(([grade, doses]) =>
     stockItem(art("alchemy"), `Grau ${grade}<br>até o andar ${Number(grade) * FLOORS_PER_GRADE}`, "Doses de Elixir de Proteção, bebidas sozinhas nas masmorras de XP", doses)).join(""),
   wands: ({ wands }) => WAND_IDS.flatMap((id) => wands[id].map((owned, size) => (owned

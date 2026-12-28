@@ -1,7 +1,7 @@
 // Nada pode furar o ritmo das habilidades: nem peças, nem poções, nem passivas, nem o que ainda vamos criar.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ABILITIES, abilitiesOf, type AbilityId, type Loadout } from "../../shared/abilities.js";
+import { ABILITIES, abilitiesOf, choicesOf, type AbilityId, type Loadout } from "../../shared/abilities.js";
 import { forceOf, NEUTRAL, powerIn, type Fighter } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, type ClassId } from "../../shared/catalog.js";
 import { fight, maxFloor, type Vital } from "../../shared/combat.js";
@@ -12,7 +12,7 @@ const AREA = { ...NEUTRAL, area: 0.2 };
 const fighter = (cls: ClassId, stats: Stats, abilities?: Loadout): Fighter => ({
   cls, level: 120, weapon: 4.5, armor: 4.5, stats, abilities, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, 90])),
 });
-const pairsOf = (cls: ClassId): Loadout[] => abilitiesOf(cls).flatMap((a, i, all) => all.slice(i + 1).map((b) => [a, b]));
+const pairsOf = (cls: ClassId): Loadout[] => choicesOf(cls).flatMap((a, i, all) => all.slice(i + 1).map((b) => [a, b]));
 /** Todo atributo no teto, e muito além dele: o que uma soma esquecida de poções e prédios poderia dar. */
 const CAPPED: Stats = { ...STAT_LIMITS };
 const ABSURD: Stats = Object.fromEntries(STAT_IDS.map((id) => [id, 0.95]));

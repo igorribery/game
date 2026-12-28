@@ -13,13 +13,16 @@ export function typeFloor(value: string): void {
   wantedFloor = value === "" ? null : Number(value);
 }
 
-const reaches = new WeakMap<GameView, Map<HuntId, number>>();
-/** Último andar que o time vence na masmorra, com elixir quando o ar é pesado. A conta é longa: vale até a próxima resposta do servidor. */
+let reaches = new Map<HuntId, number>();
+/** O time para o qual as contas guardadas valem. */
+let measured = "";
+/** Último andar que o time vence na masmorra, com elixir quando o ar é pesado. A conta é longa: vale até o time mudar. */
 export function reachIn(view: GameView, hunt: HuntDef): number {
-  let known = reaches.get(view);
-  if (!known) reaches.set(view, (known = new Map()));
-  if (!known.has(hunt.id)) known.set(hunt.id, maxFloorOf(fighters(view), wingsOf(hunt)));
-  return known.get(hunt.id)!;
+  const team = fighters(view);
+  const now = JSON.stringify(team);
+  if (now !== measured) [reaches, measured] = [new Map(), now];
+  if (!reaches.has(hunt.id)) reaches.set(hunt.id, maxFloorOf(team, wingsOf(hunt)));
+  return reaches.get(hunt.id)!;
 }
 
 /** Quem já caça em um lugar pode continuar nele, mesmo que a exigência tenha mudado. */

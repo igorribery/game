@@ -24,9 +24,9 @@ const MENU: readonly (readonly Entry[])[] = [
     { label: "Chefes", icon: "boss", screen: null },
   ],
   [
-    { label: "Heróis", icon: "heroes", screen: "heroes" },
+    { label: "Heróis", icon: "heroes", screen: "depot" },
+    { label: "Inventário", icon: "bag", screen: "inventory" },
     { label: "Treino", icon: "attack", screen: "training" },
-    { label: "Inventário", icon: "bag", screen: "depot" },
     { label: "Forja", icon: "forge", screen: "forge" },
     { label: "Alquimia", icon: "alchemy", screen: "alchemy" },
     { label: "Templo", icon: "temple", screen: "temple" },
@@ -37,6 +37,9 @@ const MENU: readonly (readonly Entry[])[] = [
     { label: "Ranking", icon: "ranking", screen: null },
   ],
 ];
+
+/** Nome da tela, para o título da aba do navegador. */
+export const labelOf = (screen: Screen): string => MENU.flat().find((entry) => entry.screen === screen)!.label;
 
 const entryButton = ({ label, icon, screen }: Entry, current: Screen): string => screen
   ? `<button data-key="menu-${screen}" data-do="open" data-screen="${screen}" ${screen === current ? 'aria-current="page"' : ""}>${art(icon)}<span>${label}</span></button>`

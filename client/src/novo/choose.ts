@@ -32,7 +32,7 @@ function render(): void {
   paint(byId("choose-sheet"), `<div class="podium">${figure(chosen, null, "attack")}</div>
     <div class="info"><h2>${name}</h2><p>${ROLES[chosen]}</p>
       <ul class="ratings">${rating("Dano em um alvo", "attack", singleOf, "--life")}${rating("Dano em área", "battle", areaOf, "--gold")}${rating("Vida", "life", lifeOf, "--good")}</ul>
-      <h3>Uma passiva e quatro habilidades: duas vão para a luta</h3>${abilityList(chosen)}</div>`);
+      <h3>Quatro habilidades e uma passiva: duas vão para a luta</h3>${abilityList(chosen)}</div>`);
   byId("choose-start").textContent = `Recrutar ${name}`;
 }
 

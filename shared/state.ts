@@ -1,14 +1,15 @@
 // Estado do jogo de uma conta, com criação, liberação de heróis, grupo e hunt.
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
-import { ABILITIES, ABILITY_SLOTS, startingAbilities, type AbilityId } from "./abilities.js";
+import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
 import { byFrontOrder, STARTING_SKILL, type Fighter } from "./balance.js";
-import { CLASSES, CLASS_IDS, damageShare, EMPTY_POWER, GUARD_SKILLS, kindOf, lifeShare, MATERIAL_IDS, MAX_TEAM, PIECES, powerOf, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type MaterialId, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { CLASSES, CLASS_IDS, damageShare, EMPTY_POWER, GUARD_SKILLS, kindOf, lifeShare, MAX_TEAM, PIECES, powerOf, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
 import { HUNT_TYPES, huntById, HUNTS, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
 import { effectsOf, statsOf } from "./stats.js";
 
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -68,8 +69,8 @@ export interface Hero {
   /** Cargas que sobraram nas armas de treino já abertas. */
   charges: Partial<Record<WandId, number>>;
   gear: Partial<Record<Slot, Worn>>;
-  /** As habilidades que ele leva para a luta. A primeira é usada antes, se as duas estiverem prontas. */
-  abilities: AbilityId[];
+  /** As habilidades que ele leva para a luta, e a passiva se ele a escolheu. A primeira é usada antes, se as duas estiverem prontas. */
+  abilities: ChoiceId[];
 }
 
 /** Onde o rei trabalha: um lugar por vez. */
@@ -278,11 +279,11 @@ export function setFocus(state: GameState, cls: ClassId, skill: SkillId | null):
 /** O herói está na masmorra agora, e não na vila. */
 export const isInDungeon = ({ team, activity }: Pick<GameState, "team" | "activity">, cls: ClassId): boolean => activity === "dungeon" && team.includes(cls);
 
-/** Põe uma habilidade em um dos lugares, só com o herói na vila. Se ela já está no outro, as duas trocam. */
-export function setAbility(state: GameState, cls: ClassId, slot: number, ability: AbilityId): void {
+/** Põe uma habilidade ou a passiva em um dos lugares, só com o herói na vila. Se ela já está no outro, as duas trocam. */
+export function setAbility(state: GameState, cls: ClassId, slot: number, ability: ChoiceId): void {
   const hero = heroOf(state, cls);
   if (!Number.isInteger(slot) || slot < 0 || slot >= ABILITY_SLOTS) throw new RuleError("slot", `Cada herói leva ${ABILITY_SLOTS} habilidades.`);
-  if (typeof ability !== "string" || !Object.hasOwn(ABILITIES, ability) || ABILITIES[ability].cls !== cls) throw new RuleError("ability", `${CLASSES[hero.cls].name} não tem essa habilidade.`);
+  if (!choicesOf(cls).includes(ability)) throw new RuleError("ability", `${CLASSES[hero.cls].name} não tem essa habilidade.`);
   if (isInDungeon(state, cls)) throw new RuleError("activity", "Saia da masmorra para trocar as habilidades.");
   const other = hero.abilities.indexOf(ability);
   if (other === slot) return;

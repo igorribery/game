@@ -12,7 +12,8 @@ const FRAMES = 10;
 /** Lado de cada peça na folha da classe e no chão da luta. */
 const ITEM = { cell: 64, drawn: 32 };
 const ASSETS = "/assets/novo/";
-const FONT = '"Jersey 15",monospace';
+/** A mesma letra das telas. Ela é mais larga que o tamanho pedido pela cena, por isso a redução. */
+const fontOf = (size: number): string => `700 ${Math.round(size * 0.8)}px "Google Sans",sans-serif`;
 const OUTLINE = "#120d18";
 const SHADOW_COLOR = "#08050c";
 /** Meia-lua de linhas que forma a sombra: [deslocamento vertical, largura relativa]. */
@@ -360,7 +361,7 @@ export class Painter {
 
   /** A letra do jogo já chegou? Antes disso nada é guardado, para não guardar a letra errada. */
   private hasFont(): boolean {
-    this.lettered ||= document.fonts.check(`24px ${FONT}`);
+    this.lettered ||= document.fonts.check(fontOf(24));
     return this.lettered;
   }
 
@@ -368,7 +369,7 @@ export class Painter {
     const key = `${size}|${text}`;
     let width = this.widths.get(key);
     if (width === undefined) {
-      this.high.font = `400 ${size}px ${FONT}`;
+      this.high.font = fontOf(size);
       width = this.high.measureText(text).width;
       if (this.widths.size > LABELS) this.widths.clear();
       if (this.hasFont()) this.widths.set(key, width);
@@ -384,7 +385,7 @@ export class Painter {
   }
 
   private letter(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, outline: number): void {
-    ctx.font = `400 ${size}px ${FONT}`;
+    ctx.font = fontOf(size);
     ctx.textAlign = "left";
     ctx.lineWidth = outline;
     ctx.lineJoin = "round";

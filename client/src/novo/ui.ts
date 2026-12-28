@@ -1,7 +1,9 @@
 // Peças de tela usadas por todas as telas: ícones, barras, avisos, confirmação e envio de ações.
-import { CONFIRM_TIER, ELEMENTS, MATERIAL_IDS, TIERS, type ClassId, type Element, type MaterialId, type Tier } from "../../../shared/catalog.js";
+import { CONFIRM_TIER, ELEMENTS, TIERS, type ClassId, type Element, type Tier } from "../../../shared/catalog.js";
+import { MATERIAL_IDS, type MaterialId } from "../../../shared/materials.js";
 import { byId, focusFirst } from "./dom.js";
 import { art } from "./icons.js";
+import { popIn } from "./transitions.js";
 import type { Store } from "./store.js";
 
 /** O que fazer depois de redesenhar a tela. */
@@ -25,8 +27,8 @@ export interface Tab {
 export const screenTitle = (text: string, label = text): string => `<h2 data-key="title" tabindex="-1" aria-label="${label}">${text}</h2>`;
 export const TITLE = '[data-key="title"]';
 
-/** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/variants_art.py. */
-export const materialIcon = (id: MaterialId): string => `<span class="mat" style="--i:${MATERIAL_IDS.indexOf(id)}" aria-hidden="true"></span>`;
+/** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/materials_art.py: uma linha por família e uma coluna por faixa. */
+export const materialIcon = (id: MaterialId): string => `<span class="mat" style="--x:${MATERIAL_IDS.indexOf(id) % 7};--y:${Math.floor(MATERIAL_IDS.indexOf(id) / 7)}" aria-hidden="true"></span>`;
 export const elementIcon = (element: Element): string => `<img class="el" src="/assets/novo/elementos/${element}.png" alt="">`;
 /** Ícone e nome do elemento. */
 export const elementTag = (element: Element): string => `<span class="element">${elementIcon(element)} ${ELEMENTS[element].name}</span>`;
@@ -54,6 +56,7 @@ export function say(text: string, tone: "" | "good" | "bad" = ""): void {
   const line = byId("message");
   line.textContent = text;
   line.className = `message ${tone}`;
+  if (text) popIn(line);
   clearTimeout(hiding);
   if (text) hiding = setTimeout(() => { line.textContent = ""; }, tone === "bad" ? MESSAGE_MS.bad : MESSAGE_MS.good);
 }
@@ -67,6 +70,7 @@ export function openDialog(dialog: HTMLDialogElement): void {
   }, { once: true });
   dialog.returnValue = "";
   dialog.showModal();
+  popIn(dialog.querySelector(".box"));
 }
 
 export function confirmed(text: string, title = "Peça valiosa"): Promise<boolean> {

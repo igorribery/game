@@ -31,7 +31,9 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "morgan": "^1.10.0"
+    "morgan": "^1.10.0",
+    "motion": "^15.0.3",
+    "tippy.js": "^6.3.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -1,5 +1,6 @@
 // Lista dos últimos acontecimentos. Ausências longas ficam só no baú.
-import { CLASSES, MATERIALS, PIECES, type ClassId, type Kind, type MaterialId, type Tier } from "../../../shared/catalog.js";
+import { CLASSES, PIECES, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
+import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import type { Report } from "../../../shared/state.js";
 import { skillLines, workLines } from "./chest.js";
 import { paint } from "./dom.js";

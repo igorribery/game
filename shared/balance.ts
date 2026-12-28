@@ -1,11 +1,11 @@
 // Fórmulas de combate e evolução. Funções puras, usadas pelo servidor e pela tela.
 import { CLASSES, ELEMENT_RULES, FRONT_ORDER, MAX_TEAM, SKILLS, type ClassId, type Element, type Foe, type SkillId } from "./catalog.js";
-import { ABILITIES, startingAbilities, type AbilityDef, type AbilityId, type Loadout } from "./abilities.js";
+import { ABILITIES, isPassive, startingAbilities, type AbilityDef, type AbilityId, type Loadout } from "./abilities.js";
 import { PASSIVES, type PassiveDef } from "./passives.js";
 import { ROLES, waveAt, type Role } from "./waves.js";
 import { DAMAGE_BONUS_LIMIT, ELEMENTAL_LIMIT, guardAgainst, STAT_LIMITS, type ResistId, type Stats } from "./stats.js";
 
-/** Caminhada até a próxima luta, sem bônus de velocidade. */
+/** Caminhada até a próxima luta de quem tem passo 1 e nenhuma Velocidade. */
 export const REST_SECONDS = 3;
 /** A masmorra troca de monstro e de elemento a cada tantos andares. */
 export const WING_FLOORS = 5;
@@ -25,7 +25,7 @@ export interface Fighter {
   armor: number;
   /** Soma dos atributos das peças. */
   stats?: Stats;
-  /** Habilidades escolhidas. Sem elas, valem as duas com que o herói chega. */
+  /** Habilidades e passiva escolhidas. Sem elas, valem as duas com que o herói chega. */
   abilities?: Loadout;
 }
 
@@ -117,7 +117,15 @@ export function powerIn(f: Fighter, id: AbilityId, foe: Foe = NEUTRAL): Power {
     strength: strengthOf(skillOf(f, def.drain ? "lifesteal" : def.skill)),
   };
 }
-export const powersOf = (f: Fighter, foe: Foe = NEUTRAL): Power[] => (f.abilities ?? startingAbilities(f.cls)).map((id) => powerIn(f, id, foe));
+const loadoutOf = (f: Fighter): Loadout => f.abilities ?? startingAbilities(f.cls);
+/** Só as que ele lança. A passiva ocupa o lugar, mas não tem recarga. */
+export const powersOf = (f: Fighter, foe: Foe = NEUTRAL): Power[] => loadoutOf(f).flatMap((id) => (isPassive(id) ? [] : [powerIn(f, id, foe)]));
+const NO_PASSIVE: Partial<PassiveDef> = {};
+/** O que a passiva dele faz, se ele a leva. */
+const passiveOf = (f: Fighter): Partial<PassiveDef> => {
+  const id = loadoutOf(f).find(isPassive);
+  return id ? PASSIVES[id] : NO_PASSIVE;
+};
 
 /** Os golpes comuns do herói. */
 export interface Rhythm {
@@ -171,8 +179,12 @@ export interface Striker extends Rhythm {
   healing: number;
   /** Bônus de cura e de dreno dos itens, para as habilidades que devolvem vida. */
   care: number;
+  /** Quanto o tempo de andar dele vale: `(1 − Velocidade) ÷ passo`. */
+  stride: number;
+  /** Segundos de caminhada até a próxima luta. Quem leva mais que o da frente chega atrasado. */
+  walk: number;
   powers: Power[];
-  passive: PassiveDef;
+  passive: Partial<PassiveDef>;
 }
 
 /** O que o grupo faz contra um tipo de monstro. */
@@ -187,22 +199,20 @@ export interface Force {
   foeDefense: number;
   /** Sequência de ondas da masmorra. */
   pattern: number;
-  /** Segundos de caminhada até a próxima luta. */
-  rest: number;
 }
 
 const guardOf = (attack: Element | null, has: (cls: ClassId) => boolean): number =>
   attack === null ? 1 : has(ELEMENT_RULES[attack].guardian) ? GUARD.with : GUARD.without;
 
-/** Parte da vida por segundo que o Mago das Trevas devolve ao mais ferido, sem peças. */
-export const drainAt = (skill: number): number => (PASSIVES.warlock.drain ?? 0) * reach(skill);
-const healingOf = (f: Fighter): number => drainAt(skillOf(f, "lifesteal")) * (1 + statOf(f, "drain")) + HEALING_LIMIT * reach(skillOf(f, "healing")) * (1 + statOf(f, "heal"));
+/** Parte da vida por segundo que o Toque Vampírico devolve ao mais ferido, sem peças. */
+export const drainAt = (skill: number): number => (PASSIVES.vampiricTouch.drain ?? 0) * reach(skill);
+const healingOf = (f: Fighter): number => (passiveOf(f).drain ? drainAt(skillOf(f, "lifesteal")) : 0) * (1 + statOf(f, "drain")) + HEALING_LIMIT * reach(skillOf(f, "healing")) * (1 + statOf(f, "heal"));
 
 /** O que as passivas do Sacerdote e do Arqueiro mudam para o grupo: dano a mais e parte do ataque que passa. */
 export function groupPassives(team: readonly Fighter[]): { bonus: number; taken: number } {
   let bonus = 0, taken = 1;
   for (const f of team) {
-    const { blessing, slow = 0, armorBreak = 0 } = PASSIVES[f.cls];
+    const { blessing, slow = 0, armorBreak = 0 } = passiveOf(f);
     const blessed = reach(skillOf(f, "blessing"));
     bonus += (blessing?.damage ?? 0) * blessed + armorBreak;
     taken *= (1 - (blessing?.guard ?? 0) * blessed) * (1 - slow);
@@ -219,15 +229,16 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
   const strikers = byFrontOrder(team).map((f): Striker => {
     const skill = bestSkill(f, foe);
     const rhythm = rhythmOf(f, skill, foe);
+    const stride = (1 - statOf(f, "speed")) / CLASSES[f.cls].pace;
     return {
       ...rhythm, hit: rhythm.hit * boost,
-      cls: f.cls, skill, passive: PASSIVES[f.cls], maxLife: life(f), healing: healingOf(f), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
+      stride, walk: REST_SECONDS * stride,
+      cls: f.cls, skill, passive: passiveOf(f), maxLife: life(f), healing: healingOf(f), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
       powers: powersOf(f, foe).map((power) => ({ ...power, hit: power.hit * boost, splash: power.splash * boost, burn: power.burn * boost, burnSplash: power.burnSplash * boost })),
       taken: shared * (attack === null || attack === "fisico" ? throughArmor(f, attack) : 1 - elementalDefense(f, attack)),
     };
   });
-  const speed = team.reduce((sum, f) => sum + statOf(f, "speed"), 0) / team.length;
-  return { strikers, foeArea: foe.area, empty: MAX_TEAM - team.length, foeDefense: foe.defense, pattern: foe.pattern ?? 0, rest: REST_SECONDS * (1 - speed) };
+  return { strikers, foeArea: foe.area, empty: MAX_TEAM - team.length, foeDefense: foe.defense, pattern: foe.pattern ?? 0 };
 }
 
 /** Quem tem defesa tem menos vida, na mesma medida: a força do monstro depende só do andar. */

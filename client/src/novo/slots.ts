@@ -38,13 +38,13 @@ export const stackSlot = (kind: Kind, tier: Tier, owned: number, pressed: boolea
 export const emptySlot = (cls: ClassId, place: Place): string => `<span class="slot bare">${itemIcon(kindOf(slotAt(cls, place)!, 0), 0)}</span>`;
 
 /** A arma de duas mãos ocupa este lugar: não há o que escolher, então não é um botão. */
-const twoHands = (cls: ClassId, words: boolean): string =>
-  `<div class="slot two" title="A arma usa as duas mãos">${itemIcon(kindOf(slotAt(cls, "weapon")!, 0), 0)}${words ? "<span>2 mãos</span>" : ""}</div>`;
+const twoHands = (cls: ClassId): string =>
+  `<div class="slot two" title="A arma usa as duas mãos">${itemIcon(kindOf(slotAt(cls, "weapon")!, 0), 0)}</div>`;
 
-/** Um lugar do corpo do herói: a peça vestida, vazio ou ocupado pela arma de duas mãos. `words`: escreve "2 mãos" dentro dele. */
-export function wornSlot({ cls, gear }: Hero, place: Place, pressed: boolean, words = false): string {
+/** Um lugar do corpo do herói: a peça vestida, vazio ou ocupado pela arma de duas mãos. */
+export function wornSlot({ cls, gear }: Hero, place: Place, pressed: boolean): string {
   const slot = slotAt(cls, place);
-  if (slot === null) return twoHands(cls, words);
+  if (slot === null) return twoHands(cls);
   const worn: Worn | undefined = gear[slot];
   const label = worn ? slotLabel(worn.kind, worn.tier) : `${placeName(cls, placeOf(slot))}: vazio`;
   return `<button class="slot${worn ? "" : " bare"}" ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" title="${worn ? itemName(worn.kind, worn.tier) : label}" aria-pressed="${pressed}"

@@ -93,3 +93,10 @@ test("points against every element also count against each one", () => {
   assert.equal(fogo, effectsOf([{ fogo: 21 }]).fogo);
   assert.deepEqual([all, gelo], [effectsOf([{ all: 8 }]).all, undefined]);
 });
+
+test("the boots of warrior, priest, mage and warlock give speed", () => {
+  for (const cls of ["warrior", "priest", "mage", "warlock"] as const) {
+    const boots = slotAt(cls, "boots")!;
+    assert.equal(Math.round(statsOf(kindOf(boots, 6), 6).speed!), 30, cls);
+  }
+});

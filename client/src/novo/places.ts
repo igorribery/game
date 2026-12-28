@@ -1,10 +1,9 @@
 // O que existe dentro de cada prédio da vila.
 import { alchemyTab } from "./alchemy.js";
-import { bagTab } from "./bag.js";
+import { bagTab, inventoryTab } from "./bag.js";
 import { paint } from "./dom.js";
 import { gateTab } from "./gate.js";
 import { forgeTab } from "./forge.js";
-import { heroesTab } from "./heroes.js";
 import type { IconId } from "./icons.js";
 import type { RoomId } from "./nav.js";
 import { shopTab } from "./shop.js";
@@ -39,6 +38,6 @@ export const PLACES: Readonly<Record<RoomId, PlaceDef>> = {
   training: { name: "Centro de Treinamento", icon: "attack", tab: trainingTab },
   alchemy: { name: "Alquimia", icon: "alchemy", tab: alchemyTab },
   depot: { name: "Depósito", icon: "bag", tab: bagTab },
-  heroes: { name: "Heróis", icon: "heroes", tab: heroesTab },
+  inventory: { name: "Inventário", icon: "bag", tab: inventoryTab },
   shop: { name: "Loja", icon: "chest", tab: shopTab },
 };

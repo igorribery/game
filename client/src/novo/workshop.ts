@@ -1,5 +1,6 @@
 // O que a Forja e a Alquimia têm em comum: a skill do rei, a fila, a receita e o tempo correndo.
-import { MATERIALS, PIECES, type MaterialId } from "../../../shared/catalog.js";
+import { PIECES } from "../../../shared/catalog.js";
+import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { HUNTS } from "../../../shared/dungeons.js";
 import { bestLevel, type Order, type Workshop } from "../../../shared/state.js";
 import { LOT_DOSES, MAX_COUNT, MAX_ORDERS, missingFor, recipeOf, workCost, workshopOf } from "../../../shared/work.js";
@@ -64,7 +65,7 @@ function queueRow(order: Order, index: number, place: Workshop, running: boolean
   const { seconds } = recipeOf(order);
   const what = "grade" in order ? `data-grade="${order.grade}"` : `data-kind="${order.kind}" data-tier="${order.tier}"`;
   const time = running && index === 0 ? `<small>Próxima em <b data-clock></b></small>${bar(0, "--gold", "data-progress")}` : `<small class="mut">${duration(seconds * order.count)}</small>`;
-  return `<li>${orderIcon(order)}<div><b>${orderName(order)}</b><small class="mut">${amountOf(order)}</small>${time}</div>
+  return `<li class="${running && index === 0 ? "running" : ""}">${orderIcon(order)}<div><b>${orderName(order)}</b><small class="mut">${amountOf(order)}</small>${time}</div>
     <button class="btn sm" data-key="cancel-${index}" data-do="cancel" data-place="${place}" data-index="${index}" ${what} aria-label="Cancelar ${orderName(order)}">Cancelar</button></li>`;
 }
 
@@ -83,17 +84,18 @@ export function workBoard(view: GameView, place: Workshop): string {
   const { level, points } = view.work.skills[place];
   const need = workCost(level);
   const busy = busyAt(view);
-  return `<div><div class="row apart"><small class="mut">Só sobe fazendo itens aqui</small><small>${whole(points)} de ${whole(need)}</small></div>${bar(points / need, "--skill")}</div>
+  return `<div class="tile ${busy === place ? "running" : ""}"><div class="row apart"><h3 title="Só sobe fazendo itens aqui">Habilidade ${view.ruler!.look === "queen" ? "da rainha" : "do rei"}</h3><b>${level}</b></div>
+      <div class="progress">${bar(points / need, "--skill")}<small><b>${Math.floor((100 * points) / need)}%</b> · ${whole(points)} de ${whole(need)}</small></div></div>
     <div class="row apart"><h3>Fila</h3><small>${queue.length} de ${MAX_ORDERS}</small></div><p>${placeNote(view, place)}</p>
     ${busy && busy !== place && queue.length ? `<button class="btn go wide" data-key="work-here" data-do="work" data-place="${place}">Trabalhar aqui agora</button>` : ""}
-    ${queue.length ? `<ul class="queue" data-scroll="queue">${queue.map((order, i) => queueRow(order, i, place, busy === place)).join("")}</ul>` : '<p class="mut">Nada na fila. O material e o ouro saem quando você manda fazer.</p>'}`;
+    ${queue.length ? `<ul class="queue" data-scroll="queue">${queue.map((order, i) => queueRow(order, i, place, busy === place)).join("")}</ul>` : '<p class="mut" title="O material e o ouro saem quando você manda fazer">Nada na fila.</p>'}`;
 }
 
 /** Masmorras abertas que soltam o material. */
 export function sourcesOf(view: GameView, id: MaterialId): string {
-  const open = HUNTS.filter((hunt) => hunt.material === id && hunt.level <= bestLevel(view));
+  const open = HUNTS.filter((hunt) => hunt.materials.includes(id) && hunt.level <= bestLevel(view));
   if (open.length) return `Cai em: ${open.map((hunt) => hunt.name).join(", ")}.`;
-  const next = HUNTS.find((hunt) => hunt.material === id)!;
+  const next = HUNTS.find((hunt) => hunt.materials.includes(id))!;
   return `Cai em ${next.name}, a partir do nível ${next.level}.`;
 }
 
@@ -113,6 +115,15 @@ function tooHigh(view: GameView, order: Order): string | null {
   return level > bestLevel(view) ? `Precisa de um herói no nível ${level}.` : null;
 }
 
+/** Um quadrado por custo: ícone, nome e "tem / precisa". Vermelho se não der. De onde vem fica no balão. */
+export function costTile(icon: string, name: string, have: number, need: number, from = "", amount = `${whole(have)} / ${whole(need)}`): string {
+  const tip = from ? `title="${from}"` : "";
+  return `<li class="${have < need ? "short" : ""}" ${tip}>${icon}<span>${name}</span><b>${amount}</b></li>`;
+}
+
+/** O ouro mostra só o preço: quanto o jogador tem já aparece no alto da tela. */
+export const goldTile = (have: number, need: number): string => costTile(art("gold"), "Ouro", have, need, "", whole(need));
+
 /** Custo, onde o material cai, tempo e o botão de fazer. */
 export function recipeSheet(view: GameView, order: Order, label: string): string {
   const recipe = recipeOf(order);
@@ -120,10 +131,8 @@ export function recipeSheet(view: GameView, order: Order, label: string): string
   const { level } = view.work.skills[place];
   const missing = tooHigh(view, order) ?? (level < recipe.level ? `Precisa de nível ${recipe.level} ${SHOPS[place].at}. Você tem ${level}.` : missingFor(view, recipe, count));
   const most = mostOf(view, order);
-  const cost = (icon: string, name: string, have: number, need: number, from: string) =>
-    `<li class="${have < need ? "short" : ""}">${icon}<span>${name}<small class="mut">${from}</small></span><b>${whole(have)} / ${whole(need)}</b></li>`;
   const materials = Object.entries(recipe.materials) as [MaterialId, number][];
-  return `<ul class="cost">${materials.map(([id, need]) => cost(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, sourcesOf(view, id))).join("")}${cost(art("gold"), "Ouro", view.gold, recipe.gold * count, "Você tem / precisa")}</ul>
+  return `<ul class="cost">${materials.map(([id, need]) => costTile(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, sourcesOf(view, id))).join("")}${goldTile(view.gold, recipe.gold * count)}</ul>
     <p>Leva <b>${duration(recipe.seconds * count)}</b> e dá <b>${whole(recipe.points * count)}</b> pontos ${SHOPS[place].at}.</p>
     <div class="row"><label for="make-count">${label}</label><input id="make-count" class="count" data-key="make" type="number" inputmode="numeric" min="1" max="${MAX_COUNT}" value="${count}">
       <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>

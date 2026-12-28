@@ -886,8 +886,8 @@ export class BattleArena {
       const isHeal = f.floatType === "heal" || f.floatType === "potion";
       const fontSize = f.crit ? 18 : isHeal ? 15 : 14;
       ctx.font = f.crit
-        ? `bold ${fontSize}px "JetBrains Mono", monospace`
-        : `bold ${fontSize}px "JetBrains Mono", monospace`;
+        ? `bold ${fontSize}px "Google Sans", sans-serif`
+        : `bold ${fontSize}px "Google Sans", sans-serif`;
       ctx.textAlign = "center";
       // Sombra mais suave
       ctx.lineWidth = 4;
@@ -908,7 +908,7 @@ export class BattleArena {
       ctx.scale(f.scale, f.scale);
       ctx.fillText(f.text, 0, 0);
       if (f.crit) {
-        ctx.font = "bold 10px JetBrains Mono, monospace";
+        ctx.font = "bold 10px 'Google Sans', sans-serif";
         ctx.fillStyle = "#ffc857";
         ctx.fillText("CRIT!", 0, -18);
       }
@@ -1090,7 +1090,7 @@ export class BattleArena {
     const ctx = this.ctx;
     const pct = Math.max(0, Math.min(1, hp / hpMax));
     const bw = 66;
-    ctx.font = "bold 11px 'JetBrains Mono', monospace";
+    ctx.font = "bold 11px 'Google Sans', sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,0.50)";
     ctx.fillRect(x - bw / 2 - 2, y - 14, bw + 4, 24);

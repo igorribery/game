@@ -29,7 +29,7 @@ const STEEL: Palette = ["#fff", "#9fc4e8", "#4a6a94"];
 const WAR: Palette = ["#ffe6b8", "#ff7a3a", "#a82a1a"];
 /** Habilidades com cor própria. As outras usam a do elemento. */
 const COLORS: Partial<Record<AbilityId, Palette>> = {
-  ironAura: STEEL, warAura: WAR, bulwark: GOLD, mending: HEALING, resurrection: TINTS.luz, aegis: TINTS.luz, plague: ["#e8ffb0", "#9be04a", "#4a2a7a"],
+  ironAura: STEEL, warAura: WAR, bulwark: GOLD, mending: HEALING, lightTouch: HEALING, resurrection: TINTS.luz, aegis: TINTS.luz, plague: ["#e8ffb0", "#9be04a", "#4a2a7a"],
   bloodPact: BLOOD, hunterMark: BLOOD, rapidFire: FERN, explosive: TINTS.fogo, finisher: BLOOD, stunBolt: TINTS.raio,
 };
 export const colorsOf = (id: AbilityId): Palette => COLORS[id] ?? paletteOf(ABILITIES[id].skill);

@@ -18,6 +18,10 @@ const CASTER_AREA = 1.9;
 /** O ataque em área pesa como todos os golpes desde o último. */
 const EMPTY_WEIGHT = 0.5;
 const HEAL_EVERY = 2;
+/** Segundos do Guerreiro até o primeiro que ataca de longe na onda, e até cada um seguinte. */
+const APPROACH = { first: 1, next: 0.3 };
+/** Sobra de arredondamento: menos que isto de vida perdida não é ferimento. */
+const SCRATCH = 1e-9;
 /** Os heróis não começam todos no mesmo instante. */
 const OPENING_GAP = 0.15;
 /** No começo do andar, as habilidades já estão meio carregadas. */
@@ -59,6 +63,10 @@ export type CombatEvent = { at: number } & (
   | { type: "shots"; shots: { mob: number; hero: number; amount: number; life: number }[] }
   | { type: "heal"; hero: number; target: number; amount: number; life: number; ability?: AbilityId }
   | { type: "fall"; hero: number }
+  /** O herói é mais lento que o da frente: entra na luta `seconds` depois. */
+  | { type: "late"; hero: number; seconds: number }
+  /** O Guerreiro anda até quem ataca de longe antes de bater. */
+  | { type: "approach"; hero: number; mob: number; seconds: number }
   /** Faltam `seconds` para a habilidade deste lugar. Sai no começo da luta e a cada uso. */
   | { type: "recharge"; hero: number; slot: number; seconds: number }
 );
@@ -77,6 +85,8 @@ export interface FightResult {
   win: boolean;
   /** Duração, com a caminhada. */
   seconds: number;
+  /** A caminhada até a próxima luta: a do herói da frente. */
+  rest: number;
   /** Como os heróis saem da luta. */
   vitals: Vital[];
 }
@@ -94,6 +104,9 @@ interface Actor {
   /** Habilidade que está lançando, ou -1, e o fim do lançamento. */
   casting: number;
   castEnd: number;
+  /** Quando chega na luta, e até quando está andando e não faz nada. */
+  arriveAt: number;
+  busyUntil: number;
   power: Effect;
   /** O monstro que ele marcou, e quanto a mais o fere. */
   mark: Effect & { mob: number };
@@ -104,7 +117,7 @@ interface Actor {
 
 const newActor = (is: Striker, id: number, vital: Vital | undefined): Actor => ({
   id, is, hp: is.maxLife * (vital?.life ?? 1), nextHit: id * OPENING_GAP, ready: is.powers.map((power, slot) => vital?.ready[slot] ?? power.cooldown * OPENING_CHARGE),
-  casting: -1, castEnd: 0, power: none(), mark: { ...none(), mob: -1 }, haste: none(), guard: none(), immuneUntil: 0,
+  casting: -1, castEnd: 0, arriveAt: 0, busyUntil: 0, power: none(), mark: { ...none(), mob: -1 }, haste: none(), guard: none(), immuneUntil: 0,
 });
 
 /** Dano que segue depois do acerto, igual a cada segundo. */
@@ -126,6 +139,26 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   let volleys = 0;
   let beats = 0;
   let healedAt = 0;
+  /** O último alvo de longe até onde o Guerreiro já andou, e quantos foram. */
+  let sought = -1;
+  let walks = 0;
+
+  const lead = (): Actor => actors.find(({ hp }) => hp > 0) ?? actors[0];
+  /** De pé e já na luta. */
+  const present = (): Actor[] => actors.filter(({ hp, arriveAt }) => hp > 0 && arriveAt <= now);
+
+  /** Quem ataca de longe não vem: quando é o próximo alvo, o Guerreiro anda até ele. */
+  function closeIn(): void {
+    const tank = actors.find(({ is, hp }) => is.cls === "warrior" && hp > 0);
+    if (!tank || target >= mobs.length || target === sought) return;
+    const { role } = foes[target];
+    if (role !== "shooter" && role !== "caster") return;
+    sought = target;
+    const seconds = (walks++ ? APPROACH.next : APPROACH.first) * tank.is.stride;
+    tank.busyUntil = Math.max(now, tank.busyUntil) + seconds;
+    tank.nextHit = Math.max(tank.nextHit, tank.busyUntil);
+    on?.({ at: now, type: "approach", hero: tank.id, mob: target, seconds });
+  }
 
   const active = ({ part, until }: Effect): number => (until > now ? part : 0);
   const start = (effect: Effect, part: number, seconds: number): void => {
@@ -149,6 +182,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   function buryDead(wounded: readonly { mob: number; hp: number }[]): void {
     for (const { mob, hp } of wounded) if (hp === 0) on?.({ at: now, type: "kill", mob });
     while (target < mobs.length && mobs[target] === 0) target++;
+    closeIn();
   }
 
   function strike(actor: Actor): void {
@@ -169,26 +203,37 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     if (trigger === "hurt") return hp < is.maxLife * TRIGGER_LIFE.hurt;
     if (trigger === "healthy") return hp > is.maxLife * TRIGGER_LIFE.healthy;
     if (trigger === "fallen") return actors.some((one) => one.hp <= 0);
+    if (trigger === "scratched") return present().some((one) => one.hp < one.is.maxLife * (1 - SCRATCH));
     return actors.some((one) => one.hp > 0 && one.hp < one.is.maxLife * TRIGGER_LIFE.wounded);
   }
 
   /** Quando o herói age de novo: termina a magia, começa outra ou bate. */
   function nextAct(actor: Actor): number {
     if (actor.casting >= 0) return actor.castEnd;
-    let at = Math.max(now, actor.nextHit);
+    const free = Math.max(now, actor.busyUntil);
+    let at = Math.max(free, actor.nextHit);
     for (let slot = 0; slot < actor.ready.length; slot++) {
-      const ready = Math.max(now, actor.ready[slot]);
-      if (ready <= at && isWanted(actor, actor.is.powers[slot])) at = ready;
+      const ready = Math.max(free, actor.ready[slot]);
+      if (ready <= at && !actor.is.powers[slot].def.instant && isWanted(actor, actor.is.powers[slot])) at = ready;
     }
     return at;
   }
 
   function act(actor: Actor): void {
     if (actor.casting >= 0) return release(actor);
-    const slot = actor.ready.findIndex((ready, i) => ready <= now && isWanted(actor, actor.is.powers[i]));
+    const slot = actor.ready.findIndex((ready, i) => ready <= now && !actor.is.powers[i].def.instant && isWanted(actor, actor.is.powers[i]));
     if (slot < 0) return strike(actor);
     startCast(actor, slot, now);
     if (actor.castEnd <= now) release(actor);
+  }
+
+  /** A cura na hora: vai no herói da frente e, com ele cheio, no mais ferido. Não mexe no que ela está fazendo. */
+  function touch(actor: Actor, slot: number): void {
+    const { id: ability, def, cooldown, strength } = actor.is.powers[slot];
+    actor.ready[slot] = now + cooldown;
+    on?.({ at: now, type: "recharge", hero: actor.id, slot, seconds: cooldown });
+    const front = present()[0];
+    restore(actor, front.hp < front.is.maxLife * (1 - SCRATCH) ? front : mostWounded(), def.healOne! * strength, ability);
   }
 
   function startCast(actor: Actor, slot: number, from: number): void {
@@ -254,7 +299,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   /** O que a habilidade faz pelos heróis. */
   function help(actor: Actor, { id: ability, def, strength }: Power): void {
     const { cost, teamGuard: shield, ownGuard, ownDamage, ownHaste, immune, healAll, revive } = def;
-    const standing = actors.filter(({ hp }) => hp > 0);
+    const standing = present();
     const tell = (effect: HeroEffect, heroes: readonly Actor[], lasts: number): void =>
       on?.({ at: now, type: "aura", hero: actor.id, ability, effect, heroes: heroes.map(({ id }) => id), lasts });
     if (cost) {
@@ -346,7 +391,8 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     if (!close.length) return;
     const blow = attackOf(close);
     const swept = area ? attackOf(alive) * AREA_EVERY * force.foeArea * (boss ? 1 : CASTER_AREA) : 0;
-    const standing = actors.filter(({ hp }) => hp > 0);
+    const standing = present();
+    if (!standing.length) return;
     const hits = standing.slice(0, area ? undefined : 1).map((actor, i) => hurt(actor, i === 0 ? blow + swept * EMPTY_WEIGHT * force.empty : swept));
     on?.({ at: now, type: "mobs", mobs: close, area, hits });
     countFallen(standing);
@@ -362,7 +408,8 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     }
     const shooters = alive.filter(awake);
     if (!shooters.length) return;
-    const standing = actors.filter(({ hp }) => hp > 0);
+    const standing = present();
+    if (!standing.length) return;
     const back = standing.slice(1);
     const shots = shooters.map((mob, i) => ({ mob, ...hurt(back[(volleys + i) % back.length] ?? standing[0], attackOf([mob]) * (back.length ? SHOT.back : SHOT.alone)) }));
     volleys++;
@@ -372,7 +419,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
 
   function mostWounded(): Actor {
     let worst: Actor | null = null;
-    for (const actor of actors) if (actor.hp > 0 && (!worst || actor.hp / actor.is.maxLife < worst.hp / worst.is.maxLife)) worst = actor;
+    for (const actor of present()) if ((!worst || actor.hp / actor.is.maxLife < worst.hp / worst.is.maxLife)) worst = actor;
     return worst!;
   }
 
@@ -387,8 +434,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   function healWounded(): void {
     const span = now - healedAt;
     healedAt = now;
-    for (const actor of actors) {
-      if (actor.hp <= 0) continue;
+    for (const actor of present()) {
       const { healing, passive: { regen } } = actor.is;
       if (regen) mend(actor, actor, regen * span);
       if (healing) mend(actor, mostWounded(), healing * span);
@@ -401,35 +447,55 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   /** Segundos que faltam na próxima luta. Quem lança de longe aproveita o fim da caminhada. */
   const readyNext = ({ is, ready, casting }: Actor): number[] => ready.map((at, slot) => {
     const { def, cast } = is.powers[slot];
-    const head = def.far ? Math.min(cast, force.rest * FAR_WALK) : 0;
-    return casting === slot ? -head : Math.max(-head, at - now - force.rest);
+    const { walk } = lead().is;
+    const head = def.far ? Math.min(cast, walk * FAR_WALK) : 0;
+    return casting === slot ? -head : Math.max(-head, at - now - walk);
   });
   const finish = (win: boolean): FightResult => ({
     win,
-    seconds: now + force.rest,
+    seconds: now + lead().is.walk,
+    rest: lead().is.walk,
     vitals: actors.map((actor) => ({ life: actor.hp / actor.is.maxLife, ready: readyNext(actor) })),
   });
 
   for (const { id: hero, ready } of actors) ready.forEach((at, slot) => on?.({ at: 0, type: "recharge", hero, slot, seconds: Math.max(0, at) }));
+  // Quem é mais lento que o da frente chega depois.
+  const ahead = lead().is.walk;
+  for (const actor of actors) {
+    const late = Math.max(0, actor.is.walk - ahead);
+    if (!late) continue;
+    actor.arriveAt = actor.busyUntil = late;
+    actor.nextHit += late;
+    if (actor.hp > 0) on?.({ at: 0, type: "late", hero: actor.id, seconds: late });
+  }
+  closeIn();
   // Quem lança de longe já chega com a magia começada.
   for (const actor of actors) {
     const slot = actor.ready.findIndex((ready, i) => ready < 0 && isWanted(actor, actor.is.powers[i]));
-    if (slot >= 0 && actor.hp > 0) startCast(actor, slot, actor.ready[slot]);
+    if (slot >= 0 && actor.hp > 0) startCast(actor, slot, actor.arriveAt + actor.ready[slot]);
   }
 
   while (true) {
     let at = Math.min(mobAt, shotAt, healedAt + HEAL_EVERY);
     let actor: Actor | null = null;
     let burn: Burn | null = null;
+    let instant = -1;
     for (const one of actors) {
       if (one.hp <= 0) continue;
       const next = nextAct(one);
-      if (next < at) [at, actor] = [next, one];
+      if (next < at) [at, actor, instant] = [next, one, -1];
+      for (let slot = 0; slot < one.ready.length; slot++) {
+        const power = one.is.powers[slot];
+        if (!power.def.instant || !isWanted(one, power)) continue;
+        const ready = Math.max(now, one.ready[slot], one.arriveAt);
+        if (ready <= at) [at, actor, instant] = [ready, one, slot]; // passa na frente de quem agiria no mesmo instante
+      }
     }
     for (const one of burns) if (one.next < at) [at, burn] = [one.next, one];
     now = at;
     if (burn || actor) {
       if (burn) burnOn(burn);
+      else if (instant >= 0) touch(actor!, instant);
       else act(actor!);
       if (target < mobs.length) continue;
       healWounded();

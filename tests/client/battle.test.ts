@@ -308,3 +308,14 @@ test("the panel counts down each ability from its last use", () => {
   assert.ok(of("unleash").length > 0);
   assert.ok(peak > cooldown * 0.9 && peak <= cooldown + 1e-9, "volta ao começo depois do uso");
 });
+
+test("the scene is told how late each slow hero arrives", () => {
+  const t = setup();
+  const view = viewOf(["warrior", "mage"], 50, 40);
+  const [front, mage] = forceOf(fighters(view), foeOf(huntById(view.hunt.id), view.hunt.floor)).strikers;
+  t.battle.setView(view, null);
+  t.run(1);
+  const late = t.of("wave")[0].args[4];
+  assert.deepEqual(Object.keys(late), ["mage"]);
+  assert.ok(Math.abs(late.mage - (mage.walk - front.walk)) < 1e-9, `${late.mage}`);
+});

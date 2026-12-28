@@ -77,7 +77,7 @@ export interface Impact {
 export interface BattleScene {
   /** Desenhos que o andar vai usar. */
   prepare(mobs: readonly { sprite: string; boss: boolean }[]): void;
-  wave(hunt: HuntId, mobs: SceneMob[], fresh: boolean, march: number): void;
+  wave(hunt: HuntId, mobs: SceneMob[], fresh: boolean, march: number, late: Partial<Record<ClassId, number>>): void;
   /** Começa a lançar a habilidade. */
   cast(cls: ClassId, ability: AbilityId, lasts: number): void;
   /** O golpe comum parte agora e acerta depois de `delay` segundos. */
@@ -167,14 +167,14 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const events: CombatEvent[] = [];
     result = fight(force, floor, wave, { luck: 1 + (random() * 2 - 1) * LUCK_SPREAD, roll: random, vitals, on: (event) => events.push(event) });
     const { win, seconds } = result;
-    const lasts = seconds - force.rest;
+    const lasts = seconds - result.rest;
     const mobs = foesAt(floor, wave, force).map((unit) => newMob(foe, unit));
     waves = stagesOn(def, floor);
     if (fresh || wave === 0) scene.prepare(spritesOn(foe, floorWaves(def, floor).flat()));
 
     startedAt = now;
     endsAt = now + seconds;
-    march = (MARCH_SECONDS * force.rest) / REST_SECONDS;
+    march = (MARCH_SECONDS * result.rest) / REST_SECONDS;
     place = `${def.name} · Andar ${floor}`;
     boss = mobs[0].boss ? { name: `Chefe ${foe.name}`, mob: mobs[0] } : null;
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
@@ -183,7 +183,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       ...events.flatMap((event) => stage(event, force.strikers, mobs, foe, released)),
       { at: lasts, play: () => announceEnd(win) },
     ].sort((a, b) => a.at - b.at);
-    scene.wave(hunt.id, mobs, fresh, march);
+    const delays = Object.fromEntries(events.flatMap((event) => (event.type === "late" ? [[force.strikers[event.hero].cls, event.seconds]] : [])));
+    scene.wave(hunt.id, mobs, fresh, march, delays);
     if (boss) scene.banner(boss.name, "#ff8a7a");
     else scene.banner(wave ? `Onda ${wave + 1} de ${waves}` : place, "#fff");
   }
@@ -342,6 +343,9 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         return [{ at, play: () => { (readyAt[cls] ??= [])[event.slot] = now + event.seconds; } }];
       case "fall":
         return [{ at, play: () => scene.fall(cls) }];
+      case "late":
+      case "approach":
+        return [];
     }
   }
 

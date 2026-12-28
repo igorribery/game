@@ -47,7 +47,7 @@ export function huntControls({ hunt, record, activity }: GameView): string {
 }
 
 // ---------- painéis ----------
-const freeSpot = '<button class="free" data-key="free" data-do="open" data-screen="heroes">Espaço livre</button>';
+const freeSpot = '<button class="free" data-key="free" data-do="open" data-screen="depot">Espaço livre</button>';
 
 function wingNote(label: string, foe: WingFoe, view: GameView): string {
   const { guardian, inTeam, taken } = guardOf(foe.element, view);

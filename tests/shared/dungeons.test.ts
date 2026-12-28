@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ELEMENTS, MATERIAL_IDS } from "../../shared/catalog.js";
+import { ELEMENTS } from "../../shared/catalog.js";
+import { MATERIAL_IDS } from "../../shared/materials.js";
 import { foeOf, HUNTS, rankIn, wingAt } from "../../shared/dungeons.js";
 
 test("each level band has a gold, an XP and two item dungeons, with every element", () => {
@@ -17,7 +18,7 @@ test("dungeons are unique, change element along the wings and use all materials"
   assert.equal(new Set(HUNTS.map((hunt) => hunt.id)).size, 28);
   assert.equal(new Set(HUNTS.map((hunt) => hunt.name)).size, 28);
   for (const hunt of HUNTS) assert.ok(new Set(hunt.wings.map(([, element]) => element)).size >= 2, hunt.name);
-  assert.deepEqual(new Set(HUNTS.map((hunt) => hunt.material)), new Set(MATERIAL_IDS));
+  assert.deepEqual(new Set(HUNTS.flatMap((hunt) => hunt.materials)), new Set(MATERIAL_IDS));
 });
 
 test("each level band drops its own item level, and foes defend more as levels rise", () => {

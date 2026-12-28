@@ -5,7 +5,9 @@
 <title>Ashoria</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12161c">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Jersey+15&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400..700&display=swap">
 <link rel="stylesheet" href="/css/novo.css">
 </head>
 <body>
@@ -96,6 +98,11 @@
       <div class="energy-row"><div><b id="energy-name">Modo energia</b><small class="mut" id="energy-about">Desliga as animações. O progresso não muda.</small></div>
         <button class="btn" type="button" id="energy" aria-pressed="false" aria-labelledby="energy-name energy" aria-describedby="energy-about">Desligado</button></div></div>
     <footer><button class="btn" type="button" id="profile-signout">Sair da conta</button><button class="btn go">Fechar</button></footer></form>
+</dialog>
+<dialog id="fused" aria-labelledby="fused-title">
+  <form method="dialog" class="box"><header><h2 id="fused-title"></h2></header>
+    <div id="fused-body" class="in"></div>
+    <footer><button class="btn go" autofocus>Continuar</button></footer></form>
 </dialog>
 <dialog id="chest" aria-labelledby="chest-title">
   <form method="dialog" class="box"><header><h2 id="chest-title">Enquanto você esteve fora</h2></header>

@@ -1,6 +1,7 @@
 // O trabalho do rei: receitas, fila da forja e da alquimia, e a skill de cada lugar.
 import { mob } from "./balance.js";
-import { LEVEL_GOLD, MATERIALS, PIECES, rankOf, type Kind, type MaterialId, type Tier } from "./catalog.js";
+import { LEVEL_GOLD, PIECES, placeOf, rankOf, type Kind, type Tier } from "./catalog.js";
+import { MATERIALS, materialsOf, type MaterialId } from "./materials.js";
 import { bestLevel, RuleError, type GameState, type Order, type Report, type Workshop } from "./state.js";
 
 export const WORKSHOPS: readonly Workshop[] = ["forge", "alchemy"];
@@ -10,6 +11,8 @@ export const LOT_DOSES = 10;
 export const FLOORS_PER_GRADE = 10;
 const HORN_FROM_GRADE = 9;
 const LOT_MATERIAL = 5;
+/** Peças altas caem prontas ou vêm da fusão: devolver a receita inteira delas daria material de graça. */
+const SALVAGE_TIER = 3;
 /** Pontos de um lote, vezes o grau: a skill acompanha a subida do time. */
 const LOT_POINTS = 10;
 const LOT_SECONDS = 300;
@@ -27,16 +30,30 @@ export interface Recipe {
   points: number;
 }
 
-/** Uma peça de cada raridade, no primeiro nível de item. De Mítico para cima, só fundindo. */
-export const PIECE_RECIPES: readonly Recipe[] = [
-  { materials: { hide: 4 }, gold: 20, seconds: 48, level: 1, points: 4 },
-  { materials: { hide: 5, chitin: 5 }, gold: 100, seconds: 120, level: 5, points: 10 },
-  { materials: { chitin: 16, iron: 16 }, gold: 600, seconds: 480, level: 15, points: 32 },
-  { materials: { iron: 60, fang: 60 }, gold: 4000, seconds: 2880, level: 30, points: 120 },
+/** O que uma raridade pede em qualquer peça. */
+interface TierRecipe extends Omit<Recipe, "materials"> {
+  /** Quantidade de cada material, do principal ao último: um tipo na Comum, seis na Divina. */
+  amounts: readonly number[];
+}
+
+/** No primeiro nível de item. A Celestial só nasce da fusão. */
+export const PIECE_RECIPES: readonly TierRecipe[] = [
+  { amounts: [4], gold: 20, seconds: 48, level: 1, points: 4 },
+  { amounts: [6, 4], gold: 100, seconds: 120, level: 5, points: 10 },
+  { amounts: [13, 10, 9], gold: 600, seconds: 480, level: 15, points: 32 },
+  { amounts: [42, 32, 26, 20], gold: 4000, seconds: 2880, level: 30, points: 120 },
+  { amounts: [330, 260, 220, 180, 150], gold: 45_000, seconds: 25_200, level: 40, points: 1100 },
+  { amounts: [3300, 2600, 2200, 1900, 1600, 1400], gold: 600_000, seconds: 288_000, level: 55, points: 12_000 },
 ];
 
-/** O nível do item só encarece o ouro. */
-export const pieceRecipe = (kind: Kind, tier: Tier): Recipe => ({ ...PIECE_RECIPES[tier], gold: PIECE_RECIPES[tier].gold * LEVEL_GOLD[rankOf(kind)] });
+/** O material principal é da faixa de nível da peça, e os outros vêm das faixas de baixo. O nível também encarece o ouro. */
+export function pieceRecipe(kind: Kind, tier: Tier): Recipe {
+  const { amounts, gold, ...rest } = PIECE_RECIPES[tier];
+  const { cls, slot } = PIECES[kind];
+  const rank = rankOf(kind);
+  const ids = materialsOf(cls, placeOf(slot), rank, amounts.length);
+  return { ...rest, gold: gold * LEVEL_GOLD[rank], materials: Object.fromEntries(amounts.map((need, i) => [ids[i], need])) };
+}
 
 /** Um lote de elixir. O preço cresce junto com o ouro dos monstros. */
 export const elixirRecipe = (grade: number): Recipe => ({
@@ -164,7 +181,7 @@ function learn(state: GameState, place: Workshop, points: number, report: Report
 }
 
 /** Material devolvido ao desmontar: um quarto da receita. De Mítico para cima, como um Lendário. */
-export function salvage(tier: Tier, count: number): Partial<Record<MaterialId, number>> {
-  const { materials } = PIECE_RECIPES[Math.min(tier, PIECE_RECIPES.length - 1)];
+export function salvage(kind: Kind, tier: Tier, count: number): Partial<Record<MaterialId, number>> {
+  const { materials } = pieceRecipe(kind, Math.min(tier, SALVAGE_TIER) as Tier);
   return Object.fromEntries(Object.entries(materials).map(([id, need]) => [id, Math.floor((need * count) / 4)]));
 }

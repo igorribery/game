@@ -1,8 +1,8 @@
-// A passiva do herói, as quatro habilidades e a escolha das duas que ele leva para a luta.
-import { ABILITIES, ABILITY_SLOTS, abilitiesOf, type AbilityDef, type AbilityId } from "../../../shared/abilities.js";
+// As quatro habilidades e a passiva do herói, e a escolha das duas que ele leva para a luta.
+import { ABILITIES, ABILITY_SLOTS, choiceInfo, choicesOf, isPassive, type AbilityDef, type AbilityId, type ChoiceId } from "../../../shared/abilities.js";
 import { drainAt, groupPassives, powerIn, type Fighter } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type ClassId } from "../../../shared/catalog.js";
-import { PASSIVES } from "../../../shared/passives.js";
+import { PASSIVES, type PassiveId } from "../../../shared/passives.js";
 import { toFighter, type Hero } from "../../../shared/state.js";
 import { heroIn } from "./classes.js";
 import { decimal, percent, whole } from "./format.js";
@@ -22,7 +22,7 @@ const paceFacts = ({ cooldown, cast }: Pick<AbilityDef, "cooldown" | "cast">): s
 function powerFacts(fighter: Fighter, id: AbilityId): string[] {
   const { def, hit, splash, burn, burnSplash, strength, cooldown, cast } = powerIn(fighter, id);
   const lasting = (effect: { part: number; seconds: number }, text: (part: string) => string): string => `${text(share(effect.part * strength))} por ${time(effect.seconds)}`;
-  const { execute, stun, slow, mark, teamGuard, ownGuard, ownDamage, ownHaste, immune, healAll, drain, revive, cost } = def;
+  const { execute, stun, slow, mark, teamGuard, ownGuard, ownDamage, ownHaste, immune, healAll, healOne, drain, revive, cost } = def;
   return [
     hit && `<b>${whole(hit)}</b> de dano${splash ? `, <b>${whole(splash)}</b> nos outros` : ""}`,
     burn && `Mais <b>${whole(burn)}</b> por segundo${burnSplash ? `, <b>${whole(burnSplash)}</b> nos outros` : ""}, ${time(def.burn!.seconds)}`,
@@ -36,6 +36,7 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
     ownHaste && lasting(ownHaste, (part) => `Atira ${part} mais rápido`),
     immune && `Imune por ${time(immune)}`,
     healAll && `Cura ${share(healAll * strength)} da vida de cada um`,
+    healOne && `Cura ${share(healOne * strength)} da vida de um herói`,
     drain && `Devolve ${share(drain * strength)} da vida ao mais ferido`,
     revive && `Volta com ${share(revive * strength)} da vida`,
     cost && `Custa ${share(cost)} da própria vida`,
@@ -44,9 +45,9 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
 }
 
 /** O que a passiva vale. A Bênção e o Toque Vampírico crescem com a maestria: sem herói, fica só a descrição. */
-function passiveFacts(cls: ClassId, fighter?: Fighter): string[] {
-  const { lastStand, blessing, manaShield, regen, drain, slow, armorBreak, bossDamage } = PASSIVES[cls];
-  const blessed = blessing && fighter && groupPassives([fighter]);
+function passiveFacts(id: PassiveId, fighter?: Fighter): string[] {
+  const { lastStand, blessing, manaShield, regen, drain, slow, armorBreak, bossDamage } = PASSIVES[id];
+  const blessed = blessing && fighter && groupPassives([{ ...fighter, abilities: [id] }]);
   return [
     lastStand && `Abaixo de ${share(lastStand.below)} da vida, recebe ${share(lastStand.guard)} menos dano`,
     blessed && `Time causa ${percent(blessed.bonus)} mais dano e recebe ${percent(1 - blessed.taken)} menos`,
@@ -62,34 +63,41 @@ function passiveFacts(cls: ClassId, fighter?: Fighter): string[] {
 const LOCKED = "Saia da masmorra para trocar as habilidades.";
 const factsLine = (facts: readonly string[]): string => `<small class="facts-line">${facts.map((fact) => `<span>${fact}</span>`).join("")}</small>`;
 
-function passiveRow(cls: ClassId, fighter?: Fighter): string {
-  const { name, about } = PASSIVES[cls];
-  return `<div class="passive">${abilityIcon(cls)}<div><div class="row apart"><b>${name}</b><small class="mut">Passiva, sempre ativa</small></div><small class="about">${about}</small>${factsLine(passiveFacts(cls, fighter))}</div></div>`;
+const factsOf = (id: ChoiceId, fighter?: Fighter): string[] => {
+  if (isPassive(id)) return passiveFacts(id, fighter);
+  return fighter ? powerFacts(fighter, id) : paceFacts(ABILITIES[id]);
+};
+
+/** A passiva se diz passiva. As outras mostram a maestria que as fortalece. */
+function kindTag(id: ChoiceId): string {
+  if (isPassive(id)) return `<small class="mut" title="Vale a luta toda, sem lançar nem recarregar">Passiva</small>`;
+  const { skill } = ABILITIES[id];
+  return `<small class="mut" title="Fica mais forte com a maestria ${SKILLS[skill].name}">${skillIcon(skill)} ${SKILLS[skill].name}</small>`;
 }
 
 /** Um botão por lugar. O ligado mostra onde a habilidade está. Na masmorra eles só informam. */
-const slotButtons = (hero: Hero, id: AbilityId, locked: boolean): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
+const slotButtons = (hero: Hero, id: ChoiceId, locked: boolean): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
   const on = hero.abilities[slot] === id;
-  const label = on ? `${ABILITIES[id].name} está no lugar ${slot + 1}` : `Usar ${ABILITIES[id].name} no lugar ${slot + 1}, que hoje é de ${ABILITIES[hero.abilities[slot]].name}`;
+  const { name } = choiceInfo(id);
+  const label = on ? `${name} está no lugar ${slot + 1}` : `Usar ${name} no lugar ${slot + 1}, que hoje é de ${choiceInfo(hero.abilities[slot]).name}`;
   return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}"`, `aria-label="${label}" title="${locked ? LOCKED : label}" ${locked ? "disabled" : ""}`);
 }).join("");
 
 /** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `locked`: ele está na masmorra. */
 export function abilityList(cls: ClassId, hero?: Hero, locked = false): string {
   const fighter = hero && toFighter(hero);
-  return `${locked ? `<p class="mut">${LOCKED}</p>` : ""}${passiveRow(cls, fighter)}<ul class="abilities">${abilitiesOf(cls).map((id) => {
-    const def = ABILITIES[id];
-    const facts = fighter ? powerFacts(fighter, id) : paceFacts(def);
-    return `<li class="${hero?.abilities.includes(id) ? "on" : ""}">${abilityIcon(id)}<div><div class="row apart"><b>${def.name}</b><small class="mut" title="Fica mais forte com a maestria ${SKILLS[def.skill].name}">${skillIcon(def.skill)} ${SKILLS[def.skill].name}</small></div>
-      <small>${def.about}</small>${factsLine(facts)}</div>${hero ? `<div class="use" role="group" aria-label="Lugar de ${def.name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;
+  return `${locked ? `<p class="mut">${LOCKED}</p>` : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
+    const { name, about } = choiceInfo(id);
+    return `<li class="${hero?.abilities.includes(id) ? "on" : ""}">${abilityIcon(id)}<div><div class="row apart"><b>${name}</b>${kindTag(id)}</div>
+      <small>${about}</small>${factsLine(factsOf(id, fighter))}</div>${hero ? `<div class="use" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;
   }).join("")}</ul>`;
 }
 
 /** Troca a habilidade de um lugar. Se ela já está no outro, as duas trocam. */
 export async function useAbility(store: Store, { cls, ability, slot }: DOMStringMap): Promise<void> {
   const hero = heroIn(store.view!, cls as ClassId)!;
-  const id = ability as AbilityId, place = Number(slot);
+  const id = ability as ChoiceId, place = Number(slot);
   const old = hero.abilities[place];
   if (old === id) return;
-  if (await send(store, "/ability", { cls, slot: place, ability: id })) say(`${CLASSES[hero.cls].name} usa ${ABILITIES[id].name} no lugar ${place + 1}, onde estava ${ABILITIES[old].name}.`, "good");
+  if (await send(store, "/ability", { cls, slot: place, ability: id })) say(`${CLASSES[hero.cls].name} usa ${choiceInfo(id).name} no lugar ${place + 1}, onde estava ${choiceInfo(old).name}.`, "good");
 }

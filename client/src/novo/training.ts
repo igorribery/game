@@ -1,11 +1,11 @@
 // Tela Treino: as maestrias de cada herói, o foco do treino e as armas de treino.
 import { CLASSES, SKILLS, type ClassId, type SkillId, type WandId } from "../../../shared/catalog.js";
-import type { Hero } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { trainedBy, trainerName } from "../../../shared/wands.js";
+import { isInDungeon, type Hero } from "../../../shared/state.js";
 import { heroIn } from "./classes.js";
 import { paintParts } from "./dom.js";
-import { skillList, trainingNote } from "./hero-skills.js";
+import { trainingSkills } from "./hero-skills.js";
 import { orderHunt } from "./hunts.js";
 import { art } from "./icons.js";
 import { goTo } from "./nav.js";
@@ -14,7 +14,7 @@ import type { Store } from "./store.js";
 import { portrait, say, screenTitle, send, type Tab } from "./ui.js";
 
 const FRAME = `<section class="box"><header>${screenTitle("Treino")}<div class="row" data-part="order"></div></header>
-  <div class="in"><p>As maestrias sobem enquanto o herói está na vila. Sem foco, todas sobem juntas; com foco, o treino vai só para uma.</p><ul class="trainers" data-scroll="trainers" data-part="heroes"></ul></div></section>`;
+  <div class="in"><ul class="trainers" data-scroll="trainers" data-part="heroes"></ul></div></section>`;
 
 /** Só o time caça: quem está fora dele treina sempre. */
 const orderButton = ({ activity }: GameView): string => activity === "training"
@@ -22,7 +22,13 @@ const orderButton = ({ activity }: GameView): string => activity === "training"
   : '<span>O time está na masmorra e não treina</span><button class="btn sm" data-key="order" data-do="train">Trazer para treinar</button>';
 
 const trainer = (view: GameView, hero: Hero): string =>
-  `<li><div class="who">${portrait(hero.cls)}<div><b>${CLASSES[hero.cls].name}</b><small class="mut">Nível ${hero.level}. ${trainingNote(view, hero)}</small></div></div>${skillList(view, hero)}</li>`;
+  `<li><div class="who">${portrait(hero.cls)}<div><b>${CLASSES[hero.cls].name}</b><small class="mut">Nível ${hero.level}</small></div></div>${trainingSkills(view, hero)}</li>`;
+
+/** Só aparece quem está treinando agora: quem caça fica de fora. */
+function trainers(view: GameView): string {
+  const training = view.heroes.filter((hero) => !isInDungeon(view, hero.cls));
+  return training.length ? training.map((hero) => trainer(view, hero)).join("") : '<li class="mut">Ninguém está treinando: o time está na masmorra.</li>';
+}
 
 /** Clicar na maestria em foco volta a treinar todas. */
 async function focusOn(store: Store, cls: ClassId, skill: SkillId): Promise<void> {
@@ -46,7 +52,7 @@ export const trainingTab: Tab = {
   layout: "training",
   render(root, store) {
     const view = store.view!;
-    paintParts(root, FRAME, { order: orderButton(view), heroes: view.heroes.map((hero) => trainer(view, hero)).join("") });
+    paintParts(root, FRAME, { order: orderButton(view), heroes: trainers(view) });
   },
   async handle(action, data, store) {
     const cls = data.cls as ClassId, skill = data.skill as SkillId;

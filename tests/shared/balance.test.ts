@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOSS_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
 import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, xpShare, xpToNext, type Fighter } from "../../shared/balance.js";
-import { abilitiesOf } from "../../shared/abilities.js";
+import { choicesOf, type ChoiceId } from "../../shared/abilities.js";
 import { CLASS_IDS, CLASSES, ELEMENT_RULES, ELEMENTS, GUARD_SKILLS, ITEM_LEVELS, kindOf, powerOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
 import { clearFloor, maxFloor } from "../../shared/combat.js";
 import { HUNTS } from "../../shared/dungeons.js";
@@ -12,6 +12,7 @@ const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - e
 const fighter = (cls: ClassId, level = 50, skill = 60, gear = 2): Fighter => ({
   cls, level, weapon: gear, armor: gear, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, skill])),
 });
+const using = (cls: ClassId, ...abilities: ChoiceId[]): Fighter => ({ ...fighter(cls), abilities });
 const foe = (weak: Element | null, resist: Element | null = null, attack: Element | null = null): Foe => ({ attack, weak, resist, defense: 0, area: 0 });
 
 const TRIOS = CLASS_IDS.flatMap((a, i) => CLASS_IDS.slice(i + 1).flatMap((b, j) => CLASS_IDS.slice(i + j + 2).map((c) => [a, b, c])));
@@ -85,18 +86,18 @@ const strikerOf = (team: Fighter[], cls: ClassId, against = NEUTRAL) => forceOf(
 
 test("each vocation helps the group in its own way", () => {
   const alone = strikerOf([fighter("warrior")], "warrior");
-  const blessed = strikerOf([fighter("warrior"), fighter("priest")], "warrior");
+  const blessed = strikerOf([fighter("warrior"), using("priest", "blessing", "judgment")], "warrior");
   assert.ok(blessed.taken < alone.taken && blessed.hit > alone.hit);
-  const slowed = strikerOf([fighter("warrior"), fighter("archer")], "warrior");
+  const slowed = strikerOf([fighter("warrior"), using("archer", "barbedTips", "lightArrow")], "warrior");
   near(slowed.taken, alone.taken * 0.9);
   near(slowed.hit, alone.hit * 1.08);
-  const healing = forceOf([fighter("warrior"), fighter("priest"), fighter("warlock")]).strikers.map((s) => s.healing > 0);
+  const healing = forceOf([fighter("warrior"), fighter("priest"), using("warlock", "vampiricTouch", "siphon")]).strikers.map((s) => s.healing > 0);
   assert.deepEqual(healing, [false, true, true]);
 });
 
 test("damage bonuses add up instead of multiplying", () => {
   const alone = strikerOf([fighter("warrior")], "warrior").hit;
-  near(strikerOf([fighter("warrior"), fighter("priest"), fighter("archer")], "warrior").hit, alone * (1 + 0.1 + 0.08)); // skill 60: metade da Bênção
+  near(strikerOf([fighter("warrior"), using("priest", "blessing", "judgment"), using("archer", "barbedTips", "lightArrow")], "warrior").hit, alone * (1 + 0.1 + 0.08)); // skill 60: metade da Bênção
 });
 
 test("only the warrior has guard skills: defense for blows, resistance for elements", () => {
@@ -150,7 +151,7 @@ test("mastery and pieces together hold at most 70% of an elemental blow", () => 
 });
 
 test("support never passes its limit, whatever the skill", () => {
-  const { taken, healing } = strikerOf([fighter("warrior", 50, 1e9), fighter("priest", 50, 1e9), fighter("archer")], "priest");
+  const { taken, healing } = strikerOf([fighter("warrior", 50, 1e9), { ...fighter("priest", 50, 1e9), abilities: ["blessing", "judgment"] }, using("archer", "barbedTips", "lightArrow")], "priest");
   assert.ok(taken >= 0.8 * 0.9 - 1e-6 && healing <= 0.02 + 1e-6);
 });
 
@@ -219,7 +220,7 @@ test("penetration adds to the pieces against defense, up to the limit, and also 
 });
 
 test("life steal grows with its own skill, on the passive and on the dark siphon", () => {
-  const trained = (lifesteal: number): Fighter => ({ ...fighter("warlock"), skills: { dark: 60, lifesteal } });
+  const trained = (lifesteal: number): Fighter => ({ ...using("warlock", "vampiricTouch", "siphon"), skills: { dark: 60, lifesteal } });
   const [weak, strong, endless] = [10, 60, 1e9].map((skill) => strikerOf([trained(skill)], "warlock").healing);
   assert.ok(weak < strong && endless <= 0.015 + 1e-9);
   near(strong, 0.0075);
@@ -283,11 +284,11 @@ for (const [phase, [level, skill, gear]] of Object.entries(phases)) {
   });
 }
 
-test("no pair of abilities is a trap: the best and the worst of a hero stay close", () => {
+test("no pair is a trap, with or without the passive: the best and the worst of a hero stay close", () => {
   const partners: ClassId[] = ["warrior", "priest", "mage"];
   for (const cls of CLASS_IDS) {
     const others = partners.filter((one) => one !== cls).slice(0, 2);
-    const all = abilitiesOf(cls);
+    const all = choicesOf(cls);
     const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b]));
     const floors = pairs.map((abilities) => maxFloor([{ ...fighter(cls), abilities }, ...others.map((one) => fighter(one))], { ...NEUTRAL, area: 0.2 }));
     assert.ok(Math.max(...floors) - Math.min(...floors) <= 5, `${cls} ${floors}`);

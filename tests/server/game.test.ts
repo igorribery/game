@@ -73,7 +73,7 @@ test("a repeated request counts once", async () => {
   const second = await p.call("/fuse", body);
   assert.deepEqual([first.status, second.status], [200, 200]);
   assert.deepEqual(first.body.result, { made: 1, failed: 0, spent: 40 });
-  assert.equal(second.body.game.bag[0][0], 6);
+  assert.equal(second.body.game.bag[0][0], 4);
   assert.equal(second.body.game.gold, 960);
 });
 
@@ -142,7 +142,7 @@ test("no request creates gold, items or levels", async () => {
 
 test("legendary pieces ask for confirmation", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.bag[0][3] = 6; s.gold = 1e6; s.materials.scale = 50; });
+  await edit(p.userId, (s) => { s.bag[0][3] = 10; s.gold = 1e6; s.materials.scale = 50; });
   for (const [path, body] of [["/sell", { count: 1 }], ["/melt", { count: 1 }], ["/fuse", { boost: 0, all: false }]] as const) {
     const refused = await p.call(path, { kind: 0, tier: 3, ...body });
     assert.equal(refused.status, 409);
@@ -233,10 +233,10 @@ test("coming back after twelve hours is quick and brings a chest", async () => {
 
 test("a new player forges and wears a first piece", async () => {
   const p = await player("warrior");
-  await edit(p.userId, (s) => { s.gold = 60; s.materials.hide = 4; });
+  await edit(p.userId, (s) => { s.gold = 60; s.materials.metal0 = 4; });
   assert.equal((await p.call("/unequip", { cls: "warrior", slot: 0 })).body.game.bag[0][0], 1);
   const { game: working } = (await p.call("/forge", { kind: 0, tier: 0, count: 1, seconds: 0 })).body;
-  assert.deepEqual([working.materials.hide, working.work.queues.forge], [0, [{ kind: 0, tier: 0, count: 1 }]]);
+  assert.deepEqual([working.materials.metal0, working.work.queues.forge], [0, [{ kind: 0, tier: 0, count: 1 }]]);
   now += 121_000;
   const done = await p.game();
   assert.deepEqual([done.bag[0][0], done.work.queues.forge], [2, []]);

@@ -1,6 +1,7 @@
 // Jogador simulado, para medir o ritmo e o ouro com o motor real.
 import { advance } from "../../shared/advance.js";
-import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type MaterialId, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
+import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
+import type { MaterialId } from "../../shared/materials.js";
 import { maxFloorOf } from "../../shared/combat.js";
 import { HUNT_TYPES, HUNTS, wingsOf, type HuntType } from "../../shared/dungeons.js";
 import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
@@ -96,9 +97,17 @@ function needsGold(state: GameState): boolean {
   return state.gold < 2 * bestRecipe(state).gold + lots * elixir.gold || state.materials[id] < lots * need;
 }
 
-/** Materiais que faltam para a melhor peça que o rei sabe, para o elixir e para fundir. */
+/** Peças que o rei sabe fazer nesta raridade, da que mais ajuda à que menos ajuda. */
+function wishes(state: GameState, tier: Tier): { kind: Kind; gain: number }[] {
+  return state.heroes.flatMap(({ cls, level }) => slotsOf(cls).map((slot) => {
+    const kind = kindOf(slot, usableRank(level));
+    return { kind, gain: worthOf({ kind, tier }) / wornWorth(state, slot)! };
+  })).sort((a, b) => b.gain - a.gain || state.bag[b.kind][tier] - state.bag[a.kind][tier]);
+}
+
+/** Materiais que faltam para a peça mais desejada, para o elixir e para fundir. */
 function missingMaterials(state: GameState): Set<MaterialId> {
-  const needs: [MaterialId, number][] = [...Object.entries(bestRecipe(state).materials), ...Object.entries(elixirNow(state).materials)] as [MaterialId, number][];
+  const needs: [MaterialId, number][] = [...Object.entries(pieceRecipe(wishes(state, bestTier(state))[0].kind, bestTier(state)).materials), ...Object.entries(elixirNow(state).materials)] as [MaterialId, number][];
   if (state.bag.some((row) => row[3] >= FUSE_PIECES)) needs.push(["scale", TIERS[3].fuseScales]);
   return new Set(needs.filter(([id, need]) => state.materials[id] < 2 * need).map(([id]) => id));
 }
@@ -108,7 +117,7 @@ function chooseHunt(state: GameState, wanted: HuntType): void {
   const noAir = HUNT_TYPES[wanted].heavyAir && elixirFor(state.elixirs, Math.min(state.hunt.floor, state.record)) === null;
   const open = HUNTS.filter((hunt) => hunt.type === (noAir ? "items" : wanted) && hunt.level <= bestLevel(state));
   const missing = missingMaterials(state);
-  const useful = open.filter((hunt) => missing.has(hunt.material));
+  const useful = open.filter((hunt) => hunt.materials.some((id) => missing.has(id)));
   const ranked = (useful.length ? useful : open)
     .map((hunt) => ({ id: hunt.id, reach: maxFloorOf(fighters(state), wingsOf(hunt)) }))
     .sort((a, b) => b.reach - a.reach);
@@ -120,6 +129,8 @@ function manage(state: GameState, classes: ClassId[]): void {
   const level = nextUnlock(state);
   if (next && level && bestLevel(state) >= level) {
     unlockHero(state, next);
+    // No trio, o Arqueiro leva a passiva: ela ajuda os três.
+    if (next === "archer") state.heroes.at(-1)!.abilities = ["arrowRain", "barbedTips"];
     setTeam(state, state.heroes.map((h) => h.cls), state.seenAt);
   }
   equipBest(state);
@@ -160,12 +171,9 @@ function brew(state: GameState): void {
 /** Faz a melhor peça que o rei consegue para o espaço mais fraco. Se nada melhora, repete a melhor: treina a forja e junta peças para fundir. */
 function forge(state: GameState): void {
   if (state.work.queues.forge.length) return;
-  const slots = state.heroes.flatMap((hero) => slotsOf(hero.cls).filter((slot) => usableRank(hero.level) >= 0).map((slot) => ({ slot, rank: usableRank(hero.level), worth: wornWorth(state, slot)! })));
   const top = bestTier(state);
   for (let tier = top; tier >= 0; tier--) {
-    const options = slots.map(({ slot, rank, worth }) => ({ kind: kindOf(slot, rank), gain: worthOf({ kind: kindOf(slot, rank), tier: tier as Tier }) / worth }))
-      .filter(({ kind }) => !missingFor(state, pieceRecipe(kind, tier as Tier), 1))
-      .sort((a, b) => b.gain - a.gain || state.bag[b.kind][tier] - state.bag[a.kind][tier]);
+    const options = wishes(state, tier as Tier).filter(({ kind }) => !missingFor(state, pieceRecipe(kind, tier as Tier), 1));
     if (options.length && (options[0].gain > 1 || tier === top)) return order(state, { kind: options[0].kind, tier: tier as Tier, count: 1 });
   }
 }

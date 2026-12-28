@@ -1,6 +1,7 @@
-// Peça escolhida no Inventário: ficha, equipar, forja, vender e desmontar.
-import { CLASSES, EMPTY_POWER, MATERIALS, PIECES, placeName, slotAt, TIERS, type ClassId, type Kind, type MaterialId, type Place, type Tier } from "../../../shared/catalog.js";
+// Peça escolhida na tela Heróis: ficha, equipar, forja, vender e desmontar.
+import { CLASSES, EMPTY_POWER, PIECES, placeName, slotAt, TIERS, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
+import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { salvage } from "../../../shared/work.js";
 import { heroIn } from "./classes.js";
 import { factor, whole } from "./format.js";
@@ -14,11 +15,11 @@ export type Chosen = { kind: Kind; tier: Tier } | { cls: ClassId; place: Place }
 /** Quantidade pedida, dentro do que há na pilha. */
 export const clampCount = (count: number, owned: number): number => Math.max(1, Math.min(owned, Math.floor(count) || 1));
 export const goldFor = (tier: Tier, amount: number): string => `${whole(TIERS[tier].sell * amount)} de ouro`;
-/** Ex.: "24 de essência, 8 de pele". */
-export const meltYield = (tier: Tier, amount: number): string =>
-  [`${whole(TIERS[tier].melt * amount)} de essência`, ...Object.entries(salvage(tier, amount)).filter(([, back]) => back).map(([id, back]) => `${whole(back)} de ${MATERIALS[id as MaterialId].name.toLowerCase()}`)].join(", ");
+/** Ex.: "24 de essência, 8 de couro curtido". */
+export const meltYield = (kind: Kind, tier: Tier, amount: number): string =>
+  [`${whole(TIERS[tier].melt * amount)} de essência`, ...Object.entries(salvage(kind, tier, amount)).filter(([, back]) => back).map(([id, back]) => `${whole(back)} de ${MATERIALS[id as MaterialId].name.toLowerCase()}`)].join(", ");
 export const sellLabel = (tier: Tier, amount: number): string => `Vender por ${goldFor(tier, amount)}`;
-export const meltLabel = (tier: Tier, amount: number): string => `Desmontar: ${meltYield(tier, amount)}`;
+export const meltLabel = (kind: Kind, tier: Tier, amount: number): string => `Desmontar: ${meltYield(kind, tier, amount)}`;
 
 function storedPiece(view: GameView, kind: Kind, tier: Tier, count: number): string {
   const { cls } = PIECES[kind];
@@ -30,7 +31,7 @@ function storedPiece(view: GameView, kind: Kind, tier: Tier, count: number): str
     <div class="row"><label for="count">Quantidade</label><input id="count" class="count" data-key="count" type="number" inputmode="numeric" min="1" max="${owned}" value="${amount}">
       <button class="btn sm" data-key="all" data-do="all">Todas</button></div>
     <button class="btn wide" data-key="sell" data-do="sell">${art("gold", true)}<span id="sell">${sellLabel(tier, amount)}</span></button>
-    <button class="btn wide" data-key="melt" data-do="melt">${art("essence", true)}<span id="melt">${meltLabel(tier, amount)}</span></button>`;
+    <button class="btn wide" data-key="melt" data-do="melt">${art("essence", true)}<span id="melt">${meltLabel(kind, tier, amount)}</span></button>`;
 }
 
 function wornPiece(view: GameView, cls: ClassId, place: Place): string {

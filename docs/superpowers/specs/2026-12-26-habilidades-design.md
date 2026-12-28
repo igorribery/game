@@ -8,14 +8,14 @@ Data: 26/12/2026. Situação: **construído**. O Igor pediu a mecânica e deixou
 - Cada herói tem 4 habilidades e leva só 2 para a luta.
 - A tela Heróis mostra as habilidades. As skills treinadas vão para outro lugar, com outro nome.
 - **Só o Sacerdote fortalece o time**: pouco o tempo todo, ou muito com recarga longa. Aura de time no Guerreiro era forte demais.
-- Além das habilidades, cada herói tem passiva.
+- Cada herói tem uma passiva, e ela **entra na escolha**: leva 2 entre as 4 habilidades e a passiva (27/12/2026).
 - Exemplos dele, todos presentes: auras de defesa e de ataque, imunidade de 5 s com recarga alta, meteoro lento lançado de longe, magia fraca que deixa queimando, terra que atordoa e gelo que deixa lento.
 
 **Escolhas minhas**
 - As skills treinadas agora se chamam **maestrias** e ficam na tela nova **Treino**.
-- Uma passiva por herói, sempre ativa, além das 4 habilidades e sem ocupar lugar.
-- As 4 habilidades estão livres desde o começo e a troca é de graça. O preço da escolha é não levar as outras duas.
-- Só troca habilidade o herói que está na vila. Na masmorra, a Caçada mostra as 4, quais ele levou e a recarga delas, sem botão de troca (Igor, 27/12/2026).
+- O herói chega com duas habilidades. A passiva só vale depois de escolhida, e então ocupa um dos dois lugares.
+- As 4 habilidades e a passiva estão livres desde o começo e a troca é de graça. O preço da escolha é não levar as outras três.
+- Só troca habilidade o herói que está na vila. Na masmorra, a Caçada mostra as 5, quais ele levou e a recarga delas, sem botão de troca (Igor, 27/12/2026).
 - O herói usa a habilidade sozinho, assim que ela recarrega ou quando o gatilho dela acontece.
 - Habilidade de um elemento a que o monstro é imune fica guardada.
 
@@ -102,13 +102,15 @@ Dano em **segundos**: 3 vale três segundos de tudo o que a maestria do herói c
 
 | Herói | Passiva | O que faz |
 |---|---|---|
-| Guerreiro | Última Defesa | Abaixo de 50% da vida, recebe 10% menos dano |
+| Guerreiro | Última Defesa | Abaixo de 50% da vida, recebe 30% menos dano (era 10%) |
 | Sacerdote | Bênção | O time causa mais dano e recebe menos: 10% na maestria 60, 13% na 120, nunca mais de 20% |
-| Mago | Escudo de Mana | Acima de 50% da vida, recebe 30% menos dano. Trocada em 27/12: a antiga, Sede de Magia, adiantava as recargas a cada monstro derrotado, e o Igor achou forte demais |
+| Mago | Escudo de Mana | Acima de 50% da vida, recebe 50% menos dano (era 30%). Trocada em 27/12: a antiga, Sede de Magia, adiantava as recargas a cada monstro derrotado, e o Igor achou forte demais |
 | Druida | Casca Viva | Recupera 0,5% da própria vida por segundo |
 | Mago das Trevas | Toque Vampírico | Devolve 0,8% da vida por segundo ao mais ferido |
 | Arqueiro | Pontas Farpadas | Os monstros batem 10% menos e recebem 8% mais dano |
-| Besteiro | Caça ao Chefe | Causa 12% mais dano no chefe |
+| Besteiro | Caça ao Chefe | Causa 40% mais dano no chefe (era 12%) |
+
+Com a passiva ocupando um lugar, as do Guerreiro, do Mago e do Besteiro subiram para valer uma habilidade. As outras quatro já valiam.
 
 A do Arqueiro é a lentidão e a quebra de armadura que o Igor pediu para ele antes. Ela enfraquece o monstro, e por isso todos aproveitam. A Bênção, o dreno e a do Arqueiro já existiam sem nome; as outras quatro são novas. A Defesa e a Resistência do Guerreiro e a cura contínua do Sacerdote continuam nas maestrias.
 

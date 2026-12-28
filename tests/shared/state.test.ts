@@ -62,7 +62,7 @@ test("a hero focuses only on skills of the vocation", () => {
   assert.equal(s.heroes[0].focus, null);
 });
 
-test("a hero takes two of its four abilities, never the same one twice", () => {
+test("a hero takes two among its four abilities and its passive, never the same one twice", () => {
   const s = start();
   const [hero] = s.heroes;
   startTraining(s, NOW);
@@ -72,6 +72,10 @@ test("a hero takes two of its four abilities, never the same one twice", () => {
   assert.deepEqual(hero.abilities, ["warAura", "whirl"], "as duas trocam de lugar");
   setAbility(s, "warrior", 0, "warAura");
   assert.deepEqual(hero.abilities, ["warAura", "whirl"]);
+  setAbility(s, "warrior", 1, "lastStand");
+  assert.deepEqual(hero.abilities, ["warAura", "lastStand"], "a passiva ocupa um lugar");
+  setAbility(s, "warrior", 1, "whirl");
+  refuses(() => setAbility(s, "warrior", 0, "manaShield"));
   refuses(() => setAbility(s, "warrior", 0, "meteor"));
   refuses(() => setAbility(s, "mage", 0, "meteor"));
   refuses(() => setAbility(s, "warrior", 2, "bulwark"));
