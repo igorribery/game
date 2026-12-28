@@ -14,7 +14,7 @@ import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { renderGroup } from "./hud.js";
 import { renderHunting, showVitals, toggleWide } from "./hunting.js";
-import { orderHunt } from "./hunts.js";
+import { followFloorOrders, orderHunt } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
 import { labelOf, renderMenu, renderProfile } from "./menu.js";
@@ -71,7 +71,7 @@ function renderVillage(): void {
 
 function renderBattle(): void {
   const view = store.view!;
-  renderHunting(store, !showsBattle());
+  renderHunting(store, !showsBattle(), fight.shown());
   fight.show("battle-view", view, store.report);
   showVitals(view, fight.shown());
 }
@@ -271,6 +271,7 @@ byId("game").addEventListener("input", readField);
 addEventListener("keydown", readKey);
 addEventListener("popstate", followAddress);
 store.subscribe(render);
+followFloorOrders((view) => fight.jump(view));
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
 setupTips();

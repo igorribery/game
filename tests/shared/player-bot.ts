@@ -1,6 +1,6 @@
 // Jogador simulado, para medir o ritmo e o ouro com o motor real.
 import { advance } from "../../shared/advance.js";
-import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
+import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
 import type { MaterialId } from "../../shared/materials.js";
 import { HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
 import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
@@ -17,6 +17,8 @@ const TRIO: ClassId[] = ["warrior", "mage", "archer"];
 /** Meia hora em cada, quando não falta ouro. */
 const ROUTINE: HuntType[] = ["items", "xp", "xp"];
 const DOSES_PER_SESSION = 40;
+/** Antes dele o jogador fica na masmorra inicial: não corre atrás de ouro nem de material. */
+const BEGINNER_LEVEL = 8;
 
 /** Dia em que cada marco foi atingido. As primeiras 6 horas são de jogo contínuo, só na masmorra. */
 export type Milestones = Partial<Record<string, number>>;
@@ -89,7 +91,7 @@ const elixirNow = (state: GameState) => elixirRecipe(Math.ceil(state.record / FL
 
 /** Quer sempre ouro para duas peças e meia sessão de elixir, e o material do elixir, que só cai nas masmorras de ouro. */
 function needsGold(state: GameState): boolean {
-  if (bestLevel(state) < UNLOCK_LEVELS[0]) return false; // quem começa segue na masmorra inicial
+  if (bestLevel(state) < BEGINNER_LEVEL) return false; // quem começa segue na masmorra inicial
   const lots = DOSES_PER_SESSION / LOT_DOSES / 2;
   const elixir = elixirNow(state);
   const [[id, need]] = Object.entries(elixir.materials) as [MaterialId, number][];
@@ -115,7 +117,7 @@ function missingMaterials(state: GameState): MaterialId[] {
 
 /** Ouro sobrando e forja parada: falta material, e só indo buscar ele o jogo anda. */
 const starved = (state: GameState): boolean =>
-  bestLevel(state) >= UNLOCK_LEVELS[0] && !state.work.queues.forge.length && state.gold >= bestRecipe(state).gold;
+  bestLevel(state) >= BEGINNER_LEVEL && !state.work.queues.forge.length && state.gold >= bestRecipe(state).gold;
 
 /** Entre as masmorras abertas do tipo, vai onde o time chega mais longe, de preferência atrás de um material que falta.
  * Com a forja parada, vai atrás do que mais falta, mesmo que ele more em outro tipo ou em uma faixa baixa. */

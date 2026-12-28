@@ -5,7 +5,7 @@ import { kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier }
 import { fight } from "./combat.js";
 import { bossEssence, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, rankIn, type HuntDef } from "./dungeons.js";
 import { step } from "./rng.js";
-import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, openFloor, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Training } from "./state.js";
+import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -13,7 +13,7 @@ export const OFFLINE_CAP_MS = 12 * 3_600_000;
 export const CHEST_AFTER_MS = 5 * 60_000;
 const LUCK_SPREAD = 0.05;
 /** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
-const MATERIAL_CHANCE = 0.05;
+export const MATERIAL_CHANCE = 0.05;
 /** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 3 horas. */
 export const KEY_CHANCE = 1 / 3500;
 /** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
@@ -97,11 +97,12 @@ function collectRewards(state: GameState, report: Report): void {
   const hunt = huntById(state.hunt.id);
   const enemy = mob(powerOn(hunt, floor));
   const foes = lineupOf(hunt, floor, wave);
-  const pays = HUNT_TYPES[hunt.type];
-  grantXp(state, enemy.xp * worthOf(foes) * pays.xp, report);
+  const pays = HUNT_TYPES[hunt.type], part = payOf(state);
+  const gold = enemy.gold * pays.gold * part;
+  grantXp(state, enemy.xp * worthOf(foes) * pays.xp * part, report);
   for (const role of foes) {
-    if (role === "captain") lootCaptain(state, hunt, enemy.gold * pays.gold, report);
-    else lootMob(state, hunt, enemy.gold * pays.gold, ROLES[role].worth, report);
+    if (role === "captain") lootCaptain(state, hunt, gold, report);
+    else lootMob(state, hunt, gold, ROLES[role].worth, report);
   }
 }
 
@@ -210,8 +211,11 @@ function earnGold(state: GameState, gold: number, report: Report): void {
 /** Andares muito abaixo do último aberto da masmorra quase não soltam nada. */
 function falloff(state: GameState): number {
   const hunt = huntById(state.hunt.id);
-  return Math.min(1, DROP_FALLOFF ** (powerOn(hunt, state.hunt.floor) - powerOn(hunt, openFloor(state, hunt.id))));
+  return dropFalloff(hunt, state.hunt.floor, openFloor(state, hunt.id));
 }
+
+/** Parte das chances de queda que sobra no andar, para o último aberto. A ficha da masmorra mostra a mesma conta. */
+export const dropFalloff = (hunt: HuntDef, floor: number, open: number): number => Math.min(1, DROP_FALLOFF ** (powerOn(hunt, floor) - powerOn(hunt, open)));
 
 function dropMaterial(state: GameState, { materials }: HuntDef, report: Report, worth = 1): void {
   for (const id of materials) {

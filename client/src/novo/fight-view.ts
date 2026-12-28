@@ -10,6 +10,7 @@ export interface FightView {
   show(home: "live-view" | "battle-view", view: GameView, report: Report | null): void;
   /** O que a cena mostra agora. Nulo quando ela está parada. */
   shown(): Shown | null;
+  jump(view: GameView): void;
   /** Saiu da conta: esquece a luta. */
   reset(): void;
 }
@@ -59,6 +60,7 @@ export function createFightView(calm: boolean, visible: () => boolean): FightVie
       battle.setView(view, report);
     },
     shown: () => (playing ? battle!.shown() : null),
+    jump: (view) => battle?.jump(view),
     reset: () => battle?.reset(),
   };
 }

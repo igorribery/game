@@ -2,7 +2,9 @@
 import { huntById, type HuntId, type HuntType } from "../../../shared/dungeons.js";
 import { paintParts } from "./dom.js";
 import { dungeonCards, typeFilters } from "./dungeon-cards.js";
-import { airNote, bossPanel, choiceShown, dungeonBanner, enterRow, floorOf, floorPanel, wingTable, type FloorTab } from "./dungeon-sheet.js";
+import { airNote, bossPanel, choiceShown, dungeonBanner, enterRow, floorOf, floorPanel } from "./dungeon-sheet.js";
+import { kindsOn, type Kind } from "./creatures.js";
+import { showDrops } from "./drops.js";
 import { backdrop } from "./foes.js";
 import { orderHunt, pickFloor } from "./hunts.js";
 import { goTo } from "./nav.js";
@@ -12,11 +14,13 @@ import { screenTitle, type Tab } from "./ui.js";
 let viewed: HuntId | null = null;
 /** Tipo mostrado na lista. Nulo: todos. */
 let filter: HuntType | null = null;
-let floorTab: FloorTab = "monsters";
+/** Criatura aberta na ficha. */
+let creature: Kind = "common";
 
 /** Volta a ficha para a masmorra atual. */
 export function resetGate(): void {
   viewed = filter = null;
+  creature = "common";
   pickFloor(null);
 }
 
@@ -33,16 +37,21 @@ export const gateTab: Tab = {
       filters: typeFilters(filter),
       cards: dungeonCards(view, hunt.id, filter),
       banner: `<div class="banner" style="${backdrop(hunt.id)}">${dungeonBanner(hunt, view, choice)}</div>`,
-      body: `<div class="in" tabindex="0" role="group" aria-label="Alas e monstros" data-key="sheet" data-scroll="sheet-${hunt.id}">${wingTable(hunt, floor, view)}${choice === "boss" ? bossPanel(hunt, view) : floorPanel(hunt, floor, floorTab)}</div>`,
+      body: `<div class="in" tabindex="0" role="group" aria-label="Criaturas, elementos e loot" data-key="sheet" data-scroll="sheet-${hunt.id}">${choice === "boss" ? bossPanel(hunt, view) : floorPanel(hunt, floor, view, creature)}</div>`,
       air: airNote(hunt, view, floor),
       enter: enterRow(hunt, view, choice),
     });
   },
   async handle(action, data, store) {
     if (action === "filter") filter = (data.type || null) as HuntType | null;
-    else if (action === "show") floorTab = data.tab as FloorTab;
-    else if (action === "view") {
+    else if (action === "creature") creature = data.kind as Kind;
+    else if (action === "chest") {
+      const view = store.view!, hunt = huntById(viewed ?? view.hunt.id), floor = floorOf(choiceShown(hunt, view));
+      // Sem a criatura escolhida no andar, a ficha mostra a primeira.
+      showDrops(hunt, floor, view, kindsOn(hunt, floor).includes(creature) ? creature : kindsOn(hunt, floor)[0]);
+    } else if (action === "view") {
       viewed = data.id as HuntId;
+      creature = "common";
       pickFloor(null);
       return { focus: ["[data-main]"], reveal: ".sheet" };
     } else if (action === "floor") pickFloor(Number(data.floor));

@@ -25,3 +25,5 @@ export const factor = (n: number): string => n.toLocaleString("pt-BR", { maximum
 /** Parte de 1 em porcentagem, com uma casa. Ex.: 7,1%. */
 export const percent = (part: number): string => `${decimal(part * 100)}%`;
 export const decimal = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+/** Chance de queda, de 0 a 1, com dois algarismos. Ex.: 26% e 0,029%. */
+export const odds = (part: number): string => `${(part * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 })}%`;

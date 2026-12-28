@@ -655,7 +655,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       painter.text(where, 26, 38, 28, "#ffe9c0", "left", 3);
       if (stage <= waves) drawStages(stage, waves, 33, 56); // o boss não tem ondas
     }
-    if (boss) drawBossBar(boss);
+    if (boss && boss.mob.hp > 0) drawBossBar(boss); // caiu, a barra some junto
     countStats();
     const { left, right } = stats;
     const leftWidth = painter.textWidth(left, 24), y = VIEW_HEIGHT * SCALE - 46;

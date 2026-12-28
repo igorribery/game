@@ -54,15 +54,15 @@ export const ELEMENTS: Readonly<Record<Element, { name: string; color: string }>
   trevas: { name: "Trevas", color: "#c07aff" },
 };
 
-/** Contra o que cada elemento de monstro é fraco, o que ele segura (sempre o próprio) e que herói protege o grupo dele. */
-export const ELEMENT_RULES: Readonly<Record<Element, { weak: Element; resist: Element; guardian: ClassId }>> = {
-  fisico: { weak: "raio", resist: "fisico", guardian: "warrior" },
-  fogo: { weak: "gelo", resist: "fogo", guardian: "mage" },
-  gelo: { weak: "fogo", resist: "gelo", guardian: "archer" },
-  raio: { weak: "terra", resist: "raio", guardian: "arbalist" },
-  terra: { weak: "raio", resist: "terra", guardian: "druid" },
-  luz: { weak: "trevas", resist: "luz", guardian: "priest" },
-  trevas: { weak: "luz", resist: "trevas", guardian: "warlock" },
+/** Os dois lados que nunca dividem a mesma masmorra, e que herói protege o grupo dos golpes do elemento. As defesas ficam em defenses.ts. */
+export const ELEMENT_RULES: Readonly<Record<Element, { opposite: Element | null; guardian: ClassId }>> = {
+  fisico: { opposite: null, guardian: "warrior" },
+  fogo: { opposite: "gelo", guardian: "mage" },
+  gelo: { opposite: "fogo", guardian: "archer" },
+  raio: { opposite: "terra", guardian: "arbalist" },
+  terra: { opposite: "raio", guardian: "druid" },
+  luz: { opposite: "trevas", guardian: "priest" },
+  trevas: { opposite: "luz", guardian: "warlock" },
 };
 
 /** Maestria: o que o herói treina. As habilidades (abilities.ts) usam a força dela. */
@@ -249,7 +249,7 @@ export const CLASS_IDS: readonly ClassId[] = ["warrior", "priest", "mage", "drui
 export const FRONT_ORDER: readonly ClassId[] = ["warrior", "archer", "arbalist", "druid", "priest", "mage", "warlock"];
 export const MAX_TEAM = 3;
 /** Nível do herói mais forte que libera o 2º herói, o 3º e assim por diante. */
-export const UNLOCK_LEVELS = [8, 20, 35, 50, 65, 80] as const;
+export const UNLOCK_LEVELS = [1, 1, 35, 50, 65, 80] as const;
 
 /** Como o monstro ataca, onde dói mais e o que ele aguenta. */
 /** A força cresce `step` a cada andar, a partir de `start`. */
@@ -263,8 +263,8 @@ export interface Foe {
   curve?: Curve;
   /** Nulo: golpe comum, que nenhum herói protege. Só para comparar formações. */
   attack: Element | null;
-  weak: Element | null;
-  resist: Element | null;
+  /** Quanto do golpe de cada elemento entra: 1 é inteiro, 0 é imune. O que falta entra inteiro. */
+  takes: Readonly<Partial<Record<Element, number>>>;
   /** Parte do dano que ele bloqueia, de 0 a 1. */
   defense: number;
   /** Parte do golpe que o ataque em área leva a cada herói de trás. */

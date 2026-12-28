@@ -93,6 +93,8 @@ Quem quer nível alterna ouro e XP e fica sem ouro guardado. Quem quer peças va
 
 **A regra nova:** cada herói protege o time inteiro contra um elemento.
 
+> **Mudou em 28/12/2026:** as fraquezas, as resistências e as alas abaixo foram trocadas pelas de `2026-12-28-defesas-dos-monstros-design.md`.
+
 | Monstro de | Protege o time | Fraco contra | Segura |
 |---|---|---|---|
 | Físico | Guerreiro | Raio | Físico (×0,6) |

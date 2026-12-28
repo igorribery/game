@@ -1,7 +1,7 @@
 // Estado do jogo de uma conta, com criação, liberação de heróis, grupo e hunt.
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
-import { byFrontOrder, STARTING_SKILL, type Fighter } from "./balance.js";
+import { byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
 import { CLASSES, CLASS_IDS, damageShare, EMPTY_POWER, GUARD_SKILLS, kindOf, lifeShare, MAX_TEAM, PIECES, powerOf, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
@@ -264,6 +264,9 @@ export const nextUnlock = (state: Pick<GameState, "heroes">): number | null => U
 
 /** Nível do herói mais forte. */
 export const bestLevel = (state: Pick<GameState, "heroes">): number => Math.max(...state.heroes.map((h) => h.level));
+
+/** Parte do ouro e da XP que o time de agora recebe. */
+export const payOf = (state: Pick<GameState, "team">): number => teamPay(state.team.length);
 
 export function unlockHero(state: GameState, cls: ClassId): void {
   assertClass(cls);

@@ -18,11 +18,11 @@ function rich(gold = 1e6): GameState {
 }
 
 test("the three sizes cost the same per charge", () => {
-  assert.deepEqual(WAND_SIZES.map(({ charges }, size) => [charges, wandPrice("fire", size)]), [[500, 2000], [1800, 7200], [14_400, 57_600]]);
+  assert.deepEqual(WAND_SIZES.map(({ charges }, size) => [charges, wandPrice("fire", size)]), [[500, 3000], [1800, 10_800], [14_400, 86_400]]);
 });
 
 test("buying takes the gold and only serves heroes of the account", () => {
-  const s = rich(5000);
+  const s = rich(7000);
   buyWand(s, "fire", 0, 2);
   assert.deepEqual([s.gold, s.wands.fire], [1000, [2, 0, 0]]);
   refuses(() => buyWand(s, "fire", 0, 1));
@@ -30,7 +30,7 @@ test("buying takes the gold and only serves heroes of the account", () => {
   assert.equal(s.gold, 1000);
 });
 
-test("a wand trains one skill of the class, on top of the normal training, one charge every two seconds", () => {
+test("a wand trains one skill of the class, on top of the normal training, one charge every six seconds", () => {
   const s = rich();
   refuses(() => setWand(s, "mage", "fire"));
   buyWand(s, "fire", 1, 1);
@@ -39,10 +39,10 @@ test("a wand trains one skill of the class, on top of the normal training, one c
   setWand(s, "mage", "fire");
   startTraining(s, 0);
   const report = advance(s, HOUR / 2);
-  near(report.wands.mage!, 900);
+  near(report.wands.mage!, 300);
   near(pointsOf(s.heroes[0].skills.fire!), 17.5 * 30 + 9000);
   near(pointsOf(s.heroes[0].skills.lightning!), 17.5 * 30);
-  near(chargesOf(s, s.heroes[0], "fire"), 900);
+  near(chargesOf(s, s.heroes[0], "fire"), 1500);
 });
 
 test("the smallest wand opens first, and training goes on without any", () => {
@@ -51,13 +51,13 @@ test("the smallest wand opens first, and training goes on without any", () => {
   buyWand(s, "fire", 1, 1);
   setWand(s, "mage", "fire");
   startTraining(s, 0);
-  advance(s, HOUR / 4);
+  advance(s, (3 * HOUR) / 4);
   assert.deepEqual(s.wands.fire, [0, 1, 0]);
   near(s.heroes[0].charges.fire!, 50);
-  const report = advance(s, 3 * HOUR);
+  const report = advance(s, 5 * HOUR);
   near(report.wands.mage!, 1850);
   assert.deepEqual([s.wands.fire, s.heroes[0].wand, s.heroes[0].charges], [[0, 0, 0], null, {}]);
-  near(pointsOf(s.heroes[0].skills.fire!), 17.5 * 180 + 23_000);
+  near(pointsOf(s.heroes[0].skills.fire!), 17.5 * 300 + 69_000);
 });
 
 test("charges wait while the hero is in the dungeon, and the bench keeps using them", () => {
@@ -72,7 +72,7 @@ test("charges wait while the hero is in the dungeon, and the bench keeps using t
   setHunt(s, "rats", 1, true, 0);
   const report = advance(s, HOUR);
   assert.equal(chargesOf(s, s.heroes[0], "fire"), 14_400);
-  near(report.wands.warrior!, s.clock / 2000);
+  near(report.wands.warrior!, s.clock / 6000);
   assert.ok(s.heroes[1].skills.resistance!.level > s.heroes[1].skills.defense!.level);
   setWand(s, "warrior", null);
   const left = chargesOf(s, s.heroes[1], "resistance");
@@ -98,9 +98,9 @@ test("each skill has its own wand, and changing wands loses no charge", () => {
   buyWand(s, "lightning", 0, 1);
   startTraining(s, 0);
   setWand(s, "mage", "fire");
-  advance(s, 400_000);
+  advance(s, 1_200_000);
   setWand(s, "mage", "lightning");
-  advance(s, 800_000);
+  advance(s, 2_400_000);
   const [mage] = s.heroes;
   near(mage.charges.fire!, 300);
   near(mage.charges.lightning!, 300);
@@ -119,7 +119,7 @@ test("the training sword raises attack and defense together, and elemental defen
   near(pointsOf(attack!), 17.5 * 30 + 9000);
   near(pointsOf(defense!), pointsOf(attack!));
   near(pointsOf(resistance!), 17.5 * 30);
-  near(chargesOf(s, s.heroes[0], "attack"), 900); // as duas sobem com as mesmas cargas
+  near(chargesOf(s, s.heroes[0], "attack"), 1500); // as duas sobem com as mesmas cargas
   refuses(() => setWand(s, "warrior", "defense" as never));
   refuses(() => buyWand(s, "defense" as never, 0, 1));
 });
@@ -144,6 +144,21 @@ test("every skill of every vocation has a wand", () => {
   assert.equal(new Set(WAND_IDS.map((id) => wandName(id, 0))).size, 14);
 });
 
+test("gold buys a lead that free training cannot match in the same time", () => {
+  const after = (wands: boolean): number => {
+    const s = rich(1e7);
+    s.heroes[0].focus = "fire";
+    if (wands) {
+      buyWand(s, "fire", 1, 1);
+      setWand(s, "mage", "fire");
+    }
+    startTraining(s, 0);
+    advance(s, 6 * HOUR);
+    return s.heroes[0].skills.fire!.level;
+  };
+  assert.ok(after(true) >= after(false) + 12, `${after(true)} contra ${after(false)}`);
+});
+
 /** Horas de treino sem parar para uma maestria em foco sair do 10 e chegar a `goal`. */
 function hoursTo(goal: number, wand: boolean): number {
   const points = Array.from({ length: goal - 10 }, (_, i) => skillCost(10 + i)).reduce((a, b) => a + b, 0);
@@ -156,8 +171,8 @@ test("training is quick up to 40 and slower at every step, even with a wand", ()
   assert.ok(hoursTo(100, true) > 5 * 24, "100 pede mais de cinco dias sem parar");
 });
 
-// Meta do Igor: no dia 25, quem não compra está perto do 75, e quem compra uma varinha grande por dia, de 100 a 105.
-test("one large wand a day takes a focused skill to 100-105 by day 25", () => {
+// No dia 25, quem não compra está perto do 67, e quem compra uma varinha grande por dia passa do 85.
+test("one large wand a day takes a focused skill far past free training by day 25", () => {
   const levelAt = (wands: boolean): number => {
     const s = rich(1e7);
     if (wands) s.heroes[0].focus = "fire";
@@ -172,6 +187,6 @@ test("one large wand a day takes a focused skill to 100-105 by day 25", () => {
     return s.heroes[0].skills.fire!.level;
   };
   const [without, bought] = [levelAt(false), levelAt(true)];
-  assert.ok(without >= 73 && without <= 77, `sem varinha: ${without}`);
-  assert.ok(bought >= 100 && bought <= 105, `com varinha: ${bought}`);
+  assert.ok(without >= 65 && without <= 69, `sem varinha: ${without}`);
+  assert.ok(bought >= 86 && bought <= 90, `com varinha: ${bought}`);
 });

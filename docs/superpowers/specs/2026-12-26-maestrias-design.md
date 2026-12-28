@@ -2,6 +2,27 @@
 
 Data: 26/12/2026. Situação: **construído e testado, publicado em 27/12/2026**. O Igor pediu as regras; os números são meus, tirados da simulação. Onde discordar de `2026-12-26-varinhas-e-skills-design.md`, vale este.
 
+## 0. Mudança de 28/12/2026 (vale sobre os números abaixo)
+
+O Igor pediu que quem gasta ouro fique bem à frente de quem treina de graça, sem subir rápido demais.
+
+- **Custo:** `50 × 1,1^(maestria − 10)` até o 40; daí em diante, `50 × 1,1^30 × 1,15^(maestria − 40)`.
+- **Carga de varinha:** 30 pontos (eram 10), dura 6 segundos (eram 2) e custa 6 de ouro (era 4). O Escudo Elemental segue cinco vezes mais caro: 30.
+- Os tamanhos passam a custar 3.000, 10.800 e 86.400 (escudo: 15.000, 54.000 e 432.000).
+- Ninguém perde maestria que já tinha.
+
+Uma maestria em foco (vocação de duas), saindo do 10, treinando sem parar:
+
+| Até | Sem varinha | Com varinha | Ouro |
+|---|---|---|---|
+| 60 | 2 dias | 5 h | 17,5 mil |
+| 70 | 7,7 dias | 19 h | 70 mil |
+| 80 | 31 dias | 3,2 dias | 280 mil |
+
+No nível 20 do herói (cálculo, sem foco, 5 varinhas comuns): só grátis 37, metade do ouro em varinhas 50, todo o ouro 55.
+
+Ritmo simulado do trio: sem varinha, nível 50 em 8,3 dias e 100 em 31 dias; gastando só as sobras em varinhas, 7,9 e 29,6 dias.
+
 ## 1. O que o Igor pediu
 
 - Igual ao Tibia: quanto mais maestria, mais dano. Rápido até o 40, e cada vez mais devagar.

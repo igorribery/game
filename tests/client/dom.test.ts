@@ -1,3 +1,5 @@
+import { dropsBody } from "../../client/src/novo/drops.js";
+import { slotsOf } from "../../shared/catalog.js";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
@@ -132,12 +134,12 @@ test("each hero has the right places: shield, orb, or both hands taken by the we
   resetBag();
 });
 
-test("with a single hero the other six say when they arrive, and the team cannot be emptied", () => {
+test("with a single hero the other six can be called, and the team cannot be emptied", () => {
   const { fake, root } = newRoot();
   showHero("warrior");
   bagTab.render(root, storeOf(newGame("warrior", 0, 1)));
   resetBag();
-  assert.equal(fake.shown.match(/<small>Chega no nível 8</g)!.length, 6);
+  assert.equal(fake.shown.match(/<small>Já pode ser chamado</g)!.length, 6);
   assert.match(fake.shown, /data-do="team"[^>]*disabled/);
   assert.match(fake.shown, /O time precisa de 1 herói/);
 });
@@ -234,7 +236,7 @@ test("each hero is a card, and clicking it opens its pieces, abilities, masterie
 
   const absent = await click("card", { cls: "druid" });
   assert.doesNotMatch(absent, /data-do="(worn|ability)"/, "quem não chegou não tem o que trocar");
-  assert.match(absent, /Chega no nível/);
+  assert.match(absent, /data-do="unlock"/);
   const closed = await click("card", { cls: "druid" });
   assert.doesNotMatch(closed, /class="open-sheet/);
   assert.equal(stored(closed), 2);
@@ -369,27 +371,48 @@ test("the boss sheet shows what it asks and what it pays, and the order needs a 
   const state = newGame("warrior", 0, 1);
   state.cleared = { rats: 10 };
   await gateTab.handle("boss", { id: "rats" }, storeOf(state));
-  assert.match(sheetOf(state), /data-label="Essência">20</);
+  assert.match(sheetOf(state), /<b>Essência<\/b><small>20</);
   assert.match(sheetOf(state), /data-do="challenge" data-id="rats" disabled>Enfrentar o boss \(1 chave\)/);
   state.keys = { rats: 1 };
   assert.match(sheetOf(state), /data-do="challenge" data-id="rats" >/);
   resetGate();
 });
 
-test("each wing says who protects against it and whether that hero is in the team", () => {
-  const html = sheetOf(newGame("warrior", 0, 1));
-  assert.match(html, /Guerreiro<small class="up">No time: recebe ×0,7/);
-  assert.match(html, /Mago das Trevas<small class="down">Não recrutado: recebe ×1,5/);
-  assert.match(html, /data-label="Imune a">.*Trevas/);
-  assert.match(html, /data-label="Resiste a">.*Físico/);
-  assert.doesNotMatch(html, /Não causa dano aqui/);
+test("each wing shows every element", async () => {
+  const state = newGame("warrior", 0, 1);
+  const first = sheetOf(state);
+  assert.equal(first.match(/<li class="(weak|resist|immune|plain)"/g)!.length, 7);
+  assert.match(first, /class="resist"[^>]*><img[^>]*><span>Físico<\/span><b>95%/);
+  assert.match(first, /class="weak"[^>]*><img[^>]*><span>Raio<\/span><b>115%/);
+  await gateTab.handle("floor", { floor: "7" }, storeOf(state));
+  assert.match(sheetOf(state), /class="immune"[^>]*><img[^>]*><span>Fogo<\/span><b>0%/);
+  resetGate();
 });
 
-test("a wing names the heroes whose only element it is immune to", async () => {
-  const state = newGame("priest", 0, 1);
-  await gateTab.handle("view", { id: "crypt" }, storeOf(state));
-  assert.match(sheetOf(state), /Não causa dano aqui: Sacerdote</);
+test("picking a creature shows its chances in percent, and a closed floor cannot be entered", async () => {
+  const state = newGame("warrior", 0, 1);
+  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,029%</);
+  // Uma chave por masmorra, na cor da primeira ala: não muda no andar 7.
+  const porao = /class="key-art" data-element="fisico"/;
+  assert.match(sheetOf(state), porao);
+  await gateTab.handle("creature", { kind: "captain" }, storeOf(state));
+  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,17%</);
+  assert.match(sheetOf(state), /<b>Trapo<\/b><small>26%</);
+  assert.match(sheetOf(state), /data-do="chest"[^>]*>.*<small>2,5%</);
+  await gateTab.handle("floor", { floor: "7" }, storeOf(state));
+  assert.match(sheetOf(state), /O andar 7 está fechado/);
+  assert.match(sheetOf(state), porao);
+  assert.match(sheetOf(state), /data-do="enter" data-id="rats" disabled/);
   resetGate();
+});
+
+test("the chest lists every piece of the account's heroes, with its chance", () => {
+  const view = toView(newGame("warrior", 0, 1));
+  const html = dropsBody(huntById("rats"), 1, view, "captain");
+  const slots = slotsOf("warrior").length;
+  assert.equal(html.match(/<li><span class="ic"/g)!.length, slots);
+  assert.match(html, /capitão soltar uma: <b>2,5%/);
+  assert.match(html, /Incomum<\/span><b>73%/);
 });
 
 test("without elixir an XP dungeon warns, on the sheet and during the hunt", async () => {

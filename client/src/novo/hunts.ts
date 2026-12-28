@@ -40,6 +40,12 @@ export const canChallenge = (hunt: HuntDef, view: GameView): boolean =>
   isOpen(hunt, view) && (view.cleared[hunt.id] ?? 0) >= FLOORS && (view.keys[hunt.id] ?? 0) > 0 && !isFighting(hunt, view);
 
 /** Envia uma ordem de caçada. Devolve se o servidor aceitou. */
+let onFloorOrder: (view: GameView) => void = () => {};
+/** Quem encena a luta quer saber quando o jogador manda o time para um andar. */
+export function followFloorOrders(listener: (view: GameView) => void): void {
+  onFloorOrder = listener;
+}
+
 export async function orderHunt(action: string, { id, floor }: DOMStringMap, store: Store): Promise<boolean> {
   if (action === "train") return (await send(store, "/train", {})) !== null;
   const { hunt } = store.view!;
@@ -53,6 +59,7 @@ export async function orderHunt(action: string, { id, floor }: DOMStringMap, sto
     boss: () => ["/boss", { id: target }],
   };
   if (!orders[action] || !(await send(store, ...orders[action]()))) return false;
+  if (action === "floor" || action === "enter") onFloorOrder(store.view!);
   say("");
   picked = null;
   return true;

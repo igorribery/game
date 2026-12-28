@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { around, checkPace } from "./pace.js";
 
-// O jogo é para 3 heróis: sozinho dá para jogar, mas mais devagar que o trio.
-test("a lone mage progresses, slower than a trio", async () => {
-  await checkPace(46, "mage", { level8: around(1 / 24), level20: [0.8, 1.5], level50: [8.75, 13], level100: [31, 45], firstRare: [2 / 24, 1.5], firstLegendary: [0.5, 6] });
+// O jogo é para 3 heróis: sozinho não tem meta de ritmo. Sozinho recebe metade desde o começo, e fica bem atrás do trio, que passa do nível 50 no dia 8.
+test("a lone mage falls far behind a trio", async () => {
+  await checkPace(25.2, "mage", { level8: around(2 / 24), level50: [12, Infinity], level100: [25, Infinity] });
 });

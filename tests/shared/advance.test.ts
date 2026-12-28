@@ -82,8 +82,8 @@ test("the captain pays like six monsters", () => {
   let bosses = 0;
   while (s.kills <= commonAt(10)) bosses += advance(s, s.seenAt + 1000).bosses;
   assert.equal(bosses, 1);
-  near(s.gold - before.gold, mob(rats(10)).gold * 6 * HUNT_TYPES.items.gold);
-  near(totalXp(s.heroes[0]) - totalXp(before.heroes[0]), mob(rats(10)).xp * 6);
+  near(s.gold - before.gold, mob(rats(10)).gold * 6 * HUNT_TYPES.items.gold * 0.5); // sozinho no nível 100: metade
+  near(totalXp(s.heroes[0]) - totalXp(before.heroes[0]), mob(rats(10)).xp * 6 * 0.5);
 });
 
 test("life never rises between fights of a floor without a healer", () => {
@@ -156,7 +156,7 @@ test("each hero of a trio gets 1.4 / 3 of the experience and the bench gets none
 test("the first levels get extra experience", () => {
   const s = newGame("warrior", 0, 3);
   while (s.kills === 0) advance(s, s.seenAt + 1000);
-  near(s.heroes[0].xp, mob(1).xp * worthOf(floorWaves(huntById("rats"), 1)[0]) * earlyXp(1));
+  near(s.heroes[0].xp, mob(1).xp * worthOf(floorWaves(huntById("rats"), 1)[0]) * earlyXp(1) * 0.5); // sozinho: metade
 });
 
 test("the group in the dungeon earns no skill, and the bench trains 35 points a minute", () => {
@@ -214,12 +214,12 @@ test("focus is the same rule for every vocation: one skill gets everything and t
 });
 
 test("the monster's weakness speeds up the hunt", () => {
-  const earned = (id: "glacier" | "ossuary") => {
-    const s = squad(["druid"], 80, 8);
-    setHunt(s, id, 8, true, 0); // Geleira: raio, fraco à terra do Druida. Ossário: trevas, sem fraqueza a ele
+  const earned = (id: "catacombs" | "frozenPass") => {
+    const s = squad(["priest"], 80, 2);
+    setHunt(s, id, 2, true, 0); // Catacumbas: trevas, fracas à luz do Sacerdote. Passo Gelado: gelo, sem fraqueza a ele
     return advance(s, 600_000).gold; // mesma faixa e mesmo tipo: o mesmo ouro por monstro
   };
-  assert.ok(earned("glacier") > earned("ossuary"));
+  assert.ok(earned("catacombs") > earned("frozenPass"));
 });
 
 test("each type of dungeon pays its own way", () => {

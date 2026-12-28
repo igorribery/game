@@ -59,6 +59,9 @@ export interface Hud {
   stage: number;
   waves: number;
   boss: { name: string; mob: SceneMob } | null;
+  /** Andar em que o mapa marca o time e o andar mais alto cujo capitão já caiu na cena. */
+  pin: number;
+  beaten: number;
 }
 
 /** O que os painéis mostram além da cena: segundos que faltam para cada habilidade levada, na ordem dos lugares. */
@@ -123,6 +126,8 @@ interface Cue {
 
 export interface Battle {
   setView(view: GameView, report: Report | null): void;
+  /** O jogador escolheu o andar: a cena larga a luta em curso e vai para lá. */
+  jump(view: GameView): void;
   tick(dtSeconds: number): void;
   /** Vida, onda e recargas que a cena mostra agora. Nulo enquanto não há luta. */
   shown(): Shown | null;
@@ -151,6 +156,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let boss: Hud["boss"] = null;
   let drops: Drop[] = [];
   let golden = 0;
+  let pin = 1;
+  let beaten = 0;
   /** O último relatório já contado: a tela é redesenhada várias vezes com o mesmo. */
   let collected: Report | null = null;
   /** Tempo de tela que ainda não virou passo, pausa em curso e atraso que ela causou. */
@@ -164,6 +171,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   function startFight(fresh: boolean): void {
     const { floor, wave, vitals } = hunt;
+    pin = floor;
     const def = huntById(hunt.id);
     const foe = foeOf(def, floor);
     const force = forceOf(fighters(view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
@@ -209,7 +217,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     return dt - held + back;
   }
 
-  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss });
+  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss, pin, beaten });
 
   const waits = (): Shown["waits"] =>
     Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, times.map((at) => Math.max(0, at - now))]));
@@ -223,6 +231,9 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   }
 
   function announceEnd(win: boolean): void {
+    // O mapa anda junto com a cena: a resposta do servidor pode demorar.
+    if (win && stageNow() === waves) beaten = Math.max(beaten, hunt.floor);
+    pin = (ahead ?? nextHunt(hunt, win, result.vitals)).floor;
     if (!win) scene.banner("O grupo caiu", "#ff8a7a");
     else if (boss) scene.banner(`${ROLES[boss.mob.role].name} derrotado`, "#ffe27a");
   }
@@ -393,6 +404,13 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   }
 
   return {
+    jump(next) {
+      if (!view) return; // ainda sem cena: a primeira já começa no lugar certo
+      view = next;
+      hunt = next.hunt;
+      ahead = null;
+      startFight(true);
+    },
     setView(next, report) {
       const last = view;
       view = next;
@@ -403,6 +421,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       if (!last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join() || challenged) {
         hunt = next.hunt;
         ahead = null;
+        beaten = 0;
         startFight(true);
       } else follow(next.hunt);
       for (const hero of last ? next.heroes : []) {

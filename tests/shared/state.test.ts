@@ -25,28 +25,27 @@ test("a new game starts with one common-geared hero on floor 1", () => {
   assert.ok(Math.abs(stats!.armor! - (0.6 * 8.4) / (8.4 + 60)) < 1e-9);
 });
 
-test("the next hero arrives at level 8 with the lowest attack skill of the group", () => {
+test("the second and third heroes can be called at level 1, with the lowest attack skill of the group", () => {
   const s = start();
-  s.heroes[0].level = 7;
   s.heroes[0].skills = { attack: { level: 44, points: 3 }, defense: { level: 31, points: 0 }, resistance: { level: 12, points: 0 } };
-  refuses(() => unlockHero(s, "mage"));
-  s.heroes[0].level = 8;
-  assert.equal(nextUnlock(s), 8);
+  assert.equal(nextUnlock(s), 1);
   unlockHero(s, "mage");
-  assert.equal(s.heroes[1].level, 8);
+  assert.equal(s.heroes[1].level, 1);
   assert.deepEqual(s.heroes[1].skills, { fire: { level: 44, points: 0 }, lightning: { level: 44, points: 0 } });
   assert.deepEqual(s.heroes[1].gear, commons("mage"));
   assert.deepEqual(s.team, ["warrior"]);
-  assert.equal(nextUnlock(s), 20);
+  assert.equal(nextUnlock(s), 1);
   refuses(() => unlockHero(s, "mage"));
-  refuses(() => unlockHero(s, "druid"));
+  unlockHero(s, "druid");
+  assert.equal(nextUnlock(s), 35);
+  refuses(() => unlockHero(s, "archer"));
 });
 
 test("the seven vocations arrive one by one, and then there is nothing left to unlock", () => {
   const s = start();
   s.heroes[0].level = 80;
   for (const cls of CLASS_IDS.slice(1)) unlockHero(s, cls);
-  assert.deepEqual(s.heroes.map((h) => h.level), [80, 8, 20, 35, 50, 65, 80]);
+  assert.deepEqual(s.heroes.map((h) => h.level), [80, 1, 1, 35, 50, 65, 80]);
   assert.equal(nextUnlock(s), null);
 });
 

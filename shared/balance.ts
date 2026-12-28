@@ -28,9 +28,7 @@ export interface Fighter {
 }
 
 /** Monstro sem elemento, para comparar formações. */
-export const NEUTRAL: Foe = { attack: null, weak: null, resist: null, defense: 0, area: 0 };
-const WEAK = 1.5;
-const RESIST = 0.6;
+export const NEUTRAL: Foe = { attack: null, takes: {}, defense: 0, area: 0 };
 /** Golpe recebido, conforme o grupo tenha ou não quem protege do elemento. */
 export const GUARD = { without: 1.5, with: 0.7 };
 /** Dano de quem respira o ar pesado sem elixir. */
@@ -51,10 +49,11 @@ const BASE_CRIT = 1 + CRIT.chance * CRIT.bonus;
 
 /** Parte do efeito máximo: metade na skill 60, dois terços na 120. */
 export const reach = (skill: number): number => skill / (skill + HALF_EFFECT_SKILL);
-/** Monstro de elemento é imune ao próprio. O físico só resiste: o Guerreiro e o Besteiro não têm outro golpe. */
-const resisted = (element: Element, pierced: number): number => (element === "fisico" ? 1 - (1 - RESIST) * (1 - pierced) : 0);
-/** `pierced`: parte da resistência física que o golpe ignora. */
-export const matchup = (element: Element, foe: Foe, pierced = 0): number => (element === foe.weak ? WEAK : element === foe.resist ? resisted(element, pierced) : 1);
+/** Quanto do golpe entra. `pierced`: parte da resistência física que ele ignora. */
+export const matchup = (element: Element, { takes }: Foe, pierced = 0): number => {
+  const part = takes[element] ?? 1;
+  return element === "fisico" && part < 1 ? 1 - (1 - part) * (1 - pierced) : part;
+};
 
 const skillOf = (f: Fighter, id: SkillId): number => f.skills[id] ?? 0;
 
@@ -251,10 +250,17 @@ export function mob(floor: number, defense = 0): { hp: number; atk: number; xp: 
   };
 }
 
+/** Parte do ouro e da XP que entra com 0, 1 e 2 vagas vazias: o jogo é para 3 heróis. */
+const PAY_BY_EMPTY = [1, 0.75, 0.5];
+export const teamPay = (size: number): number => PAY_BY_EMPTY[MAX_TEAM - size];
+
 /** Fatia da XP do monstro que cada herói da caça recebe. */
 export const xpShare = (heroes: number): number => (1 + XP_BONUS_PER_EXTRA_HERO * (heroes - 1)) / heroes;
 export const xpToNext = (level: number): number => 50 * level ** 2 - 150 * level + 200;
-export const skillCost = (skill: number): number => 50 * 1.1 ** (skill - STARTING_SKILL);
+/** Pontos para sair deste nível de maestria: 10% a mais por nível até o 40, e 15% daí em diante. */
+export const skillCost = (skill: number): number =>
+  50 * 1.1 ** (Math.min(skill, SKILL_KNEE) - STARTING_SKILL) * 1.15 ** Math.max(0, skill - SKILL_KNEE);
+const SKILL_KNEE = 40;
 const EARLY_LEVELS = 20;
 /** XP ×5,5 no nível 1, caindo até ×1 no nível 20. */
 export const earlyXp = (level: number): number => Math.max(1, 5.5 - ((level - 1) * 4.5) / (EARLY_LEVELS - 1));

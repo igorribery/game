@@ -51,7 +51,7 @@ test("a new account has no game until it picks a class, once", async () => {
   assert.deepEqual([started.heroes[0].cls, started.ruler], ["druid", { look: "queen", name: "Ana" }]);
   assert.equal((await p.call("/start", { cls: "mage", look: "king", name: "Teste" })).status, 400);
   const game = await p.game();
-  assert.equal(game.nextUnlock, 8);
+  assert.equal(game.nextUnlock, 1);
   assert.equal("seed" in game || "requests" in game, false);
 });
 
@@ -101,7 +101,7 @@ test("no request creates gold, items or levels", async () => {
     ["/sell", { kind: "__proto__", tier: 1, count: 1 }],
     ["/team", { team: ["mage", "druid", "warrior", "archer"] }],
     ["/team", { team: "mage" }],
-    ["/unlock", { cls: "druid" }],
+    ["/unlock", { cls: "mage" }],
     ["/focus", { cls: "mage", skill: "attack" }],
     ["/focus", { cls: "mage" }],
     ["/ability", { cls: "mage", slot: 0, ability: "whirl" }],
@@ -178,7 +178,7 @@ test("the group leaves the dungeon to train and goes back", async () => {
 
 test("a player buys a wand and trains with it", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.gold = 2500; });
+  await edit(p.userId, (s) => { s.gold = 3500; });
   const { game: bought } = (await p.call("/buy", { skill: "fire", size: 0, count: 1, gold: 0 })).body;
   assert.deepEqual([bought.gold, bought.wands.fire], [500, [1, 0, 0]]);
   for (const skill of ["defense", "lightning"]) assert.equal((await p.call("/wand", { cls: "mage", skill })).status, 400);

@@ -62,12 +62,20 @@ export function say(text: string, tone: "" | "good" | "bad" = ""): void {
 }
 
 // ---------- diálogos ----------
+/** Clicar fora da caixa fecha, como o Esc. O arrasto que começa dentro e solta fora não conta. */
+function closeOutside(dialog: HTMLDialogElement): void {
+  let pressed: EventTarget | null = null;
+  dialog.onpointerdown = (event) => { pressed = event.target; };
+  dialog.onclick = (event) => { if (pressed === dialog && event.target === dialog) dialog.close(); };
+}
+
 /** Abre o diálogo e, ao fechar, devolve o foco ao botão que o abriu, mesmo que ele tenha sido redesenhado. */
 export function openDialog(dialog: HTMLDialogElement): void {
   const key = (document.activeElement as HTMLElement | null)?.dataset.key;
   dialog.addEventListener("close", () => {
     if (key && document.activeElement === document.body) focusFirst(document, [`[data-key="${key}"]`]);
   }, { once: true });
+  closeOutside(dialog);
   dialog.returnValue = "";
   dialog.showModal();
   popIn(dialog.querySelector(".box"));

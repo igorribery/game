@@ -42,7 +42,7 @@ test("a long fight deals what the formula says", () => {
 });
 
 test("a healer who cannot hurt the monster loses instead of fighting forever", () => {
-  const light: Foe = { ...NEUTRAL, attack: "luz", weak: "trevas", resist: "luz" };
+  const light: Foe = { ...NEUTRAL, attack: "luz", takes: { trevas: 1.2, luz: 0 } };
   assert.equal(fight(forceOf([fighter("priest")], light), 1).win, false);
   assert.equal(maxFloor([fighter("priest")], light), 0);
   assert.ok(maxFloor([fighter("priest"), fighter("warrior")], light) > 0);
@@ -378,7 +378,7 @@ test("the blood pact costs life and is not signed by the wounded", () => {
 });
 
 test("nobody wastes an ability on a monster immune to it", () => {
-  const { events } = run([armed("mage", "meteor", "chain")], 40, CAPTAIN_STAGE, [], { ...NEUTRAL, weak: "raio", resist: "fogo" });
+  const { events } = run([armed("mage", "meteor", "chain")], 40, CAPTAIN_STAGE, [], { ...NEUTRAL, takes: { raio: 1.2, fogo: 0 } });
   assert.ok(only(events, "spell").length > 0 && only(events, "spell").every((e) => e.ability === "chain"));
 });
 

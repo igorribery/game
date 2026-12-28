@@ -14,6 +14,18 @@ export type IconId = (typeof ICONS)[number];
 
 export const art = (id: IconId, small = false): string => `<span class="art${small ? " sm" : ""}" style="--i:${ICONS.indexOf(id)}" aria-hidden="true"></span>`;
 
+/** Cor da chave de cada elemento. */
+const KEY_COLORS: Record<Element, string> = { fisico: "#b9c2d0", fogo: "#ff8a2b", gelo: "#49b4ff", raio: "#ffd93d", terra: "#63c34a", luz: "#fff0b8", trevas: "#a974f0" };
+/** Chave deitada de lado: argola, haste e dois dentes. O contorno escuro é o mesmo traço, mais grosso, por baixo. */
+const KEY_SHAPE = "M15.5 16.5 27 28M22.5 23.5l3.5-3.5M26 27l3-3";
+
+/** Chave do boss, na cor do elemento da masmorra. */
+export const keyIcon = (element: Element): string => {
+  const ring = (color: string, width: number) => `<circle cx="10" cy="11" r="6.5" stroke="${color}" stroke-width="${width}"/>`;
+  const shaft = (color: string, width: number) => `<path d="${KEY_SHAPE}" stroke="${color}" stroke-width="${width}"/>`;
+  return `<svg class="key-art" data-element="${element}" viewBox="0 0 32 32" fill="none" stroke-linecap="round" aria-hidden="true">${ring("#10131a", 7.5)}${shaft("#10131a", 7.5)}${ring(KEY_COLORS[element], 4)}${shaft(KEY_COLORS[element], 4)}<path d="M5.6 9.4a4.6 4.6 0 0 1 3-3" stroke="#fff" stroke-width="1.4" opacity=".75"/></svg>`;
+};
+
 /** Ordem do desenho public/assets/novo/habilidades.png, com as passivas no fim, gerado por prototipo/tools/ability_icons.py. */
 const ABILITY_ORDER: readonly string[] = [...Object.keys(ABILITIES), ...Object.keys(PASSIVES)];
 /** Ícone de uma habilidade ou de uma passiva. */
