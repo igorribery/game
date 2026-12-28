@@ -5,7 +5,7 @@ import { bagTab, inventoryTab, resetBag, showHero } from "../../client/src/novo/
 import { paint, paintParts } from "../../client/src/novo/dom.js";
 import { forgeTab, openForgeWith } from "../../client/src/novo/forge.js";
 import { gateTab, resetGate } from "../../client/src/novo/gate.js";
-import { orderHunt, typeFloor } from "../../client/src/novo/hunts.js";
+import { orderHunt, pickFloor } from "../../client/src/novo/hunts.js";
 import { huntControls, huntDock, huntFrame, wingNotes } from "../../client/src/novo/hunting.js";
 import { showCustomer, shopTab } from "../../client/src/novo/shop.js";
 import { trainingTab } from "../../client/src/novo/training.js";
@@ -15,7 +15,7 @@ import { ABILITIES } from "../../shared/abilities.js";
 import { PASSIVES } from "../../shared/passives.js";
 import { mob } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
-import { HUNTS } from "../../shared/dungeons.js";
+import { HUNTS, huntById, powerOn } from "../../shared/dungeons.js";
 import { newGame, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 
@@ -259,10 +259,10 @@ test("a hero that can already be called shows it on the card, and the call goes 
 // ---------- caçada ----------
 test("a locked group that fell shows where it returns to", () => {
   const state = newGame("warrior", 0, 1);
-  state.record = 20;
-  Object.assign(state.hunt, { floor: 11, home: 12, locked: true, wins: 3, need: 10, falls: 1 });
-  assert.match(huntControls(toView(state)), /title="Travado no andar 12"/);
-  assert.match(huntFrame(toView(state)), /3 de 10 chefes para subir\. Caiu 1 de 3 vezes seguidas\. Recorde: andar 20/);
+  state.cleared = { rats: 8 };
+  Object.assign(state.hunt, { floor: 8, home: 9, locked: true, wins: 3, need: 10, falls: 1 });
+  assert.match(huntControls(toView(state)), /title="Travado no andar 9"/);
+  assert.match(huntFrame(toView(state)), /3 de 10 capitães para subir\. Caiu 1 de 3 vezes seguidas\. Aberto até o andar 9/);
 });
 
 test("the dock has three places: the team and the free ones", () => {
@@ -279,15 +279,54 @@ test("the dock has three places: the team and the free ones", () => {
   assert.match(wingNotes(toView(newGame("warrior", 0, 1))), /Agora:.*Guerreiro protege|Agora:.*sem /);
 });
 
-test("a refused floor stays typed, so the button still asks for what the field shows", async () => {
+test("the dungeon map has ten floors, opens them one by one and only offers the boss with floor 10 and a key", () => {
+  const state = newGame("warrior", 0, 1);
+  state.cleared = { rats: 2 };
+  const trail = () => huntControls(toView(state));
+  assert.equal(trail().match(/data-do="floor"/g)!.length, 10);
+  assert.match(trail(), /data-floor="2"[^>]*aria-label="Andar 2, vencido"[^>]*><svg class="check"/);
+  assert.match(trail(), /data-floor="3"[^>]*aria-pressed="false" >/, "o seguinte ao último vencido abre");
+  assert.match(trail(), /data-floor="4"[^>]*aria-label="Andar 4, fechado"[^>]*disabled><svg class="padlock"/);
+  assert.match(trail(), /data-do="boss" data-id="rats" disabled><b>Boss<\/b><small>Vença o andar 10</);
+  state.cleared = { rats: 10 };
+  assert.match(trail(), /disabled><b>Boss<\/b><small>Falta a chave</);
+  state.keys = { rats: 2 };
+  assert.match(trail(), /data-do="boss" data-id="rats" ><b>Enfrentar o boss<\/b><small>Gasta 1 chave \(tem 2\)</);
+  state.hunt.challenge = true;
+  assert.equal(trail().match(/data-do="floor"[^>]*disabled/g)!.length, 10, "um clique não desiste do boss");
+  assert.match(trail(), /data-do="lock"[^>]*disabled/);
+});
+
+test("the map marks where the team is, and draws the dungeon's monsters only on the sheet", async () => {
+  const state = newGame("warrior", 0, 1);
+  state.activity = "dungeon";
+  const hunting = huntControls(toView(state));
+  assert.match(hunting, /data-floor="1"[^>]*o time está aqui[^>]*>(<svg[^>]*>.*?<\/svg>)?<span class="pin"><img src="\/assets\/novo\/warrior\.jpg"/);
+  assert.equal(hunting.match(/class="pin"/g)!.length, 1);
+  assert.doesNotMatch(hunting, /class="den"/);
+  const sheet = sheetOf(state);
+  assert.equal(sheet.match(/class="den"/g)!.length, 3);
+  await gateTab.handle("view", { id: "bugs" }, storeOf(state));
+  assert.doesNotMatch(sheetOf(state), /class="pin"/, "o time não está nesta masmorra");
+  resetGate();
+});
+
+test("the hunt buttons send the floor clicked and the boss order", async () => {
+  const sent: unknown[] = [];
+  const store = { view: toView(newGame("warrior", 0, 1)), act: async (path: string, body: object) => { sent.push([path, body]); } } as unknown as Store;
+  await orderHunt("floor", { floor: "1" }, store);
+  await orderHunt("boss", { id: "rats" }, store);
+  assert.deepEqual(sent, [["/hunt", { id: "rats", floor: 1, locked: false }], ["/boss", { id: "rats" }]]);
+});
+
+test("a refused floor stays picked, so the button still asks for what the trail shows", async () => {
   const sent: any[] = [];
   const store = { view: toView(newGame("warrior", 0, 1)), act: async (_path: string, body: object) => { sent.push(body); throw new Error("Escolha um andar de 1 a 1."); } } as unknown as Store;
-  typeFloor("9");
-  await orderHunt("go", {}, store);
-  assert.match(huntControls(store.view!), /data-key="floor"[^>]*value="9"/);
-  await orderHunt("go", {}, store);
+  pickFloor(9);
+  await orderHunt("enter", {}, store);
+  await orderHunt("enter", {}, store);
   assert.deepEqual(sent.map((s) => s.floor), [9, 9]);
-  typeFloor("");
+  pickFloor(null);
 });
 
 // ---------- masmorras ----------
@@ -315,15 +354,26 @@ test("a filter hides the other cards without moving the ones that stay", async (
   resetGate();
 });
 
-test("typing a floor shows the monsters of that floor", () => {
+test("picking a floor on the map shows the monsters of that floor", async () => {
   const state = newGame("warrior", 0, 1);
-  state.record = 10;
-  typeFloor("2");
+  state.cleared = { rats: 1 };
+  await gateTab.handle("floor", { floor: "2" }, storeOf(state));
   const html = sheetOf(state);
-  assert.match(html, /Andar 2: \d ondas e o chefe/);
-  assert.match(html, new RegExp(`data-label="Vida">${Math.floor(mob(2, 0.1).hp)}<`));
+  assert.match(html, /Andar 2 de 10: \d ondas e o capitão/);
+  assert.match(html, new RegExp(`data-label="Vida">${Math.floor(mob(powerOn(huntById("rats"), 2), 0.1).hp)}<`));
   assert.match(html, /data-do="enter"/);
-  typeFloor("");
+  resetGate();
+});
+
+test("the boss sheet shows what it asks and what it pays, and the order needs a key", async () => {
+  const state = newGame("warrior", 0, 1);
+  state.cleared = { rats: 10 };
+  await gateTab.handle("boss", { id: "rats" }, storeOf(state));
+  assert.match(sheetOf(state), /data-label="Essência">20</);
+  assert.match(sheetOf(state), /data-do="challenge" data-id="rats" disabled>Enfrentar o boss \(1 chave\)/);
+  state.keys = { rats: 1 };
+  assert.match(sheetOf(state), /data-do="challenge" data-id="rats" >/);
+  resetGate();
 });
 
 test("each wing says who protects against it and whether that hero is in the team", () => {

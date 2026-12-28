@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { floorWaves, HUNTS, lineupOf, monsterIn, foeOf, stagesOn } from "../../shared/dungeons.js";
-import { BOSS_STAGE, CALM_FLOORS, ROLES, wavesOf, worthOf } from "../../shared/waves.js";
+import { BOSS_STAGE, CALM_FLOORS, CAPTAIN_STAGE, ROLES, wavesOf, worthOf } from "../../shared/waves.js";
 
 const FLOORS = Array.from({ length: 150 }, (_, i) => i + 1);
 
@@ -34,11 +34,12 @@ test("floors are always the same, change from dungeon to dungeon, and pay about 
   }
 });
 
-test("the boss comes alone after the last wave", () => {
+test("the captain comes alone after the last wave, and the boss has its own fight", () => {
   const [hunt] = HUNTS;
-  assert.deepEqual(lineupOf(hunt, 7, stagesOn(hunt, 7)), ["boss"]);
-  assert.deepEqual(lineupOf(hunt, 7, BOSS_STAGE), ["boss"]);
-  assert.equal(ROLES.boss.worth, 6);
+  assert.deepEqual(lineupOf(hunt, 7, stagesOn(hunt, 7)), ["captain"]);
+  assert.deepEqual(lineupOf(hunt, 7, CAPTAIN_STAGE), ["captain"]);
+  assert.deepEqual(lineupOf(hunt, 10, BOSS_STAGE), ["boss"]);
+  assert.deepEqual([ROLES.captain.worth, ROLES.boss.worth, ROLES.boss.hp, ROLES.boss.atk], [6, 0, 18, 5.5]);
 });
 
 test("companions bring other monsters of the same dungeon to the waves", () => {

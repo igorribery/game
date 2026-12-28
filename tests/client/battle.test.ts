@@ -30,7 +30,7 @@ function viewOf(team: ClassId[], level: number, floor: number, id = "rats" as co
 }
 
 function reportWith(change: (r: Report) => void): Report {
-  const report: Report = { seconds: 15, kills: 3, gold: 3, losses: 0, golden: 0, floorFrom: 1, floorTo: 1, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(), materials: {}, made: emptyItems(), elixirs: 0, wands: {}, work: {}, capped: false };
+  const report: Report = { seconds: 15, kills: 3, gold: 3, losses: 0, golden: 0, floorFrom: 1, floorTo: 1, bosses: 0, keys: {}, slain: 0, essence: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(), materials: {}, made: emptyItems(), elixirs: 0, wands: {}, work: {}, capped: false };
   change(report);
   return report;
 }
@@ -55,9 +55,9 @@ function setup(options = {}, tick = TICK) {
 
 for (const [name, team, level, floor] of [
   ["a beginner", ["mage"], 1, 1],
-  ["a trio", ["warrior", "druid", "mage"], 50, 40],
+  ["a trio", ["warrior", "druid", "mage"], 50, 10],
   ["a group far too strong", ["warrior", "archer", "mage"], 200, 1],
-  ["healer, drain and crossbow", ["arbalist", "priest", "warlock"], 50, 40],
+  ["healer, drain and crossbow", ["arbalist", "priest", "warlock"], 50, 10],
 ] as [string, ClassId[], number, number][]) {
   test(`a won wave lasts what the rules say (${name})`, () => {
     const t = setup();
@@ -77,7 +77,7 @@ for (const [name, team, level, floor] of [
 test("area blows hurt the waiting monsters, and a single target blow does not", () => {
   for (const [cls, pair, splashes] of [["archer", ["arrowRain", "rapidFire"], true], ["arbalist", ["piercing", "finisher"], false]] as [ClassId, [AbilityId, AbilityId], boolean][]) {
     const t = setup();
-    t.battle.setView(viewOf([cls], 40, 48, "rats", {}, { [cls]: pair }), null);
+    t.battle.setView(viewOf([cls], 40, 1, "orcs", {}, { [cls]: pair }), null);
     while (!t.of("kill").length && t.of("hit").every((c) => !c.args[3].ability)) t.run(TICK);
     assert.equal(t.of("splash").length > 0, splashes, cls);
     const waiting = t.of("wave")[0].args[1][2];
@@ -87,7 +87,7 @@ test("area blows hurt the waiting monsters, and a single target blow does not", 
 
 test("the scene shows the element that fits the monster and the auras of the group", () => {
   const t = setup();
-  t.battle.setView(viewOf(["warrior", "priest", "mage"], 50, 46, "rats", {}, { warrior: ["ironAura", "warAura"] }), null);
+  t.battle.setView(viewOf(["warrior", "priest", "mage"], 20, 3, "rats", {}, { warrior: ["ironAura", "warAura"] }), null);
   t.run(25);
   assert.ok(t.of("attack").some((c) => c.args[0] === "mage" && c.args[1] === "lightning"));
   assert.ok(t.of("hit").some((c) => c.args[1] === "lightning" && c.args[3].edge > 1));
@@ -97,7 +97,7 @@ test("the scene shows the element that fits the monster and the auras of the gro
 
 test("the scene plays every event of the fight, at its time, with the lives the rules give", () => {
   const t = setup();
-  const view = viewOf(["warrior", "druid", "mage"], 50, 50, "ossuary");
+  const view = viewOf(["warrior", "druid", "mage"], 50, 10, "ossuary");
   const events: CombatEvent[] = [];
   fightOf(view, 0, [], (e) => events.push(e));
   t.battle.setView(view, null);
@@ -125,7 +125,7 @@ test("the scene plays every event of the fight, at its time, with the lives the 
 
 test("an area attack is announced before it lands on everyone", () => {
   const t = setup();
-  t.battle.setView(viewOf(["warrior", "druid", "mage"], 50, 50, "ossuary"), null);
+  t.battle.setView(viewOf(["warrior", "druid", "mage"], 40, 3, "ossuary"), null);
   t.run(60);
   const sweeps = t.of("mobAttack").filter((c) => c.args[2]);
   assert.ok(sweeps.length > 0);
@@ -133,13 +133,13 @@ test("an area attack is announced before it lands on everyone", () => {
   const warned = t.of("warn")[0];
   assert.ok(sweeps[0].at - warned.at > 0.8 && sweeps[0].at - warned.at < 1);
   assert.equal(warned.args[0], "Flecha perfurante");
-  assert.ok(warned.args[2].every((m: any) => m.role === "caster" || m.role === "boss"));
+  assert.ok(warned.args[2].every((m: any) => m.role === "caster" || m.role === "captain"));
 });
 
 test("an ability is cast, leaves the hero and only then lands", () => {
   for (const id of ["meteor", "thunderbolt"] as AbilityId[]) {
     const t = setup();
-    const view = viewOf(["mage"], 50, 40, "rats", {}, { mage: [id, "combustion"] });
+    const view = viewOf(["mage"], 50, 10, "rats", {}, { mage: [id, "combustion"] });
     t.battle.setView(view, null);
     t.run(30);
     const cast = t.of("cast").find((c) => c.args[1] === id)!, left = t.of("unleash").find((c) => c.args[1] === id)!;
@@ -152,7 +152,7 @@ test("an ability is cast, leaves the hero and only then lands", () => {
 test("burning, stunning and marking reach the scene with the monsters they hit", () => {
   const t = setup();
   const pairs = { mage: ["combustion", "meteor"], druid: ["quake", "blizzard"], archer: ["hunterMark", "arrowRain"] } as const;
-  t.battle.setView(viewOf(["mage", "druid", "archer"], 50, 56, "orcs", {}, pairs as any), null);
+  t.battle.setView(viewOf(["mage", "druid", "archer"], 50, 4, "orcs", {}, pairs as any), null);
   t.run(60);
   assert.ok(t.of("burn").length > 0 && t.of("burn").every((c) => c.args[1] === "combustion" && c.args[2] > 0));
   assert.deepEqual([...new Set(t.of("curse").map((c) => `${c.args[1]} ${c.args[2]}`))].sort(), ["blizzard slow", "hunterMark mark", "quake stun"]);
@@ -187,8 +187,8 @@ test("a new team or hunt starts a new wave at once; a new floor waits", () => {
 
 test("the waves of the floor lead to a lone boss, and life carries over until it falls", () => {
   const t = setup();
-  const view = viewOf(["warrior"], 100, 30);
-  const waves = floorWaves(huntById("rats"), 30), WAVES = waves.length;
+  const view = viewOf(["warrior"], 100, 8);
+  const waves = floorWaves(huntById("rats"), 8), WAVES = waves.length;
   t.battle.setView(view, null);
   while (t.of("wave").length < WAVES + 2) t.run(1);
   t.run(0.2);
@@ -197,8 +197,8 @@ test("the waves of the floor lead to a lone boss, and life carries over until it
   const lifeAt = (n: number) => t.of("draw").find((c) => c.at > t.of("wave")[n].at)!.args[2].lives.warrior;
   for (let n = 1; n <= WAVES; n++) assert.ok(lifeAt(n) < lifeAt(n - 1), `fight ${n}`);
   assert.equal(lifeAt(WAVES + 1), 1);
-  assert.ok(t.of("draw").some((c) => /Chefe Besouro de Gelo/.test(c.args[2].boss?.name)));
-  assert.match(t.of("draw").at(-1)!.args[2].place, /Andar 31/);
+  assert.ok(t.of("draw").some((c) => /Capitão Besouro de Gelo/.test(c.args[2].boss?.name)));
+  assert.match(t.of("draw").at(-1)!.args[2].place, /Andar 9/);
 });
 
 test("the scene starts where the server is, and only catches up when it is far behind", () => {
@@ -210,10 +210,10 @@ test("the scene starts where the server is, and only catches up when it is far b
   t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { wave: 3, vitals: [{ life: 0.5, ready: [3, 3] }] }), null);
   while (t.of("wave").length < 2) t.run(1);
   assert.equal(hud().stage, 3);
-  t.battle.setView(viewOf(["warrior"], 100, 12, "rats", { wave: 4, vitals: [{ life: 0.3, ready: [3, 3] }] }), null);
+  t.battle.setView(viewOf(["warrior"], 100, 8, "rats", { wave: 4, vitals: [{ life: 0.3, ready: [3, 3] }] }), null);
   while (t.of("wave").length < 3) t.run(1);
   t.run(0.1);
-  assert.deepEqual([hud().stage, hud().lives.warrior, hud().place], [4, 0.3, "Porão · Andar 12"]);
+  assert.deepEqual([hud().stage, hud().lives.warrior, hud().place], [4, 0.3, "Porão · Andar 8"]);
 });
 
 test("signing in again starts a new wave without turning the scene's clock back", () => {
@@ -266,7 +266,7 @@ test("a level gained on the server is celebrated", () => {
 test("the fight is the same at 30, 60 and 144 frames per second, always in steps of 1/60 s", () => {
   const played = [30, 60, 144].map((fps) => {
     const t = setup({}, 1 / fps);
-    t.battle.setView(viewOf(["warrior", "druid", "mage"], 50, 40), null);
+    t.battle.setView(viewOf(["warrior", "druid", "mage"], 50, 10), null);
     t.run(12);
     assert.ok(t.of("step").every((c) => c.args[1] === 1 / 60));
     assert.ok(t.of("draw").every((c) => c.args[3] >= 0 && c.args[3] <= 1));
@@ -282,7 +282,7 @@ test("the fight is the same at 30, 60 and 144 frames per second, always in steps
 test("strong blows hold the scene for an instant without delaying the fight", () => {
   const waves = [false, true].map((hitstop) => {
     const t = setup({ hitstop }, 1 / 60);
-    t.battle.setView(viewOf(["warrior", "druid", "mage"], 50, 40), null);
+    t.battle.setView(viewOf(["warrior", "druid", "mage"], 50, 10), null);
     t.run(60);
     const times = t.of("draw").map((c) => c.args[0]);
     assert.equal(times.some((at, i) => i > 0 && at === times[i - 1]), hitstop);
@@ -293,7 +293,7 @@ test("strong blows hold the scene for an instant without delaying the fight", ()
 });
 
 test("the panel counts down each ability from its last use", () => {
-  const view = viewOf(["mage"], 50, 40);
+  const view = viewOf(["mage"], 50, 10);
   const { battle, of, run } = setup();
   battle.setView(view, null);
   run(2.2);
@@ -311,11 +311,29 @@ test("the panel counts down each ability from its last use", () => {
 
 test("the scene is told how late each slow hero arrives", () => {
   const t = setup();
-  const view = viewOf(["warrior", "mage"], 50, 40);
+  const view = viewOf(["warrior", "mage"], 50, 10);
   const [front, mage] = forceOf(fighters(view), foeOf(huntById(view.hunt.id), view.hunt.floor)).strikers;
   t.battle.setView(view, null);
   t.run(1);
   const late = t.of("wave")[0].args[4];
   assert.deepEqual(Object.keys(late), ["mage"]);
   assert.ok(Math.abs(late.mage - (mage.walk - front.walk)) < 1e-9, `${late.mage}`);
+});
+
+test("ordering the boss starts its fight at once, and the scene goes back to floor 10 only after it", () => {
+  const t = setup();
+  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { wave: 2 }), null);
+  t.run(1);
+  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { challenge: true }), null);
+  t.run(0.1);
+  const mobs = t.of("wave").at(-1)!.args[1];
+  assert.deepEqual([mobs.length, mobs[0].role, mobs[0].boss], [1, "boss", true]);
+  assert.equal(t.of("draw").at(-1)!.args[2].boss.name, "Boss Besouro de Gelo");
+  t.battle.setView(viewOf(["warrior"], 100, 10, "rats"), null); // o servidor já resolveu
+  const staged = t.of("wave").length;
+  t.run(0.5);
+  assert.equal(t.of("wave").length, staged, "a cena toca a luta até o fim");
+  while (t.of("wave").length === staged) t.run(1);
+  assert.ok(t.of("banner").some((c) => c.args[0] === "Boss derrotado"));
+  assert.equal(t.of("wave").at(-1)!.args[1][0].boss, false);
 });

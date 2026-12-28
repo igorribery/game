@@ -252,7 +252,15 @@ export const MAX_TEAM = 3;
 export const UNLOCK_LEVELS = [8, 20, 35, 50, 65, 80] as const;
 
 /** Como o monstro ataca, onde dói mais e o que ele aguenta. */
+/** A força cresce `step` a cada andar, a partir de `start`. */
+export interface Curve {
+  start: number;
+  step: number;
+}
+
 export interface Foe {
+  /** Força de cada andar. Sem ela, a força é o número do andar. */
+  curve?: Curve;
   /** Nulo: golpe comum, que nenhum herói protege. Só para comparar formações. */
   attack: Element | null;
   weak: Element | null;

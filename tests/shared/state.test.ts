@@ -17,7 +17,7 @@ test("a new game starts with one common-geared hero on floor 1", () => {
   assert.equal(s.heroes.length, 1);
   assert.deepEqual(s.heroes[0], { cls: "warrior", level: 1, xp: 0, skills: { attack: { level: 10, points: 0 }, defense: { level: 10, points: 0 }, resistance: { level: 10, points: 0 } }, focus: null, wand: null, charges: {}, gear: commons("warrior"), abilities: ["whirl", "ironAura"] });
   assert.deepEqual(s.team, ["warrior"]);
-  assert.deepEqual(s.hunt, { id: "rats", floor: 1, home: 1, locked: false, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false });
+  assert.deepEqual(s.hunt, { id: "rats", floor: 1, home: 1, locked: false, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false, challenge: false });
   assert.equal(s.record, 1);
   assert.equal(s.bag.flat().reduce((a, b) => a + b, 0), 0);
   const [{ stats, ...fighter }] = fighters(s);
@@ -112,14 +112,14 @@ test("the team has one to three different unlocked heroes", () => {
 
 test("a hunt needs a minimum level and an existing floor", () => {
   const s = start();
-  s.record = 12;
+  s.cleared = { rats: 8, ossuary: 8 };
   refuses(() => setHunt(s, "ossuary", 1, false, NOW));
   s.heroes[0].level = 8;
-  for (const floor of [0, -1, 1.5, 13, NaN]) refuses(() => setHunt(s, "rats", floor, false, NOW));
+  for (const floor of [0, -1, 1.5, 10, NaN]) refuses(() => setHunt(s, "rats", floor, false, NOW));
   refuses(() => setHunt(s, "trolls", 1, false, NOW));
   refuses(() => setHunt(s, "nowhere" as never, 1, false, NOW));
-  setHunt(s, "ossuary", 12, true, NOW);
-  assert.deepEqual(s.hunt, newHunt("ossuary", 12, true));
+  setHunt(s, "ossuary", 9, true, NOW);
+  assert.deepEqual(s.hunt, newHunt("ossuary", 9, true));
 });
 
 test("whoever already hunts somewhere may stay there below the minimum level", () => {
@@ -164,30 +164,31 @@ test("the group trains or hunts, one at a time", () => {
 
 const HURT = [{ life: 0.5, ready: 1 }];
 const play = (hunt: Hunt, ...results: boolean[]): Hunt => results.reduce((now, win) => nextHunt(now, win, HURT), hunt);
-/** Vence as ondas e o chefe do andar em que o grupo estiver. */
+/** Vence as ondas e o capitão do andar em que o grupo estiver. */
 const clear = (hunt: Hunt, times = 1): Hunt => {
   let now = hunt;
   for (let i = 0; i < times; i++) now = play(now, ...Array<boolean>(stagesOn(huntById(now.id), now.floor) + 1).fill(true));
   return now;
 };
 
-test("the waves lead to the boss, who opens the next floor", () => {
-  const hunt = newHunt("rats", 10);
+test("the waves lead to the captain, who opens the next floor", () => {
+  const hunt = newHunt("rats", 9);
   assert.deepEqual(play(hunt, true, true), { ...hunt, wave: 2, vitals: HURT });
-  const waves = stagesOn(huntById("rats"), 10);
+  const waves = stagesOn(huntById("rats"), 9);
   assert.equal(play(hunt, ...Array<boolean>(waves).fill(true)).wave, waves);
-  assert.deepEqual(clear(hunt), { ...hunt, floor: 11 });
-  assert.deepEqual(hunt, newHunt("rats", 10), "the hunt received is not changed");
+  assert.deepEqual(clear(hunt), { ...hunt, floor: 10 });
+  assert.equal(clear(hunt, 3).floor, 10, "o 10 é o último");
+  assert.deepEqual(hunt, newHunt("rats", 9), "the hunt received is not changed");
 });
 
-test("three falls in a row drop a floor, and three bosses bring the group back", () => {
-  const hunt = newHunt("rats", 10);
+test("three falls in a row drop a floor, and three captains bring the group back", () => {
+  const hunt = newHunt("rats", 8);
   assert.deepEqual(play(hunt, true, false), { ...hunt, falls: 1 });
-  assert.equal(clear(play(hunt, false, false)).floor, 11);
+  assert.equal(clear(play(hunt, false, false)).floor, 9);
   const below = play(hunt, false, false, false);
-  assert.deepEqual([below.floor, below.need, below.falls], [9, 3, 0]);
-  assert.equal(clear(below, 2).floor, 9);
-  assert.deepEqual([clear(below, 3)].map((h) => [h.floor, h.need]), [[10, 1]]);
+  assert.deepEqual([below.floor, below.need, below.falls], [7, 3, 0]);
+  assert.equal(clear(below, 2).floor, 7);
+  assert.deepEqual([clear(below, 3)].map((h) => [h.floor, h.need]), [[8, 1]]);
   assert.equal(play(newHunt("rats", 1), false, false, false, false).floor, 1);
 });
 

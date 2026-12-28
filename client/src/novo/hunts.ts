@@ -1,16 +1,18 @@
-// Ordens da caçada: ir, travar, entrar e sair. O andar digitado vale nas Masmorras e na Caçada.
-import { maxFloorOf } from "../../../shared/combat.js";
-import { HUNT_TYPES, wingsOf, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
-import { bestLevel, fighters } from "../../../shared/state.js";
+// Ordens da caçada: ir a um andar, travar, entrar, sair e enfrentar o boss.
+import { FLOORS, HUNT_TYPES, huntById, reachOf, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
+import { bestLevel, fighters, openFloor } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import type { Store } from "./store.js";
 import { say, send } from "./ui.js";
 
-/** Andar digitado e ainda não enviado. */
-let wantedFloor: number | null = null;
-export const typedFloor = (): number | null => wantedFloor;
-export function typeFloor(value: string): void {
-  wantedFloor = value === "" ? null : Number(value);
+/** O que a ficha das Masmorras mostra: um andar ou o boss. */
+export type Choice = number | "boss";
+
+/** Escolhido na trilha e ainda não enviado. Nulo: o de sempre. */
+let picked: Choice | null = null;
+export const pickedChoice = (): Choice | null => picked;
+export function pickFloor(choice: Choice | null): void {
+  picked = choice;
 }
 
 let reaches = new Map<HuntId, number>();
@@ -21,33 +23,37 @@ export function reachIn(view: GameView, hunt: HuntDef): number {
   const team = fighters(view);
   const now = JSON.stringify(team);
   if (now !== measured) [reaches, measured] = [new Map(), now];
-  if (!reaches.has(hunt.id)) reaches.set(hunt.id, maxFloorOf(team, wingsOf(hunt)));
+  if (!reaches.has(hunt.id)) reaches.set(hunt.id, reachOf(team, hunt));
   return reaches.get(hunt.id)!;
 }
 
 /** Quem já caça em um lugar pode continuar nele, mesmo que a exigência tenha mudado. */
 export const isOpen = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id || hunt.level <= bestLevel(view);
 export const isThere = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id && view.activity === "dungeon";
+export const isFighting = (hunt: HuntDef, view: GameView): boolean => isThere(hunt, view) && view.hunt.challenge;
 export const hasHeavyAir = (hunt: HuntDef): boolean => HUNT_TYPES[hunt.type].heavyAir;
 
-/** Campo do andar. Enter aperta o botão que tem a chave `confirm`. */
-export const floorField = (id: string, floor: number, record: number, confirm: string): string =>
-  `<label for="${id}">Andar</label><input id="${id}" class="floor" data-key="${id}" data-confirm="${confirm}" type="number" inputmode="numeric" min="1" max="${record}" value="${wantedFloor ?? floor}">`;
+/** Andar em que a masmorra abre: onde o time está ou, nas outras, o último liberado. */
+export const homeFloor = (hunt: HuntDef, view: GameView): number => (hunt.id === view.hunt.id ? view.hunt.floor : openFloor(view, hunt.id));
+
+export const canChallenge = (hunt: HuntDef, view: GameView): boolean =>
+  isOpen(hunt, view) && (view.cleared[hunt.id] ?? 0) >= FLOORS && (view.keys[hunt.id] ?? 0) > 0 && !isFighting(hunt, view);
 
 /** Envia uma ordem de caçada. Devolve se o servidor aceitou. */
-export async function orderHunt(action: string, { id }: DOMStringMap, store: Store): Promise<boolean> {
+export async function orderHunt(action: string, { id, floor }: DOMStringMap, store: Store): Promise<boolean> {
   if (action === "train") return (await send(store, "/train", {})) !== null;
-  const { hunt, record } = store.view!;
-  const current = Math.min(hunt.floor, record);
-  const wanted = wantedFloor ?? current;
-  const orders: Record<string, { id: HuntId; floor: number; locked: boolean }> = {
-    enter: { id: (id ?? hunt.id) as HuntId, floor: wanted, locked: hunt.locked },
-    return: { id: hunt.id, floor: current, locked: hunt.locked },
-    go: { id: hunt.id, floor: wanted, locked: hunt.locked },
-    lock: { id: hunt.id, floor: current, locked: !hunt.locked },
+  const { hunt } = store.view!;
+  const target = (id ?? hunt.id) as HuntId;
+  const here = { id: hunt.id, floor: hunt.floor, locked: hunt.locked };
+  const orders: Record<string, () => [string, object]> = {
+    enter: () => ["/hunt", { id: target, floor: typeof picked === "number" ? picked : homeFloor(huntById(target), store.view!), locked: hunt.locked }],
+    return: () => ["/hunt", here],
+    floor: () => ["/hunt", { ...here, floor: Number(floor) }],
+    lock: () => ["/hunt", { ...here, locked: !hunt.locked }],
+    boss: () => ["/boss", { id: target }],
   };
-  if (!orders[action] || !(await send(store, "/hunt", orders[action]))) return false;
+  if (!orders[action] || !(await send(store, ...orders[action]()))) return false;
   say("");
-  wantedFloor = null;
+  picked = null;
   return true;
 }

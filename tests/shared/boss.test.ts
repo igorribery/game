@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { advance } from "../../shared/advance.js";
+import { bossEssence, FLOORS, huntById, HUNTS } from "../../shared/dungeons.js";
+import { challengeBoss, newGame, RuleError, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../shared/state.js";
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE;
+const rats = huntById("rats");
+const refuses = (fn: () => void) => assert.throws(fn, RuleError);
+
+/** Trio forte o bastante para vencer o boss do Porão, com o andar 10 vencido e `keys` chaves. */
+function ready(keys = 1, level = 60): GameState {
+  const s = newGame("warrior", 0, 7);
+  s.heroes[0].level = 35;
+  unlockHero(s, "mage");
+  unlockHero(s, "archer");
+  for (const h of s.heroes) {
+    h.level = level;
+    for (const skill of Object.values(h.skills)) skill.level = 60;
+  }
+  setTeam(s, ["warrior", "mage", "archer"], 0);
+  s.cleared = { rats: FLOORS };
+  if (keys) s.keys = { rats: keys };
+  return s;
+}
+
+/** Joga até a luta do boss acabar. */
+function fightOut(s: GameState) {
+  const before = { kills: s.kills, essence: s.essence, gold: s.gold, xp: s.heroes.map((h) => h.xp), materials: { ...s.materials } };
+  while (s.hunt.challenge) advance(s, s.seenAt + 1000);
+  return before;
+}
+
+test("the boss asks for floor 10 and a key, and refusing changes nothing", () => {
+  for (const s of [ready(0), Object.assign(ready(), { cleared: { rats: 9 } })]) {
+    const before = structuredClone(s);
+    refuses(() => challengeBoss(s, "rats", 0));
+    assert.deepEqual(s, before);
+  }
+  refuses(() => challengeBoss(ready(), "nowhere" as never, 0));
+  refuses(() => challengeBoss(ready(1, 1), "trolls", 0));
+});
+
+test("a second order during the fight spends no other key", () => {
+  const s = ready(2);
+  challengeBoss(s, "rats", 0);
+  refuses(() => challengeBoss(s, "rats", 0));
+  assert.deepEqual([s.keys.rats, s.hunt.floor, s.hunt.challenge], [1, FLOORS, true]);
+});
+
+test("a beaten boss pays only essence, and the group goes back to floor 10", () => {
+  const s = ready();
+  challengeBoss(s, "rats", 0);
+  const before = fightOut(s);
+  assert.deepEqual([s.essence - before.essence, s.slain.rats, s.kills - before.kills], [bossEssence(rats), 1, 1]);
+  assert.deepEqual([s.gold, s.heroes.map((h) => h.xp), s.materials], [before.gold, before.xp, before.materials]);
+  assert.deepEqual([s.hunt.floor, s.hunt.wave, s.hunt.vitals, s.keys.rats], [FLOORS, 0, [], undefined]);
+});
+
+test("a lost boss keeps the key spent", () => {
+  const s = ready(1, 1);
+  s.heroes.forEach((h) => Object.values(h.skills).forEach((skill) => { skill.level = 10; }));
+  challengeBoss(s, "rats", 0);
+  const before = fightOut(s);
+  assert.deepEqual([s.essence, s.slain.rats, s.keys.rats, s.kills], [before.essence, undefined, undefined, before.kills]);
+});
+
+test("closing the game during the boss ends it once, the same as watching", () => {
+  const away = ready(), watching = ready();
+  for (const s of [away, watching]) challengeBoss(s, "rats", 0);
+  advance(away, HOUR);
+  for (let t = 1000; t <= HOUR; t += 1000) advance(watching, t);
+  assert.deepEqual({ ...watching, chest: null }, { ...away, chest: null });
+  assert.deepEqual([away.slain.rats, away.chest!.slain, away.chest!.essence], [1, 1, bossEssence(rats)]);
+});
+
+test("leaving, changing the team or the dungeon abandons the boss without returning the key", () => {
+  for (const leave of [
+    (s: GameState) => startTraining(s, 0),
+    (s: GameState) => setTeam(s, ["warrior", "mage"], 0),
+    (s: GameState) => setHunt(s, "rats", 1, false, 0),
+  ]) {
+    const s = ready();
+    challengeBoss(s, "rats", 0);
+    leave(s);
+    assert.deepEqual([s.hunt.challenge, s.keys.rats, s.essence], [false, undefined, 0]);
+    advance(s, HOUR);
+    assert.equal(s.slain.rats, undefined);
+  }
+});
+
+test("keys drop from the dungeon's monsters and are told in the report", () => {
+  const s = ready(0);
+  setHunt(s, "rats", FLOORS, true, 0);
+  let found = 0;
+  for (let i = 1; i <= 10; i++) found += advance(s, i * 12 * HOUR).keys.rats ?? 0;
+  assert.ok(found > 0);
+  assert.equal(s.keys.rats, found);
+  assert.deepEqual(HUNTS.filter(({ id }) => id !== "rats" && s.keys[id]), []);
+});

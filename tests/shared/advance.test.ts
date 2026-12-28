@@ -3,8 +3,7 @@ import { test } from "node:test";
 import { advance, CHEST_AFTER_MS, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
 import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
-import { maxFloorOf } from "../../shared/combat.js";
-import { floorWaves, HUNT_TYPES, huntById, stagesOn, wingsOf, type HuntId } from "../../shared/dungeons.js";
+import { FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
 import { ROLES, worthOf } from "../../shared/waves.js";
 import { fighters, newGame, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero, type Training } from "../../shared/state.js";
 
@@ -19,7 +18,8 @@ function squad(classes: ClassId[], level: number, floor = 1, seed = 7): GameStat
     for (const skill of Object.values(h.skills)) skill.level = 60;
   }
   setTeam(s, classes, 0);
-  s.record = Math.max(80, floor);
+  s.record = 80;
+  s.cleared = Object.fromEntries(HUNTS.map(({ id }) => [id, FLOORS])); // todos os andares abertos
   s.hunt.floor = floor;
   return s;
 }
@@ -27,8 +27,8 @@ const totalXp = (h: Hero) => h.xp + Array.from({ length: h.level - 1 }, (_, i) =
 const pointsOf = ({ level, points }: Training) => points + Array.from({ length: level - 10 }, (_, i) => skillCost(10 + i)).reduce((a, b) => a + b, 0);
 const totalSkill = (h: Hero) => Object.values(h.skills).reduce((sum, skill) => sum + pointsOf(skill), 0);
 const items = (grid: number[][]) => grid.flat().reduce((a, b) => a + b, 0);
-/** Último andar vencido na masmorra inicial. */
-const reach = (s: GameState) => maxFloorOf(fighters(s), wingsOf(huntById("rats")));
+/** A força dos monstros do Porão em um andar. */
+const rats = (floor: number) => powerOn(huntById("rats"), floor);
 const near = (a: number, b: number, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 
 test("an hour away yields exactly the same as an hour watching", () => {
@@ -52,35 +52,43 @@ test("an hour of training away yields exactly the same as an hour watching", () 
 /** Quantos monstros comuns valem os primeiros `kills` abates de um andar repetido. */
 function worthOfKills(id: HuntId, floor: number, kills: number): number {
   const hunt = huntById(id);
-  const cycle = [...floorWaves(hunt, floor).flat(), "boss" as const].map((role) => ROLES[role].worth);
+  const cycle = [...floorWaves(hunt, floor).flat(), "captain" as const].map((role) => ROLES[role].worth);
   return Array.from({ length: kills }, (_, i) => cycle[i % cycle.length]).reduce((a, b) => a + b, 0);
 }
 
-/** Monstros das ondas do andar 10 do Porão. */
-const COMMON_AT_10 = floorWaves(huntById("rats"), 10).flat().length;
+/** Monstros das ondas do Porão no andar. */
+const commonAt = (floor: number) => floorWaves(huntById("rats"), floor).flat().length;
 
-test("the waves and a boss climb one floor, and only the boss raises the record", () => {
-  const s = squad(["warrior"], 100, 10);
-  s.record = 9;
-  while (s.kills < COMMON_AT_10) advance(s, s.seenAt + 1000);
-  assert.deepEqual([s.hunt.floor, s.hunt.wave, s.record], [10, stagesOn(huntById("rats"), 10), 9]);
-  while (s.kills <= COMMON_AT_10) advance(s, s.seenAt + 1000);
-  assert.deepEqual([s.hunt.floor, s.hunt.wave, s.hunt.vitals, s.record], [11, 0, [], 10]);
+test("the waves and the captain climb one floor, and only the captain raises the record", () => {
+  const s = squad(["warrior"], 100, 9);
+  Object.assign(s, { record: 1, cleared: { rats: 8 } });
+  while (s.kills < commonAt(9)) advance(s, s.seenAt + 1000);
+  assert.deepEqual([s.hunt.floor, s.hunt.wave, s.record, s.cleared.rats], [9, stagesOn(huntById("rats"), 9), 1, 8]);
+  while (s.kills <= commonAt(9)) advance(s, s.seenAt + 1000);
+  assert.deepEqual([s.hunt.floor, s.hunt.wave, s.hunt.vitals, s.record, s.cleared.rats], [10, 0, [], rats(9), 9]);
 });
 
-test("the boss pays like six monsters", () => {
+test("floor 10 is the last: the captain falls and the group stays", () => {
   const s = squad(["warrior"], 100, 10);
-  while (s.kills < COMMON_AT_10) advance(s, s.seenAt + 1000);
+  s.cleared = { rats: 9 };
+  advance(s, HOUR);
+  assert.deepEqual([s.hunt.floor, s.cleared.rats], [10, 10]);
+});
+
+test("the captain pays like six monsters", () => {
+  const s = squad(["warrior"], 100, 10);
+  while (s.kills < commonAt(10)) advance(s, s.seenAt + 1000);
   const before = structuredClone(s);
   let bosses = 0;
-  while (s.kills <= COMMON_AT_10) bosses += advance(s, s.seenAt + 1000).bosses;
+  while (s.kills <= commonAt(10)) bosses += advance(s, s.seenAt + 1000).bosses;
   assert.equal(bosses, 1);
-  near(s.gold - before.gold, mob(10).gold * 6 * HUNT_TYPES.items.gold);
-  near(totalXp(s.heroes[0]) - totalXp(before.heroes[0]), mob(10).xp * 6);
+  near(s.gold - before.gold, mob(rats(10)).gold * 6 * HUNT_TYPES.items.gold);
+  near(totalXp(s.heroes[0]) - totalXp(before.heroes[0]), mob(rats(10)).xp * 6);
 });
 
 test("life never rises between fights of a floor without a healer", () => {
-  const s = squad(["warrior"], 50, 30);
+  const s = squad(["warrior"], 50);
+  setHunt(Object.assign(s.heroes[0], { level: 50 }) && s, "ossuary", 9, false, 0);
   const lifeOf = ({ hunt }: GameState) => hunt.vitals[0]?.life ?? 1;
   let last = { wave: s.hunt.wave, life: 1 };
   for (let i = 0; i < 600; i++) {
@@ -93,8 +101,9 @@ test("life never rises between fights of a floor without a healer", () => {
 
 test("three falls in a row drop one floor and cost only time", () => {
   const s = squad(["mage"], 50);
-  const floor = reach(s) + 60;
-  setHunt(Object.assign(s, { record: floor, gold: 500 }), "rats", floor, false, 0);
+  const floor = 5;
+  s.hunt.id = "abyss"; // forte demais para ele
+  setHunt(Object.assign(s, { gold: 500 }), "abyss", floor, false, 0);
   let losses = 0;
   while (s.hunt.floor === floor) losses += advance(s, s.seenAt + 1000).losses;
   assert.equal(losses, 3);
@@ -111,17 +120,17 @@ test("on floor 1 a loss just tries again", () => {
 });
 
 test("a locked group stays on its floor", () => {
-  const s = squad(["warrior"], 100, 10);
-  setHunt(s, "rats", 10, true, 0);
+  const s = squad(["warrior"], 100, 5);
+  setHunt(s, "rats", 5, true, 0);
   advance(s, HOUR);
-  assert.equal(s.hunt.floor, 10);
+  assert.equal(s.hunt.floor, 5);
 });
 
 test("a locked group that keeps losing keeps coming back, never above its floor", () => {
   const s = squad(["warrior"], 60, 1);
-  const best = reach(s);
-  s.record = best + 1;
-  setHunt(s, "rats", best + 1, true, 0);
+  const found = HUNTS.map((hunt) => ({ hunt, best: reachOf(fighters(s), hunt) })).find(({ hunt, best }) => hunt.level <= 60 && best >= 1 && best <= 8)!;
+  const { best } = found;
+  setHunt(s, found.hunt.id, best + 1, true, 0);
   const floors = new Set<number>();
   const returns = new Set<number>();
   for (let minute = 1; minute <= 240; minute++) {
@@ -134,12 +143,12 @@ test("a locked group that keeps losing keeps coming back, never above its floor"
 });
 
 test("each hero of a trio gets 1.4 / 3 of the experience and the bench gets none", () => {
-  const s = squad(["warrior", "archer", "mage"], 50, 20);
+  const s = squad(["warrior", "archer", "mage"], 50, 9);
   unlockHero(s, "druid");
-  setHunt(s, "rats", 20, true, 0);
+  setHunt(s, "rats", 9, true, 0);
   const before = s.heroes.map(totalXp);
   advance(s, 10 * MINUTE);
-  const expected = mob(20).xp * worthOfKills("rats", 20, s.kills) * (1.4 / 3);
+  const expected = mob(rats(9)).xp * worthOfKills("rats", 9, s.kills) * (1.4 / 3);
   for (const i of [0, 1, 2]) near(totalXp(s.heroes[i]) - before[i], expected);
   assert.equal(s.heroes[3].xp, 0);
 });
@@ -151,7 +160,7 @@ test("the first levels get extra experience", () => {
 });
 
 test("the group in the dungeon earns no skill, and the bench trains 35 points a minute", () => {
-  const s = squad(["warrior", "mage"], 50, 20);
+  const s = squad(["warrior", "mage"], 50, 5);
   setTeam(s, ["warrior"], 0);
   const before = s.heroes.map(totalSkill);
   advance(s, HOUR);
@@ -162,7 +171,7 @@ test("the group in the dungeon earns no skill, and the bench trains 35 points a 
 });
 
 test("the group in training earns skill and nothing else", () => {
-  const s = squad(["warrior", "mage"], 50, 20);
+  const s = squad(["warrior", "mage"], 50, 5);
   startTraining(s, 0);
   const before = structuredClone(s);
   const report = advance(s, HOUR);
@@ -180,7 +189,7 @@ test("the report tells which skills went up", () => {
 });
 
 test("every skill trains at the same pace, or the whole training goes to the chosen one", () => {
-  const s = squad(["warrior", "mage"], 50, 20);
+  const s = squad(["warrior", "mage"], 50, 5);
   setFocus(s, "mage", "lightning");
   startTraining(s, 0);
   const before = structuredClone(s.heroes);
@@ -205,13 +214,12 @@ test("focus is the same rule for every vocation: one skill gets everything and t
 });
 
 test("the monster's weakness speeds up the hunt", () => {
-  const earned = (id: "orcs" | "swamp") => {
-    const s = squad(["druid"], 80, 16);
-    setHunt(s, id, 16, true, 0); // orcs: fogo, fraco ao gelo do Druida. swamp: trevas, sem fraqueza a ele
-    s.hunt.shielded = true;
-    return advance(s, 600_000).gold; // o mesmo ouro por monstro nas duas
+  const earned = (id: "glacier" | "ossuary") => {
+    const s = squad(["druid"], 80, 8);
+    setHunt(s, id, 8, true, 0); // Geleira: raio, fraco à terra do Druida. Ossário: trevas, sem fraqueza a ele
+    return advance(s, 600_000).gold; // mesma faixa e mesmo tipo: o mesmo ouro por monstro
   };
-  assert.ok(earned("orcs") > earned("swamp"));
+  assert.ok(earned("glacier") > earned("ossuary"));
 });
 
 test("each type of dungeon pays its own way", () => {
@@ -232,20 +240,20 @@ test("without elixir the air of XP dungeons weakens the group, and one dose last
     const s = squad(["warrior", "mage"], 60, 1);
     for (const h of s.heroes) for (const skill of Object.values(h.skills)) skill.level = 40; // forte demais, o ar pesado nem se nota
     s.elixirs = elixirs;
-    setHunt(s, "bugs", 9, true, 0);
+    setHunt(s, "swamp", 4, true, 0); // força 38,6: grau 4. O andar 5 (40,8) já pede o grau 5
     return s;
   };
-  const dry = start({}), protectedTeam = start({ 1: 1000, 2: 5 });
-  assert.equal(protectedTeam.elixirs[1], 999);
+  const dry = start({}), protectedTeam = start({ 4: 1000, 5: 5 });
+  assert.equal(protectedTeam.elixirs[4], 999);
   const slow = advance(dry, HOUR), fast = advance(protectedTeam, HOUR);
   assert.ok(fast.kills > slow.kills * 1.2);
-  assert.equal(1000 - protectedTeam.elixirs[1], fast.bosses + fast.losses + 1);
-  assert.equal(protectedTeam.elixirs[2], 5, "usa sempre o menor grau que serve");
-  setHunt(protectedTeam, "bugs", 11, true, HOUR);
-  assert.equal(protectedTeam.elixirs[2], 4);
+  assert.equal(1000 - protectedTeam.elixirs[4], fast.bosses + fast.losses + 1);
+  assert.equal(protectedTeam.elixirs[5], 5, "usa sempre o menor grau que serve");
+  setHunt(protectedTeam, "swamp", 5, true, HOUR);
+  assert.equal(protectedTeam.elixirs[5], 4);
   const stock = structuredClone(protectedTeam.elixirs);
   startTraining(protectedTeam, HOUR);
-  setHunt(protectedTeam, "bugs", 11, true, HOUR);
+  setHunt(protectedTeam, "swamp", 5, true, HOUR);
   assert.deepEqual(protectedTeam.elixirs, stock, "sair e voltar não gasta outra dose");
 });
 
@@ -282,7 +290,7 @@ test("a ready piece is uncommon or better, never celestial, and always serves a 
   for (let i = 0; i < 1000; i++) assert.equal(rollItem(s, 1, 0).tier, 1);
 });
 
-test("common monsters drop the dungeon's materials and only bosses and golden ones drop pieces", () => {
+test("common monsters drop the dungeon's materials and only captains and golden ones drop pieces", () => {
   const s = squad(["warrior", "archer", "mage"], 300, 10);
   setHunt(s, "rats", 10, true, 0);
   let kills = 0, bosses = 0, golden = 0;
@@ -290,23 +298,26 @@ test("common monsters drop the dungeon's materials and only bosses and golden on
     const report = advance(s, i * 12 * HOUR);
     kills += report.kills; bosses += report.bosses; golden += report.golden;
   }
-  const falloff = 1.06 ** (10 - s.record);
   const rolls = kills + bosses * 5;
-  for (const id of ["leather0", "cloth0"] as const) near(s.materials[id] / rolls, 0.05 * falloff, 0.05);
+  for (const id of ["leather0", "cloth0"] as const) near(s.materials[id] / rolls, 0.05, 0.05);
   assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.leather0 + s.materials.cloth0);
-  assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * 0.05 * falloff + 5);
+  assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * 0.05 + 5);
 });
 
-test("farming far below the record drops almost nothing", () => {
-  const perKill = (record: number) => {
-    const s = squad(["warrior", "archer", "mage"], 300, 10);
-    setHunt(s, "rats", 10, true, 0);
-    s.record = record;
-    let golden = 0;
-    for (let i = 1; i <= 20; i++) golden += advance(s, i * 12 * HOUR).golden;
-    return (items(s.bag) - golden * GOLDEN_PIECES) / s.kills; // o dourado garante item em qualquer andar
+test("floors below the dungeon's last open one drop less", () => {
+  const perKill = (beaten: number) => {
+    const s = squad(["warrior", "archer", "mage"], 300, 1);
+    s.cleared = { rats: beaten };
+    setHunt(s, "rats", 1, true, 0);
+    let pieces = 0;
+    for (let i = 1; i <= 20; i++) {
+      pieces += advance(s, i * 12 * HOUR).materials.leather0 ?? 0;
+      s.cleared = { rats: beaten }; // vencer o capitão do andar 1 não muda a conta
+    }
+    return pieces / s.kills;
   };
-  assert.ok(perKill(60) < perKill(10) * 0.07);
+  const expected = 1.06 ** (rats(1) - rats(10));
+  near(perKill(9) / perKill(0), expected, 0.08);
 });
 
 test("the chest gathers absences and only absences", () => {
@@ -343,9 +354,9 @@ test("merging reports adds everything up", () => {
 });
 
 test("twelve hours of a trio take under 600 ms", () => {
-  const s = squad(["warrior", "mage", "druid"], 50, 40);
+  const s = squad(["warrior", "mage", "druid"], 50, 9);
   s.elixirs[9] = 1e6;
-  setHunt(s, "swamp", 40, false, 0);
+  setHunt(s, "swamp", 9, false, 0);
   const start = performance.now();
   advance(s, 12 * HOUR);
   const took = performance.now() - start;

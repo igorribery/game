@@ -1,7 +1,7 @@
 // A luta golpe a golpe. O servidor usa o resultado, e a tela encena os mesmos acontecimentos.
-import { wavesOf } from "./waves.js";
+import { isChief, wavesOf } from "./waves.js";
 import { TRIGGER_LIFE, type AbilityId } from "./abilities.js";
-import { foesAt, forceOf, NEUTRAL, WING_FLOORS, type Fighter, type Force, type Power, type Striker } from "./balance.js";
+import { calmAt, foesAt, forceOf, NEUTRAL, type Fighter, type Force, type Power, type Striker } from "./balance.js";
 import type { Foe } from "./catalog.js";
 
 /** Segundos entre os ataques dos monstros, e o momento do primeiro. */
@@ -27,6 +27,8 @@ const OPENING_GAP = 0.15;
 /** No começo do andar, as habilidades já estão meio carregadas. */
 const OPENING_CHARGE = 0.5;
 const FLOOR_LIMIT = 5000;
+/** Andares seguidos de cada elemento na medida sem fim de `maxFloorOf`. */
+const CYCLE_FLOORS = 5;
 /** Andares da ala conferidos um a um antes do primeiro perdido. */
 const NEAR_FLOORS = 3;
 
@@ -171,7 +173,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   const isCrit = ({ critPower }: Striker, power: number): boolean => roll !== undefined && power >= critPower * luck;
   /** O que a aura, a marca e a passiva do herói somam ao dano dele. */
   const boostOf = ({ power, mark, is: { passive } }: Actor, mob: number): number =>
-    1 + active(power) + (mark.mob === mob ? active(mark) : 0) + (foes[mob].role === "boss" ? passive.bossDamage ?? 0 : 0);
+    1 + active(power) + (mark.mob === mob ? active(mark) : 0) + (isChief(foes[mob].role) ? passive.bossDamage ?? 0 : 0);
 
   function wound(mob: number, amount: number): number {
     const left = mobs[mob] - amount;
@@ -282,7 +284,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
       if (mobs.length) on?.({ at: now, type: "curse", hero: actor.id, ability, effect, mobs });
     };
     if (stun) {
-      const struck = alive.filter((mob) => stun.all || mob === main).map((mob) => ({ mob, lasts: stun.seconds * (foes[mob].role === "boss" ? BOSS_STUN : 1) }));
+      const struck = alive.filter((mob) => stun.all || mob === main).map((mob) => ({ mob, lasts: stun.seconds * (isChief(foes[mob].role) ? BOSS_STUN : 1) }));
       for (const { mob, lasts } of struck) stunned[mob] = Math.max(stunned[mob], now + lasts);
       tell("stun", struck);
     }
@@ -385,7 +387,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   function mobsAttack(): void {
     mobAt = now + MOB_EVERY;
     const alive = aliveMobs().filter(awake);
-    const boss = foes[0].role === "boss";
+    const boss = isChief(foes[0].role);
     const area = ++beats % AREA_EVERY === 0 && force.foeArea > 0 && (boss || alive.some((mob) => foes[mob].role === "caster"));
     const close = alive.filter((mob) => foes[mob].role !== "shooter");
     if (!close.length) return;
@@ -512,7 +514,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
 export function clearFloor(force: Force, floor: number): { win: boolean; seconds: number } {
   let vitals: Vital[] = [];
   let seconds = 0;
-  const last = wavesOf(floor, force.pattern, force.foeArea > 0).length;
+  const last = wavesOf(floor, force.pattern, force.foeArea > 0, calmAt(force.curve, floor)).length;
   for (let stage = 0; stage <= last; stage++) {
     const result = fight(force, floor, stage, { vitals });
     seconds += result.seconds;
@@ -529,7 +531,7 @@ export const maxFloor = (team: readonly Fighter[], foe: Foe = NEUTRAL): number =
 export function maxFloorOf(team: readonly Fighter[], wings: readonly Foe[]): number {
   const firstLosses = wings.map((foe, wing) => {
     const force = forceOf(team, foe);
-    const floorAt = (index: number): number => (Math.floor(index / WING_FLOORS) * wings.length + wing) * WING_FLOORS + (index % WING_FLOORS) + 1;
+    const floorAt = (index: number): number => (Math.floor(index / CYCLE_FLOORS) * wings.length + wing) * CYCLE_FLOORS + (index % CYCLE_FLOORS) + 1;
     const wins = (index: number): boolean => floorAt(index) <= FLOOR_LIMIT && clearFloor(force, floorAt(index)).win;
     // Dentro da ala os monstros só ficam mais fortes: basta buscar onde o grupo para.
     let step = 1;

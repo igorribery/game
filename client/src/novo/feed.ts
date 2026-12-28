@@ -2,7 +2,7 @@
 import { CLASSES, PIECES, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import type { Report } from "../../../shared/state.js";
-import { skillLines, workLines } from "./chest.js";
+import { bossLines, skillLines, workLines } from "./chest.js";
 import { paint } from "./dom.js";
 import { itemIcon } from "./slots.js";
 import { materialIcon, tierName } from "./ui.js";
@@ -39,7 +39,8 @@ function describe(report: Report): string[] {
   for (const [id, count] of Object.entries(report.materials) as [MaterialId, number][]) news.push(`${materialIcon(id)}<span>+${count} de <b>${MATERIALS[id].name}</b></span>`);
   for (const [cls, gained] of Object.entries(report.levels)) news.push(`<span><b>${CLASSES[cls as ClassId].name}</b> subiu ${gained} ${gained === 1 ? "nível" : "níveis"}</span>`);
   for (const line of skillLines(report)) news.push(`<span>${line}</span>`);
-  if (report.bosses) news.push(`<span><b>${report.bosses}</b> ${report.bosses === 1 ? "chefe derrotado" : "chefes derrotados"}</span>`);
+  if (report.bosses) news.push(`<span><b>${report.bosses}</b> ${report.bosses === 1 ? "capitão derrotado" : "capitães derrotados"}</span>`);
+  for (const line of bossLines(report)) news.push(`<span>${line}</span>`);
   if (report.floorTo > report.floorFrom) news.push(`<span>O grupo chegou ao andar <b>${report.floorTo}</b></span>`);
   else if (report.floorTo < report.floorFrom) news.push(`<span>O grupo desceu para o andar <b>${report.floorTo}</b></span>`);
   return news;

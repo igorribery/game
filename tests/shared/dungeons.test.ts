@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ELEMENTS } from "../../shared/catalog.js";
 import { MATERIAL_IDS } from "../../shared/materials.js";
-import { foeOf, HUNTS, rankIn, wingAt } from "../../shared/dungeons.js";
+import { foeOf, HUNTS, powerOn, rankIn, wingAt } from "../../shared/dungeons.js";
 
 test("each level band has a gold, an XP and two item dungeons, with every element", () => {
   const levels = [...new Set(HUNTS.map((hunt) => hunt.level))];
@@ -32,8 +32,16 @@ test("small physical monsters spare the back row, and dragons hit it hardest", (
   assert.deepEqual([areaIn("rats", 1), areaIn("rats", 6), areaIn("ossuary", 1), areaIn("dragons", 1)], [0, 0.2, 0.35, 0.5]);
 });
 
-test("a wing lasts five floors and the three repeat", () => {
-  assert.deepEqual([1, 5, 6, 10, 11, 15, 16].map(wingAt), [0, 0, 1, 1, 2, 2, 0]);
+test("the ten floors have three wings: 1 to 3, 4 to 6 and 7 to 10", () => {
+  assert.deepEqual([1, 3, 4, 6, 7, 10].map(wingAt), [0, 0, 1, 1, 2, 2]);
   const hunt = HUNTS.find(({ id }) => id === "rats")!;
-  assert.deepEqual([1, 6, 11].map((floor) => foeOf(hunt, floor).name), ["Rato", "Rato das Trevas", "Besouro de Gelo"]);
+  assert.deepEqual([1, 4, 7].map((floor) => foeOf(hunt, floor).name), ["Rato", "Rato das Trevas", "Besouro de Gelo"]);
+});
+
+test("each level band has its own strength, and the next one starts below the previous floor 10", () => {
+  const bands = HUNTS.filter((hunt, i) => HUNTS.findIndex(({ level }) => level === hunt.level) === i);
+  const at = (floor: number) => bands.map((hunt) => Math.round(powerOn(hunt, floor) * 10) / 10);
+  assert.deepEqual(at(1), [1, 13, 32, 48, 59, 67, 74]);
+  assert.deepEqual(at(10), [16.3, 32.8, 51.8, 67.8, 78.8, 86.8, 97.4]);
+  bands.slice(1).forEach((hunt, i) => assert.ok(powerOn(hunt, 1) < powerOn(bands[i], 10), hunt.name));
 });

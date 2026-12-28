@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
-import { crown, setAbility, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
+import { challengeBoss, crown, setAbility, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { cancelOrder, goToWork, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -19,6 +19,7 @@ const actions: Record<string, Action> = {
   focus: (state, { cls, skill }) => setFocus(state, cls, skill),
   ability: (state, { cls, slot, ability }) => setAbility(state, cls, slot, ability),
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
+  boss: (state, { id }, now) => challengeBoss(state, id, now),
   train: (state, _body, now) => startTraining(state, now),
   equip: (state, { best, cls, kind, tier }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier)),
   unequip: (state, { cls, slot }) => unequip(state, cls, slot),

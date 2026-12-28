@@ -5,11 +5,11 @@ import { byFrontOrder, STARTING_SKILL, type Fighter } from "./balance.js";
 import { CLASSES, CLASS_IDS, damageShare, EMPTY_POWER, GUARD_SKILLS, kindOf, lifeShare, MAX_TEAM, PIECES, powerOf, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
-import { HUNT_TYPES, huntById, HUNTS, stagesOn, type HuntId } from "./dungeons.js";
+import { FLOORS, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
 import { effectsOf, statsOf } from "./stats.js";
 
-export const STATE_VERSION = 11;
+export const STATE_VERSION = 12;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -32,17 +32,19 @@ export interface Hunt {
   /** Andar escolhido: com a trava, o grupo não passa dele. */
   home: number;
   locked: boolean;
-  /** Luta atual do andar: as ondas e, por último, o chefe. */
+  /** Luta atual do andar: as ondas e, por último, o capitão. */
   wave: number;
   /** Vida e recarga de cada herói ao começar a luta atual, com quem está na frente primeiro. Vazio: começo do andar. */
   vitals: Vital[];
-  /** Chefes vencidos neste andar, de `need` para subir. */
+  /** Capitães vencidos neste andar, de `need` para subir. */
   wins: number;
   need: number;
   /** Quedas seguidas neste andar. */
   falls: number;
   /** O grupo bebeu elixir neste andar. */
   shielded: boolean;
+  /** O grupo está enfrentando o boss: uma luta só, com a chave já gasta. */
+  challenge: boolean;
 }
 
 export interface Training {
@@ -95,6 +97,11 @@ export interface Report {
   gold: number;
   losses: number;
   golden: number;
+  /** Chaves de boss que caíram. */
+  keys: Partial<Record<HuntId, number>>;
+  /** Bosses vencidos e a essência que pagaram. */
+  slain: number;
+  essence: number;
   floorFrom: number;
   floorTo: number;
   bosses: number;
@@ -127,8 +134,14 @@ export interface GameState {
   team: ClassId[];
   activity: Activity;
   hunt: Hunt;
-  /** Maior andar com o chefe vencido. */
+  /** Maior força com o capitão vencido. */
   record: number;
+  /** Andares com o capitão vencido em cada masmorra, de 0 a 10. */
+  cleared: Partial<Record<HuntId, number>>;
+  /** Chaves de boss guardadas. */
+  keys: Partial<Record<HuntId, number>>;
+  /** Bosses vencidos em cada masmorra. */
+  slain: Partial<Record<HuntId, number>>;
   kills: number;
   gold: number;
   essence: number;
@@ -182,7 +195,7 @@ function assertClass(cls: ClassId): void {
 
 /** Começo de um andar: primeira onda e vida cheia. */
 export const newHunt = (id: HuntId, floor: number, locked = false): Hunt => ({
-  id, floor, home: floor, locked, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, shielded: false,
+  id, floor, home: floor, locked, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, shielded: false, challenge: false,
 });
 
 export const noMaterials = (): Record<MaterialId, number> => Object.fromEntries(MATERIAL_IDS.map((id) => [id, 0])) as Record<MaterialId, number>;
@@ -221,6 +234,9 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     activity: "dungeon",
     hunt: newHunt("rats", 1),
     record: 1,
+    cleared: {},
+    keys: {},
+    slain: {},
     kills: 0,
     gold: 0,
     essence: 0,
@@ -291,9 +307,9 @@ export function setAbility(state: GameState, cls: ClassId, slot: number, ability
   hero.abilities[slot] = ability;
 }
 
-/** Grau do elixir que este estoque oferece para o andar: o menor que serve. */
-export function elixirFor(elixirs: GameState["elixirs"], floor: number): number | null {
-  const grades = Object.keys(elixirs).map(Number).filter((grade) => grade * 10 >= floor && elixirs[grade] > 0);
+/** Grau do elixir que este estoque oferece para a força: o menor que serve. */
+export function elixirFor(elixirs: GameState["elixirs"], power: number): number | null {
+  const grades = Object.keys(elixirs).map(Number).filter((grade) => grade * 10 >= power && elixirs[grade] > 0);
   return grades.length ? Math.min(...grades) : null;
 }
 
@@ -301,21 +317,23 @@ export function elixirFor(elixirs: GameState["elixirs"], floor: number): number 
 export function drinkElixir(state: GameState): void {
   const { hunt, elixirs } = state;
   if (hunt.shielded || state.activity !== "dungeon" || !HUNT_TYPES[huntById(hunt.id).type].heavyAir) return;
-  const grade = elixirFor(elixirs, hunt.floor);
+  const grade = elixirFor(elixirs, powerOn(huntById(hunt.id), hunt.floor));
   if (grade === null) return;
   if (--elixirs[grade] === 0) delete elixirs[grade];
   hunt.shielded = true;
 }
 
-/** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. */
+/** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. Um boss em andamento é abandonado. */
 function restartFloor(state: GameState, now: number): void {
   state.clock = now;
-  state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0 };
+  state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
   drinkElixir(state);
 }
 
 /** O que vem depois de uma luta. Não altera a caçada recebida. */
 export function nextHunt(hunt: Hunt, win: boolean, vitals: Vital[]): Hunt {
+  // Vencendo ou não o boss, o grupo volta ao andar de onde saiu, do começo.
+  if (hunt.challenge) return { ...hunt, challenge: false, wave: 0, vitals: [], shielded: false, wins: 0, falls: 0 };
   if (win && hunt.wave < stagesOn(huntById(hunt.id), hunt.floor)) return { ...hunt, wave: hunt.wave + 1, vitals };
   return { ...hunt, wave: 0, vitals: [], shielded: false, ...(win ? afterBoss(hunt) : afterFall(hunt)) };
 }
@@ -323,7 +341,7 @@ export function nextHunt(hunt: Hunt, win: boolean, vitals: Vital[]): Hunt {
 function afterBoss({ floor, home, locked, wins, need }: Hunt): Partial<Hunt> {
   if (locked && floor >= home) return { wins: 0, falls: 0 };
   if (wins + 1 < need) return { wins: wins + 1, falls: 0 };
-  return { floor: floor + 1, wins: 0, need: BOSSES_TO_CLIMB, falls: 0 };
+  return { floor: Math.min(FLOORS, floor + 1), wins: 0, need: BOSSES_TO_CLIMB, falls: 0 };
 }
 
 function afterFall({ floor, falls }: Hunt): Partial<Hunt> {
@@ -347,17 +365,38 @@ export function startTraining(state: GameState, now: number): void {
   restartFloor(state, now);
 }
 
+/** Andar mais alto em que o grupo pode entrar: o seguinte ao último vencido. */
+export const openFloor = ({ cleared }: Pick<GameState, "cleared">, id: HuntId): number => Math.min(FLOORS, (cleared[id] ?? 0) + 1);
+
 /** Leva o grupo para a masmorra. */
 export function setHunt(state: GameState, id: HuntId, floor: number, locked: boolean, now: number): void {
   const hunt = HUNTS.find((h) => h.id === id);
   if (!hunt) throw new RuleError("hunt", "Masmorra desconhecida.");
   // Quem já caça em um lugar pode continuar nele, mesmo que a exigência tenha mudado.
   if (id !== state.hunt.id && hunt.level > bestLevel(state)) throw new RuleError("hunt", `${hunt.name} exige nível ${hunt.level}.`);
-  if (!Number.isInteger(floor) || floor < 1 || floor > state.record) throw new RuleError("floor", `Escolha um andar de 1 a ${state.record}.`);
+  const open = openFloor(state, id);
+  if (!Number.isInteger(floor) || floor < 1 || floor > open) throw new RuleError("floor", `Escolha um andar de 1 a ${open}.`);
   const { hunt: last } = state;
   const samePlace = last.id === id && last.floor === floor;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, floor, locked === true), shielded: samePlace && last.shielded };
+  state.clock = now;
+  drinkElixir(state);
+}
+
+/** Enfrenta o boss: pede o andar 10 vencido e gasta uma chave, vença ou não. */
+export function challengeBoss(state: GameState, id: HuntId, now: number): void {
+  const hunt = HUNTS.find((h) => h.id === id);
+  if (!hunt) throw new RuleError("hunt", "Masmorra desconhecida.");
+  if (id !== state.hunt.id && hunt.level > bestLevel(state)) throw new RuleError("hunt", `${hunt.name} exige nível ${hunt.level}.`);
+  if (state.activity === "dungeon" && state.hunt.challenge && state.hunt.id === id) throw new RuleError("boss", "O grupo já está enfrentando o boss.");
+  if ((state.cleared[id] ?? 0) < FLOORS) throw new RuleError("floor", `Vença o andar ${FLOORS} antes do boss.`);
+  if (!state.keys[id]) throw new RuleError("key", "Falta a chave desta masmorra.");
+  if (--state.keys[id]! === 0) delete state.keys[id];
+  const { hunt: last } = state;
+  const samePlace = last.id === id && last.floor === FLOORS;
+  state.activity = "dungeon";
+  state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
   state.clock = now;
   drinkElixir(state);
 }

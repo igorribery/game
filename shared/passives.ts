@@ -32,5 +32,5 @@ export const PASSIVES: Readonly<Record<PassiveId, PassiveDef>> = {
   livingBark: { name: "Casca Viva", about: "Recupera a própria vida sem parar.", cls: "druid", regen: 0.005 },
   vampiricTouch: { name: "Toque Vampírico", about: "Rouba vida dos monstros para o mais ferido.", cls: "warlock", drain: 0.015 },
   barbedTips: { name: "Pontas Farpadas", about: "As flechas deixam os monstros lentos e rasgam a armadura.", cls: "archer", slow: 0.1, armorBreak: 0.08 },
-  bossHunt: { name: "Caça ao Chefe", about: "Bate muito mais forte em chefes.", cls: "arbalist", bossDamage: 0.4 },
+  bossHunt: { name: "Caça ao Chefe", about: "Bate muito mais forte em capitães e no boss.", cls: "arbalist", bossDamage: 0.4 },
 };

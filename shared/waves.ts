@@ -2,7 +2,10 @@
 import { step } from "./rng.js";
 
 /** O que cada monstro faz na luta. */
-export type Role = "common" | "small" | "brute" | "shooter" | "caster" | "boss";
+/** "captain" fecha cada andar; "boss" é o do fim da masmorra. */
+export type Role = "common" | "small" | "brute" | "shooter" | "caster" | "captain" | "boss";
+/** Quem luta sozinho e é grande: atordoa pela metade, ataca em área e sofre o bônus contra chefes. */
+export const isChief = (role: Role): boolean => role === "captain" || role === "boss";
 
 export interface RoleDef {
   name: string;
@@ -20,12 +23,16 @@ export const ROLES: Readonly<Record<Role, RoleDef>> = {
   brute: { name: "Bruto", about: "Aguenta mais e bate mais forte em quem está na frente.", hp: 2.2, atk: 1.4, worth: 1.5 },
   shooter: { name: "Atirador", about: "Fica atrás e atira em quem está na retaguarda.", hp: 0.8, atk: 1, worth: 1 },
   caster: { name: "Conjurador", about: "Enquanto vive, a onda ataca o time inteiro em área.", hp: 1, atk: 1, worth: 1 },
-  boss: { name: "Chefe", about: "Espera sozinho no fim de cada andar.", hp: 6, atk: 4, worth: 6 },
+  captain: { name: "Capitão", about: "Espera sozinho no fim de cada andar.", hp: 6, atk: 4, worth: 6 },
+  boss: { name: "Boss", about: "Espera no fim da masmorra, e só se abre com a chave dela.", hp: 18, atk: 5.5, worth: 0 },
 };
 
 export type Wave = readonly Role[];
-/** Luta do chefe em qualquer andar, para quem não quer saber quantas ondas ele tem. */
-export const BOSS_STAGE = 99;
+/** Luta do capitão em qualquer andar, para quem não quer saber quantas ondas ele tem. */
+export const CAPTAIN_STAGE = 99;
+/** A luta do boss, que não faz parte de nenhum andar. */
+export const BOSS_STAGE = 100;
+const CAPTAIN_FIGHT: Wave = ["captain"];
 const BOSS_FIGHT: Wave = ["boss"];
 
 const C = "common", S = "small", B = "brute", T = "shooter", M = "caster";
@@ -51,22 +58,22 @@ const seedOf = (floor: number, pattern: number): number => Math.imul(floor * 131
 
 const plans = new Map<number, readonly Wave[]>();
 
-/** As ondas do andar, sem o chefe. `pattern` muda de masmorra para masmorra; sem conjuradores, nada ataca em área. */
-export function wavesOf(floor: number, pattern = 0, casters = true): readonly Wave[] {
-  const key = (floor * 64 + pattern) * 2 + Number(casters);
+/** As ondas do andar, sem o capitão. `pattern` muda de masmorra para masmorra; sem conjuradores, nada ataca em área. */
+export function wavesOf(floor: number, pattern = 0, casters = true, calm = floor <= CALM_FLOORS): readonly Wave[] {
+  const key = ((floor * 64 + pattern) * 2 + Number(casters)) * 2 + Number(calm);
   let plan = plans.get(key);
-  if (!plan) plans.set(key, (plan = draw(floor, pattern, casters)));
+  if (!plan) plans.set(key, (plan = draw(floor, pattern, casters, calm)));
   return plan;
 }
 
-function draw(floor: number, pattern: number, casters: boolean): Wave[] {
+function draw(floor: number, pattern: number, casters: boolean, calm: boolean): Wave[] {
   let { seed } = step(seedOf(floor, pattern));
   const pick = <T>(options: readonly T[]): T => {
     const next = step(seed);
     seed = next.seed;
     return options[Math.floor(next.value * options.length)];
   };
-  const worths = pick(floor > CALM_FLOORS ? PLANS : CALM_PLANS);
+  const worths = pick(calm ? CALM_PLANS : PLANS);
   // Todo andar tem ao menos uma onda com atirador e, onde há conjuradores, uma com eles.
   const shooterAt = pick(worths.map((_, i) => i));
   const casterAt = casters ? pick(worths.map((_, i) => i).filter((i) => i !== shooterAt)) : -1;
@@ -75,12 +82,13 @@ function draw(floor: number, pattern: number, casters: boolean): Wave[] {
   const order = [shooterAt, casterAt, ...worths.map((_, i) => i).filter((i) => i !== shooterAt && i !== casterAt)].filter((i) => i >= 0);
   for (const i of order) {
     waves[i] = pick(FORMATIONS[worths[i]].filter((wave) => !waves.includes(wave) && (casters || !wave.includes(M))
-      && (floor > CALM_FLOORS || isCalm(wave))
+      && (!calm || isCalm(wave))
       && (i !== shooterAt || wave.includes(T)) && (i !== casterAt || wave.includes(M))));
   }
   return waves;
 }
 
-/** Quem luta na etapa `stage` do andar: uma onda ou, depois da última, o chefe. */
-export const waveAt = (floor: number, stage: number, pattern?: number, casters?: boolean): Wave => wavesOf(floor, pattern, casters)[stage] ?? BOSS_FIGHT;
+/** Quem luta na etapa `stage` do andar: uma onda ou, depois da última, o capitão. */
+export const waveAt = (floor: number, stage: number, pattern?: number, casters?: boolean, calm?: boolean): Wave =>
+  stage === BOSS_STAGE ? BOSS_FIGHT : wavesOf(floor, pattern, casters, calm)[stage] ?? CAPTAIN_FIGHT;
 export const worthOf = (wave: Wave): number => wave.reduce((sum, role) => sum + ROLES[role].worth, 0);

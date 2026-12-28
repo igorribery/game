@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOSS_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
+import { CAPTAIN_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
 import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, xpShare, xpToNext, type Fighter } from "../../shared/balance.js";
 import { choicesOf, type ChoiceId } from "../../shared/abilities.js";
 import { CLASS_IDS, CLASSES, ELEMENT_RULES, ELEMENTS, GUARD_SKILLS, ITEM_LEVELS, kindOf, powerOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
@@ -240,9 +240,9 @@ test("no vocation is better off ignoring its second skill at the end of the game
   assert.ok(hits(0.8) > hits(1) && hits(0.8) > hits(0.2));
 });
 
-test("the boss comes alone with the life of six monsters and the blows of four", () => {
+test("the captain comes alone with the life of six monsters and the blows of four", () => {
   const { hp, atk } = mob(10, 0.1);
-  assert.deepEqual(foesAt(10, BOSS_STAGE, { foeDefense: 0.1, foeArea: 0, pattern: 0 }), [{ role: "boss", hp: hp * 6, atk: atk * 4 }]);
+  assert.deepEqual(foesAt(10, CAPTAIN_STAGE, { foeDefense: 0.1, foeArea: 0, pattern: 0, curve: { start: 1, step: 1 } }), [{ role: "captain", hp: hp * 6, atk: atk * 4 }]);
 });
 
 // Regras aprovadas: o jogo é para 3 heróis, sozinho rende menos, e nenhuma formação domina.

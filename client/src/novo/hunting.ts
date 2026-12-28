@@ -1,16 +1,17 @@
 // Tela Caçada: os quadros sobre a luta, os heróis embaixo dela e, ao lado, o inventário, os elementos e os acontecimentos.
-import { WING_FLOORS } from "../../../shared/balance.js";
 import { CLASSES, ELEMENTS, MAX_TEAM } from "../../../shared/catalog.js";
-import { foeOf, huntById, type WingFoe } from "../../../shared/dungeons.js";
-import { FALLS_TO_RETREAT } from "../../../shared/state.js";
+import { FLOORS, foeOf, huntById, WING_STARTS, type WingFoe } from "../../../shared/dungeons.js";
+import { FALLS_TO_RETREAT, openFloor } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
+import { BOSS_STAGE } from "../../../shared/waves.js";
 import type { Hud, Shown } from "./battle.js";
 import { byId, paint } from "./dom.js";
 import { renderFeed } from "./feed.js";
 import { backdrop, guardOf } from "./foes.js";
 import { huntBag } from "./hunt-bag.js";
 import { heroCard, showHeroes, writeText } from "./hunt-heroes.js";
-import { floorField, hasHeavyAir } from "./hunts.js";
+import { floorMap } from "./floor-map.js";
+import { hasHeavyAir } from "./hunts.js";
 import { art } from "./icons.js";
 import { dungeonNumbers, livesOf, stageName, teamOf, trainingList } from "./live.js";
 import type { Store } from "./store.js";
@@ -23,27 +24,33 @@ export function toggleWide(): void {
 }
 
 // ---------- quadros ----------
-function floorNote({ floor, home, locked, wins, need, falls }: GameView["hunt"]): string {
-  const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} chefes para subir.` : "Vença o chefe para subir.";
+function floorNote({ floor, home, locked, wins, need, falls, challenge }: GameView["hunt"]): string {
+  if (challenge) return "Luta com o boss. Sair ou trocar de masmorra agora perde a chave.";
+  const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} capitães para subir.` : floor === FLOORS ? "Último andar." : "Vença o capitão para subir.";
   return falls ? `${progress} Caiu ${falls} de ${FALLS_TO_RETREAT} vezes seguidas.` : progress;
 }
 
-export function huntFrame({ hunt, record, activity }: GameView): string {
+export function huntFrame(view: GameView): string {
+  const { hunt, activity } = view;
   if (activity === "training") return "<h3>O time está treinando</h3><small>As maestrias sobem, mas ninguém ganha XP, ouro nem itens.</small>";
   const def = huntById(hunt.id);
   const noAir = hasHeavyAir(def) && !hunt.shielded;
-  return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)} Recorde: andar ${record}.</small>
+  return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)} Aberto até o andar ${openFloor(view, hunt.id)}.</small>
     ${noAir ? `<p class="need">Sem elixir para o andar ${hunt.floor}: metade do dano</p>` : ""}`;
 }
 
-export function huntControls({ hunt, record, activity }: GameView): string {
+export function huntControls(view: GameView): string {
+  const { hunt, activity } = view;
   const button = (action: string, label: string, look = "", more = "") => `<button class="btn sm ${look}" data-key="${action}" data-do="${action}" ${more}>${label}</button>`;
   const size = toggle(wide, wide ? "Reduzir" : "Expandir", "widen", "widen", 'title="Mostrar a luta na largura toda, sem o inventário"');
   if (activity === "training") return size + button("return", `${art("dungeon", true)}Entrar: ${huntById(hunt.id).name}`, "go") + button("change", "Escolher outra masmorra");
   const locked = `Travado no andar ${hunt.home}`;
-  return `${size}${floorField("floor", hunt.floor, record, "go")}${button("go", "Ir")}
-    ${hunt.locked ? button("lock", "Travado", "go", `aria-pressed="true" title="${locked}" aria-label="${locked}"`) : button("lock", "Travar", "", 'aria-pressed="false" title="Ficar neste andar"')}
-    ${button("change", "Trocar de masmorra")}${button("train", "Sair", "", 'title="Sair da masmorra"')}`;
+  const off = hunt.challenge ? "disabled" : "";
+  // O mapa vem depois dos botões: toma uma linha inteira, embaixo deles.
+  return `${size}
+    ${hunt.locked ? button("lock", "Travado", "go", `aria-pressed="true" title="${locked}" aria-label="${locked}" ${off}`) : button("lock", "Travar", "", `aria-pressed="false" title="Ficar neste andar" ${off}`)}
+    ${button("change", "Trocar de masmorra")}${button("train", "Sair", "", 'title="Sair da masmorra"')}
+    ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor)}`;
 }
 
 // ---------- painéis ----------
@@ -59,20 +66,21 @@ function wingNote(label: string, foe: WingFoe, view: GameView): string {
 export function wingNotes(view: GameView): string {
   const def = huntById(view.hunt.id);
   const { floor } = view.hunt;
-  const nextFloor = floor + WING_FLOORS - ((floor - 1) % WING_FLOORS);
-  return `${wingNote(view.activity === "training" ? `No andar ${floor}:` : "Agora:", foeOf(def, floor), view)}${wingNote(`No andar ${nextFloor}:`, foeOf(def, nextFloor), view)}`;
+  const next = WING_STARTS.find((first) => first > floor);
+  return `${wingNote(view.activity === "training" ? `No andar ${floor}:` : "Agora:", foeOf(def, floor), view)}${next ? wingNote(`No andar ${next}:`, foeOf(def, next), view) : ""}`;
 }
 
 export const huntDock = (view: GameView): string =>
   teamOf(view).map((hero) => heroCard(hero, view.activity === "training")).join("") + freeSpot.repeat(MAX_TEAM - view.team.length);
 
 // ---------- vida, recargas e onda ----------
-const stageOf = ({ floor, stage, waves }: Hud): string => `Andar ${floor} · ${stage >= waves ? "chefe" : `onda ${stage + 1} de ${waves}`}`;
+const stageOf = ({ floor, stage, waves }: Hud): string =>
+  stage === BOSS_STAGE ? "Boss" : `Andar ${floor} de ${FLOORS} · ${stage >= waves ? "capitão" : `onda ${stage + 1} de ${waves}`}`;
 
 /** Escreve a vida, as recargas e a onda da luta encenada; sem ela, as que o servidor mandou. Só mexe no que mudou. */
 export function showVitals(view: GameView, staged: Shown | null): void {
   if (view.activity === "training") return;
-  writeText(byId("hunt-frame").querySelector("[data-stage]"), staged ? stageOf(staged) : `Andar ${view.hunt.floor} · ${stageName(view.hunt).toLowerCase()}`);
+  writeText(byId("hunt-frame").querySelector("[data-stage]"), staged ? stageOf(staged) : view.hunt.challenge ? "Boss" : `Andar ${view.hunt.floor} de ${FLOORS} · ${stageName(view.hunt).toLowerCase()}`);
   showHeroes(byId("dock"), staged?.lives ?? livesOf(view), staged?.waits);
 }
 

@@ -2,8 +2,9 @@
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, powerOf, rankOf, slotAt, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { startingAbilities } from "./abilities.js";
 import { STARTING_SKILL } from "./balance.js";
+import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
 import { materialOf, type Family, type MaterialId } from "./materials.js";
-import { emptyItems, newHunt, newWork, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
+import { bestLevel, emptyItems, newHunt, openFloor, newWork, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
 
 /** Até a versão 4 havia uma peça por espaço, sem nível, com estes multiplicadores por raridade. */
 const OLD_POWER = [1, 1.4, 2, 3, 4.5, 7, 11];
@@ -175,10 +176,28 @@ function fromVersion10(old: any): GameState {
   const converted = (stock: Record<string, number>): Partial<Record<MaterialId, number>> =>
     Object.fromEntries(Object.entries(stock).map(([id, count]) => [OLD_MATERIALS[id] ? materialOf(OLD_MATERIALS[id], rank) : id, count]));
   const chest = old.chest && { ...old.chest, materials: converted(old.chest.materials) };
-  return { ...old, version: STATE_VERSION, materials: { ...noMaterials(), ...converted(old.materials) }, chest };
+  return { ...old, version: 11, materials: { ...noMaterials(), ...converted(old.materials) }, chest };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10 };
+/** Versão 11: andares sem fim, com um recorde só. Cada masmorra aberta começa já no andar equivalente. */
+function fromVersion11(old: any): GameState {
+  const open = HUNTS.filter((hunt) => hunt.level <= bestLevel(old) || hunt.id === old.hunt.id);
+  const cleared = Object.fromEntries(open.map((hunt) => {
+    const beaten = Array.from({ length: FLOORS }, (_, i) => powerOn(hunt, i + 1)).filter((power) => power <= old.record).length;
+    return [hunt.id, beaten === FLOORS ? FLOORS : Math.max(0, beaten - 1)];
+  }));
+  const here = huntById(old.hunt.id);
+  const top = openFloor({ cleared }, here.id);
+  /** O andar, até o aberto, com a força mais parecida com a do antigo. */
+  const nearest = (was: number): number => Array.from({ length: top }, (_, i) => i + 1)
+    .reduce((best, floor) => (Math.abs(powerOn(here, floor) - was) < Math.abs(powerOn(here, best) - was) ? floor : best));
+  const floor = nearest(old.hunt.floor);
+  const hunt = { ...old.hunt, floor, home: nearest(old.hunt.home), wave: 0, vitals: [], challenge: false };
+  const chest = old.chest && { ...old.chest, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor };
+  return { ...old, version: STATE_VERSION, hunt, cleared, keys: {}, slain: {}, chest };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

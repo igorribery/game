@@ -162,7 +162,7 @@ test("a player goes from first item to a bigger group", async () => {
   assert.deepEqual((await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).body.game.heroes[0].abilities, ["bulwark", "ironAura"]);
   assert.equal((await p.call("/unlock", { cls: "mage" })).body.game.heroes.length, 2);
   assert.deepEqual((await p.call("/team", { team: ["mage", "warrior"] })).body.game.team, ["warrior", "mage"]);
-  assert.equal((await p.call("/hunt", { id: "bugs", floor: 12, locked: true })).body.game.hunt.id, "bugs");
+  assert.equal((await p.call("/hunt", { id: "bugs", floor: 1, locked: true })).body.game.hunt.id, "bugs");
 });
 
 test("the group leaves the dungeon to train and goes back", async () => {
@@ -241,4 +241,15 @@ test("a new player forges and wears a first piece", async () => {
   const done = await p.game();
   assert.deepEqual([done.bag[0][0], done.work.queues.forge], [2, []]);
   assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
+});
+
+test("the boss order needs a key, and a second click spends no other", async () => {
+  const p = await player("warrior");
+  assert.equal((await p.call("/boss", { id: "rats" })).status, 400);
+  await edit(p.userId, (s) => { s.cleared = { rats: 10 }; s.keys = { rats: 2 }; });
+  const first = await p.call("/boss", { id: "rats" });
+  assert.deepEqual([first.status, first.body.game.hunt.challenge, first.body.game.keys.rats], [200, true, 1]);
+  const second = await p.call("/boss", { id: "rats" });
+  assert.equal(second.status, 400);
+  assert.equal((await p.game()).keys.rats, 1);
 });

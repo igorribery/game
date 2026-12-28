@@ -1,5 +1,6 @@
 // O baú: resumo do que rendeu a ausência.
 import { CLASSES, SKILLS, type ClassId, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
+import { huntById, type HuntId } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import type { Report, Workshop } from "../../../shared/state.js";
 import { byId, paint } from "./dom.js";
@@ -22,6 +23,12 @@ export const workLines = ({ elixirs, work }: Report): string[] => [
   ...Object.entries(work).map(([place, levels]) => `${place as Workshop === "forge" ? "Forja" : "Alquimia"}: +${levels} ${levels === 1 ? "nível" : "níveis"}`),
 ];
 
+/** Chaves achadas e bosses vencidos, para o baú e os acontecimentos. */
+export const bossLines = ({ keys, slain, essence }: Report): string[] => [
+  ...(Object.entries(keys) as [HuntId, number][]).map(([id, count]) => `<b>${count === 1 ? "Chave" : `${count} chaves`}</b> do boss: ${huntById(id).name}`),
+  ...(slain ? [`<b>${whole(slain)}</b> ${slain === 1 ? "boss vencido" : "bosses vencidos"}: +${whole(essence)} de essência`] : []),
+];
+
 function pieceGrid(grid: number[][]): string {
   const items = grid.flatMap((tiers, kind) => tiers.map((count, tier) => ({ kind: kind as Kind, tier: tier as Tier, count })))
     .filter((item) => item.count > 0)
@@ -34,7 +41,7 @@ const materialRow = ({ materials }: Report): string => `<div class="row">${(Obje
 
 function dungeonSummary(report: Report): string {
   const levels = Object.entries(report.levels).map(([cls, gained]) => `<li>${CLASSES[cls as ClassId].name}: +${gained} ${gained === 1 ? "nível" : "níveis"}</li>`).join("");
-  return `<ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados, ${whole(report.bosses)} ${report.bosses === 1 ? "chefe" : "chefes"}</li>${levels}</ul>
+  return `<ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados, ${whole(report.bosses)} ${report.bosses === 1 ? "capitão" : "capitães"}</li>${bossLines(report).map((line) => `<li>${line}</li>`).join("")}${levels}</ul>
     ${materialRow(report)}${pieceGrid(report.items) || "<p>Nenhuma peça pronta caiu desta vez.</p>"}`;
 }
 

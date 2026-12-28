@@ -14,7 +14,7 @@ import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { renderGroup } from "./hud.js";
 import { renderHunting, showVitals, toggleWide } from "./hunting.js";
-import { orderHunt, typeFloor } from "./hunts.js";
+import { orderHunt } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
 import { labelOf, renderMenu, renderProfile } from "./menu.js";
@@ -143,7 +143,6 @@ function showScreen(next: Screen): void {
   say("");
   resetGate();
   resetGrade();
-  typeFloor("");
   resetCount();
   renderGame();
   dispatchEvent(new Event("resize")); // o desenho pode ter ficado escondido enquanto a tela mudava
@@ -239,11 +238,10 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
 /** Digitar ou escolher em um campo muda a tela na hora. */
 function readField(event: Event): void {
   const { dataset, value } = event.target as HTMLInputElement | HTMLSelectElement;
-  if (screen === "battle") typeFloor(value);
-  else if (screen !== "village" && PLACES[screen].tab.input?.(dataset.key ?? "", value, store)) renderGame();
+  if (screen !== "village" && screen !== "battle" && PLACES[screen].tab.input?.(dataset.key ?? "", value, store)) renderGame();
 }
 
-/** Enter no campo do andar aperta o botão dele. Esc, sem diálogo aberto, volta à vila. */
+/** Enter em um campo aperta o botão dele. Esc, sem diálogo aberto, volta à vila. */
 function readKey(event: KeyboardEvent): void {
   if (!store.view?.ruler || document.querySelector("dialog[open]")) return;
   if (event.key === "Escape" && screen !== "village") return openScreen("village");

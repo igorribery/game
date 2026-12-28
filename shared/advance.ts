@@ -1,11 +1,11 @@
 // Passagem do tempo: joga luta por luta, ou treina, e o rei trabalha, até agora. A conta é a mesma com o jogo aberto ou fechado.
-import { ROLES, worthOf } from "./waves.js";
+import { BOSS_STAGE, ROLES, worthOf } from "./waves.js";
 import { earlyXp, forceOf, mob, skillCost, xpShare, xpToNext } from "./balance.js";
 import { kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
 import { fight } from "./combat.js";
-import { foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, rankIn, type HuntDef } from "./dungeons.js";
+import { bossEssence, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, rankIn, type HuntDef } from "./dungeons.js";
 import { step } from "./rng.js";
-import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Training } from "./state.js";
+import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, openFloor, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -14,7 +14,9 @@ export const CHEST_AFTER_MS = 5 * 60_000;
 const LUCK_SPREAD = 0.05;
 /** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
 const MATERIAL_CHANCE = 0.05;
-/** Chance de o chefe soltar uma peça pronta, incomum ou melhor. */
+/** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 3 horas. */
+export const KEY_CHANCE = 1 / 3500;
+/** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
 export const BOSS_PIECE_CHANCE = 0.025;
 /** Peças prontas de cada monstro dourado. */
 export const GOLDEN_PIECES = 2;
@@ -24,7 +26,7 @@ export const GOLDEN_GOLD = 10;
 const TRAINING_STEP_SECONDS = 10;
 
 export const newReport = (floor: number): Report => ({
-  seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
+  seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
   materials: {}, made: emptyItems(), elixirs: 0, wands: {}, work: {}, capped: false,
 });
 
@@ -72,15 +74,16 @@ function playFight(state: GameState, end: number, report: Report): boolean {
     crits = next.seed;
     return next.value;
   };
-  const result = fight(force, hunt.floor, hunt.wave, { luck: 1 + (luck.value * 2 - 1) * LUCK_SPREAD, roll, vitals: hunt.vitals });
+  const result = fight(force, hunt.floor, hunt.challenge ? BOSS_STAGE : hunt.wave, { luck: 1 + (luck.value * 2 - 1) * LUCK_SPREAD, roll, vitals: hunt.vitals });
   const finishedAt = state.clock + result.seconds * 1000;
   if (finishedAt > end) return false;
 
   state.seed = luck.seed;
   state.clock = finishedAt;
   trainHeroes(state, state.heroes.filter((hero) => !state.team.includes(hero.cls)), result.seconds, report);
-  if (result.win) collectRewards(state, report);
-  else report.losses++;
+  if (!result.win) report.losses++;
+  else if (hunt.challenge) slayBoss(state, def, report);
+  else collectRewards(state, report);
   state.hunt = nextHunt(hunt, result.win, result.vitals);
   if (state.hunt.wave === 0) {
     advanceWork(state, finishedAt, report); // só conta o elixir que ficou pronto antes do andar
@@ -92,12 +95,12 @@ function playFight(state: GameState, end: number, report: Report): boolean {
 function collectRewards(state: GameState, report: Report): void {
   const { floor, wave } = state.hunt;
   const hunt = huntById(state.hunt.id);
-  const enemy = mob(floor);
+  const enemy = mob(powerOn(hunt, floor));
   const foes = lineupOf(hunt, floor, wave);
   const pays = HUNT_TYPES[hunt.type];
   grantXp(state, enemy.xp * worthOf(foes) * pays.xp, report);
   for (const role of foes) {
-    if (role === "boss") lootBoss(state, hunt, enemy.gold * pays.gold, report);
+    if (role === "captain") lootCaptain(state, hunt, enemy.gold * pays.gold, report);
     else lootMob(state, hunt, enemy.gold * pays.gold, ROLES[role].worth, report);
   }
 }
@@ -157,6 +160,7 @@ function addPoints(skill: Training, points: number): number {
 /** `worth`: quantos monstros comuns ele vale. */
 function lootMob(state: GameState, hunt: HuntDef, baseGold: number, worth: number, report: Report): void {
   countKill(state, report);
+  dropKey(state, hunt, report, worth);
   const golden = nextRandom(state) < GOLDEN_RATE * worth;
   earnGold(state, baseGold * worth * (golden ? GOLDEN_GOLD : 1), report);
   dropMaterial(state, hunt, report, worth);
@@ -165,13 +169,31 @@ function lootMob(state: GameState, hunt: HuntDef, baseGold: number, worth: numbe
   for (let i = 0; i < GOLDEN_PIECES; i++) dropItem(state, hunt, report);
 }
 
-/** O chefe paga como vários monstros comuns, com uma chance de cada material por cada um. */
-function lootBoss(state: GameState, hunt: HuntDef, baseGold: number, report: Report): void {
+/** O boss paga só essência. */
+function slayBoss(state: GameState, hunt: HuntDef, report: Report): void {
+  countKill(state, report);
+  state.slain[hunt.id] = (state.slain[hunt.id] ?? 0) + 1;
+  state.essence += bossEssence(hunt);
+  report.slain++;
+  report.essence += bossEssence(hunt);
+}
+
+/** A chave é da masmorra em que o monstro caiu. */
+function dropKey(state: GameState, hunt: HuntDef, report: Report, worth: number): void {
+  if (nextRandom(state) >= KEY_CHANCE * worth * falloff(state)) return;
+  state.keys[hunt.id] = (state.keys[hunt.id] ?? 0) + 1;
+  report.keys[hunt.id] = (report.keys[hunt.id] ?? 0) + 1;
+}
+
+/** O capitão paga como vários monstros comuns, com uma chance de cada material por cada um. */
+function lootCaptain(state: GameState, hunt: HuntDef, baseGold: number, report: Report): void {
   countKill(state, report);
   report.bosses++;
-  state.record = Math.max(state.record, state.hunt.floor);
-  earnGold(state, baseGold * ROLES.boss.worth, report);
-  for (let i = 0; i < ROLES.boss.worth; i++) dropMaterial(state, hunt, report);
+  state.record = Math.max(state.record, powerOn(hunt, state.hunt.floor));
+  state.cleared[hunt.id] = Math.max(state.cleared[hunt.id] ?? 0, state.hunt.floor);
+  dropKey(state, hunt, report, ROLES.captain.worth);
+  earnGold(state, baseGold * ROLES.captain.worth, report);
+  for (let i = 0; i < ROLES.captain.worth; i++) dropMaterial(state, hunt, report);
   if (nextRandom(state) < BOSS_PIECE_CHANCE * falloff(state)) dropItem(state, hunt, report);
 }
 
@@ -185,8 +207,11 @@ function earnGold(state: GameState, gold: number, report: Report): void {
   report.gold += gold;
 }
 
-/** Andares muito abaixo do recorde quase não soltam nada. */
-const falloff = (state: GameState): number => Math.min(1, DROP_FALLOFF ** (state.hunt.floor - state.record));
+/** Andares muito abaixo do último aberto da masmorra quase não soltam nada. */
+function falloff(state: GameState): number {
+  const hunt = huntById(state.hunt.id);
+  return Math.min(1, DROP_FALLOFF ** (powerOn(hunt, state.hunt.floor) - powerOn(hunt, openFloor(state, hunt.id))));
+}
 
 function dropMaterial(state: GameState, { materials }: HuntDef, report: Report, worth = 1): void {
   for (const id of materials) {
@@ -244,6 +269,9 @@ export function mergeReports(a: Report | null, b: Report): Report {
     gold: a.gold + b.gold,
     losses: a.losses + b.losses,
     golden: a.golden + b.golden,
+    keys: addCounts(a.keys, b.keys),
+    slain: a.slain + b.slain,
+    essence: a.essence + b.essence,
     floorFrom: a.floorFrom,
     floorTo: b.floorTo,
     bosses: a.bosses + b.bosses,

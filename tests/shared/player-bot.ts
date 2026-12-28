@@ -2,10 +2,9 @@
 import { advance } from "../../shared/advance.js";
 import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
 import type { MaterialId } from "../../shared/materials.js";
-import { maxFloorOf } from "../../shared/combat.js";
-import { HUNT_TYPES, HUNTS, wingsOf, type HuntType } from "../../shared/dungeons.js";
+import { HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
 import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
-import { bestLevel, elixirFor, fighters, newGame, nextUnlock, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
+import { bestLevel, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
 import { elixirRecipe, FLOORS_PER_GRADE, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
@@ -106,22 +105,36 @@ function wishes(state: GameState, tier: Tier): { kind: Kind; gain: number }[] {
 }
 
 /** Materiais que faltam para a peça mais desejada, para o elixir e para fundir. */
-function missingMaterials(state: GameState): Set<MaterialId> {
+function missingMaterials(state: GameState): MaterialId[] {
   const needs: [MaterialId, number][] = [...Object.entries(pieceRecipe(wishes(state, bestTier(state))[0].kind, bestTier(state)).materials), ...Object.entries(elixirNow(state).materials)] as [MaterialId, number][];
   if (state.bag.some((row) => row[3] >= FUSE_PIECES)) needs.push(["scale", TIERS[3].fuseScales]);
-  return new Set(needs.filter(([id, need]) => state.materials[id] < 2 * need).map(([id]) => id));
+  // Do que mais falta ao que menos falta, em proporção ao que a receita pede.
+  const short = needs.filter(([id, need]) => state.materials[id] < 2 * need).sort((a, b) => state.materials[a[0]] / a[1] - state.materials[b[0]] / b[1]);
+  return [...new Set(short.map(([id]) => id))];
 }
 
-/** Entre as masmorras abertas do tipo, vai onde o time chega mais longe, de preferência atrás de um material que falta. */
+/** Ouro sobrando e forja parada: falta material, e só indo buscar ele o jogo anda. */
+const starved = (state: GameState): boolean =>
+  bestLevel(state) >= UNLOCK_LEVELS[0] && !state.work.queues.forge.length && state.gold >= bestRecipe(state).gold;
+
+/** Entre as masmorras abertas do tipo, vai onde o time chega mais longe, de preferência atrás de um material que falta.
+ * Com a forja parada, vai atrás do que mais falta, mesmo que ele more em outro tipo ou em uma faixa baixa. */
 function chooseHunt(state: GameState, wanted: HuntType): void {
-  const noAir = HUNT_TYPES[wanted].heavyAir && elixirFor(state.elixirs, Math.min(state.hunt.floor, state.record)) === null;
+  const noAir = HUNT_TYPES[wanted].heavyAir && elixirFor(state.elixirs, powerOn(huntById(state.hunt.id), state.hunt.floor)) === null;
   const open = HUNTS.filter((hunt) => hunt.type === (noAir ? "items" : wanted) && hunt.level <= bestLevel(state));
   const missing = missingMaterials(state);
-  const useful = open.filter((hunt) => hunt.materials.some((id) => missing.has(id)));
+  const [first] = starved(state) ? missing : [];
+  const holds = HUNTS.filter((hunt) => hunt.level <= bestLevel(state) && first !== undefined && hunt.materials.includes(first));
+  const inType = open.filter((hunt) => hunt.materials.includes(first));
+  const useful = inType.length ? inType : holds.length ? holds : open.filter((hunt) => hunt.materials.some((id) => missing.includes(id)));
+  // O andar de cada faixa vale uma força diferente: o que se compara é a força alcançada.
   const ranked = (useful.length ? useful : open)
-    .map((hunt) => ({ id: hunt.id, reach: maxFloorOf(fighters(state), wingsOf(hunt)) }))
-    .sort((a, b) => b.reach - a.reach);
-  setHunt(state, ranked[0].id, Math.min(state.record, Math.max(1, ranked[0].reach)), false, state.seenAt);
+    .map((hunt) => {
+      const reach = reachOf(fighters(state), hunt);
+      return { id: hunt.id, reach, power: reach ? powerOn(hunt, reach) : 0 };
+    })
+    .sort((a, b) => b.power - a.power);
+  setHunt(state, ranked[0].id, Math.min(openFloor(state, ranked[0].id), Math.max(1, ranked[0].reach)), false, state.seenAt);
 }
 
 function manage(state: GameState, classes: ClassId[]): void {

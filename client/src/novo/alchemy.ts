@@ -1,7 +1,7 @@
 // Alquimia: o Elixir de Proteção, que livra o time do ar pesado das masmorras de XP.
 import { forceOf } from "../../../shared/balance.js";
 import { clearFloor } from "../../../shared/combat.js";
-import { foeOf, HUNT_TYPES, HUNTS } from "../../../shared/dungeons.js";
+import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, type HuntDef } from "../../../shared/dungeons.js";
 import { bestLevel, fighters } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { elixirRecipe, FLOORS_PER_GRADE } from "../../../shared/work.js";
@@ -24,14 +24,28 @@ const FRAME = `<section class="box grades"><header>${screenTitle("Elixir de Prot
   <section class="box recipe"><header><h2 data-part="title"></h2></header><div class="in" data-part="recipe"></div></section>
   <section class="box work"><header><h2 data-part="board-title"></h2></header><div class="in" data-part="board"></div></section>`;
 
-const gradeFor = (floor: number): number => Math.ceil(floor / FLOORS_PER_GRADE);
-const gradeNow = (view: GameView): number => gradeFor(Math.min(view.hunt.floor, view.record));
+/** O grau olha a força dos monstros: um a cada dez. */
+const gradeFor = (power: number): number => Math.ceil(power / FLOORS_PER_GRADE);
+const gradeNow = (view: GameView): number => gradeFor(powerOn(huntById(view.hunt.id), view.hunt.floor));
+const HEAVY = HUNTS.filter((def) => HUNT_TYPES[def.type].heavyAir);
+const MAX_GRADE = Math.max(...HEAVY.map((def) => gradeFor(powerOn(def, FLOORS))));
+
+/** Os andares de ar pesado que pedem este grau, nas masmorras abertas; sem nenhuma, na primeira que pede. */
+function floorsOf(view: GameView, grade: number): { hunt: HuntDef; floors: number[] }[] {
+  const all = HEAVY.map((hunt) => ({ hunt, floors: Array.from({ length: FLOORS }, (_, i) => i + 1).filter((floor) => gradeFor(powerOn(hunt, floor)) === grade) }))
+    .filter(({ floors }) => floors.length);
+  const open = all.filter(({ hunt }) => hunt.level <= bestLevel(view));
+  return open.length ? open : all.slice(0, 1);
+}
+
+const usedIn = (view: GameView, grade: number): string => floorsOf(view, grade).map(({ hunt, floors }) =>
+  `${hunt.name} ${floors.length > 1 ? `${floors[0]} a ${floors.at(-1)}` : floors[0]}`).join(", ");
 const known = (view: GameView): number => Math.floor((view.work.skills.alchemy.level + 1) / 2);
 
-/** Quanto tempo as doses duram com este time, no último andar do grau que ele já alcançou. */
+/** Quanto tempo as doses duram com este time, no andar mais forte que pede o grau. */
 function stockTime(view: GameView, grade: number): number {
-  const floor = Math.min(grade * FLOORS_PER_GRADE, view.record);
-  const hunt = HUNTS.findLast((def) => HUNT_TYPES[def.type].heavyAir && def.level <= bestLevel(view)) ?? HUNTS.find((def) => HUNT_TYPES[def.type].heavyAir)!;
+  const { hunt, floors } = floorsOf(view, grade).at(-1)!;
+  const floor = floors.at(-1)!;
   return (view.elixirs[grade] ?? 0) * clearFloor(forceOf(fighters(view), foeOf(hunt, floor)), floor).seconds;
 }
 
@@ -39,11 +53,11 @@ function gradeButton(view: GameView, grade: number, current: number): string {
   const { level } = elixirRecipe(grade);
   const locked = view.work.skills.alchemy.level < level;
   return `<button class="${locked ? "locked" : ""}" data-key="grade-${grade}" data-do="grade" data-grade="${grade}" aria-pressed="${grade === current}">
-    ${art("alchemy")}<span><b>Grau ${grade}</b><small class="mut">até o andar ${grade * FLOORS_PER_GRADE}</small></span>${grade === gradeNow(view) ? '<span class="tag on">Do seu andar</span>' : ""}<em>${locked ? `nível ${level}` : `${whole(view.elixirs[grade] ?? 0)} doses`}</em></button>`;
+    ${art("alchemy")}<span><b>Grau ${grade}</b><small class="mut">${usedIn(view, grade)}</small></span>${grade === gradeNow(view) ? '<span class="tag on">Do seu andar</span>' : ""}<em>${locked ? `nível ${level}` : `${whole(view.elixirs[grade] ?? 0)} doses`}</em></button>`;
 }
 
 const gradeList = (view: GameView, grade: number): string =>
-  Array.from({ length: Math.max(gradeFor(view.record), known(view), grade) + 1 }, (_, i) => gradeButton(view, i + 1, grade)).join("");
+  Array.from({ length: Math.min(MAX_GRADE, Math.max(gradeFor(view.record), known(view), grade) + 1) }, (_, i) => gradeButton(view, i + 1, grade)).join("");
 
 function stockNote(view: GameView, grade: number): string {
   const stock = view.elixirs[grade] ?? 0;

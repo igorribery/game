@@ -19,10 +19,10 @@ export function toggleFold(): void {
 
 export const teamOf = ({ heroes, team }: GameView): Hero[] => team.map((cls) => heroes.find((hero) => hero.cls === cls)!);
 const wavesIn = ({ id, floor }: Hunt): number => stagesOn(huntById(id), floor);
-export const stageName = (hunt: Hunt): string => (hunt.wave >= wavesIn(hunt) ? "Chefe" : `Onda ${hunt.wave + 1} de ${wavesIn(hunt)}`);
+export const stageName = (hunt: Hunt): string => (hunt.challenge ? "Boss" : hunt.wave >= wavesIn(hunt) ? "Capitão" : `Onda ${hunt.wave + 1} de ${wavesIn(hunt)}`);
 
-/** Um ponto por onda e o último para o chefe. */
-const stageDots = (hunt: Hunt): string => `<span class="stages" role="img" aria-label="${stageName(hunt)}">${Array.from({ length: wavesIn(hunt) + 1 }, (_, i) =>
+/** Um ponto por onda e o último para o capitão. O boss é um ponto só. */
+const stageDots = (hunt: Hunt): string => `<span class="stages" role="img" aria-label="${stageName(hunt)}">${Array.from({ length: hunt.challenge ? 1 : wavesIn(hunt) + 1 }, (_, i) =>
   `<i class="${i < hunt.wave ? "done" : i === hunt.wave ? "now" : ""}"></i>`).join("")}</span>`;
 
 /** Vida de cada herói ao começar a luta, na ordem da frente. */
@@ -51,7 +51,7 @@ export function trainingList(view: GameView, zoom: number): string {
 export function renderLive(view: GameView): void {
   const training = view.activity === "training";
   const { name } = huntById(view.hunt.id);
-  const title = training ? "Treinando" : `${name}, andar ${view.hunt.floor}`;
+  const title = training ? "Treinando" : `${name}, ${view.hunt.challenge ? "boss" : `andar ${view.hunt.floor}`}`;
   byId("live").classList.toggle("folded", folded);
   paint(byId("live-head"), `<h2>${title}</h2>
     <button class="btn sm" data-key="fold" data-do="fold" aria-expanded="${!folded}">${folded ? "Abrir" : "Recolher"}</button>`);

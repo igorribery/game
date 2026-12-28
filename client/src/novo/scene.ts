@@ -33,7 +33,7 @@ const HERO_GAPS = { wide: { guard: 112, others: 84 }, narrow: { guard: 66, other
 /** Altura do chão de cada monstro, da frente para trás: a fila entra e sai para ninguém tapar o outro. */
 const MOB_LANES = [388, 398, 378, 402, 384, 394, 376];
 /** Tamanho de cada função, em cima do tamanho da criatura. */
-const ROLE_SIZE: Readonly<Record<Role, number>> = { common: 1, small: 0.78, brute: 1.18, shooter: 0.95, caster: 1, boss: 1 };
+const ROLE_SIZE: Readonly<Record<Role, number>> = { common: 1, small: 0.78, brute: 1.18, shooter: 0.95, caster: 1, captain: 1, boss: 1.25 };
 /** Quem ataca de longe fica afastado do primeiro herói mesmo quando a frente morre. */
 const SHOOTER_AT = { wide: 210, narrow: 90 };
 /** Distância do herói da frente à borda esquerda, em parte da tela. */
@@ -87,7 +87,8 @@ interface Mote { x: number; y: number; depth: number; phase: number }
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 const wrap = (value: number, size: number): number => ((value % size) + size) % size;
 const chestOf = (actor: Actor & { chest?: number }): number => actor.y - (actor.chest ?? 34);
-const mobSize = (ref: SceneMob): number => sizeOf(ref.sprite, ref.boss) * ROLE_SIZE[ref.role];
+/** Nenhuma criatura passa de 4 heróis de altura. */
+const mobSize = (ref: SceneMob): number => Math.min(sizeOf(ref.sprite, ref.boss) * ROLE_SIZE[ref.role], (4 * HERO_TOP) / sheetOf(ref.sprite).top);
 const halfOf = (ref: SceneMob): number => sheetOf(ref.sprite).half * mobSize(ref);
 /** Altura do corpo na cena. */
 const tallOf = (ref: SceneMob): number => sheetOf(ref.sprite).top * mobSize(ref);
@@ -611,7 +612,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     });
   }
 
-  /** Um quadrado por onda e um losango para o chefe. */
+  /** Um quadrado por onda e um losango para o capitão. */
   function drawStages(stage: number, waves: number, x: number, y: number): void {
     const { high } = painter;
     for (let i = 0; i <= waves; i++) {
@@ -652,7 +653,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     if (frames === null) {
       painter.box(12, 12, Math.max(painter.textWidth(where, 28), 118) + 28, 58, "#b98a4a");
       painter.text(where, 26, 38, 28, "#ffe9c0", "left", 3);
-      drawStages(stage, waves, 33, 56);
+      if (stage <= waves) drawStages(stage, waves, 33, 56); // o boss não tem ondas
     }
     if (boss) drawBossBar(boss);
     countStats();

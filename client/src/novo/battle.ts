@@ -4,10 +4,10 @@ import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
 import { foesAt, forceOf, matchup, REST_SECONDS, type FoeUnit, type Striker } from "../../../shared/balance.js";
 import { fight, type CombatEvent, type FightResult, type HeroEffect, type MobEffect } from "../../../shared/combat.js";
 import { SKILLS, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
-import { areaName, floorWaves, foeOf, HUNT_TYPES, huntById, monsterIn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
+import { areaName, floorWaves, foeOf, HUNT_TYPES, huntById, monsterIn, powerOn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
 import { elixirFor, fighters, nextHunt, type Hunt, type Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import type { Role } from "../../../shared/waves.js";
+import { BOSS_STAGE, isChief, ROLES, type Role } from "../../../shared/waves.js";
 import { spriteOf } from "./icons.js";
 
 const MAX_TICK = 0.05;
@@ -55,7 +55,7 @@ export interface Hud {
   lives: Lives;
   place: string;
   floor: number;
-  /** Luta do andar, a partir de 0. Depois das `waves` ondas vem o chefe. */
+  /** Luta do andar, a partir de 0. Depois das `waves` ondas vem o capitão; `BOSS_STAGE` é o boss. */
   stage: number;
   waves: number;
   boss: { name: string; mob: SceneMob } | null;
@@ -159,24 +159,27 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let late = 0;
   let pausedAt = -9;
 
+  /** A etapa em curso: a onda do andar ou o boss. */
+  const stageNow = (): number => (hunt.challenge ? BOSS_STAGE : hunt.wave);
+
   function startFight(fresh: boolean): void {
     const { floor, wave, vitals } = hunt;
     const def = huntById(hunt.id);
     const foe = foeOf(def, floor);
     const force = forceOf(fighters(view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
     const events: CombatEvent[] = [];
-    result = fight(force, floor, wave, { luck: 1 + (random() * 2 - 1) * LUCK_SPREAD, roll: random, vitals, on: (event) => events.push(event) });
+    result = fight(force, floor, stageNow(), { luck: 1 + (random() * 2 - 1) * LUCK_SPREAD, roll: random, vitals, on: (event) => events.push(event) });
     const { win, seconds } = result;
     const lasts = seconds - result.rest;
-    const mobs = foesAt(floor, wave, force).map((unit) => newMob(foe, unit));
+    const mobs = foesAt(floor, stageNow(), force).map((unit) => newMob(foe, unit));
     waves = stagesOn(def, floor);
     if (fresh || wave === 0) scene.prepare(spritesOn(foe, floorWaves(def, floor).flat()));
 
     startedAt = now;
     endsAt = now + seconds;
     march = (MARCH_SECONDS * result.rest) / REST_SECONDS;
-    place = `${def.name} · Andar ${floor}`;
-    boss = mobs[0].boss ? { name: `Chefe ${foe.name}`, mob: mobs[0] } : null;
+    place = `${def.name} · ${hunt.challenge ? "Boss" : `Andar ${floor}`}`;
+    boss = mobs[0].boss ? { name: `${ROLES[mobs[0].role].name} ${foe.name}`, mob: mobs[0] } : null;
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
     const released = force.strikers.map(() => -Infinity);
     cues = [
@@ -206,7 +209,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     return dt - held + back;
   }
 
-  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: hunt.wave, waves, boss });
+  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss });
 
   const waits = (): Shown["waits"] =>
     Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, times.map((at) => Math.max(0, at - now))]));
@@ -221,7 +224,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   function announceEnd(win: boolean): void {
     if (!win) scene.banner("O grupo caiu", "#ff8a7a");
-    else if (boss) scene.banner("Chefe derrotado", "#ffe27a");
+    else if (boss) scene.banner(`${ROLES[boss.mob.role].name} derrotado`, "#ffe27a");
   }
 
   function nextFight(): void {
@@ -233,10 +236,16 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   }
 
   /** Encena a dose bebida no começo do andar. Quem gasta o estoque é o servidor. */
-  const drinks = ({ id, floor, shielded }: Hunt): boolean => shielded || (HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, floor) !== null);
+  const drinks = ({ id, floor, shielded }: Hunt): boolean =>
+    shielded || (HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, powerOn(huntById(id), floor)) !== null);
 
   /** Mantém a encenação perto do servidor: uma luta de diferença é normal, mais que isso realinha. */
   function follow(server: Hunt): void {
+    // A luta com o boss toca até o fim antes de a cena voltar ao andar.
+    if (hunt.challenge !== server.challenge) {
+      ahead = hunt.challenge ? server : null;
+      return;
+    }
     ahead = fightsBetween(server, hunt) > 1 ? server : null;
     const { home, locked, wins, need, falls, shielded } = server;
     hunt = server.floor === hunt.floor ? { ...hunt, home, locked, wins, need, falls, shielded } : { ...hunt, home, locked };
@@ -252,10 +261,10 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   const spriteIn = (foe: WingFoe, role: Role): string => spriteOf({ monster: monsterIn(foe, role), element: foe.element });
   const spritesOn = (foe: WingFoe, roles: readonly Role[]): { sprite: string; boss: boolean }[] =>
-    [...new Set<Role>([...roles, "boss"])].map((role) => ({ sprite: spriteIn(foe, role), boss: role === "boss" }));
+    [...new Set<Role>([...roles, "captain"])].map((role) => ({ sprite: spriteIn(foe, role), boss: isChief(role) }));
 
   function newMob(foe: WingFoe, { role, hp }: FoeUnit): SceneMob {
-    const boss = role === "boss";
+    const boss = isChief(role);
     const isGolden = golden > 0 && !boss;
     if (isGolden) golden--;
     return { sprite: isGolden ? `${monsterIn(foe, role)}-dourado` : spriteIn(foe, role), role, element: foe.element, golden: isGolden, boss, hp, max: hp };
@@ -358,7 +367,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const delay = Math.min(at + LEAD, MOB_REACH);
     const gesture: Cue = { at: at - delay, play: () => scene.mobGesture(attackers.map((mob) => mobs[mob]), heroes[hits[0]?.hero ?? 0].cls, delay) };
     if (!area) return [gesture, blow];
-    const chanting = attackers.map((mob) => mobs[mob]).filter(({ role }) => role === "caster" || role === "boss");
+    const chanting = attackers.map((mob) => mobs[mob]).filter(({ role }) => role === "caster" || isChief(role));
     const name = areaName(monsterIn(foe, chanting[0].role));
     return [{ at: at - WARNING_SECONDS, play: () => scene.warn(name, foe.element, chanting) }, gesture, blow];
   }
@@ -389,7 +398,9 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       view = next;
       if (report && report !== collected) collect(report);
       collected = report ?? collected;
-      if (!last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join()) {
+      // Uma ordem de boss interrompe a onda: a luta dele começa na hora. Chave a menos é outra ordem.
+      const challenged = !!last && next.hunt.challenge && (!last.hunt.challenge || (next.keys[next.hunt.id] ?? 0) < (last.keys[next.hunt.id] ?? 0));
+      if (!last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join() || challenged) {
         hunt = next.hunt;
         ahead = null;
         startFight(true);

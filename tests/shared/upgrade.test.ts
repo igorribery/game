@@ -58,7 +58,7 @@ test("a game saved before the ruler keeps heroes, items and record, and restarts
   const state = upgrade(structuredClone(saved));
   assert.deepEqual([state.version, state.ruler, state.activity, state.record, state.gold], [STATE_VERSION, null, "dungeon", 26, 900]);
   assert.deepEqual([oldGear(state.heroes[0]), state.bag[53][3], state.heroes[0].level], [{ 7: worn(53, 3), 8: worn(58, 1), 9: worn(63, 0) }, 4, saved.heroes[0].level]);
-  assert.deepEqual(state.hunt, { id: "bugs", floor: 25, home: 26, locked: true, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false });
+  assert.deepEqual(state.hunt, { id: "bugs", floor: 10, home: 10, locked: true, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false, challenge: false }); // força 25 passa do andar 10
   advance(state, 3_600_000);
   assert.equal(state.chest!.seconds, 600 + 3600);
 });
@@ -87,6 +87,7 @@ test("pieces without level get the lowest one that keeps their strength, and que
   const saved: any = { ...newGame("warrior", 0, 9), version: 4, bag: bagOf4() };
   saved.heroes[0].gear = { 0: 0, 1: 0, 2: 0, 3: 2 };
   saved.hunt = { ...saved.hunt, vitals: undefined, wave: 3, life: 0.4, floor: 9, wins: 2, need: 3 };
+  saved.record = 20;
   saved.work.queues.forge = [{ kind: 3, tier: 2, count: 2 }];
   saved.chest = { ...advance(newGame("warrior", 0, 9), 60_000), items: bagOf4(), made: bagOf4() };
   saved.chest.made[3][1] = 2;
@@ -100,7 +101,7 @@ test("pieces without level get the lowest one that keeps their strength, and que
   }));
   assert.deepEqual(state.heroes[0].gear[3], worn(24, 2));
   assert.ok(toFighter(state.heroes[0]).armor >= (1 + 1 + 2) / 3);
-  assert.deepEqual([state.hunt.wave, state.hunt.vitals, state.hunt.floor, state.hunt.wins], [0, [], 9, 2]);
+  assert.deepEqual([state.hunt.wave, state.hunt.vitals, state.hunt.floor, state.hunt.wins], [0, [], 6, 2]); // força 9 é o andar 6 do Porão
   assert.ok(!("life" in state.hunt));
   assert.deepEqual(state.work.queues.forge.map((order) => "kind" in order && PIECES[order.kind].name), ["Peitoral Gasto", "Perneiras Gastas"]);
   assert.equal(state.chest!.made.flat().reduce((a, b) => a + b), 2);
@@ -113,12 +114,12 @@ test("a game saved before the wands keeps its skills, and the warrior learns res
   delete saved.heroes[0].wand;
   saved.heroes[0].skills = { attack: { level: 41, points: 7 }, defense: { level: 33, points: 2 } };
   saved.hunt = { ...saved.hunt, floor: 9, wave: 3, wins: 1, need: 3 };
-  saved.record = 12;
+  saved.record = 20;
   saved.chest = { ...advance(newGame("warrior", 0, 9), 60_000), wands: undefined };
   delete saved.chest.wands;
   const state = upgrade(structuredClone(saved));
   assert.deepEqual(state.heroes[0].skills, { ...saved.heroes[0].skills, resistance: { level: 10, points: 0 } });
-  assert.deepEqual([state.version, state.record, state.hunt.floor, state.hunt.wave, state.hunt.wins], [STATE_VERSION, 12, 9, 0, 1]);
+  assert.deepEqual([state.version, state.record, state.hunt.floor, state.hunt.wave, state.hunt.wins], [STATE_VERSION, 20, 6, 0, 1]);
   assert.deepEqual([state.heroes[0].wand, state.wands.attack, state.chest!.wands], [null, [0, 0, 0], {}]);
   assert.ok(advance(state, 3_600_000).kills > 0);
 });
@@ -213,4 +214,16 @@ test("the old materials become those of the best band the heroes can use, and no
   assert.deepEqual(state.materials, { ...noMaterials(), leather2: 7, gem2: 5, metal2: 3, bone2: 2, slime: 9, horn: 1, scale: 4 });
   assert.deepEqual([state.version, state.chest!.materials], [STATE_VERSION, { leather2: 2, slime: 1 }]);
   assert.ok(advance(state, 3_600_000).kills > 0);
+});
+
+test("an account with endless floors starts each open dungeon on the equivalent floor", () => {
+  const saved: any = { ...newGame("warrior", 0, 9), version: 11, record: 40, gold: 900 };
+  for (const key of ["cleared", "keys", "slain"]) delete saved[key];
+  saved.heroes[0].level = 20;
+  saved.hunt = { id: "rats", floor: 40, home: 3, locked: false, wave: 4, vitals: [{ life: 0.5, ready: [] }], wins: 0, need: 1, falls: 0, shielded: false };
+  const state = upgrade(structuredClone(saved));
+  assert.deepEqual([state.version, state.record, state.gold, state.keys, state.slain], [STATE_VERSION, 40, 900, {}, {}]);
+  // Porão: força 16,3 no andar 10, tudo vencido. Faixa 8: 13 + 2,2 × 9 = 32,8, também. Faixa 20: 32 a 40 são 4 andares.
+  assert.deepEqual([state.cleared.rats, state.cleared.ossuary, state.cleared.trolls, state.cleared.orcs], [10, 10, 3, undefined]);
+  assert.deepEqual([state.hunt.floor, state.hunt.home, state.hunt.wave, state.hunt.vitals, state.hunt.challenge], [10, 2, 0, [], false]);
 });

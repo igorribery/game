@@ -51,7 +51,7 @@ em{font-style:normal}
 select.btn{max-width:130px}select option{background:var(--panel2);color:var(--text);font-weight:400}
 input{height:32px;padding:0 10px;background:var(--ink);border:1px solid var(--line);border-radius:var(--r2)}
 input:focus{border-color:var(--pick);box-shadow:0 0 0 3px #ffd98a2b;outline:0}
-.count,.floor{width:64px;text-align:center}
+.count{width:64px;text-align:center}
 .bar{display:block;height:8px;overflow:hidden;background:#05070b;border-radius:99px;box-shadow:inset 0 1px 2px #000}
 .bar i{display:block;height:100%;width:var(--v);border-radius:inherit;background:linear-gradient(color-mix(in srgb,var(--c) 70%,#fff),var(--c) 55%);transition:width .35s ease-out}
 
@@ -240,10 +240,10 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .chip{font-size:12px;font-weight:700;padding:1px 6px;color:#14181f}
 .chip.gold{background:#f0c14b}.chip.xp{background:#6cd3f5}.chip.items{background:#c9a4ff}
 .here{position:absolute;left:9px;bottom:6px;font-size:12px;font-weight:700;padding:1px 7px;color:#10240f;background:var(--good)}
-.banner{--high:285px;--drop:30px;position:relative;container-type:size;height:150px;overflow:hidden;border-bottom:1px solid var(--bronze2);background:var(--ink) calc(60% + var(--high)*1.89) calc(100% + var(--drop))/auto var(--high) repeat-x}
-.banner .t{position:absolute;inset:0 auto 0 0;width:68%;display:grid;align-content:center;gap:6px;padding:10px 14px;background:linear-gradient(90deg,#0b0e13f0 65%,#0b0e1300)}
+.banner{--high:285px;--drop:30px;position:relative;overflow:hidden;border-bottom:1px solid var(--bronze2);background:var(--ink) calc(60% + var(--high)*1.89) calc(100% + var(--drop))/auto var(--high) repeat-x}
+.banner .t{display:grid;gap:6px;padding:10px 14px;background:linear-gradient(90deg,#0b0e13f0 65%,#0b0e1399)}
 .banner h2{font-size:26px}
-.banner .figure{--u:min(1.8px,88cqh/var(--tall),30cqw/var(--body));position:absolute;right:36px;bottom:8px}
+.banner .map{background:#0b0e1355}
 .pay{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
 table{width:100%;border-collapse:collapse;line-height:1.25}
 th{padding:3px 8px;font-weight:400;font-size:13px;color:var(--mut);text-align:left}
@@ -257,12 +257,59 @@ td.who small{display:block;font-size:12px}
 .guard img{flex:none;width:34px;height:34px;border:1px solid var(--bronze2)}
 .guard small,.wide-only{display:block;font-size:12px}
 .role{font-size:12px;padding:0 6px;border-left:3px solid #8b95a3;background:#0004}
-.role.small{border-color:#7fb069}.role.brute{border-color:#c9853f}.role.shooter{border-color:#6fb7e8}.role.caster{border-color:#b48af0}.role.boss{border-color:var(--life)}
+.role.small{border-color:#7fb069}.role.brute{border-color:#c9853f}.role.shooter{border-color:#6fb7e8}.role.caster{border-color:#b48af0}.role.captain{border-color:#ffd36a}.role.boss{border-color:var(--life)}
 .waves{display:grid;gap:4px}
 .waves li{background:var(--slot);border:1px solid var(--line);padding:5px 10px}
 .sheet .need{padding:6px 12px;font-size:13px}
 .enter{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;border-top:1px solid var(--bronze2)}
-.enter>span:first-child{flex:1 1 200px}
+.enter>span{flex:1 1 200px}
+/* mapa dos andares: a estrada em um desenho esticado, e cada ponto posto por cima com as mesmas contas */
+.map{container-type:inline-size;background:var(--ink) 50% 100%/auto 130% repeat-x}
+.land{position:relative;height:176px}
+.road{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.road polyline{vector-effect:non-scaling-stroke}
+.road .path{stroke:#e9d9b0;stroke-width:3;stroke-dasharray:2 8;opacity:.75}
+.road .walked{stroke:#f0c14b;stroke-width:4}
+.road.tall{display:none}
+.stop,.lair{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;font:inherit;color:inherit;cursor:pointer}
+.stop{display:grid;place-items:center;width:28px;height:28px;padding:0;border:3px solid #e9d9b0;border-radius:50%;background:#241b12;box-shadow:0 2px 0 #0009}
+.stop.done{border-color:#f0c14b;background:var(--bronze2)}
+.stop.shut{border-color:#6b7280;background:#15181e;cursor:default}
+.stop.now,.lair.now{box-shadow:0 0 0 3px #fff,0 0 12px #ffe27a}
+.stop:disabled,.lair:disabled{cursor:default}
+.stop svg{width:14px;height:14px}
+.stop .check{fill:none;stroke:#fff6d5;stroke-width:2.8}
+.stop.done svg{width:16px;height:16px}
+.stop .padlock{fill:#9aa3b2}
+.stop i{position:absolute;top:100%;margin-top:3px;font-style:normal;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 3px #000}
+.pin{position:absolute;bottom:100%;left:50%;translate:-50% -2px;width:30px;height:30px;padding:2px;background:#b3302a;border-radius:50% 50% 50% 0;rotate:-45deg;pointer-events:none}
+.pin img{display:block;width:100%;height:100%;border-radius:50%;rotate:45deg}
+.den{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;filter:drop-shadow(0 3px 2px #000a)}
+.den .figure{--u:min(.8px,52px/var(--tall),76px/var(--body))}
+.lair{display:grid;justify-items:center;align-content:end;width:104px;padding:4px 4px 3px;line-height:1.15;background:#1c0f10e6;border:2px solid var(--life);border-radius:56px 56px var(--r2) var(--r2)}
+.lair .figure{order:-1;--u:min(.9px,58px/var(--tall),90px/var(--body))}
+.lair b{font-size:13px}.lair small{font-size:11px}
+.lair.shut .figure{filter:brightness(.35)}
+.lair .pin{bottom:auto;top:-14px}
+/* largura própria: o mapa não empurra o quadro em que está */
+.mini{flex:1 0 100%;width:540px;max-width:100%;border:1px solid var(--bronze2);border-radius:var(--r2);overflow:hidden;box-shadow:inset 0 0 0 100vmax #0b0e1377}
+.mini .land{height:108px}
+.mini .stop{width:22px;height:22px}.mini .stop.done svg{width:12px;height:12px}
+.mini .lair{width:108px;border-radius:var(--r2)}
+.mini .lair .figure{display:none}
+/* em tela estreita o caminho faz a volta em três trechos, um por ala */
+@container (max-width:560px){
+  .map:not(.mini) .land{height:380px}
+  .map:not(.mini) .road.wide{display:none}.map:not(.mini) .road.tall{display:block}
+  .map:not(.mini) .stop,.map:not(.mini) .lair,.map:not(.mini) .den{left:var(--mx);top:var(--my)}
+  .map:not(.mini) .stop{width:40px;height:40px}
+}
+@container (max-width:380px){
+  .mini .land{height:280px}
+  .mini .road.wide{display:none}.mini .road.tall{display:block}
+  .mini .stop,.mini .lair,.mini .den{left:var(--mx);top:var(--my)}
+  .mini .stop{width:40px;height:40px}
+}
 .enter .btn{height:38px;padding:0 20px;font-size:16px}
 
 /* caçada */
@@ -281,7 +328,6 @@ td.who small{display:block;font-size:12px}
 #hunt-frame small{font-size:12px}
 #hunt-frame .need{margin:4px -12px -8px;padding:4px 12px;background:#5c231c;color:#ffd2c9}
 .controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
-.controls input{height:28px;width:56px}
 .dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px;background:var(--panel);border-top:2px solid var(--bronze)}
 .side{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(84px,18%);gap:8px;padding:8px;background:var(--back);border-left:2px solid var(--bronze);--s:52px;--ic:48px}
 .dock .m,.wings-now,.feed,.free{padding:8px 10px;background:var(--slot);border:1px solid var(--line)}
@@ -456,7 +502,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .mats{max-height:82px}.mats li{min-height:38px;font-size:12px;gap:4px;padding:2px 4px}.mats .mat,.mats .wand,.mats .art{width:28px;height:28px}
   .levels{padding:6px;gap:5px}.levels>div{grid-template-columns:36px repeat(4,minmax(0,1fr));gap:5px}
   .card b{font-size:13px}.card .what{padding:4px 6px;gap:2px}.here{left:6px;bottom:3px}.card .figure{right:3px;bottom:3px}
-  .banner{--high:200px;--drop:20px;height:104px}.banner h2{font-size:21px}.banner .t{gap:3px;padding:6px 10px}.banner .figure{right:18px;bottom:5px}
+  .banner{--high:200px;--drop:20px}.banner h2{font-size:21px}.banner .t{gap:3px;padding:5px 10px}.banner .t small{display:none}.land{height:144px}.lair{width:96px}.lair .figure{--u:min(.7px,44px/var(--tall),76px/var(--body))}.den .figure{--u:min(.6px,40px/var(--tall),60px/var(--body))}
   td{padding:2px 6px}th{padding:2px 6px;font-size:12px}td.m{width:84px}
   td .figure{--u:calc(var(--k,1)*min(.6px,42px/var(--tall),72px/var(--body)))}
   .enter{padding:6px 8px}.enter .btn{height:32px;font-size:14px}
@@ -498,9 +544,9 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .top nav{order:9;flex:1 0 100%;height:56px;border-top:1px solid #0006}
   .top nav button{padding:0 11px;min-width:56px}
   .message{top:64px}
-  .btn,.btn.sm,.btn.wide,input,.controls input,.enter .btn{height:auto;min-height:40px}
+  .btn,.btn.sm,.btn.wide,input,.enter .btn{height:auto;min-height:40px}
   .btn.sm{min-width:40px}
-  .count,.floor{width:76px}select.btn{max-width:none;flex:1}
+  .count{width:76px}select.btn{max-width:none;flex:1}
   main,.game,.screen{display:block}
   .screen{padding:var(--gap)}
   .screen>.box+.box,.screen>*+.box{margin-top:var(--gap)}
@@ -535,7 +581,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .levels .lv{grid-column:1/-1;display:block;padding:5px 8px;text-align:left}
   .card{--high:140px;height:96px}.card.gone{display:none}
   .levels>div:not(:has(.card:not(.gone))){display:none}
-  .banner{height:130px;--high:240px}.banner .t{width:82%}
+  .banner{--high:240px;background-repeat:repeat}
   .sheet .enter{position:sticky;bottom:0;z-index:2;background:#1d242d}
   .sheet table,.sheet tbody{display:block}.sheet th{display:none}
   .sheet tr{display:flex;flex-wrap:wrap;align-items:center;background:var(--slot);border:1px solid var(--line);margin-bottom:6px}
