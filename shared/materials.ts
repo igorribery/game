@@ -1,28 +1,25 @@
-// Materiais das masmorras: seis famílias em sete faixas de nível, e o que cada peça leva.
-import { CLASS_IDS, PLACE_IDS, type ClassId, type Place, type Rank } from "./catalog.js";
+// Materiais das masmorras: seis famílias, uma faixa por nível de item, e o que cada peça leva.
+import { CLASS_IDS, ITEM_LEVELS, PLACE_IDS, type ClassId, type Place, type Rank } from "./catalog.js";
 
 export type Family = "metal" | "wood" | "leather" | "cloth" | "bone" | "gem";
 /** Família e faixa, na ordem de ITEM_LEVELS. Ex.: "metal1" é o metal das masmorras de nível 8, e entra em peças de nível 10 em diante. */
-export type ForgeMaterial = `${Family}${0 | 1 | 2 | 3 | 4 | 5 | 6}`;
+export type ForgeMaterial = `${Family}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 export type MaterialId = ForgeMaterial | "slime" | "horn" | "scale";
 
 /** Nome do material em cada faixa. A ordem das famílias é a das linhas do desenho. */
 const NAMES: Readonly<Record<Family, readonly string[]>> = {
-  metal: ["Sucata de Cobre", "Minério de Ferro", "Barra de Aço", "Aço Orc", "Aço da Tempestade", "Aço de Dragão", "Aço do Abismo"],
-  wood: ["Raiz Seca", "Madeira de Carvalho", "Teixo do Pântano", "Pinho Gelado", "Ébano", "Madeira de Brasa", "Galho Eterno"],
-  leather: ["Pele de Rato", "Couro Curtido", "Couro de Troll", "Couro de Orc", "Couro de Minotauro", "Couro de Dragão", "Couro de Demônio"],
-  cloth: ["Trapo", "Linho", "Lã Grossa", "Veludo", "Seda", "Seda Sagrada", "Fio Celeste"],
-  bone: ["Osso Roído", "Osso de Esqueleto", "Presa de Troll", "Presa de Orc", "Chifre de Minotauro", "Garra de Dragão", "Chifre de Demônio"],
-  gem: ["Quartzo", "Âmbar", "Ametista", "Topázio", "Safira", "Rubi", "Diamante"],
+  metal: ["Sucata de Cobre", "Minério de Ferro", "Barra de Aço", "Aço Orc", "Aço da Tempestade", "Aço de Dragão", "Aço do Abismo", "Aço Soterrado", "Bronze Titânico"],
+  wood: ["Raiz Seca", "Madeira de Carvalho", "Teixo do Pântano", "Pinho Gelado", "Ébano", "Madeira de Brasa", "Galho Eterno", "Lenho Vulcânico", "Cerne Congelado"],
+  leather: ["Pele de Rato", "Couro Curtido", "Couro de Troll", "Couro de Orc", "Couro de Minotauro", "Couro de Dragão", "Couro de Demônio", "Couro de Hidra", "Couro Abissal"],
+  cloth: ["Trapo", "Linho", "Lã Grossa", "Veludo", "Seda", "Seda Sagrada", "Fio Celeste", "Fio de Vitral", "Seda Solar"],
+  bone: ["Osso Roído", "Osso de Esqueleto", "Presa de Troll", "Presa de Orc", "Chifre de Minotauro", "Garra de Dragão", "Chifre de Demônio", "Presa de Hidra", "Osso de Titã"],
+  gem: ["Quartzo", "Âmbar", "Ametista", "Topázio", "Safira", "Rubi", "Diamante", "Opala", "Gema Glacial"],
 };
 export const FAMILIES = Object.keys(NAMES) as Family[];
 export const materialOf = (family: Family, rank: Rank): ForgeMaterial => `${family}${rank}` as ForgeMaterial;
 
-/** Menor nível das peças que levam cada faixa, para o texto de uso. */
-const LEVELS = [1, 10, 25, 40, 55, 70, 100];
-
 export const MATERIALS = {
-  ...Object.fromEntries(FAMILIES.flatMap((family) => NAMES[family].map((name, rank) => [materialOf(family, rank), { name, use: `Peças de nível ${LEVELS[rank]}${rank < LEVELS.length - 1 ? " em diante" : ""}` }]))),
+  ...Object.fromEntries(FAMILIES.flatMap((family) => NAMES[family].map((name, rank) => [materialOf(family, rank), { name, use: `Peças de nível ${ITEM_LEVELS[rank]}${rank < ITEM_LEVELS.length - 1 ? " em diante" : ""}` }]))),
   slime: { name: "Muco", use: "Elixir até o grau 8" },
   horn: { name: "Pó de chifre", use: "Elixir do grau 9 em diante" },
   scale: { name: "Escama", use: "Fundir de Lendário para cima" },

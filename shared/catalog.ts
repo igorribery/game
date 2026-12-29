@@ -19,8 +19,6 @@ export interface TierDef {
   name: string;
   color: string;
   power: number;
-  /** Chance entre os itens que caem, em %. */
-  drop: number;
   /** Ouro que o jogo paga. É irrisório: quem dá valor à peça são os jogadores. */
   sell: number;
   /** Essência ao desmontar. */
@@ -33,14 +31,18 @@ export interface TierDef {
 }
 
 export const TIERS: readonly TierDef[] = [
-  { name: "Comum", color: "#a9a196", power: 1, drop: 70, sell: 1, melt: 1, fuse: 90, fuseGold: 40, fuseScales: 0 },
-  { name: "Incomum", color: "#57c878", power: 1.2, drop: 22, sell: 3, melt: 3, fuse: 90, fuseGold: 150, fuseScales: 0 },
-  { name: "Raro", color: "#6ea6ff", power: 1.45, drop: 6.5, sell: 12, melt: 8, fuse: 75, fuseGold: 650, fuseScales: 0 },
-  { name: "Lendário", color: "#ffb02e", power: 1.75, drop: 1.3, sell: 50, melt: 22, fuse: 55, fuseGold: 3500, fuseScales: 20 },
-  { name: "Mítico", color: "#ff6b7d", power: 2.1, drop: 0.18, sell: 280, melt: 65, fuse: 35, fuseGold: 26_000, fuseScales: 80 },
-  { name: "Divino", color: "#fff0c0", power: 2.55, drop: 0.02, sell: 2000, melt: 195, fuse: 20, fuseGold: 220_000, fuseScales: 320 },
-  { name: "Celestial", color: "#8fe9ff", power: 3.1, drop: 0, sell: 16_000, melt: 583, fuse: 0, fuseGold: 0, fuseScales: 0 },
+  { name: "Comum", color: "#a9a196", power: 1, sell: 1, melt: 1, fuse: 90, fuseGold: 40, fuseScales: 0 },
+  { name: "Incomum", color: "#57c878", power: 1.2, sell: 3, melt: 3, fuse: 90, fuseGold: 150, fuseScales: 0 },
+  { name: "Raro", color: "#6ea6ff", power: 1.45, sell: 12, melt: 8, fuse: 75, fuseGold: 650, fuseScales: 0 },
+  { name: "Lendário", color: "#ffb02e", power: 1.75, sell: 50, melt: 22, fuse: 55, fuseGold: 3500, fuseScales: 20 },
+  { name: "Mítico", color: "#ff6b7d", power: 2.1, sell: 280, melt: 65, fuse: 35, fuseGold: 26_000, fuseScales: 80 },
+  { name: "Divino", color: "#fff0c0", power: 2.55, sell: 2000, melt: 195, fuse: 20, fuseGold: 220_000, fuseScales: 320 },
+  { name: "Celestial", color: "#8fe9ff", power: 3.1, sell: 16_000, melt: 583, fuse: 0, fuseGold: 0, fuseScales: 0 },
 ];
+/** Peso de cada raridade na peça que o capitão e o monstro dourado soltam: tudo pode cair, o alto é muito raro. */
+export const HUNT_DROPS: readonly number[] = [80, 18, 1.6, 0.34, 0.056, 0.004];
+/** Peso de cada raridade na peça do boss, onde as altas têm muito mais chance. */
+export const BOSS_DROPS: readonly number[] = [0, 0, 80, 17, 2.8, 0.2];
 /** A partir desta raridade, vender, desmontar ou fundir pede confirmação. */
 export const CONFIRM_TIER = 3;
 
@@ -78,8 +80,8 @@ export const SKILLS: Readonly<Record<SkillId, SkillDef>> = {
   attack: { name: "Ataque", about: "Vale nos golpes e nas habilidades de ataque.", element: "fisico" },
   defense: { name: "Defesa", about: "Reduz os golpes físicos que ele recebe.", element: null },
   resistance: { name: "Defesa Elemental", about: "Reduz os golpes de elemento que ele recebe.", element: null },
-  healing: { name: "Cura", about: "Cura o mais ferido o tempo todo. O dano vale nos golpes e magias de luz.", element: "luz" },
-  blessing: { name: "Bênção", about: "Fortalece a passiva Bênção e a Égide Sagrada.", element: null },
+  healing: { name: "Luz", about: "Aumenta o dano dos golpes e magias de luz e todas as curas de luz do Sacerdote.", element: "luz" },
+  blessing: { name: "Bênção", about: "Fortalece a passiva Bênção e a Égide Sagrada. Cresce com o nível e a maestria.", element: null },
   fire: { name: "Fogo", about: "Vale só nos golpes e magias de fogo.", element: "fogo" },
   lightning: { name: "Raio", about: "Vale só nos golpes e magias de raio.", element: "raio" },
   ice: { name: "Gelo", about: "Vale só nos golpes e magias de gelo.", element: "gelo" },
@@ -100,10 +102,9 @@ export type WandId = Exclude<SkillId, "defense">;
 export const WAND_IDS = SKILL_IDS.filter((id): id is WandId => id !== "defense");
 
 /** Níveis em que há itens novos. O herói precisa ter o nível do item para usar. */
-export const ITEM_LEVELS = [1, 10, 25, 40, 55, 70, 100] as const;
-const LEVEL_POWER = [1, 1.15, 1.35, 1.6, 1.9, 2.25, 2.7];
+export const ITEM_LEVELS = [1, 10, 25, 40, 55, 70, 100, 150, 250] as const;
 /** Quanto o ouro da forja e da fusão cresce com o nível do item. */
-export const LEVEL_GOLD = [1, 1.5, 2.5, 4, 6, 8, 12] as const;
+export const LEVEL_GOLD = [1, 1.5, 2.5, 4, 6, 8, 12, 14, 18] as const;
 
 export interface SlotDef {
   name: string;
@@ -115,60 +116,60 @@ export interface SlotDef {
 
 /** Cada espaço serve a uma vocação só. A ordem é a do save: espaços novos entram no fim. */
 export const SLOTS: readonly SlotDef[] = [
-  { name: "Espada", cls: "warrior", part: SWORD, items: ["Espada Curta", "Espada Longa", "Lâmina do Cavaleiro", "Espada do Leão", "Dente de Dragão", "Lâmina Alada", "Juramento do Rei"] },
-  { name: "Escudo", cls: "warrior", part: SHIELD, items: ["Broquel", "Escudo de Ferro", "Escudo do Brasão", "Escudo de Torre", "Escudo da Caveira", "Égide Solar", "Muralha de Cristal"] },
-  { name: "Elmo", cls: "warrior", part: HELMET, items: ["Elmo Aberto", "Elmo Fechado", "Elmo de Penacho", "Elmo do Touro", "Elmo Espinhado", "Elmo Alado", "Coroa de Guerra"] },
-  { name: "Armadura", cls: "warrior", part: ARMOR, items: ["Peitoral Gasto", "Armadura de Ferro", "Armadura de Placas", "Armadura do Leão", "Couraça Espinhada", "Couraça Alada", "Couraça Eterna"] },
-  { name: "Cetro", cls: "priest", part: STAFF, items: ["Cruz de Madeira", "Cetro de Prata", "Cetro do Capelão", "Cetro do Sol", "Cetro do Mártir", "Cetro Seráfico", "Voz dos Céus"] },
-  { name: "Mitra", cls: "priest", part: HELMET, items: ["Mitra Simples", "Mitra Bordada", "Mitra do Bispo", "Mitra Solar", "Mitra do Juízo", "Mitra Seráfica", "Auréola Viva"] },
-  { name: "Vestes", cls: "priest", part: ARMOR, items: ["Hábito", "Vestes do Noviço", "Vestes do Capelão", "Vestes do Sol", "Vestes do Juízo", "Vestes Seráficas", "Manto da Graça"] },
-  { name: "Cajado", cls: "mage", part: STAFF, items: ["Vara Chamuscada", "Cajado de Brasa", "Cajado de Fogo", "Cajado do Incêndio", "Fúria Rubra", "Cajado do Sol", "Chama Azul"] },
-  { name: "Chapéu", cls: "mage", part: HELMET, items: ["Chapéu Surrado", "Chapéu do Aprendiz", "Chapéu Estrelado", "Chapéu do Mestre", "Chapéu da Coroa Rubra", "Chapéu Alado", "Chapéu do Cosmos"] },
-  { name: "Manto", cls: "mage", part: ARMOR, items: ["Manto Puído", "Manto do Aprendiz", "Manto Arcano", "Manto do Mestre", "Manto de Sangue", "Manto Alado", "Manto do Cosmos"] },
-  { name: "Galho", cls: "druid", part: STAFF, items: ["Galho Torto", "Galho Verde", "Galho do Riacho", "Galho de Âmbar", "Galho Sangrento", "Galho Sagrado", "Raiz do Mundo"] },
-  { name: "Coroa", cls: "druid", part: HELMET, items: ["Coroa de Galhos", "Coroa do Cervo", "Coroa do Bosque", "Coroa do Outono", "Coroa Selvagem", "Coroa do Alce Branco", "Coroa da Aurora"] },
-  { name: "Manto", cls: "druid", part: ARMOR, items: ["Manto Seco", "Manto de Folhas", "Manto do Bosque", "Manto do Outono", "Manto Selvagem", "Manto da Primavera", "Manto da Aurora"] },
-  { name: "Cajado", cls: "warlock", part: STAFF, items: ["Cajado de Osso", "Cajado Chifrudo", "Foice Menor", "Foice Sombria", "Ceifadora", "Foice do Juízo", "Fim dos Tempos"] },
-  { name: "Capuz", cls: "warlock", part: HELMET, items: ["Capuz Rasgado", "Capuz do Ocultista", "Capuz Sombrio", "Capuz Chifrudo", "Capuz do Carrasco", "Capuz Pálido", "Olhar do Abismo"] },
-  { name: "Túnica", cls: "warlock", part: ARMOR, items: ["Trapos", "Túnica do Ocultista", "Túnica das Caveiras", "Túnica Maldita", "Túnica do Carrasco", "Túnica Pálida", "Véu do Abismo"] },
-  { name: "Arco", cls: "archer", part: BOW, items: ["Arco Simples", "Arco Longo", "Arco do Patrulheiro", "Arco do Falcão", "Arco de Espinhos", "Arco Alado", "Vento do Norte"] },
-  { name: "Gorro", cls: "archer", part: HELMET, items: ["Gorro Velho", "Gorro de Caçador", "Gorro do Patrulheiro", "Gorro do Falcão", "Gorro de Espinhos", "Gorro Alado", "Gorro do Vento"] },
-  { name: "Gibão", cls: "archer", part: ARMOR, items: ["Colete Gasto", "Gibão de Couro", "Gibão do Patrulheiro", "Gibão do Falcão", "Gibão de Espinhos", "Gibão Alado", "Gibão do Vento"] },
-  { name: "Besta", cls: "arbalist", part: BOW, items: ["Besta de Madeira", "Besta de Aço", "Besta de Luneta", "Besta Pesada", "Besta do Cerco", "Besta Alada", "Trovão de Cristal"] },
-  { name: "Touca", cls: "arbalist", part: HELMET, items: ["Touca de Couro", "Touca de Vidro", "Touca de Mira", "Touca do Relojoeiro", "Touca do Cerco", "Touca Alada", "Olho de Cristal"] },
-  { name: "Casaco", cls: "arbalist", part: ARMOR, items: ["Casaco Velho", "Casaco de Virotes", "Casaco do Batedor", "Casaco do Relojoeiro", "Casaco do Cerco", "Casaco Alado", "Casaco da Tempestade"] },
-  { name: "Perneiras", cls: "warrior", part: LEGS, items: ["Perneiras Gastas", "Perneiras de Ferro", "Perneiras de Placas", "Perneiras do Leão", "Perneiras Espinhadas", "Perneiras Aladas", "Perneiras Eternas"] },
-  { name: "Grevas", cls: "warrior", part: BOOTS, items: ["Grevas Amassadas", "Grevas de Ferro", "Grevas do Cavaleiro", "Grevas do Leão", "Grevas Espinhadas", "Grevas Aladas", "Passo do Rei"] },
-  { name: "Sinete", cls: "warrior", part: RING, items: ["Sinete de Cobre", "Sinete do Soldado", "Sinete do Brasão", "Sinete do Leão", "Sinete da Caveira", "Sinete Solar", "Selo Real"] },
-  { name: "Medalha", cls: "warrior", part: CHARM, items: ["Medalha Riscada", "Medalha de Bravura", "Medalha do Cavaleiro", "Medalha do Leão", "Medalha do Dragão", "Medalha Alada", "Honra Eterna"] },
-  { name: "Saiote", cls: "priest", part: LEGS, items: ["Saiote de Linho", "Saiote do Noviço", "Saiote do Capelão", "Saiote do Sol", "Saiote do Juízo", "Saiote Seráfico", "Véu da Graça"] },
-  { name: "Sandálias", cls: "priest", part: BOOTS, items: ["Sandálias de Corda", "Sandálias do Noviço", "Sandálias do Peregrino", "Sandálias do Sol", "Sandálias do Mártir", "Sandálias Seráficas", "Passos no Céu"] },
-  { name: "Aliança", cls: "priest", part: RING, items: ["Aliança de Latão", "Aliança de Prata", "Aliança do Capelão", "Aliança do Sol", "Aliança do Mártir", "Aliança Seráfica", "Voto Eterno"] },
-  { name: "Terço", cls: "priest", part: CHARM, items: ["Terço de Madeira", "Terço de Prata", "Terço do Capelão", "Terço do Sol", "Terço do Juízo", "Terço Seráfico", "Prece Viva"] },
-  { name: "Relicário", cls: "priest", part: ORB, items: ["Relicário Trincado", "Relicário de Prata", "Relicário do Capelão", "Relicário do Sol", "Relicário do Mártir", "Relicário Seráfico", "Lágrima dos Céus"] },
-  { name: "Bombachas", cls: "mage", part: LEGS, items: ["Bombachas Puídas", "Bombachas do Aprendiz", "Bombachas Estreladas", "Bombachas do Mestre", "Bombachas Rubras", "Bombachas Aladas", "Bombachas do Cosmos"] },
-  { name: "Sapatos", cls: "mage", part: BOOTS, items: ["Sapatos Furados", "Sapatos do Aprendiz", "Sapatos Estrelados", "Sapatos do Mestre", "Sapatos em Brasa", "Sapatos Alados", "Sapatos do Cosmos"] },
-  { name: "Anel", cls: "mage", part: RING, items: ["Anel de Cinzas", "Anel do Aprendiz", "Anel Arcano", "Anel do Mestre", "Anel de Sangue", "Anel do Sol", "Anel do Cosmos"] },
-  { name: "Amuleto", cls: "mage", part: CHARM, items: ["Amuleto Rachado", "Amuleto do Aprendiz", "Amuleto Estrelado", "Amuleto do Mestre", "Amuleto Rubro", "Amuleto do Eclipse", "Amuleto do Cosmos"] },
-  { name: "Orbe", cls: "mage", part: ORB, items: ["Orbe Fosco", "Orbe de Brasa", "Orbe de Fogo", "Orbe do Incêndio", "Orbe da Fúria", "Orbe do Sol", "Orbe da Chama Azul"] },
-  { name: "Calças", cls: "druid", part: LEGS, items: ["Calças de Palha", "Calças de Folhas", "Calças do Bosque", "Calças do Outono", "Calças Selvagens", "Calças da Primavera", "Calças da Aurora"] },
-  { name: "Raízes", cls: "druid", part: BOOTS, items: ["Botas de Casca", "Botas de Musgo", "Botas do Bosque", "Botas do Outono", "Botas Selvagens", "Botas da Primavera", "Botas da Aurora"] },
-  { name: "Broto", cls: "druid", part: RING, items: ["Broto Seco", "Broto Verde", "Broto do Riacho", "Broto de Âmbar", "Broto Sangrento", "Broto Sagrado", "Broto da Aurora"] },
-  { name: "Colar", cls: "druid", part: CHARM, items: ["Colar de Sementes", "Colar de Folhas", "Colar do Riacho", "Colar de Âmbar", "Colar Selvagem", "Colar Sagrado", "Colar da Aurora"] },
-  { name: "Semente", cls: "druid", part: ORB, items: ["Semente Seca", "Semente Verde", "Semente do Riacho", "Semente de Âmbar", "Semente Sangrenta", "Semente Sagrada", "Coração do Mundo"] },
-  { name: "Farrapos", cls: "warlock", part: LEGS, items: ["Farrapos Sujos", "Farrapos do Ocultista", "Farrapos das Caveiras", "Farrapos Malditos", "Farrapos do Carrasco", "Farrapos Pálidos", "Farrapos do Abismo"] },
-  { name: "Garras", cls: "warlock", part: BOOTS, items: ["Garras Lascadas", "Garras do Ocultista", "Garras Sombrias", "Garras Malditas", "Garras do Carrasco", "Garras Pálidas", "Garras do Abismo"] },
-  { name: "Maldição", cls: "warlock", part: RING, items: ["Anel de Osso", "Anel do Ocultista", "Anel Sombrio", "Anel Chifrudo", "Anel do Carrasco", "Anel Pálido", "Olho do Abismo"] },
-  { name: "Talismã", cls: "warlock", part: CHARM, items: ["Talismã de Dentes", "Talismã do Ocultista", "Talismã Sombrio", "Talismã Chifrudo", "Talismã do Carrasco", "Talismã Pálido", "Talismã do Abismo"] },
-  { name: "Crânio", cls: "warlock", part: ORB, items: ["Crânio Rachado", "Crânio do Ocultista", "Crânio Sombrio", "Crânio Chifrudo", "Crânio do Carrasco", "Crânio Pálido", "Crânio do Abismo"] },
-  { name: "Calções", cls: "archer", part: LEGS, items: ["Calções Remendados", "Calções de Caçador", "Calções do Patrulheiro", "Calções do Falcão", "Calções de Espinhos", "Calções Alados", "Calções do Vento"] },
-  { name: "Botas", cls: "archer", part: BOOTS, items: ["Botas Velhas", "Botas de Caçador", "Botas do Patrulheiro", "Botas do Falcão", "Botas de Espinhos", "Botas Aladas", "Botas do Vento"] },
-  { name: "Dedeira", cls: "archer", part: RING, items: ["Dedeira Gasta", "Dedeira de Caçador", "Dedeira do Patrulheiro", "Dedeira do Falcão", "Dedeira de Espinhos", "Dedeira Alada", "Dedeira do Vento"] },
-  { name: "Pingente", cls: "archer", part: CHARM, items: ["Pingente de Osso", "Pingente de Presa", "Pingente do Patrulheiro", "Pingente do Falcão", "Pingente de Espinhos", "Pingente Alado", "Pingente do Vento"] },
-  { name: "Jardineira", cls: "arbalist", part: LEGS, items: ["Jardineira Velha", "Jardineira de Couro", "Jardineira do Batedor", "Jardineira do Relojoeiro", "Jardineira do Cerco", "Jardineira Alada", "Jardineira da Tempestade"] },
-  { name: "Coturnos", cls: "arbalist", part: BOOTS, items: ["Coturnos Velhos", "Coturnos de Aço", "Coturnos do Batedor", "Coturnos do Relojoeiro", "Coturnos do Cerco", "Coturnos Alados", "Coturnos da Tempestade"] },
-  { name: "Engrenagem", cls: "arbalist", part: RING, items: ["Engrenagem Enferrujada", "Engrenagem de Aço", "Engrenagem do Batedor", "Engrenagem do Relojoeiro", "Engrenagem do Cerco", "Engrenagem Alada", "Engrenagem de Cristal"] },
-  { name: "Relógio", cls: "arbalist", part: CHARM, items: ["Relógio Parado", "Relógio de Bolso", "Relógio do Batedor", "Relógio do Relojoeiro", "Relógio do Cerco", "Relógio Alado", "Hora da Tempestade"] },
+  { name: "Espada", cls: "warrior", part: SWORD, items: ["Espada Curta", "Espada Longa", "Lâmina do Cavaleiro", "Espada do Leão", "Dente de Dragão", "Lâmina Alada", "Juramento do Rei", "Espada da Hidra", "Espada do Titã"] },
+  { name: "Escudo", cls: "warrior", part: SHIELD, items: ["Broquel", "Escudo de Ferro", "Escudo do Brasão", "Escudo de Torre", "Escudo da Caveira", "Égide Solar", "Muralha de Cristal", "Escudo da Hidra", "Escudo do Titã"] },
+  { name: "Elmo", cls: "warrior", part: HELMET, items: ["Elmo Aberto", "Elmo Fechado", "Elmo de Penacho", "Elmo do Touro", "Elmo Espinhado", "Elmo Alado", "Coroa de Guerra", "Elmo da Hidra", "Elmo do Titã"] },
+  { name: "Armadura", cls: "warrior", part: ARMOR, items: ["Peitoral Gasto", "Armadura de Ferro", "Armadura de Placas", "Armadura do Leão", "Couraça Espinhada", "Couraça Alada", "Couraça Eterna", "Couraça da Hidra", "Couraça do Titã"] },
+  { name: "Cetro", cls: "priest", part: STAFF, items: ["Cruz de Madeira", "Cetro de Prata", "Cetro do Capelão", "Cetro do Sol", "Cetro do Mártir", "Cetro Seráfico", "Voz dos Céus", "Cetro de Vitral", "Cetro da Alvorada"] },
+  { name: "Mitra", cls: "priest", part: HELMET, items: ["Mitra Simples", "Mitra Bordada", "Mitra do Bispo", "Mitra Solar", "Mitra do Juízo", "Mitra Seráfica", "Auréola Viva", "Mitra de Vitral", "Mitra da Alvorada"] },
+  { name: "Vestes", cls: "priest", part: ARMOR, items: ["Hábito", "Vestes do Noviço", "Vestes do Capelão", "Vestes do Sol", "Vestes do Juízo", "Vestes Seráficas", "Manto da Graça", "Vestes de Vitral", "Vestes da Alvorada"] },
+  { name: "Cajado", cls: "mage", part: STAFF, items: ["Vara Chamuscada", "Cajado de Brasa", "Cajado de Fogo", "Cajado do Incêndio", "Fúria Rubra", "Cajado do Sol", "Chama Azul", "Cajado da Cratera", "Cajado do Relâmpago"] },
+  { name: "Chapéu", cls: "mage", part: HELMET, items: ["Chapéu Surrado", "Chapéu do Aprendiz", "Chapéu Estrelado", "Chapéu do Mestre", "Chapéu da Coroa Rubra", "Chapéu Alado", "Chapéu do Cosmos", "Chapéu da Cratera", "Chapéu do Relâmpago"] },
+  { name: "Manto", cls: "mage", part: ARMOR, items: ["Manto Puído", "Manto do Aprendiz", "Manto Arcano", "Manto do Mestre", "Manto de Sangue", "Manto Alado", "Manto do Cosmos", "Manto da Cratera", "Manto do Relâmpago"] },
+  { name: "Galho", cls: "druid", part: STAFF, items: ["Galho Torto", "Galho Verde", "Galho do Riacho", "Galho de Âmbar", "Galho Sangrento", "Galho Sagrado", "Raiz do Mundo", "Galho do Jardim Perdido", "Galho do Inverno"] },
+  { name: "Coroa", cls: "druid", part: HELMET, items: ["Coroa de Galhos", "Coroa do Cervo", "Coroa do Bosque", "Coroa do Outono", "Coroa Selvagem", "Coroa do Alce Branco", "Coroa da Aurora", "Coroa do Jardim Perdido", "Coroa do Inverno"] },
+  { name: "Manto", cls: "druid", part: ARMOR, items: ["Manto Seco", "Manto de Folhas", "Manto do Bosque", "Manto do Outono", "Manto Selvagem", "Manto da Primavera", "Manto da Aurora", "Manto do Jardim Perdido", "Manto do Inverno"] },
+  { name: "Cajado", cls: "warlock", part: STAFF, items: ["Cajado de Osso", "Cajado Chifrudo", "Foice Menor", "Foice Sombria", "Ceifadora", "Foice do Juízo", "Fim dos Tempos", "Foice da Lua Negra", "Foice do Kraken"] },
+  { name: "Capuz", cls: "warlock", part: HELMET, items: ["Capuz Rasgado", "Capuz do Ocultista", "Capuz Sombrio", "Capuz Chifrudo", "Capuz do Carrasco", "Capuz Pálido", "Olhar do Abismo", "Capuz da Lua Negra", "Capuz do Kraken"] },
+  { name: "Túnica", cls: "warlock", part: ARMOR, items: ["Trapos", "Túnica do Ocultista", "Túnica das Caveiras", "Túnica Maldita", "Túnica do Carrasco", "Túnica Pálida", "Véu do Abismo", "Túnica da Lua Negra", "Túnica do Kraken"] },
+  { name: "Arco", cls: "archer", part: BOW, items: ["Arco Simples", "Arco Longo", "Arco do Patrulheiro", "Arco do Falcão", "Arco de Espinhos", "Arco Alado", "Vento do Norte", "Arco da Fênix", "Arco da Tormenta"] },
+  { name: "Gorro", cls: "archer", part: HELMET, items: ["Gorro Velho", "Gorro de Caçador", "Gorro do Patrulheiro", "Gorro do Falcão", "Gorro de Espinhos", "Gorro Alado", "Gorro do Vento", "Gorro da Fênix", "Gorro da Tormenta"] },
+  { name: "Gibão", cls: "archer", part: ARMOR, items: ["Colete Gasto", "Gibão de Couro", "Gibão do Patrulheiro", "Gibão do Falcão", "Gibão de Espinhos", "Gibão Alado", "Gibão do Vento", "Gibão da Fênix", "Gibão da Tormenta"] },
+  { name: "Besta", cls: "arbalist", part: BOW, items: ["Besta de Madeira", "Besta de Aço", "Besta de Luneta", "Besta Pesada", "Besta do Cerco", "Besta Alada", "Trovão de Cristal", "Besta do Escavador", "Besta do Colosso"] },
+  { name: "Touca", cls: "arbalist", part: HELMET, items: ["Touca de Couro", "Touca de Vidro", "Touca de Mira", "Touca do Relojoeiro", "Touca do Cerco", "Touca Alada", "Olho de Cristal", "Touca do Escavador", "Touca do Colosso"] },
+  { name: "Casaco", cls: "arbalist", part: ARMOR, items: ["Casaco Velho", "Casaco de Virotes", "Casaco do Batedor", "Casaco do Relojoeiro", "Casaco do Cerco", "Casaco Alado", "Casaco da Tempestade", "Casaco do Escavador", "Casaco do Colosso"] },
+  { name: "Perneiras", cls: "warrior", part: LEGS, items: ["Perneiras Gastas", "Perneiras de Ferro", "Perneiras de Placas", "Perneiras do Leão", "Perneiras Espinhadas", "Perneiras Aladas", "Perneiras Eternas", "Perneiras da Hidra", "Perneiras do Titã"] },
+  { name: "Grevas", cls: "warrior", part: BOOTS, items: ["Grevas Amassadas", "Grevas de Ferro", "Grevas do Cavaleiro", "Grevas do Leão", "Grevas Espinhadas", "Grevas Aladas", "Passo do Rei", "Grevas da Hidra", "Grevas do Titã"] },
+  { name: "Sinete", cls: "warrior", part: RING, items: ["Sinete de Cobre", "Sinete do Soldado", "Sinete do Brasão", "Sinete do Leão", "Sinete da Caveira", "Sinete Solar", "Selo Real", "Sinete da Hidra", "Sinete do Titã"] },
+  { name: "Medalha", cls: "warrior", part: CHARM, items: ["Medalha Riscada", "Medalha de Bravura", "Medalha do Cavaleiro", "Medalha do Leão", "Medalha do Dragão", "Medalha Alada", "Honra Eterna", "Medalha da Hidra", "Medalha do Titã"] },
+  { name: "Saiote", cls: "priest", part: LEGS, items: ["Saiote de Linho", "Saiote do Noviço", "Saiote do Capelão", "Saiote do Sol", "Saiote do Juízo", "Saiote Seráfico", "Véu da Graça", "Saiote de Vitral", "Saiote da Alvorada"] },
+  { name: "Sandálias", cls: "priest", part: BOOTS, items: ["Sandálias de Corda", "Sandálias do Noviço", "Sandálias do Peregrino", "Sandálias do Sol", "Sandálias do Mártir", "Sandálias Seráficas", "Passos no Céu", "Sandálias de Vitral", "Sandálias da Alvorada"] },
+  { name: "Aliança", cls: "priest", part: RING, items: ["Aliança de Latão", "Aliança de Prata", "Aliança do Capelão", "Aliança do Sol", "Aliança do Mártir", "Aliança Seráfica", "Voto Eterno", "Aliança de Vitral", "Aliança da Alvorada"] },
+  { name: "Terço", cls: "priest", part: CHARM, items: ["Terço de Madeira", "Terço de Prata", "Terço do Capelão", "Terço do Sol", "Terço do Juízo", "Terço Seráfico", "Prece Viva", "Terço de Vitral", "Terço da Alvorada"] },
+  { name: "Relicário", cls: "priest", part: ORB, items: ["Relicário Trincado", "Relicário de Prata", "Relicário do Capelão", "Relicário do Sol", "Relicário do Mártir", "Relicário Seráfico", "Lágrima dos Céus", "Relicário de Vitral", "Relicário da Alvorada"] },
+  { name: "Bombachas", cls: "mage", part: LEGS, items: ["Bombachas Puídas", "Bombachas do Aprendiz", "Bombachas Estreladas", "Bombachas do Mestre", "Bombachas Rubras", "Bombachas Aladas", "Bombachas do Cosmos", "Bombachas da Cratera", "Bombachas do Relâmpago"] },
+  { name: "Sapatos", cls: "mage", part: BOOTS, items: ["Sapatos Furados", "Sapatos do Aprendiz", "Sapatos Estrelados", "Sapatos do Mestre", "Sapatos em Brasa", "Sapatos Alados", "Sapatos do Cosmos", "Sapatos da Cratera", "Sapatos do Relâmpago"] },
+  { name: "Anel", cls: "mage", part: RING, items: ["Anel de Cinzas", "Anel do Aprendiz", "Anel Arcano", "Anel do Mestre", "Anel de Sangue", "Anel do Sol", "Anel do Cosmos", "Anel da Cratera", "Anel do Relâmpago"] },
+  { name: "Amuleto", cls: "mage", part: CHARM, items: ["Amuleto Rachado", "Amuleto do Aprendiz", "Amuleto Estrelado", "Amuleto do Mestre", "Amuleto Rubro", "Amuleto do Eclipse", "Amuleto do Cosmos", "Amuleto da Cratera", "Amuleto do Relâmpago"] },
+  { name: "Orbe", cls: "mage", part: ORB, items: ["Orbe Fosco", "Orbe de Brasa", "Orbe de Fogo", "Orbe do Incêndio", "Orbe da Fúria", "Orbe do Sol", "Orbe da Chama Azul", "Orbe da Cratera", "Orbe do Relâmpago"] },
+  { name: "Calças", cls: "druid", part: LEGS, items: ["Calças de Palha", "Calças de Folhas", "Calças do Bosque", "Calças do Outono", "Calças Selvagens", "Calças da Primavera", "Calças da Aurora", "Calças do Jardim Perdido", "Calças do Inverno"] },
+  { name: "Raízes", cls: "druid", part: BOOTS, items: ["Botas de Casca", "Botas de Musgo", "Botas do Bosque", "Botas do Outono", "Botas Selvagens", "Botas da Primavera", "Botas da Aurora", "Botas do Jardim Perdido", "Botas do Inverno"] },
+  { name: "Broto", cls: "druid", part: RING, items: ["Broto Seco", "Broto Verde", "Broto do Riacho", "Broto de Âmbar", "Broto Sangrento", "Broto Sagrado", "Broto da Aurora", "Broto do Jardim Perdido", "Broto do Inverno"] },
+  { name: "Colar", cls: "druid", part: CHARM, items: ["Colar de Sementes", "Colar de Folhas", "Colar do Riacho", "Colar de Âmbar", "Colar Selvagem", "Colar Sagrado", "Colar da Aurora", "Colar do Jardim Perdido", "Colar do Inverno"] },
+  { name: "Semente", cls: "druid", part: ORB, items: ["Semente Seca", "Semente Verde", "Semente do Riacho", "Semente de Âmbar", "Semente Sangrenta", "Semente Sagrada", "Coração do Mundo", "Semente do Jardim Perdido", "Semente do Inverno"] },
+  { name: "Farrapos", cls: "warlock", part: LEGS, items: ["Farrapos Sujos", "Farrapos do Ocultista", "Farrapos das Caveiras", "Farrapos Malditos", "Farrapos do Carrasco", "Farrapos Pálidos", "Farrapos do Abismo", "Farrapos da Lua Negra", "Farrapos do Kraken"] },
+  { name: "Garras", cls: "warlock", part: BOOTS, items: ["Garras Lascadas", "Garras do Ocultista", "Garras Sombrias", "Garras Malditas", "Garras do Carrasco", "Garras Pálidas", "Garras do Abismo", "Garras da Lua Negra", "Garras do Kraken"] },
+  { name: "Maldição", cls: "warlock", part: RING, items: ["Anel de Osso", "Anel do Ocultista", "Anel Sombrio", "Anel Chifrudo", "Anel do Carrasco", "Anel Pálido", "Olho do Abismo", "Anel da Lua Negra", "Anel do Kraken"] },
+  { name: "Talismã", cls: "warlock", part: CHARM, items: ["Talismã de Dentes", "Talismã do Ocultista", "Talismã Sombrio", "Talismã Chifrudo", "Talismã do Carrasco", "Talismã Pálido", "Talismã do Abismo", "Talismã da Lua Negra", "Talismã do Kraken"] },
+  { name: "Crânio", cls: "warlock", part: ORB, items: ["Crânio Rachado", "Crânio do Ocultista", "Crânio Sombrio", "Crânio Chifrudo", "Crânio do Carrasco", "Crânio Pálido", "Crânio do Abismo", "Crânio da Lua Negra", "Crânio do Kraken"] },
+  { name: "Calções", cls: "archer", part: LEGS, items: ["Calções Remendados", "Calções de Caçador", "Calções do Patrulheiro", "Calções do Falcão", "Calções de Espinhos", "Calções Alados", "Calções do Vento", "Calções da Fênix", "Calções da Tormenta"] },
+  { name: "Botas", cls: "archer", part: BOOTS, items: ["Botas Velhas", "Botas de Caçador", "Botas do Patrulheiro", "Botas do Falcão", "Botas de Espinhos", "Botas Aladas", "Botas do Vento", "Botas da Fênix", "Botas da Tormenta"] },
+  { name: "Dedeira", cls: "archer", part: RING, items: ["Dedeira Gasta", "Dedeira de Caçador", "Dedeira do Patrulheiro", "Dedeira do Falcão", "Dedeira de Espinhos", "Dedeira Alada", "Dedeira do Vento", "Dedeira da Fênix", "Dedeira da Tormenta"] },
+  { name: "Pingente", cls: "archer", part: CHARM, items: ["Pingente de Osso", "Pingente de Presa", "Pingente do Patrulheiro", "Pingente do Falcão", "Pingente de Espinhos", "Pingente Alado", "Pingente do Vento", "Pingente da Fênix", "Pingente da Tormenta"] },
+  { name: "Jardineira", cls: "arbalist", part: LEGS, items: ["Jardineira Velha", "Jardineira de Couro", "Jardineira do Batedor", "Jardineira do Relojoeiro", "Jardineira do Cerco", "Jardineira Alada", "Jardineira da Tempestade", "Jardineira do Escavador", "Jardineira do Colosso"] },
+  { name: "Coturnos", cls: "arbalist", part: BOOTS, items: ["Coturnos Velhos", "Coturnos de Aço", "Coturnos do Batedor", "Coturnos do Relojoeiro", "Coturnos do Cerco", "Coturnos Alados", "Coturnos da Tempestade", "Coturnos do Escavador", "Coturnos do Colosso"] },
+  { name: "Engrenagem", cls: "arbalist", part: RING, items: ["Engrenagem Enferrujada", "Engrenagem de Aço", "Engrenagem do Batedor", "Engrenagem do Relojoeiro", "Engrenagem do Cerco", "Engrenagem Alada", "Engrenagem de Cristal", "Engrenagem do Escavador", "Engrenagem do Colosso"] },
+  { name: "Relógio", cls: "arbalist", part: CHARM, items: ["Relógio Parado", "Relógio de Bolso", "Relógio do Batedor", "Relógio do Relojoeiro", "Relógio do Cerco", "Relógio Alado", "Hora da Tempestade", "Relógio do Escavador", "Relógio do Colosso"] },
 ];
 
 export interface PieceDef {
@@ -179,15 +180,17 @@ export interface PieceDef {
   level: number;
 }
 
+/** Os sete primeiros níveis vêm espaço por espaço. Cada nível criado depois entra inteiro no fim: o número de um item guardado nunca muda. */
+const FIRST_RANKS = 7;
+const FIRST_KINDS = SLOTS.length * FIRST_RANKS;
+export const kindOf = (slot: Slot, rank: Rank): Kind => (rank < FIRST_RANKS ? slot * FIRST_RANKS + rank : FIRST_KINDS + (rank - FIRST_RANKS) * SLOTS.length + slot);
+export const slotOf = (kind: Kind): Slot => (kind < FIRST_KINDS ? Math.floor(kind / FIRST_RANKS) : (kind - FIRST_KINDS) % SLOTS.length);
+export const rankOf = (kind: Kind): Rank => (kind < FIRST_KINDS ? kind % FIRST_RANKS : FIRST_RANKS + Math.floor((kind - FIRST_KINDS) / SLOTS.length));
 /** Todos os itens: cada espaço em cada nível. */
-export const PIECES: readonly PieceDef[] = SLOTS.flatMap(({ cls, items }, slot) => items.map((name, rank) => ({ name, cls, slot, level: ITEM_LEVELS[rank] })));
-export const kindOf = (slot: Slot, rank: Rank): Kind => slot * ITEM_LEVELS.length + rank;
-export const slotOf = (kind: Kind): Slot => Math.floor(kind / ITEM_LEVELS.length);
-export const rankOf = (kind: Kind): Rank => kind % ITEM_LEVELS.length;
-/** Multiplicador de dano ou de vida da peça. */
-export const powerOf = (kind: Kind, tier: Tier): number => LEVEL_POWER[rankOf(kind)] * TIERS[tier].power;
-/** Força de um espaço sem peça. A Comum vale 1. */
-export const EMPTY_POWER = 0.7;
+export const PIECES: readonly PieceDef[] = Array.from({ length: SLOTS.length * ITEM_LEVELS.length }, (_, kind) => {
+  const slot = slotOf(kind), rank = rankOf(kind);
+  return { name: SLOTS[slot].items[rank], cls: SLOTS[slot].cls, slot, level: ITEM_LEVELS[rank] };
+});
 
 export const isWeapon = (slot: Slot): boolean => SLOTS[slot].part <= STAFF;
 /** Espaços da vocação, com a arma primeiro. */
@@ -219,6 +222,26 @@ export const damageShare = (slot: Slot): number => DAMAGE_SHARES[slot];
 const LIFE_SHARES = SLOTS.map(({ cls }, slot) =>
   damageShare(slot) > 0 ? 0 : 1 / slotsOf(cls).filter((other) => damageShare(other) === 0).length);
 export const lifeShare = (slot: Slot): number => LIFE_SHARES[slot];
+
+/** Ataque de um conjunto Comum: cresce com a raiz do nível do item, no mesmo passo do nível do herói. */
+const SET_ATTACK = 6;
+/** Vida de um conjunto Comum: um tanto fixo e mais um pouco por nível do item. */
+const SET_LIFE = { base: 40, perLevel: 6 };
+const levelOf = (kind: Kind): number => ITEM_LEVELS[rankOf(kind)];
+/** Ataque fixo que a peça soma ao golpe. Zero nas que dão vida. */
+export const attackOf = (kind: Kind, tier: Tier): number => damageShare(slotOf(kind)) * SET_ATTACK * Math.sqrt(levelOf(kind)) * TIERS[tier].power;
+/** Vida fixa que a peça soma à do herói. Zero nas que dão ataque. */
+export const healthOf = (kind: Kind, tier: Tier): number => lifeShare(slotOf(kind)) * (SET_LIFE.base + SET_LIFE.perLevel * levelOf(kind)) * TIERS[tier].power;
+
+/** Pontos de maestria por raridade: na arma, e no orbe ou no anel. O conjunto dá 3, 5, 8 e 12, do Lendário ao Celestial. */
+const WEAPON_MASTERY = [0, 0, 0, 1, 3, 4, 6];
+const HAND_MASTERY = [0, 0, 0, 1, 1, 2, 3];
+/** Maestria de ataque que a peça dá, além da treinada. A arma de duas mãos leva também a parte do orbe. */
+export function masteryOf(kind: Kind, tier: Tier): number {
+  const slot = slotOf(kind);
+  if (!isWeapon(slot)) return damageShare(slot) ? HAND_MASTERY[tier] : 0;
+  return WEAPON_MASTERY[tier] + (damageShare(slot) > 0.5 ? HAND_MASTERY[tier] : 0);
+}
 
 export interface ClassDef {
   name: string;

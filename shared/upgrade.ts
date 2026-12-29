@@ -1,5 +1,5 @@
 // Traz jogos gravados em versões antigas para o formato atual.
-import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, powerOf, rankOf, slotAt, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, rankOf, slotAt, slotOf, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { startingAbilities } from "./abilities.js";
 import { STARTING_SKILL } from "./balance.js";
 import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
@@ -8,6 +8,8 @@ import { bestLevel, emptyItems, newHunt, openFloor, newWork, noMaterials, noWand
 
 /** Até a versão 4 havia uma peça por espaço, sem nível, com estes multiplicadores por raridade. */
 const OLD_POWER = [1, 1.4, 2, 3, 4.5, 7, 11];
+/** E estes por nível, até o ataque e a vida das peças virarem valores fixos. */
+const OLD_LEVEL_POWER = [1, 1.15, 1.35, 1.6, 1.9, 2.25, 2.7];
 const emptyStacks = (): number[][] => SLOTS.map(() => TIERS.map(() => 0));
 
 /** Versão 1: uma skill por herói, e o Arqueiro se chamava "paladin" por dentro. */
@@ -60,8 +62,8 @@ function splitPieces(stacks: number[][], owned: ClassId[]): number[][] {
 
 /** O nível mais baixo em que a peça antiga não fica mais fraca. As duas melhores raridades vão para o último. */
 function rankFor(tier: Tier): Rank {
-  const rank = ITEM_LEVELS.findIndex((_, i) => powerOf(kindOf(0, i), tier) >= OLD_POWER[tier]);
-  return rank < 0 ? ITEM_LEVELS.length - 1 : rank;
+  const rank = OLD_LEVEL_POWER.findIndex((power) => power * TIERS[tier].power >= OLD_POWER[tier]);
+  return rank < 0 ? OLD_LEVEL_POWER.length - 1 : rank;
 }
 const kindFor = (slot: Slot, tier: Tier): Kind => kindOf(slot, rankFor(tier));
 
@@ -137,7 +139,7 @@ function fromVersion7(old: any): any {
     return { ...hero, gear };
   });
   old.bag.slice(0, kindOf(OLD_SLOTS, 0)).forEach((tiers: number[], kind: Kind) => tiers.forEach((count, tier) => {
-    if (count) for (const born of companionsOf(Math.floor(kind / ITEM_LEVELS.length))) bag[movedTo(born, kind)][tier] += count;
+    if (count) for (const born of companionsOf(slotOf(kind))) bag[movedTo(born, kind)][tier] += count;
   }));
   const forge = old.work.queues.forge.flatMap((order: any) => [order, ...companionsOf(PIECES[order.kind].slot).map((born) => ({ ...order, kind: movedTo(born, order.kind) }))]);
   const chest = old.chest && { ...old.chest, items: padded(old.chest.items), made: padded(old.chest.made) };
@@ -194,10 +196,16 @@ function fromVersion11(old: any): GameState {
   const floor = nearest(old.hunt.floor);
   const hunt = { ...old.hunt, floor, home: nearest(old.hunt.home), wave: 0, vitals: [], challenge: false };
   const chest = old.chest && { ...old.chest, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor };
-  return { ...old, version: STATE_VERSION, hunt, cleared, keys: {}, slain: {}, chest };
+  return { ...old, version: 12, hunt, cleared, keys: {}, slain: {}, chest };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11 };
+/** Versão 12: os itens iam até o nível 100. As pilhas crescem no fim, e os materiais novos começam em zero. */
+function fromVersion12(old: any): GameState {
+  const chest = old.chest && { ...old.chest, items: padded(old.chest.items), made: padded(old.chest.made) };
+  return { ...old, version: STATE_VERSION, bag: padded(old.bag), materials: { ...noMaterials(), ...old.materials }, chest };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

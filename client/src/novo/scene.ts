@@ -1,7 +1,7 @@
 // Desenho da luta: visão lateral, grupo em marcha, câmera, golpes e luzes.
 // Só mostra o que battle.ts manda; nenhuma regra do jogo mora aqui.
 import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
-import { CLASS_IDS, FRONT_ORDER, TIERS, type ClassId } from "../../../shared/catalog.js";
+import { CLASS_IDS, TIERS, type ClassId } from "../../../shared/catalog.js";
 import type { HeroEffect, MobEffect } from "../../../shared/combat.js";
 import type { HuntId } from "../../../shared/dungeons.js";
 import type { BattleScene, Drop, Hud, Lives, SceneMob } from "./battle.js";
@@ -251,7 +251,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     placeQueue(refs.map((ref) => ({ role: ref.role, half: halfOf(ref) })), shooterAt(), painter.width * (1 - FRONT_AT));
 
   function moveHeroes(team: readonly ClassId[], lives: Lives, dt: number): void {
-    line = FRONT_ORDER.filter((cls) => team.includes(cls)).map((cls) => heroes[cls]);
+    line = team.map((cls) => heroes[cls]);
     for (const hero of line) hero.fallen = lives[hero.cls] === 0;
     line.sort((a, b) => Number(a.fallen) - Number(b.fallen));
     const { guard, others } = painter.width < NARROW ? HERO_GAPS.narrow : HERO_GAPS.wide;

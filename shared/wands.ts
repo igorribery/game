@@ -21,7 +21,7 @@ const RARE = 30;
 const WANDS: Readonly<Record<WandId, { name: string; gold: number }>> = {
   attack: { name: "Espada de Treino", gold: COMMON },
   resistance: { name: "Escudo Elemental", gold: RARE },
-  healing: { name: "Cetro de Cura", gold: COMMON },
+  healing: { name: "Cetro de Luz", gold: COMMON },
   blessing: { name: "Cetro de Bênção", gold: COMMON },
   fire: { name: "Cajado de Fogo", gold: COMMON },
   lightning: { name: "Cajado de Raio", gold: COMMON },

@@ -1,11 +1,11 @@
 // Passagem do tempo: joga luta por luta, ou treina, e o rei trabalha, até agora. A conta é a mesma com o jogo aberto ou fechado.
 import { BOSS_STAGE, ROLES, worthOf } from "./waves.js";
 import { earlyXp, forceOf, mob, skillCost, xpShare, xpToNext } from "./balance.js";
-import { kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
+import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
 import { fight } from "./combat.js";
-import { bossEssence, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, rankIn, type HuntDef } from "./dungeons.js";
+import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, rankIn, type HuntDef } from "./dungeons.js";
 import { step } from "./rng.js";
-import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Training } from "./state.js";
+import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -15,8 +15,10 @@ const LUCK_SPREAD = 0.05;
 /** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
 export const MATERIAL_CHANCE = 0.05;
 /** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 3 horas. */
-export const KEY_CHANCE = 1 / 3500;
+export const KEY_CHANCE = 1 / 1200;
 /** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
+/** O boss paga XP e ouro como este tanto de monstros comuns do andar 10. */
+export const BOSS_WORTH = 300;
 export const BOSS_PIECE_CHANCE = 0.025;
 /** Peças prontas de cada monstro dourado. */
 export const GOLDEN_PIECES = 2;
@@ -29,6 +31,12 @@ export const newReport = (floor: number): Report => ({
   seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
   materials: {}, made: emptyItems(), elixirs: 0, wands: {}, work: {}, capped: false,
 });
+
+/** Uma contagem de antes do dano por herói recomeça, para o total não sair menor que o tempo dela. */
+function tallyOf(state: GameState): Tally {
+  if (!state.tally?.damage) state.tally = { seconds: 0, kills: 0, gold: 0, xp: 0, damage: {}, items: emptyItems(), materials: {}, keys: 0 };
+  return state.tally;
+}
 
 export function advance(state: GameState, now: number): Report {
   const report = newReport(state.hunt.floor);
@@ -80,6 +88,9 @@ function playFight(state: GameState, end: number, report: Report): boolean {
 
   state.seed = luck.seed;
   state.clock = finishedAt;
+  tallyOf(state).seconds += result.seconds;
+  const { damage } = tallyOf(state);
+  state.team.forEach((cls, i) => { damage[cls] = (damage[cls] ?? 0) + result.damage[i]; });
   trainHeroes(state, state.heroes.filter((hero) => !state.team.includes(hero.cls)), result.seconds, report);
   if (!result.win) report.losses++;
   else if (hunt.challenge) slayBoss(state, def, report);
@@ -110,7 +121,9 @@ function grantXp(state: GameState, xp: number, report: Report): void {
   const share = xp * xpShare(state.team.length);
   for (const hero of state.heroes) {
     if (!state.team.includes(hero.cls)) continue;
-    hero.xp += share * earlyXp(hero.level);
+    const gained = share * earlyXp(hero.level);
+    tallyOf(state).xp += gained / state.team.length;
+    hero.xp += gained;
     while (hero.xp >= xpToNext(hero.level)) {
       hero.xp -= xpToNext(hero.level);
       hero.level++;
@@ -170,13 +183,17 @@ function lootMob(state: GameState, hunt: HuntDef, baseGold: number, worth: numbe
   for (let i = 0; i < GOLDEN_PIECES; i++) dropItem(state, hunt, report);
 }
 
-/** O boss paga só essência. */
+/** O boss paga XP, ouro, essência e uma peça rara ou melhor. */
 function slayBoss(state: GameState, hunt: HuntDef, report: Report): void {
   countKill(state, report);
+  const { xp, gold } = mob(powerOn(hunt, FLOORS)), pays = HUNT_TYPES[hunt.type], part = BOSS_WORTH * payOf(state);
+  grantXp(state, xp * pays.xp * part, report);
+  earnGold(state, gold * pays.gold * part, report);
   state.slain[hunt.id] = (state.slain[hunt.id] ?? 0) + 1;
   state.essence += bossEssence(hunt);
   report.slain++;
   report.essence += bossEssence(hunt);
+  dropItem(state, hunt, report, "boss");
 }
 
 /** A chave é da masmorra em que o monstro caiu. */
@@ -184,6 +201,7 @@ function dropKey(state: GameState, hunt: HuntDef, report: Report, worth: number)
   if (nextRandom(state) >= KEY_CHANCE * worth * falloff(state)) return;
   state.keys[hunt.id] = (state.keys[hunt.id] ?? 0) + 1;
   report.keys[hunt.id] = (report.keys[hunt.id] ?? 0) + 1;
+  tallyOf(state).keys++;
 }
 
 /** O capitão paga como vários monstros comuns, com uma chance de cada material por cada um. */
@@ -201,11 +219,13 @@ function lootCaptain(state: GameState, hunt: HuntDef, baseGold: number, report: 
 function countKill(state: GameState, report: Report): void {
   state.kills++;
   report.kills++;
+  tallyOf(state).kills++;
 }
 
 function earnGold(state: GameState, gold: number, report: Report): void {
   state.gold += gold;
   report.gold += gold;
+  tallyOf(state).gold += gold;
 }
 
 /** Andares muito abaixo do último aberto da masmorra quase não soltam nada. */
@@ -222,22 +242,32 @@ function dropMaterial(state: GameState, { materials }: HuntDef, report: Report, 
     if (nextRandom(state) >= MATERIAL_CHANCE * worth * falloff(state)) continue;
     state.materials[id]++;
     report.materials[id] = (report.materials[id] ?? 0) + 1;
+    const { materials: dropped } = tallyOf(state);
+    dropped[id] = (dropped[id] ?? 0) + 1;
   }
 }
 
-function dropItem(state: GameState, hunt: HuntDef, report: Report): void {
-  const { kind, tier } = rollItem(state, HUNT_TYPES[hunt.type].maxTier, rankIn(hunt));
+function dropItem(state: GameState, hunt: HuntDef, report: Report, source: DropSource = "hunt"): void {
+  const { kind, tier } = rollItem(state, dropOdds(hunt, source), rankIn(hunt));
   state.bag[kind][tier]++;
   report.items[kind][tier]++;
+  tallyOf(state).items[kind][tier]++;
 }
 
-const LOWEST_READY_TIER = 1;
+export type DropSource = "hunt" | "boss";
 
-/** Peça pronta: de um herói da conta, do nível da masmorra, de Incomum até `maxTier`. */
-export function rollItem(state: GameState, maxTier: Tier, rank: Rank): { kind: Kind; tier: Tier } {
+/** Peso de cada raridade ali. A masmorra de ouro para no Incomum, mesmo no boss. */
+export function dropOdds(hunt: HuntDef, source: DropSource): number[] {
+  const { maxTier } = HUNT_TYPES[hunt.type];
+  const odds = (source === "boss" ? BOSS_DROPS : HUNT_DROPS).slice(0, maxTier + 1);
+  return odds.some((weight) => weight > 0) ? odds : TIERS.slice(0, maxTier + 1).map((_, tier) => (tier === maxTier ? 100 : 0));
+}
+
+/** Peça pronta: de um herói da conta, do nível da masmorra, com a raridade sorteada em `odds`. */
+export function rollItem(state: GameState, odds: readonly number[], rank: Rank): { kind: Kind; tier: Tier } {
   const slots = state.heroes.flatMap(({ cls }) => slotsOf(cls));
   const kind = kindOf(slots[pick(state, slots.map(() => 1))], rank);
-  const tier = pick(state, TIERS.map((t, k) => (k < LOWEST_READY_TIER || k > maxTier ? 0 : t.drop))) as Tier;
+  const tier = pick(state, [...odds]) as Tier;
   return { kind, tier };
 }
 

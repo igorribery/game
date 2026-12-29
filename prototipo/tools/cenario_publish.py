@@ -4,6 +4,7 @@ A pasta tem, para cada masmorra, <masmorra>-ceu.png (ceu.py), -longe.png, -perto
 Cria public/assets/novo/fase/<masmorra>-*.webp, as folhas de chamas e client/src/novo/stage-marks.ts.
 """
 import json
+import re
 import sys
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
@@ -28,6 +29,7 @@ CARD_AT = {
     "swamp": 520, "trolls": 420, "chapel": 1440, "quarry": 1580, "orcs": 455, "frozenPass": 1440, "catacombs": 1440, "minotaurs": 1930,
     "lostForge": 900, "arena": 480, "stormTower": 1500, "sunkenHoard": 560, "ravine": 1560, "dragons": 1400, "shrine": 1440,
     "deadKingVault": 900, "abyss": 1450, "eternalPeak": 560, "brokenThrone": 1440,
+    "buriedCity": 1440, "livingCrater": 1440, "hydraTemple": 1440, "glassCathedral": 1440, "titanVault": 1230, "stormSea": 560, "frozenRoot": 1440, "sunPalace": 1440,
 }
 CARD_HEIGHT, CARD_CENTER = 320, 707  # o centro também é em pontos da camada da frente
 
@@ -103,9 +105,13 @@ def main():
     for tint, colors in COLORS.items():
         sheet = np.vstack([np.hstack([flame(size, i / FRAMES, colors) for i in range(FRAMES)]) for size in FLAMES])
         cv2.imwrite(str(OUT / f"chama{tint and '-' + tint}.png"), sheet)
+    chosen, target = sys.argv[2:] or list(CARD_AT), ROOT / "client/src/novo/stage-marks.ts"
+    # as masmorras que ficaram de fora mantêm as marcas que já tinham
+    marks = dict(re.findall(r"^(?=  (\w+): \[$)(.*?^  \],)$", target.read_text(encoding="utf8"), re.S | re.M))
     with ThreadPool(6) as pool:
-        marks = pool.map(lambda hunt: publish(folder, hunt), CARD_AT)
-    (ROOT / "client/src/novo/stage-marks.ts").write_text(
+        marks.update(zip(chosen, pool.map(lambda hunt: publish(folder, hunt), chosen)))
+    marks = [marks[hunt] for hunt in CARD_AT]
+    target.write_text(
         "// Gerado por prototipo/tools/cenario_publish.py: fogo, luzes e fumaça de cada cenário, em pontos da camada da frente.\n"
         'import type { HuntId } from "../../../shared/dungeons.js";\nimport type { Mark } from "./stages.js";\n\n'
         "export const MARKS: Readonly<Record<HuntId, readonly Mark[]>> = {\n" + "\n".join(marks) + "\n};\n", encoding="utf8", newline="\n")

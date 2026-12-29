@@ -189,6 +189,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     place = `${def.name} · ${hunt.challenge ? "Boss" : `Andar ${floor}`}`;
     boss = mobs[0].boss ? { name: `${ROLES[mobs[0].role].name} ${foe.name}`, mob: mobs[0] } : null;
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
+    // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
+    if (!vitals.length) readyAt = {};
     const released = force.strikers.map(() => -Infinity);
     cues = [
       ...events.flatMap((event) => stage(event, force.strikers, mobs, foe, released)),

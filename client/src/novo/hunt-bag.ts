@@ -1,17 +1,27 @@
-// O inventário ao lado da luta: peças guardadas e estoque. Clicar em uma peça abre a tela Heróis com ela escolhida; "Abrir" vai ao Inventário.
+// O inventário ao lado da luta, em abas: peças, materiais, elixires e armas de treino. Clicar em uma peça abre a tela Heróis com ela escolhida.
 import type { GameView } from "../../../shared/view.js";
-import { stockBox } from "./bag-stock.js";
+import { bagTabs, stockList, type BagTabId } from "./bag-stock.js";
 import { paintParts } from "./dom.js";
 import { stacksOf } from "./pieces.js";
 import { stackSlot } from "./slots.js";
 
-const FRAME = `<header><h2>Inventário</h2><button class="btn sm" data-key="open-bag" data-do="open" data-screen="inventory">Abrir</button></header>
-  <div class="in"><div class="fill" data-part="grid"></div><div class="stock" data-part="stock"></div></div>`;
+let tab: BagTabId = "items";
+export function showHuntTab(next: string): void {
+  tab = next as BagTabId;
+}
+
+const FRAME = `<header><div class="tabs" role="group" aria-label="Inventário" data-part="tabs"></div><button class="btn sm" data-key="open-bag" data-do="open" data-screen="inventory">Abrir</button></header>
+  <div class="in" data-part="content"></div>`;
+
+function pieces(view: GameView): string {
+  const stacks = stacksOf(view.bag, { cls: null, place: null });
+  return stacks.length
+    ? `<div class="grid fill" data-scroll="hunt-bag">${stacks.map(({ kind, tier, owned }) => stackSlot(kind, tier, owned, false, "pick")).join("")}</div>`
+    : '<p class="mut">Nenhuma peça guardada.</p>';
+}
 
 export function huntBag(root: HTMLElement, view: GameView): void {
-  const stacks = stacksOf(view.bag, { cls: null, place: null });
-  const grid = stacks.length
-    ? `<div class="grid" data-scroll="hunt-bag">${stacks.map(({ kind, tier, owned }) => stackSlot(kind, tier, owned, false, "pick")).join("")}</div>`
-    : '<p class="mut">Nenhuma peça guardada.</p>';
-  paintParts(root, FRAME, { grid, stock: stockBox(view) });
+  const { open, tabs } = bagTabs(view, tab, "hunt-tab");
+  const content = open === "items" ? pieces(view) : stockList(view, open, `hunt-${open}`);
+  paintParts(root, FRAME, { tabs, content });
 }

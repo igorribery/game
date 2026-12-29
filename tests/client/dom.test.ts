@@ -8,7 +8,8 @@ import { paint, paintParts } from "../../client/src/novo/dom.js";
 import { forgeTab, openForgeWith } from "../../client/src/novo/forge.js";
 import { gateTab, resetGate } from "../../client/src/novo/gate.js";
 import { orderHunt, pickFloor } from "../../client/src/novo/hunts.js";
-import { huntControls, huntDock, huntFrame, wingNotes } from "../../client/src/novo/hunting.js";
+import { analyzer } from "../../client/src/novo/analyzer.js";
+import { huntControls, huntDock, huntFrame } from "../../client/src/novo/hunting.js";
 import { showCustomer, shopTab } from "../../client/src/novo/shop.js";
 import { trainingTab } from "../../client/src/novo/training.js";
 import { PLACES } from "../../client/src/novo/places.js";
@@ -16,9 +17,9 @@ import type { Store } from "../../client/src/novo/store.js";
 import { ABILITIES } from "../../shared/abilities.js";
 import { PASSIVES } from "../../shared/passives.js";
 import { mob } from "../../shared/balance.js";
-import { CLASS_IDS, CLASSES, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
+import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
 import { HUNTS, huntById, powerOn } from "../../shared/dungeons.js";
-import { newGame, type GameState } from "../../shared/state.js";
+import { emptyItems, newGame, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 
 /** O mínimo de página que paint() usa: cada troca de conteúdo cria campos, partes e listas novas, como no navegador. */
@@ -202,7 +203,7 @@ test("a piece shows its level, its attributes and how it compares with the one i
   bagTab.render(root, storeOf(state));
   assert.match(fake.shown, /Exige nível <b>40<\/b>/);
   assert.doesNotMatch(fake.shown, /data-do="equip"/);
-  assert.match(fake.shown, /Dano<\/span><b>×[\d,]+ <small>\([\d,]+% do dano\)<\/small> <em class="up">▲ /);
+  assert.match(fake.shown, /Ataque<\/span><b>\+[\d,]+ <em class="up">▲ /);
   state.heroes[0].level = 40;
   bagTab.render(root, storeOf(state));
   assert.match(fake.shown, /data-do="equip"/);
@@ -278,7 +279,14 @@ test("the dock has three places: the team and the free ones", () => {
   const slots = huntDock(toView(calm)).match(/data-slot="\d"/g);
   assert.deepEqual(slots, ['data-slot="0"'], "a passiva não recarrega, e a recarga da outra é a primeira da luta");
   assert.doesNotMatch(html, /data-do="ability"/, "na masmorra não se troca habilidade");
-  assert.match(wingNotes(toView(newGame("warrior", 0, 1))), /Agora:.*Guerreiro protege|Agora:.*sem /);
+});
+
+test("the analyzer shows each hero's own xp per hour and time to the next level", () => {
+  const state = newGame("warrior", 0, 1);
+  state.heroes[0].level = 24;
+  state.tally = { seconds: 1800, kills: 0, gold: 0, xp: 12_800, damage: { warrior: 4200 }, items: emptyItems(), materials: {}, keys: 0 };
+  // nível 24 pede 25.400 de XP; a 25.600 por hora, faltam 59 min
+  assert.match(analyzer(toView(state)), /<img src="\/assets\/novo\/warrior\.jpg" alt="">Guerreiro <small>24<\/small><\/th><td>4\.200 <small>100%<\/small><\/td><td>25\.600<\/td><td><small>falta 25\.400<\/small> 59 min</);
 });
 
 test("the dungeon map has ten floors, opens them one by one and only offers the boss with floor 10 and a key", () => {
@@ -391,12 +399,12 @@ test("each wing shows every element", async () => {
 
 test("picking a creature shows its chances in percent, and a closed floor cannot be entered", async () => {
   const state = newGame("warrior", 0, 1);
-  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,029%</);
+  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,083%</);
   // Uma chave por masmorra, na cor da primeira ala: não muda no andar 7.
   const porao = /class="key-art" data-element="fisico"/;
   assert.match(sheetOf(state), porao);
   await gateTab.handle("creature", { kind: "captain" }, storeOf(state));
-  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,17%</);
+  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,5%</);
   assert.match(sheetOf(state), /<b>Trapo<\/b><small>26%</);
   assert.match(sheetOf(state), /data-do="chest"[^>]*>.*<small>2,5%</);
   await gateTab.handle("floor", { floor: "7" }, storeOf(state));
@@ -410,9 +418,10 @@ test("the chest lists every piece of the account's heroes, with its chance", () 
   const view = toView(newGame("warrior", 0, 1));
   const html = dropsBody(huntById("rats"), 1, view, "captain");
   const slots = slotsOf("warrior").length;
-  assert.equal(html.match(/<li><span class="ic"/g)!.length, slots);
+  assert.equal(html.match(/<li data-item="\d+:0"><span class="ic"/g)!.length, slots);
   assert.match(html, /capitão soltar uma: <b>2,5%/);
-  assert.match(html, /Incomum<\/span><b>73%/);
+  assert.match(html, /Comum<\/span><b>80%.*Incomum<\/span><b>18%.*Raro<\/span><b>1,6%.*Divino<\/span><b>0,004%/);
+  assert.match(dropsBody(huntById("rats"), 10, view, "boss"), /1 peça a cada vitória.*Raro<\/span><b>80%.*Lendário<\/span><b>17%.*Mítico<\/span><b>2,8%.*Divino<\/span><b>0,2%/);
 });
 
 test("without elixir an XP dungeon warns, on the sheet and during the hunt", async () => {
@@ -450,7 +459,7 @@ test("the forge says what is missing and sends the chosen piece", async () => {
   assert.match(fake.shown, new RegExp(`Escamas</span><b>1\\.000 / ${TIERS[5].fuseScales}<`));
 });
 
-test("the forge offers the seven levels and blocks those no hero can use", async () => {
+test("the forge offers every item level and blocks those no hero can use", async () => {
   const { fake, root } = newRoot();
   const state = newGame("warrior", 0, 1);
   state.ruler = { look: "king", name: "Teste" };
@@ -459,7 +468,7 @@ test("the forge offers the seven levels and blocks those no hero can use", async
   await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
   await forgeTab.handle("kind", { kind: String(piece("warrior", "weapon", 6)) }, storeOf(state));
   forgeTab.render(root, storeOf(state));
-  assert.equal(fake.shown.match(/data-key="level-/g)!.length, 7);
+  assert.equal(fake.shown.match(/data-key="level-/g)!.length, ITEM_LEVELS.length);
   assert.match(fake.shown, /Precisa de um herói no nível 100/);
   assert.match(fake.shown, /data-do="make" disabled/);
 });
@@ -477,7 +486,7 @@ test("every screen draws a full account without holes, and no two controls share
   for (const hero of state.heroes) for (const place of ["weapon", "helmet", "legs", "ring"] as const) hero.gear[slotAt(hero.cls, place)!] = { kind: piece(hero.cls, place, 1), tier: 3 };
   state.work.queues.forge = Array.from({ length: 10 }, (_, i) => ({ kind: i * 9, tier: 1 as const, count: 2 }));
   state.work.queues.alchemy = [{ grade: 1, count: 2 }];
-  const screens: [string, string][] = [["hunt", huntFrame(toView(state)) + huntControls(toView(state)) + huntDock(toView(state)) + wingNotes(toView(state))]];
+  const screens: [string, string][] = [["hunt", huntFrame(toView(state)) + huntControls(toView(state)) + huntDock(toView(state))]];
   const draw = (name: string, tab: (typeof PLACES)["gate"]["tab"]): void => {
     const { fake, root } = newRoot();
     tab.render(root, storeOf(state));
@@ -498,7 +507,7 @@ test("every screen draws a full account without holes, and no two controls share
   }
   resetBag();
   for (const shelf of ["elixirs", "wands"]) {
-    await bagTab.handle("shelf", { shelf }, storeOf(state));
+    await bagTab.handle("shelf", { tab: shelf }, storeOf(state));
     draw(`bag ${shelf}`, bagTab);
   }
   for (const [name, html] of screens) {
@@ -526,7 +535,7 @@ test("the dungeon screen only opens the small menu figures, and all of them exis
     PLACES.gate.tab.render(root, storeOf(state));
     for (const [, file] of fake.shown.matchAll(/novo\/(luta\/[^)]+)\)/g)) files.add(file);
   }
-  assert.ok(files.size > 28);
+  assert.ok(files.size > 36);
   for (const file of files) {
     assert.match(file, /^luta\/menu\//, "a folha inteira da luta trava a tela");
     assert.ok(existsSync(`public/assets/novo/${file}`), file);
@@ -544,7 +553,7 @@ test("the team comes first among the hero cards", () => {
   assert.deepEqual([orderOf("warrior"), orderOf("druid"), orderOf("priest")], ["0", "1", "2"]);
 });
 
-test("the inventory has pieces and supplies, no heroes, and keeps its own filter", () => {
+test("the inventory has pieces and supply tabs, no heroes, and keeps its own filter", () => {
   resetBag();
   const state = newGame("warrior", 0, 1);
   state.bag[piece("mage", "weapon")][1] = 1;
@@ -553,6 +562,42 @@ test("the inventory has pieces and supplies, no heroes, and keeps its own filter
   inventoryTab.render(root, storeOf(state));
   assert.match(fake.shown, /Inventário/);
   assert.match(fake.shown, /data-do="pick"/);
-  assert.match(fake.shown, /Materiais e poções/);
+  assert.match(fake.shown, /data-tab="materials"/);
+  assert.doesNotMatch(fake.shown, /stock-grid/);
   assert.doesNotMatch(fake.shown, /data-do="card"/);
+});
+
+test("opening the materials tab swaps the pieces and their filters for the list, and each screen keeps its own tab", async () => {
+  resetBag();
+  const state = newGame("warrior", 0, 1);
+  state.bag[piece("warrior", "weapon")][1] = 1;
+  state.materials.metal2 = 18;
+  const { fake, root } = newRoot();
+  inventoryTab.render(root, storeOf(state));
+
+  await inventoryTab.handle("shelf", { tab: "materials" }, storeOf(state));
+  inventoryTab.render(root, storeOf(state));
+
+  assert.match(fake.shown, /class="grid fill stock-grid"/);
+  assert.doesNotMatch(fake.shown, /data-do="pick"|data-key="filter-cls"/);
+
+  const heroes = newRoot();
+  bagTab.render(heroes.root, storeOf(state));
+  assert.match(heroes.fake.shown, /data-do="pick"/);
+  resetBag();
+});
+
+test("asking for the pieces of an empty slot goes back to the items tab", async () => {
+  resetBag();
+  const state = newGame("warrior", 0, 1);
+  const { fake, root } = newRoot();
+  bagTab.render(root, storeOf(state));
+  await bagTab.handle("shelf", { tab: "materials" }, storeOf(state));
+
+  await bagTab.handle("see", { cls: "warrior", place: "weapon" }, storeOf(state));
+  bagTab.render(root, storeOf(state));
+
+  assert.doesNotMatch(fake.shown, /stock-grid/);
+  assert.match(fake.shown, /data-key="filter-cls"/);
+  resetBag();
 });

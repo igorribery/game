@@ -2,15 +2,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ABILITIES, abilitiesOf, choicesOf, type AbilityId, type Loadout } from "../../shared/abilities.js";
-import { forceOf, NEUTRAL, powerIn, type Fighter } from "../../shared/balance.js";
+import { forceOf, NEUTRAL, passiveAt, powerIn, steadyEffectAt, type Fighter } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, type ClassId } from "../../shared/catalog.js";
 import { fight, maxFloor, type Vital } from "../../shared/combat.js";
+import { PASSIVES, type PassiveId } from "../../shared/passives.js";
 import { STAT_IDS, STAT_LIMITS, type Stats } from "../../shared/stats.js";
 import { wavesOf } from "../../shared/waves.js";
 
 const AREA = { ...NEUTRAL, area: 0.2 };
+/** Um conjunto do nível do herói: `gear` é o multiplicador da raridade. */
+const gearOf = (level: number, gear: number) => ({ attack: 6 * Math.sqrt(level) * gear, health: (40 + 6 * level) * gear });
 const fighter = (cls: ClassId, stats: Stats, abilities?: Loadout): Fighter => ({
-  cls, level: 120, weapon: 4.5, armor: 4.5, stats, abilities, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, 90])),
+  cls, level: 120, ...gearOf(120, 1.75), stats, abilities, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, 90])),
 });
 const pairsOf = (cls: ClassId): Loadout[] => choicesOf(cls).flatMap((a, i, all) => all.slice(i + 1).map((b) => [a, b]));
 /** Todo atributo no teto, e muito além dele: o que uma soma esquecida de poções e prédios poderia dar. */
@@ -65,12 +68,35 @@ test("recharge and cast time have room to grow, and the meteor still never falls
 
 test("no protection, stun or immunity is ever permanent", () => {
   const share = (id: AbilityId, seconds: number): number => seconds / leastCycle(id);
+  const most = steadyEffectAt(2000, 130); // o maior herói que o jogo pretende ter
   for (const id of Object.keys(ABILITIES) as AbilityId[]) {
     const { teamGuard, ownGuard, immune, stun } = ABILITIES[id];
     if (teamGuard) assert.ok(share(id, teamGuard.seconds) <= 0.45, id);
     if (ownGuard) assert.ok(share(id, ownGuard.seconds) <= 0.75, id);
-    if (immune) assert.ok(share(id, immune) <= 0.2, id);
-    if (stun) assert.ok(share(id, stun.seconds) <= 0.55, id);
+    if (immune) assert.ok(share(id, immune * most) <= 0.2, id);
+    if (stun) assert.ok(share(id, stun.seconds * most) <= 0.55, id);
+  }
+});
+
+test("every effect grows with the level and with the mastery, and never reaches its ceiling", () => {
+  const at = (level: number, skill: number) => (id: AbilityId): number[] => {
+    const cls = ABILITIES[id].cls;
+    const { strength, stun, immune } = powerIn({ ...fighter(cls, {}), level, skills: Object.fromEntries(CLASSES[cls].skills.map((one) => [one, skill])) }, id);
+    return [strength, stun, immune];
+  };
+  for (const id of Object.keys(ABILITIES) as AbilityId[]) {
+    const { stun, immune } = ABILITIES[id], base = at(50, 60)(id);
+    for (const more of [at(100, 60)(id), at(50, 70)(id)]) base.forEach((value, i) => assert.ok(value === 0 ? more[i] === 0 : more[i] > value, id));
+    const [strength, stunned, safe] = at(2000, 130)(id);
+    assert.ok(strength < 1 && stunned <= (stun?.seconds ?? 0) && safe <= (immune ?? 0), id);
+  }
+  const numbers = (value: unknown): number[] => (typeof value === "number" ? [value] : typeof value === "object" && value ? Object.values(value).flatMap(numbers) : []);
+  const total = (value: unknown): number => numbers(value).reduce((a, b) => a + b, 0);
+  for (const id of Object.keys(PASSIVES) as PassiveId[]) {
+    const { name, about, cls, skills, ...ceiling } = PASSIVES[id];
+    assert.ok(skills.every((skill) => CLASSES[cls].skills.includes(skill)), id);
+    const now = total(passiveAt(id, 50, 60));
+    assert.ok(total(passiveAt(id, 100, 60)) > now && total(passiveAt(id, 50, 70)) > now && total(passiveAt(id, 2000, 130)) < total(ceiling), `${id}: ${name}, ${about}`);
   }
 });
 

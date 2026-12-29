@@ -1,8 +1,9 @@
-// Telas Heróis e Inventário. As duas têm as peças guardadas, a peça escolhida e o estoque; só a Heróis tem os personagens.
+// Telas Heróis e Inventário. As duas têm o inventário em abas e a peça escolhida; só a Heróis tem os personagens.
 import { CLASS_IDS, CLASSES, PIECES, PLACE_IDS, placeName, type ClassId, type Place, type Tier } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
 import { chosenPiece, clampCount, goldFor, meltLabel, meltYield, sellLabel, type Chosen } from "./bag-piece.js";
-import { showShelf, stockBox } from "./bag-stock.js";
+import { bagTabs, stockList, type BagTabId } from "./bag-stock.js";
+import { useSupply } from "./supply-use.js";
 import { useAbility } from "./abilities.js";
 import { CARDS, cardParts, openedHero, openHero, paintSheet, placeCards, showPage } from "./bag-heroes.js";
 import { heroIn } from "./classes.js";
@@ -21,6 +22,8 @@ const EVERYTHING: PieceFilter = { cls: null, place: null };
 type Where = "heroes" | "inventory";
 /** Cada tela guarda o seu filtro: abrir um herói não esconde peças do Inventário. */
 const filters: Record<Where, PieceFilter> = { heroes: EVERYTHING, inventory: EVERYTHING };
+/** E a sua aba do inventário. */
+const openTabs: Record<Where, BagTabId> = { heroes: "items", inventory: "items" };
 /** Tela desenhada por último: é nela que os cliques acontecem. */
 let at: Where = "heroes";
 let chosen: Chosen | null = null;
@@ -30,15 +33,15 @@ let count = 1;
 const PLACE_LABELS = Object.fromEntries(PLACE_IDS.map((place) => [place, place === "off" ? "Escudo/Orbe" : placeName("warrior", place)])) as Record<Place, string>;
 
 const FILTERS = '<div class="row" role="group" aria-label="Filtros" data-part="filters"></div>';
+const TABS = '<div class="tabs" role="group" aria-label="Inventário" data-part="tabs"></div>';
+const CONTENT = '<div class="in"><div class="fill" data-part="bag"></div></div>';
 const CHOSEN = '<section class="box chosen"><header><h2>Peça escolhida</h2></header><div class="in" data-part="chosen"></div></section>';
 const FRAME = `<section class="box cast"><header>${screenTitle("Heróis")}<div class="row" data-part="cast-actions"></div></header>
     <div class="stage-area">${CARDS}<div class="sheet-area" data-part="sheet"></div></div><footer data-part="team-note"></footer></section>
-  <section class="box stored"><header><h2>Peças guardadas</h2>${FILTERS}</header>
-    <div class="in"><div class="fill" data-part="grid"></div><div class="stock" data-part="stock"></div></div></section>
+  <section class="box stored"><header>${TABS}${FILTERS}</header>${CONTENT}</section>
   ${CHOSEN}`;
-const INVENTORY_FRAME = `<section class="box stored"><header>${screenTitle("Inventário")}${FILTERS}</header><div class="in"><div class="fill" data-part="grid"></div></div></section>
-  ${CHOSEN}
-  <section class="box supplies"><header><h2>Materiais e poções</h2></header><div class="in"><div class="stock" data-part="stock"></div></div></section>`;
+const INVENTORY_FRAME = `<section class="box stored"><header>${screenTitle("Inventário")}${TABS}${FILTERS}</header>${CONTENT}</section>
+  ${CHOSEN}`;
 
 const castActions = (): string => `${openedHero() ? '<button class="btn sm" data-key="all-heroes" data-do="all-heroes">Ver todos</button>' : ""}${bestButton(true)}`;
 
@@ -64,7 +67,7 @@ function storedGrid(view: GameView): string {
 export function resetBag(): void {
   openHero(null);
   filters.heroes = filters.inventory = EVERYTHING;
-  showShelf("materials");
+  openTabs.heroes = openTabs.inventory = "items";
   choose(null);
 }
 
@@ -72,6 +75,7 @@ export function resetBag(): void {
 export function showHero(cls: ClassId | null): void {
   openHero(cls);
   filters.heroes = { cls, place: null };
+  openTabs.heroes = "items";
   choose(null);
 }
 
@@ -113,7 +117,10 @@ function finish(text: string, key: string): After {
 function shelfParts(view: GameView): Record<string, string> {
   if (chosen && "kind" in chosen && !view.bag[chosen.kind][chosen.tier]) choose(null);
   if (chosen && "cls" in chosen && !heroIn(view, chosen.cls)) choose(null);
-  return { filters: filterRow(), grid: storedGrid(view), stock: stockBox(view), chosen: chosenPiece(view, chosen, count) };
+  const { open, tabs } = bagTabs(view, openTabs[at], "shelf");
+  // Os filtros são das peças: nas outras abas eles somem.
+  const items = open === "items";
+  return { tabs, filters: items ? filterRow() : "", bag: items ? storedGrid(view) : stockList(view, open, `stock-${open}`), chosen: chosenPiece(view, chosen, count) };
 }
 
 export const bagTab: Tab = {
@@ -141,6 +148,7 @@ export const bagTab: Tab = {
       showHero(null);
       return { focus: [`[data-key="card-${from}"]`] };
     }
+    if (useSupply(store.view!, action, data)) return;
     if (action === "page") return showPage(data.page!);
     if (action === "ability") return useAbility(store, data);
     if (action === "to-training") return goTo("training");
@@ -157,8 +165,9 @@ export const bagTab: Tab = {
     if (action === "everything") filters[at] = EVERYTHING;
     else if (action === "see") {
       filters[at] = { cls, place };
+      openTabs[at] = "items";
       return { ...toGrid(), reveal: ".stored" };
-    } else if (action === "shelf") showShelf(data.shelf!);
+    } else if (action === "shelf") openTabs[at] = data.tab as BagTabId;
     else if (action === "best") await equipBest(store);
     else if (action === "equip") {
       if (!(await equipPiece(store, data))) return;
@@ -189,6 +198,10 @@ export const inventoryTab: Tab = {
   render(root, store) {
     at = "inventory";
     if (chosen && "cls" in chosen) choose(null);
-    paintParts(root, INVENTORY_FRAME, shelfParts(store.view!));
+    const parts = shelfParts(store.view!);
+    // Fora das peças não há o que escolher: o painel da peça some e o estoque usa a largura toda.
+    if (openTabs.inventory === "items") delete root.dataset.full;
+    else root.dataset.full = "";
+    paintParts(root, INVENTORY_FRAME, parts);
   },
 };

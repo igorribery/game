@@ -1,5 +1,7 @@
 // Balões de dica com o Tippy, no lugar do balão cinza do navegador. As telas continuam escrevendo `title`.
 import { delegate } from "tippy.js";
+import type { GameView } from "../../../shared/view.js";
+import { CARD_TARGETS, cardFor } from "./item-card.js";
 
 /** Passa o `title` para `data-tip` quando o mouse chega, para o navegador não mostrar o dele. */
 function claimTitle(event: Event): void {
@@ -10,11 +12,23 @@ function claimTitle(event: Event): void {
   target.removeAttribute("title");
 }
 
-export function setupTips(): void {
+/** A janelinha do item, montada na hora para mostrar o estoque atual; senão, o texto do balão. */
+function contentOf(element: Element, view: GameView | null): string | Element {
+  const data = (element as HTMLElement).dataset;
+  const card = view && cardFor(view, data);
+  if (!card) return data.tip ?? "";
+  const box = document.createElement("div");
+  box.className = "item-card";
+  box.innerHTML = card;
+  return box;
+}
+
+export function setupTips(view: () => GameView | null): void {
   document.addEventListener("mouseover", claimTitle, true);
   delegate(document.body, {
-    target: "[data-tip]",
-    content: (element) => element.getAttribute("data-tip") ?? "",
+    target: `[data-tip],${CARD_TARGETS}`,
+    content: (element) => contentOf(element, view()),
+    onShow: (tip) => tip.setContent(contentOf(tip.reference, view())),
     delay: [250, 0],
     touch: false,
     appendTo: (element) => element.closest("dialog") ?? document.body,

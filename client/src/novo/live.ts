@@ -1,5 +1,5 @@
 // O que o grupo está fazendo agora: o quadro no canto da vila e os números que substituem a animação.
-import { byFrontOrder, skillCost } from "../../../shared/balance.js";
+import { skillCost } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type ClassId } from "../../../shared/catalog.js";
 import { huntById, stagesOn } from "../../../shared/dungeons.js";
 import { trainedSkills, type Hero, type Hunt } from "../../../shared/state.js";
@@ -26,7 +26,7 @@ const stageDots = (hunt: Hunt): string => `<span class="stages" role="img" aria-
   `<i class="${i < hunt.wave ? "done" : i === hunt.wave ? "now" : ""}"></i>`).join("")}</span>`;
 
 /** Vida de cada herói ao começar a luta, na ordem da frente. */
-export const livesOf = (view: GameView): Lives => Object.fromEntries(byFrontOrder(teamOf(view)).map(({ cls }, i) => [cls, view.hunt.vitals[i]?.life ?? 1]));
+export const livesOf = (view: GameView): Lives => Object.fromEntries(teamOf(view).map(({ cls }, i) => [cls, view.hunt.vitals[i]?.life ?? 1]));
 
 /** Onda e vida em números, para quando a animação está desligada. */
 export function dungeonNumbers(view: GameView): string {

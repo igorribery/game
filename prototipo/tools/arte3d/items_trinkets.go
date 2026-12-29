@@ -112,6 +112,9 @@ func arcaneRing(p Pen, k *kit) {
 	h.Cone(3.4, 8, 5, k.trim)
 	r := at(k, 5, 6, 7, 7.6, 7.6, 8, 8.4)
 	stone := []*Mat{crystal("#7a7470", .1), crystal("#5a8cff", .4), k.gem, k.gem, crystal("#ff2b45", .8), crystal("#ffd45a", 1), ice}[k.t]
+	if k.two != nil {
+		stone = crystal(k.two[1], .7)
+	}
 	if k.t == 5 {
 		h.At(0, -2, 13).Rays(12, 7, 1.8, 9, k.trim)
 	}
@@ -143,7 +146,7 @@ func arcaneRing(p Pen, k *kit) {
 
 func sproutRing(p Pen, k *kit) {
 	p = p.At(0, 0, -9)
-	leafy := foliage(k.t)
+	leafy := foliage(k)
 	turns := at(k, 3, 4, 5, 5)
 	for s := 0; s < int(at(k, 2, 2, 3, 3)); s++ { // ramos trançados
 		var pts []V
@@ -489,7 +492,7 @@ func moonAmulet(p Pen, k *kit) {
 }
 
 func leafNecklace(p Pen, k *kit) {
-	leafy := foliage(k.t)
+	leafy := foliage(k)
 	n := int(at(k, 14, 16, 16, 16))
 	p.At(0, 0, 6).necklace(n, 21, 22, 14, func(q Pen, i int) {
 		if i%2 == 0 || k.t < 1 {
@@ -687,6 +690,9 @@ func pocketWatch(p Pen, k *kit) {
 
 func flameOrb(p Pen, k *kit) {
 	c := [7]P3{{"#5a4a44", "#a08878"}, {"#a83a1a", "#ff9a4a"}, {"#ff6a1f", "#ffd45a"}, {"#ff8a1f", "#fff0a0"}, {"#d8142a", "#ff8a5a"}, {"#ffb02e", "#fffbd8"}, {"#2b6aff", "#c8f4ff"}}[k.t]
+	if k.two != nil {
+		c = *k.two
+	}
 	power := at(k, .05, .3, .45, .55, .6, .8, .8)
 	core := &Mat{F: func(s *Surf) {
 		n := fbm(s.P.X*.13+s.P.Y*.1, s.P.Z*.13, 8)
@@ -725,8 +731,11 @@ func flameOrb(p Pen, k *kit) {
 }
 
 func worldSeed(p Pen, k *kit) {
-	leafy := foliage(k.t)
+	leafy := foliage(k)
 	c := [7]P3{{"#6a4a2a", "#b89060"}, {"#4a7a2a", "#c8e46a"}, {"#1f7a80", "#7af0e0"}, {"#c8641a", "#ffd45a"}, {"#8a1428", "#ff6a5a"}, {"#d8b45a", "#fffbe0"}, {"#3a7ad8", "#c8f8ff"}}[k.t]
+	if k.two != nil {
+		c = *k.two
+	}
 	power := at(k, 0, .15, .35, .5, .55, .6, .75)
 	husk := &Mat{Bump: .6, F: func(s *Surf) { // casca com gomos
 		a := math.Atan2(s.P.Y, s.P.X)
@@ -778,6 +787,9 @@ func worldSeed(p Pen, k *kit) {
 
 func reliquary(p Pen, k *kit) {
 	light := [7]string{"#8a7a5a", "#d8e4f0", "#8fc0ff", "#ffc84a", "#ff5a5a", "#fff0b0", "#a8f0ff"}[k.t]
+	if k.two != nil {
+		light = k.two[1]
+	}
 	if k.t == 5 {
 		p.At(0, -5, 4).Both(func(q Pen) { q.At(9, 0, -2).Wing(24, 5, k.feather) })
 	}
@@ -845,6 +857,9 @@ func darkSkull(p Pen, k *kit) {
 	tone := [7]string{"#8a7c5e", "#d6caa8", "#5a5468", "#c8a878", "#a86a60", "#f4efe0", "#8a8ad8"}[k.t]
 	bone := steel(tone, .2)
 	eye := []*Mat{black, crystal("#a86ae0", .6), crystal("#b852ff", .9), crystal("#ffb02e", 1), crystal("#ff2b45", 1), crystal("#fff0a8", 1), crystal("#7fe9ff", 1)}[k.t]
+	if k.two != nil {
+		bone, eye = steel(k.two[0], .2), crystal(k.two[1], 1)
+	}
 	r := 15.0
 	p = p.At(0, 0, 3)
 	if k.t == 2 || k.t == 6 { // fogo escuro

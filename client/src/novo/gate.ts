@@ -46,9 +46,9 @@ export const gateTab: Tab = {
     if (action === "filter") filter = (data.type || null) as HuntType | null;
     else if (action === "creature") creature = data.kind as Kind;
     else if (action === "chest") {
-      const view = store.view!, hunt = huntById(viewed ?? view.hunt.id), floor = floorOf(choiceShown(hunt, view));
+      const view = store.view!, hunt = huntById(viewed ?? view.hunt.id), shown = choiceShown(hunt, view), floor = floorOf(shown);
       // Sem a criatura escolhida no andar, a ficha mostra a primeira.
-      showDrops(hunt, floor, view, kindsOn(hunt, floor).includes(creature) ? creature : kindsOn(hunt, floor)[0]);
+      showDrops(hunt, floor, view, shown === "boss" ? "boss" : kindsOn(hunt, floor).includes(creature) ? creature : kindsOn(hunt, floor)[0]);
     } else if (action === "view") {
       viewed = data.id as HuntId;
       creature = "common";

@@ -2,9 +2,9 @@
 import { advance } from "../../shared/advance.js";
 import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
 import type { MaterialId } from "../../shared/materials.js";
-import { HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
+import { FLOORS, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
 import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
-import { bestLevel, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
+import { bestLevel, challengeBoss, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
 import { elixirRecipe, FLOORS_PER_GRADE, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
@@ -19,6 +19,8 @@ const ROUTINE: HuntType[] = ["items", "xp", "xp"];
 const DOSES_PER_SESSION = 40;
 /** Antes dele o jogador fica na masmorra inicial: não corre atrás de ouro nem de material. */
 const BEGINNER_LEVEL = 8;
+/** Tempo de sobra para a luta com o boss terminar. */
+const BOSS_TIME = 5 * 60_000;
 
 /** Dia em que cada marco foi atingido. As primeiras 6 horas são de jogo contínuo, só na masmorra. */
 export type Milestones = Partial<Record<string, number>>;
@@ -41,6 +43,7 @@ export function runBot({ seed, days, solo, wands, enough, watch }: BotOptions): 
   const reached: Milestones = {};
   let turn = 0;
   for (let now = 0; now <= days * DAY && !enough?.(reached, now / DAY); turn++) {
+    now = fightBosses(state, now);
     chooseHunt(state, needsGold(state) ? "gold" : ROUTINE[turn % ROUTINE.length]);
     for (const end = now + HALF_HOUR; now < end; ) {
       now += now < FIRST_SESSION ? HALF_HOUR / 30 : HALF_HOUR;
@@ -54,6 +57,18 @@ export function runBot({ seed, days, solo, wands, enough, watch }: BotOptions): 
     if (now >= FIRST_SESSION) now = trainFor(state, HALF_HOUR * TRAINING_PER_HUNT, now);
   }
   return reached;
+}
+
+/** Gasta todas as chaves guardadas antes de voltar à caçada. */
+function fightBosses(state: GameState, now: number): number {
+  for (const { id } of HUNTS) {
+    while (state.keys[id] && (state.cleared[id] ?? 0) >= FLOORS) {
+      challengeBoss(state, id, now);
+      advance(state, (now += BOSS_TIME));
+      state.chest = null;
+    }
+  }
+  return now;
 }
 
 function trainFor(state: GameState, time: number, now: number): number {

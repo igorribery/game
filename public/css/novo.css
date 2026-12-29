@@ -27,7 +27,7 @@ em{font-style:normal}
 .art.sm{width:18px;height:18px}
 .el{width:18px;height:18px;image-rendering:pixelated;vertical-align:-4px}
 .element{white-space:nowrap}
-.mat{display:inline-block;flex:none;width:36px;height:36px;background:url(/assets/novo/materiais.png) calc(var(--x)*100%/6) calc(var(--y)*100%/6)/700% 700% no-repeat;image-rendering:pixelated}
+.mat{display:inline-block;flex:none;width:36px;height:36px;background:url(/assets/novo/materiais.png) calc(var(--x)*100%/8) calc(var(--y)*100%/6)/900% 700% no-repeat;image-rendering:pixelated}
 .pay .mat{width:22px;height:22px;vertical-align:-6px}
 .wand{display:inline-block;flex:none;width:40px;height:40px;background:url(/assets/novo/varinhas-maestrias.png) calc(var(--x)*50%) calc(var(--y)*100%/13)/300% 1400% no-repeat;image-rendering:pixelated}
 .ability{display:inline-block;flex:none;width:var(--a,44px);height:var(--a,44px);background:url(/assets/novo/habilidades.png) calc(var(--i)*100%/35) 0/3600% 100% no-repeat}
@@ -104,6 +104,7 @@ button.slot:hover:not(:disabled){translate:0 -2px;filter:brightness(1.18)}
 .slot.bare,.slot.two{border-style:dashed}
 .slot.bare .ic{opacity:.18}.slot.two .ic{opacity:.3}
 .slot.none .ic{opacity:.4}
+.slot .mat,.slot .art{width:calc(var(--s) - 16px);height:calc(var(--s) - 16px)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,var(--s));gap:8px;align-content:start;padding:4px}
 .fill>.grid{flex:1;min-height:0;overflow-y:auto}
 .tabs{display:flex;flex-wrap:wrap;gap:4px}
@@ -164,9 +165,11 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 /* inventário */
 .bag{--tray:118px;grid-template:"cast stored" minmax(0,1fr) "cast chosen" fit-content(56%)/minmax(0,1.85fr) minmax(0,1fr)}
 .bag>.cast{grid-area:cast}.bag>.stored{grid-area:stored}.bag>.chosen{grid-area:chosen}
-.inventory{grid-template:"stored chosen" minmax(0,1fr) "stored supplies" auto/minmax(0,1.85fr) minmax(0,1fr)}
-.inventory>.stored{grid-area:stored}.inventory>.chosen{grid-area:chosen}.inventory>.supplies{grid-area:supplies}
-.inventory .stock{border-top:0;padding-top:0}.inventory .mats{max-height:240px}
+.inventory{grid-template:"stored chosen" minmax(0,1fr)/minmax(0,1.85fr) minmax(0,1fr)}
+.inventory>.stored{grid-area:stored}.inventory>.chosen{grid-area:chosen}
+.inventory[data-full]{grid-template-columns:minmax(0,1fr);grid-template-areas:"stored"}.inventory[data-full]>.chosen{display:none}
+.stored>header{flex-wrap:wrap;gap:6px;padding-block:4px}
+.stored .mats.wands{flex:1;min-height:0;max-height:none;align-content:start;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
 .stage-area{position:relative;flex:1;min-height:0}
 /* os cards são altos; com um personagem aberto viram uma faixa no alto */
 .cards{position:absolute;inset:0 0 auto;z-index:1;height:100%;display:grid;grid-template:minmax(0,1fr)/repeat(7,minmax(0,1fr));gap:6px;padding:8px;transition:height .38s cubic-bezier(.2,.8,.2,1)}
@@ -209,25 +212,24 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 @keyframes slide{from{opacity:0;transform:translateX(var(--from))}}
 @keyframes hop{45%{transform:translateY(-9px)}}
 .stored>.in{overflow:hidden}
-.stock{display:grid;gap:6px;border-top:1px solid var(--bronze2);padding-top:8px}
 .mats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:94px;overflow:hidden auto}
 .mats.materials,.mats.elixirs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .mats.wands{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content}
-.mats li{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;padding:3px 6px;font-size:13px;line-height:1.15;background:var(--slot);border:1px solid var(--line)}
-.mats li.none>:first-child{opacity:.45}.mats li.none em{color:var(--mut)}.mats em{margin-left:auto;font-weight:700}
-.mats.materials li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px;align-content:center}
-.mats.materials li>:first-child{grid-row:1/3}.mats.materials em{margin:0;min-width:0}.mats.materials span{align-self:end}
+.mats .stock-item{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;padding:3px 6px;font-size:13px;line-height:1.15;background:var(--slot);border:1px solid var(--line)}
+.stock-item.none>:first-child{opacity:.45}.stock-item.none em{color:var(--mut)}.mats em{margin-left:auto;font-weight:700}
+.mats.materials .stock-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px;align-content:center}
+.mats.materials .stock-item>:first-child{grid-row:1/3}.mats.materials em{margin:0;min-width:0}.mats.materials span{align-self:end}
 .mats.materials .wide-note{grid-column:1/-1;display:block;color:var(--mut)}
 .mats .use{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* masmorras */
 .gate{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
-.levels{flex:1;min-height:0;display:grid;grid-template-rows:repeat(7,minmax(0,1fr));gap:6px;padding:8px}
+.levels{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);gap:5px;padding:8px}
 .levels>div{display:grid;grid-template-columns:44px repeat(4,minmax(0,1fr));gap:6px}
 .lv{display:grid;place-content:center;text-align:center;background:var(--slot);border:1px solid var(--line);font:700 18px/1.1 var(--font);color:var(--title)}
 .lv small{color:var(--mut);font-size:14px}
 /* o cartão do cenário tem o ponto principal a 24,5% da largura; aqui ele fica no meio */
-.card{--high:calc(14.3vh + 40px);position:relative;container-type:size;overflow:hidden;padding:0;border:1px solid var(--line);background:var(--ink) calc(50% + var(--high)*1.36) calc(100% + 18px)/auto var(--high) repeat-x}
+.card{--high:calc(11.1vh + 40px);position:relative;container-type:size;overflow:hidden;padding:0;border:1px solid var(--line);background:var(--ink) calc(50% + var(--high)*1.36) calc(100% + 18px)/auto var(--high) repeat-x}
 .card::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0b0e13ee 30%,#0b0e1300 85%)}
 .card:hover{border-color:var(--bronze)}
 .card[aria-pressed=true]{border:2px solid var(--pick)}
@@ -237,6 +239,8 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .card.locked{filter:saturate(.35)}.card.locked .figure{filter:brightness(.22)}.card.locked b{color:var(--mut)}
 .card.gone{visibility:hidden}
 .kinds{display:flex;gap:4px}
+/* cartão baixo: tipo e elementos na mesma linha */
+@container (max-height:78px){.card .what{grid-template-columns:auto 1fr;gap:4px 7px;padding:5px 8px}.card .what b{grid-column:1/-1}.card .here{bottom:4px}}
 .chip{font-size:12px;font-weight:700;padding:1px 6px;color:#14181f}
 .chip.gold{background:#f0c14b}.chip.xp{background:#6cd3f5}.chip.items{background:#c9a4ff}
 .here{position:absolute;left:9px;bottom:6px;font-size:12px;font-weight:700;padding:1px 7px;color:#10240f;background:var(--good)}
@@ -346,25 +350,22 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 #hunt-frame .need{margin:4px -12px -8px;padding:4px 12px;background:#5c231c;color:#ffd2c9}
 .controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
 .dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px;background:var(--panel);border-top:2px solid var(--bronze)}
-.side{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(84px,18%);gap:8px;padding:8px;background:var(--back);border-left:2px solid var(--bronze);--s:52px;--ic:48px}
-.dock .m,.wings-now,.feed,.free{padding:8px 10px;background:var(--slot);border:1px solid var(--line)}
-.dock .m{display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px 10px;align-items:center}
-.dock .m>div{display:grid;gap:4px}
-.dock .m img{width:56px;height:56px;border:1px solid var(--bronze2)}
+.side{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:8px;background:var(--back);border-left:2px solid var(--bronze);--s:52px;--ic:48px}
+.dock .m,.free{padding:6px 8px;background:var(--slot);border:1px solid var(--line)}
+.dock .m{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 8px;align-items:center}
+.dock .m>div{display:grid;gap:3px}
+.dock .m img{width:40px;height:40px;border:1px solid var(--bronze2)}
 .dock [data-xp]{height:5px}
 .fallen img{filter:grayscale(1) brightness(.6)}.fallen [data-vital]{color:var(--bad);font-weight:700}
-.kit{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;--a:28px}
-.kit li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;align-items:center;padding:2px;border:1px solid var(--line);line-height:1.15;font-size:13px}
-.kit li>span:last-child{display:grid}.kit b,.kit small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.kit small{font-size:12px;color:var(--mut)}
-.kit .on{border-color:var(--pick);background:#2f2a1c}.kit .on small{color:var(--good)}
-.kit .off{border-style:dashed}.kit .off .ability{filter:grayscale(1);opacity:.45}.kit .off b{color:var(--mut);font-weight:400}
-.kit .charging .ability{filter:brightness(.45)}.kit .charging small{color:var(--xp)}
+/* as habilidades são só ícones: o nome fica na dica e na leitura de tela */
+.kit{grid-column:1/-1;display:flex;gap:4px;--a:28px}
+.kit li{display:block;position:relative;padding:2px;line-height:0;border:1px solid var(--line)}
+.kit li>span:last-child{position:absolute;inset:0;display:grid;place-content:center;line-height:1}
+.kit b,.kit li:not(.charging) small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kit .on{border-color:var(--pick);background:#2f2a1c}
+.kit .off{border-style:dashed}.kit .off .ability{filter:grayscale(1);opacity:.45}
+.kit .charging .ability{filter:brightness(.45)}.kit .charging small{font-weight:700;font-size:12px;color:#fff;white-space:nowrap}
 .free{border-style:dashed;color:var(--mut)}
-.wings-now{display:grid;align-content:center;gap:6px;line-height:1.3}
-.wings-now p>small:last-child{display:block;font-size:12px}
-.feed{contain:size;overflow-y:auto;font-size:13px;line-height:1.35}
-.feed li{display:flex;align-items:center;gap:6px;min-height:22px}
-.feed .ic{--ic:20px}.feed .mat{width:20px;height:20px}
 .trainees{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px}
 .trainees li{display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--slot);border:1px solid var(--line)}
 .trainees li>div{flex:1;display:grid;gap:3px;line-height:1.25}
@@ -475,7 +476,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .chest .mat{width:26px;height:26px}
 
 /* acabamento: tudo o que é cartão, linha ou quadro tem os mesmos cantos */
-.lv,.card,.doll,.nums div,.skills li,.train li,.abilities li,.trainers>li,.mats li,.queue li,.cost li,.grade-list button,.classes button,.shelves>li,.offers li,.phases section,.facts div,.looks button,.dock .m,.wings-now,.feed,.free,.kit li,.trainees li,.stage,.hero-card,.hud,.still-view>*,.group button,.list button,.btn.swap{border-radius:var(--r2)}
+.lv,.card,.doll,.nums div,.skills li,.train li,.abilities li,.trainers>li,.stock-item,.queue li,.cost li,.grade-list button,.classes button,.shelves>li,.offers li,.phases section,.facts div,.looks button,.dock .m,.free,.kit li,.trainees li,.stage,.hero-card,.hud,.still-view>*,.group button,.list button,.btn.swap{border-radius:var(--r2)}
 .stage,.dock .m,.free{border-radius:var(--r)}
 .col>div{text-shadow:0 1px 2px #000}
 .list img,.group img,.dock .m img,.trainers .who img,.trainees img,.customers img,.profile-body>.row img,.swap>img,.looks img{border-radius:var(--r2)}
@@ -487,6 +488,8 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 
 /* balão de dica (Tippy) */
 .tippy-box{max-width:280px;padding:7px 11px;background:#0b0e13f5;border:1px solid var(--line);border-radius:var(--r2);box-shadow:0 12px 28px -10px #000;font:13px/1.35 var(--font);color:var(--text);transition:opacity .15s,transform .15s cubic-bezier(.2,.8,.2,1)}
+.item-card{display:grid;gap:6px;min-width:220px;text-align:left}
+.item-card .piece-head .mat,.item-card .piece-head .art{width:44px;height:44px}
 .tippy-box[data-state=hidden]{opacity:0;transform:scale(.92)}
 
 /* barra compacta: ícone sobre o nome */
@@ -514,14 +517,13 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .hero-card .what b{font-size:13px}.worn-icons{--s:min(50px,40cqw);inset:64px 0 auto;gap:4px}
   .open-sheet{padding:7px;gap:7px}.body-side,.page-side{gap:5px}.open-sheet .doll{padding:6px}
   .open-sheet .nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.open-sheet .nums b{font-size:12.5px}
-  .mats{max-height:82px}.mats li{min-height:38px;font-size:12px;gap:4px;padding:2px 4px}.mats .mat,.mats .wand,.mats .art{width:28px;height:28px}
+  .mats{max-height:82px}.mats .stock-item{min-height:38px;font-size:12px;gap:4px;padding:2px 4px}.mats .mat,.mats .wand,.mats .art{width:28px;height:28px}
   .levels{padding:6px;gap:5px}.levels>div{grid-template-columns:36px repeat(4,minmax(0,1fr));gap:5px}
   .card b{font-size:13px}.card .what{padding:4px 6px;gap:2px}.here{left:6px;bottom:3px}.card .figure{right:3px;bottom:3px}
   .banner{--high:200px;--drop:20px}.banner h2{font-size:21px}.banner .t{gap:3px;padding:5px 10px}.land{height:144px}.lair{width:96px}.lair .figure{--u:min(.7px,44px/var(--tall),76px/var(--body))}.den .figure{--u:min(.6px,40px/var(--tall),60px/var(--body))}
   .enter{padding:6px 8px}.enter .btn{height:42px;font-size:17px}
-  .dock,.side{gap:6px;padding:6px}.dock .m,.wings-now,.feed,.free{padding:6px 8px}.side{--s:46px;--ic:42px}.kit{gap:3px;--a:24px}.kit li{padding:1px 2px}
-  .dock .m{grid-template-columns:44px minmax(0,1fr);gap:8px}.dock .m img{width:44px;height:44px}
-  .feed{font-size:12px}
+  .dock,.side{gap:6px;padding:6px}.dock .m,.free{padding:6px 8px}.side{--s:46px;--ic:42px}.kit{gap:3px;--a:24px}.kit li{padding:1px}
+  .dock .m{gap:3px 8px}
   .craft{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 300px}
   .places{gap:6px}
   .shelves>li{padding:4px 6px;grid-template-columns:150px minmax(0,1fr)}
@@ -541,8 +543,6 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .hunt.wide{grid-template:"scene scene" minmax(0,1fr) "dock side" auto/minmax(0,1.2fr) minmax(0,1fr)}
   .wide .side{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);border-left:0;border-top:2px solid var(--bronze);background:var(--panel)}
   .wide #hunt-bag{display:none}
-  .wide .kit{display:flex}.wide .kit li{display:block;position:relative;padding:2px;line-height:0}.wide .kit li>span:last-child{position:absolute;inset:0;place-content:center;line-height:1}
-  .wide .kit b,.wide .kit li:not(.charging) small{position:absolute;width:1px;height:1px;clip-path:inset(50%)}.wide .kit .charging small{font-weight:700;color:#fff;overflow:visible}
 }
 
 /* tablet e celular: uma coluna, e a página rola */
@@ -571,7 +571,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   dialog .box{overflow:hidden}dialog .in{overflow-y:auto}
   .middle{margin:24px auto}
 
-  .list,.levels{display:grid;grid-template-rows:none}
+  .list,.levels{display:grid;grid-template-rows:none;grid-auto-rows:auto}
   .roster .list{grid-template-columns:repeat(7,minmax(0,1fr))}
   .list button{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:3px;padding:6px 1px;text-align:center;border:0}
   .list button[aria-current]{box-shadow:inset 0 -3px var(--pick)}
@@ -587,7 +587,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .sheet-area{position:static}.open-sheet{height:auto;display:grid;grid-template:none/minmax(0,1fr)}
   .page{overflow:visible}.open-sheet .nums{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mats.materials,.mats:not(.materials){grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
-  .mats.materials li{display:flex}.mats.materials em{margin-left:auto}.mats.materials span{white-space:normal}
+  .mats.materials .stock-item{display:flex}.mats.materials em{margin-left:auto}.mats.materials span{white-space:normal}
   .mats .use{position:static;display:block;width:auto;height:auto;clip-path:none;color:var(--mut);font-size:12px}
 
   .levels>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -605,8 +605,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   #hunt-frame{max-width:none}.controls{justify-content:flex-start}.controls .btn{flex:1 1 auto}
   .dock{grid-template-columns:minmax(0,1fr);border:0;background:none;padding:8px}
   .side{border:0;background:none;padding:0 8px 8px}[data-key=widen]{display:none}
-  .wings-now,.free{min-height:64px}
-  .feed{contain:none;height:180px}
+  .free{min-height:64px}
 
   .village{display:grid;grid-template:none}
   .stage,.group,.live{grid-column:1;width:100%;align-self:auto}
@@ -632,3 +631,25 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 
 [data-saving] *,[data-saving] *::before{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+
+/* Caçada: abas do inventário, analisador e ordem dos heróis */
+.side .stored>header{flex-wrap:wrap;gap:6px}.side .stored .tabs{display:flex;flex-wrap:wrap;gap:4px}
+.side .stored>.in{display:flex;flex-direction:column;min-height:0}
+.side .stored .mats{flex:1;max-height:none;overflow-y:auto;min-height:0;align-content:start}
+.analyzer{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:8px 10px}
+.rates div{background:var(--slot);border:1px solid var(--line);padding:4px 8px;border-radius:var(--r2)}
+.rates dt{font-size:12px;color:var(--mut)}.rates dd{margin:0;font-weight:700;color:var(--title)}
+.analyzer h3{margin:0;padding:0 10px}.analyzer>p{margin:0;padding:8px 10px}
+.hero-rates{margin:0 10px 8px;border-collapse:collapse;font-size:13px;text-align:right}
+.hero-rates th,.hero-rates td{padding:3px 0 3px 8px;border-bottom:1px solid var(--line)}
+.hero-rates th:first-child{padding-left:0;text-align:left;white-space:nowrap}
+.hero-rates img{width:22px;height:22px;margin-right:6px;vertical-align:middle;border:1px solid var(--bronze2);border-radius:var(--r2)}.hero-rates thead th{font-weight:400;font-size:12px;color:var(--mut)}
+.hero-rates td{font-weight:700;color:var(--title)}.hero-rates small{color:var(--mut)}
+.tally-loot{flex:1;min-height:60px;overflow-y:auto;margin:0;padding:4px 10px 8px;font-size:13px;list-style:none}
+.tally-loot li{display:flex;align-items:center;gap:6px;min-height:24px}.tally-loot li b{margin-left:auto}
+.tally-loot .ic{--ic:22px}.tally-loot .mat{width:22px;height:22px}
+.place{display:flex;align-items:center;gap:4px}
+.place b{color:var(--title)}.place small{color:var(--mut)}
+.dock .m[draggable]{cursor:grab}
+.place .btn[aria-disabled=true]{opacity:.45;cursor:default}

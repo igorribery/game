@@ -41,6 +41,9 @@ const MONSTERS: Readonly<Record<string, Sheet>> = {
   cyclops: sheet(202, 162, 18, 98, 26, 70, 1.9, 3.7),
   demon: sheet(214, 152, 34, 106, 26, 70, 2.05, 3.8),
   dragon: sheet(204, 138, 12, 100, 42, 44, 2.3, 4),
+  // Nestes dois a cabeça é o ponto mais alto: o boss fica com 3,3 heróis (2,65 × 1,25) para a barra de vida não a esconder.
+  hydra: sheet(208, 146, 14, 120, 44, 48, 2.5, 2.65),
+  titan: sheet(250, 168, 24, 108, 30, 64, 2.5, 2.65),
 };
 export const sheetOf = (name: string): Sheet => MONSTERS[name.split("-")[0]] ?? HERO;
 
@@ -51,7 +54,7 @@ export function sizeOf(name: string, boss = false): number {
 }
 
 /** Quem já tem os desenhos novos, animados por fantoche. */
-const DRAWN = new Set(["warrior", "mage", "druid", "priest", "warlock", "archer", "arbalist", "rat", "bug", "rotworm", "troll", "orc", "minotaur", "skeleton", "cyclops", "demon", "dragon"]);
+const DRAWN = new Set(["warrior", "mage", "druid", "priest", "warlock", "archer", "arbalist", "rat", "bug", "rotworm", "troll", "orc", "minotaur", "skeleton", "cyclops", "demon", "dragon", "hydra", "titan"]);
 
 /** Arquivo do desenho. O chefe tem folha própria, maior, com o mesmo tamanho de ponto. */
 export function fileOf(name: string, boss = false): string {

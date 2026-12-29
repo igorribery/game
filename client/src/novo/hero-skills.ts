@@ -1,11 +1,12 @@
 // Maestrias do herói: nível, o que elas valem, foco do treino e arma de treino.
-import { drainAt, penetrationAt, powerAt, reach, skillCost, throughGuard } from "../../../shared/balance.js";
+import { ABILITIES } from "../../../shared/abilities.js";
+import { mendingAt, passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type SkillId, type WandId } from "../../../shared/catalog.js";
-import { isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
+import { extraMastery, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
 import type { GameView } from "../../../shared/view.js";
 import { chargesOf, SECONDS_PER_CHARGE, trainerName, WAND_POINTS_PER_MINUTE, wandOf } from "../../../shared/wands.js";
-import { duration, percent, whole } from "./format.js";
+import { decimal, duration, percent, whole } from "./format.js";
 import { art, wandIcon } from "./icons.js";
 import { bar, elementIcon, toggle } from "./ui.js";
 
@@ -28,14 +29,28 @@ function wandButton({ cls, wand }: Hero, id: WandId, charges: number): string {
   return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}"`, `aria-label="Usar ${name}"`);
 }
 
-/** O que a maestria vale agora, ou o dano base de agora e do próximo nível: antes da arma, das peças e da fraqueza do monstro. */
+/** A passiva soma ao dano do time e tira do dano recebido a mesma parte; a Égide só protege. */
+function blessingWorth(level: number, skill: number): string {
+  const passive = (next: number): string => percent(passiveAt("blessing", level, next).blessing!.guard);
+  const aegis = (next: number): string => percent(ABILITIES.aegis.teamGuard!.part * steadyEffectAt(level, next));
+  return `Passiva: time causa <b>+${passive(skill)}</b> de dano e recebe <b>${passive(skill)}</b> menos (no próximo nível ${passive(skill + 1)}). Égide Sagrada: <b>${aegis(skill)}</b> menos dano recebido (no próximo ${aegis(skill + 1)}).`;
+}
+
+/** O que a maestria vale agora, ou o dano base de agora e do próximo nível: antes do ataque das peças e da fraqueza do monstro. */
 function worth({ level }: Hero, id: SkillId, skill: number): string {
   if (id === "resistance") return `Segura <b>${percent(Math.min(ELEMENTAL_LIMIT, 1 - throughGuard(skill)))}</b>, máx. ${percent(ELEMENTAL_LIMIT)} com as peças.`;
   if (id === "defense") return `Segura <b>${percent(1 - throughGuard(skill))}</b>.`;
-  if (id === "penetration") return `Ignora <b>${percent(penetrationAt(skill))}</b>.`;
-  if (id === "lifesteal") return `Com a passiva, devolve <b>${percent(drainAt(skill))}</b> da vida por segundo.`;
-  if (id === "blessing") return `Está em <b>${percent(reach(skill))}</b> da força máxima.`;
+  if (id === "penetration") return `Ignora <b>${percent(penetrationAt(level, skill))}</b>.`;
+  if (id === "lifesteal") return `Com a passiva, devolve <b>${percent(passiveAt("vampiricTouch", level, skill).drain!)}</b> da vida por segundo.`;
+  if (id === "healing") return `Cura contínua <b>${decimal(mendingAt(level, skill))}</b> de vida por segundo (no próximo nível <b>${decimal(mendingAt(level, skill + 1))}</b>). Dano base <b>${whole(powerAt(level, skill))}</b>.`;
+  if (id === "blessing") return blessingWorth(level, skill);
   return `Dano base <b>${whole(powerAt(level, skill))}</b>, no próximo nível <b>${whole(powerAt(level, skill + 1))}</b>.`;
+}
+
+/** A maestria treinada, e em verde o que as peças somam. */
+function levelTag(hero: Hero, id: SkillId): string {
+  const extra = extraMastery(hero, id);
+  return `${hero.skills[id]!.level}${extra ? ` <span class="up" title="Das peças">+${extra}</span>` : ""}`;
 }
 
 /** Pontos por minuto na vila, contando a arma de treino com cargas. */
@@ -55,8 +70,8 @@ function skillInfo(view: GameView, hero: Hero, id: SkillId, action = ""): string
   const { name, about } = SKILLS[id];
   const { level, points } = hero.skills[id]!;
   const charges = chargesOf(view, hero, wandOf(id));
-  return `<div class="row apart"><span>${skillIcon(id)} <b>${name} ${level}</b></span>${action}</div>
-    ${bar(points / skillCost(level), "--skill")}<small>${pace(view, hero, id, charges)}</small><small class="mut">${about} ${worth(hero, id, level)}</small>`;
+  return `<div class="row apart"><span>${skillIcon(id)} <b>${name} ${levelTag(hero, id)}</b></span>${action}</div>
+    ${bar(points / skillCost(level), "--skill")}<small>${pace(view, hero, id, charges)}</small><small class="mut">${about} ${worth(hero, id, level + extraMastery(hero, id))}</small>`;
 }
 
 /** Só para ver: o foco e as armas de treino ficam na tela Treino. */
@@ -72,10 +87,10 @@ function wandSlot(hero: Hero, skill: SkillId, charges: number): string {
 }
 
 /** A explicação fica no balão do nome, inclusive no toque. */
-function skillName(hero: Hero, id: SkillId, level: number): string {
+function skillName(hero: Hero, id: SkillId): string {
   const { name, about } = SKILLS[id];
-  const tip = `${about} ${worth(hero, id, level)}`.replace(/<\/?b>/g, "");
-  return `<span class="skill-name" tabindex="0" data-tip="${tip}" data-tippy-touch="true" aria-description="${tip}">${skillIcon(id)} <b>${name} ${level}</b></span>`;
+  const tip = `${about} ${worth(hero, id, hero.skills[id]!.level + extraMastery(hero, id))}`.replace(/<\/?b>/g, "");
+  return `<span class="skill-name" tabindex="0" data-tip="${tip}" data-tippy-touch="true" aria-description="${tip}">${skillIcon(id)} <b>${name} ${levelTag(hero, id)}</b></span>`;
 }
 
 /** Uma linha do Treino: nome, botões e a barra subindo. */
@@ -85,7 +100,7 @@ function trainingRow(view: GameView, hero: Hero, id: SkillId): string {
   const rate = rateOf(hero, id, charges);
   const part = points / skillCost(level);
   const left = rate ? duration(((skillCost(level) - points) / rate) * 60) : "parada";
-  return `<li class="${rate ? "on" : "idle"}"><div class="row apart">${skillName(hero, id, level)}<span class="row">${focusButton(hero, id)}${wandSlot(hero, id, charges)}</span></div>
+  return `<li class="${rate ? "on" : "idle"}"><div class="row apart">${skillName(hero, id)}<span class="row">${focusButton(hero, id)}${wandSlot(hero, id, charges)}</span></div>
     <div class="progress">${bar(part, "--skill")}<small><b>${Math.floor(part * 100)}%</b> · ${left}</small></div></li>`;
 }
 

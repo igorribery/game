@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { battleSize } from "../../client/src/novo/painter.js";
 import { DOLL, placeIn, placesOf, stacksOf } from "../../client/src/novo/pieces.js";
 import { itemArt } from "../../client/src/novo/slots.js";
-import { CLASS_IDS, kindOf, PIECES, PLACE_IDS, slotAt, slotsOf, type ClassId, type Place } from "../../shared/catalog.js";
+import { CLASS_IDS, ITEM_LEVELS, kindOf, PIECES, PLACE_IDS, slotAt, slotsOf, type ClassId, type Place } from "../../shared/catalog.js";
 
 const piece = (cls: ClassId, place: Place, rank = 0): number => kindOf(slotAt(cls, place)!, rank);
 const bagWith = (...stacks: [kind: number, tier: number, count: number][]): number[][] => {
@@ -41,7 +41,7 @@ test("every piece has its own row on the sheet of its class", () => {
   for (const cls of CLASS_IDS) {
     const kinds = PIECES.flatMap((one, kind) => (one.cls === cls ? [kind] : []));
     const rows = kinds.map((kind) => itemArt(kind).row);
-    assert.equal(itemArt(kinds[0]).rows, slotsOf(cls).length * 7);
+    assert.equal(itemArt(kinds[0]).rows, slotsOf(cls).length * ITEM_LEVELS.length);
     assert.deepEqual([...rows].sort((a, b) => a - b), kinds.map((_, i) => i));
   }
   assert.equal(placeIn(piece("mage", "legs", 3)), "legs");

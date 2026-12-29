@@ -1,9 +1,9 @@
 // Criaturas do andar na ficha das Masmorras: os cartões, os números, os elementos e o que o bicho escolhido solta.
-import { BOSS_PIECE_CHANCE, dropFalloff, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, MATERIAL_CHANCE } from "../../../shared/advance.js";
+import { BOSS_PIECE_CHANCE, BOSS_WORTH, dropFalloff, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, MATERIAL_CHANCE } from "../../../shared/advance.js";
 import { matchup, mob } from "../../../shared/balance.js";
 import { ELEMENTS, ITEM_LEVELS, type Element } from "../../../shared/catalog.js";
 import { LIGHT_ON_DARK } from "../../../shared/defenses.js";
-import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, HUNT_TYPES, monsterIn, nameOf, powerOn, rankIn, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
+import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, nameOf, powerOn, rankIn, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
 import { MATERIALS } from "../../../shared/materials.js";
 import { openFloor, payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -35,7 +35,7 @@ function creatureOf(foe: WingFoe, kind: Kind): Creature {
   const monster = monsterIn(foe, role);
   return {
     kind, role,
-    title: golden ? `${nameOf(monster, "fisico")} dourado` : nameOf(monster, foe.element),
+    title: golden ? goldenName(monster) : nameOf(monster, foe.element),
     label: golden ? "Dourado" : ROLES[role].name,
     drawing: (move) => figure(monster, null, move, golden ? "-dourado" : elementVariant(foe.element)),
   };
@@ -55,7 +55,7 @@ const stat = (icon: IconId | "xp", label: string, value: string): string => `<di
 function statBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view: GameView): string {
   const { hp, atk, xp } = mob(powerOn(hunt, floor), hunt.defense);
   const { hp: life, atk: power, worth } = ROLES[role];
-  const earned = kind === "boss" ? "" : stat("xp", "XP", decimal(xp * HUNT_TYPES[hunt.type].xp * worth * payOf(view)));
+  const earned = stat("xp", "XP", decimal(xp * HUNT_TYPES[hunt.type].xp * (kind === "boss" ? BOSS_WORTH : worth) * payOf(view)));
   return `<dl class="mob-stats">${stat("life", "Vida", whole(hp * life))}${stat("attack", "Ataque", `${decimal(atk * power)}/s`)}${stat("defense", "Defesa", `${Math.round(hunt.defense * 100)}%`)}${earned}</dl>`;
 }
 
@@ -75,7 +75,7 @@ const drop = (tip: string, ...parts: [string, string, string]): string => `<li t
 
 /** O baú é um botão: abre a lista das peças. */
 const chest = (hunt: HuntDef, chance: string): string =>
-  `<li><button data-key="loot-chest" data-do="chest" title="Peças prontas, de Incomum para cima. Clique para ver quais caem.">${inside(art("chest"), `Peça de nível ${ITEM_LEVELS[rankIn(hunt)]}`, chance)}</button></li>`;
+  `<li><button data-key="loot-chest" data-do="chest" title="Peças prontas. Clique para ver quais caem e com que raridade.">${inside(art("chest"), `Peça de nível ${ITEM_LEVELS[rankIn(hunt)]}`, chance)}</button></li>`;
 
 /** Chance de o bicho soltar peça pronta. O dourado sempre solta. */
 export function pieceChance(kind: Kind, left: number): number {
@@ -84,7 +84,7 @@ export function pieceChance(kind: Kind, left: number): number {
 }
 
 function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view: GameView): string {
-  if (kind === "boss") return `<h3>Loot possível</h3><ul class="mob-loot">${drop("Paga a cada vitória.", art("essence"), "Essência", whole(bossEssence(hunt)))}</ul>`;
+  if (kind === "boss") return `<h3>Loot possível</h3><ul class="mob-loot">${drop("Paga a cada vitória.", art("gold"), "Ouro", decimal(mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * BOSS_WORTH * payOf(view)))}${drop("Paga a cada vitória.", art("essence"), "Essência", whole(bossEssence(hunt)))}${chest(hunt, odds(1))}</ul>`;
   const left = dropFalloff(hunt, floor, openFloor(view, hunt.id));
   const { worth } = ROLES[role], captain = role === "captain", golden = kind === "golden";
   const gold = mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * worth * (golden ? GOLDEN_GOLD : 1) * payOf(view);
@@ -92,7 +92,7 @@ function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view:
   const material = captain ? 1 - (1 - MATERIAL_CHANCE * left) ** worth : MATERIAL_CHANCE * worth * left;
   const items = [
     drop("Ouro de cada abate.", art("gold"), "Ouro", decimal(gold)),
-    ...hunt.materials.map((id) => drop(`Serve para: ${MATERIALS[id].use.toLowerCase()}.${captain ? ` O capitão sorteia ${worth} vezes.` : ""}`, materialIcon(id), MATERIALS[id].name, odds(material))),
+    ...hunt.materials.map((id) => `<li data-material="${id}"${captain ? ` data-goes="O capitão sorteia ${worth} vezes."` : ""}>${inside(materialIcon(id), MATERIALS[id].name, odds(material))}</li>`),
     drop("Abre o boss desta masmorra. Uma por tentativa.", keyIcon(wingFoe(hunt, 0).element), "Chave do boss", odds(KEY_CHANCE * worth * left)),
     chest(hunt, odds(pieceChance(kind, left))),
   ];

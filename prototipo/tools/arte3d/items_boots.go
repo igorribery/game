@@ -138,7 +138,7 @@ func curledShoes(p Pen, k *kit) {
 }
 
 func rootBoots(p Pen, k *kit) {
-	leafy := foliage(k.t)
+	leafy := foliage(k)
 	pair(p, func(q Pen) {
 		q.Puff([]P2{{-7, 14}, {6, 14}, {5, 0}, {8, -8}, {15, -13}, {16, -20}, {-9, -20}, {-6, -4}}, true, 7, 7.4, k.wood, nil, 0)
 		for i := 0; i < int(at(k, 3, 3, 4, 4, 5)); i++ { // raízes são os dedos

@@ -9,7 +9,7 @@ export const MAX_ORDERS = 10;
 export const MAX_COUNT = 999;
 export const LOT_DOSES = 10;
 export const FLOORS_PER_GRADE = 10;
-const HORN_FROM_GRADE = 9;
+export const HORN_FROM_GRADE = 9;
 const LOT_MATERIAL = 5;
 /** Peças altas caem prontas ou vêm da fusão: devolver a receita inteira delas daria material de graça. */
 const SALVAGE_TIER = 3;

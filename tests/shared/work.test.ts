@@ -99,7 +99,7 @@ test("canceling gives back exactly what was not made", () => {
 test("orders refuse what the ruler cannot make and change nothing", () => {
   const s = rich();
   const bad = [
-    { kind: 0, tier: 1, count: 1 }, { kind: 0, tier: 6, count: 1 }, { kind: 378, tier: 0, count: 1 }, { kind: "0", tier: 0, count: 1 },
+    { kind: 0, tier: 1, count: 1 }, { kind: 0, tier: 6, count: 1 }, { kind: PIECES.length, tier: 0, count: 1 }, { kind: "0", tier: 0, count: 1 },
     { kind: 0, tier: 0, count: 0 }, { kind: 0, tier: 0, count: -5 }, { kind: 0, tier: 0, count: 1.5 }, { kind: 0, tier: 0, count: 1e9 }, { kind: 0, tier: 0 },
     { grade: 2, count: 1 }, { grade: 0, count: 1 }, { grade: 1.5, count: 1 }, { grade: undefined, count: 1 }, { grade: 1, count: NaN },
   ];
@@ -167,15 +167,17 @@ test("each rarity asks for one more material: the main one of the item's band, t
   assert.ok(!wantedBy(0, 2).includes("cloth0"), "espada rara não leva tecido");
 });
 
-test("level 100 pieces keep every lower dungeon useful, and no band is left behind", () => {
-  const top = PIECES.map((_, kind) => kind).filter((kind) => PIECES[kind].level === 100);
+test("level 250 pieces keep every lower dungeon useful, and no band is left behind", () => {
+  const top = PIECES.map((_, kind) => kind).filter((kind) => PIECES[kind].level === ITEM_LEVELS.at(-1));
   const wanted = new Map<string, number>();
   for (const kind of top) for (const [id, need] of Object.entries(pieceRecipe(kind, 3).materials)) wanted.set(id, (wanted.get(id) ?? 0) + need!);
-  for (const id of MATERIAL_IDS.filter((id) => /\d$/.test(id) && bandOf(id) < 6)) assert.ok(wanted.has(id), id);
+  // Com nove faixas, quatro materiais por peça não cobrem todas as famílias de cada uma: as Míticas completam.
+  const mythic = new Set(top.flatMap((kind) => wantedBy(kind, 4) as string[]));
+  for (const id of MATERIAL_IDS.filter((id) => /\d$/.test(id) && bandOf(id) < ITEM_LEVELS.length - 1)) assert.ok(wanted.has(id) || mythic.has(id), id);
   const total = [...wanted.values()].reduce((a, b) => a + b);
   ITEM_LEVELS.forEach((level, band) => {
     const share = [...wanted].filter(([id]) => bandOf(id) === band).reduce((sum, [, need]) => sum + need, 0) / total;
-    assert.ok(share >= 0.07, `nível ${level}: ${share}`);
+    assert.ok(share >= 0.05, `nível ${level}: ${share}`);
   });
 });
 

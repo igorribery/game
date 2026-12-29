@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { cardFor } from "../../client/src/novo/item-card.js";
+import { kindOf, PIECES, slotAt, WAND_IDS } from "../../shared/catalog.js";
+import { newGame } from "../../shared/state.js";
+import { toView } from "../../shared/view.js";
+
+const view = () => toView(newGame("warrior", 0, 1));
+const sword = kindOf(slotAt("warrior", "weapon")!, 1);
+
+test("a stored piece card shows its stats compared with what the hero wears", () => {
+  const card = cardFor(view(), { item: `${sword}:1` })!;
+
+  assert.match(card, new RegExp(PIECES[sword].name));
+  assert.match(card, /Ataque/);
+  assert.match(card, /Guardadas: 0/);
+  assert.match(card, /Comparado com/);
+});
+
+test("the worn piece card says who wears it and compares nothing", () => {
+  const game = view();
+  const worn = Object.values(game.heroes[0].gear).find((one) => one !== undefined)!;
+
+  const card = cardFor(game, { item: `${worn.kind}:${worn.tier}` })!;
+
+  assert.match(card, /Em uso/);
+  assert.doesNotMatch(card, /class="(up|down|same)"/);
+});
+
+test("a material card shows the use, the stock and where it drops", () => {
+  const game = view();
+  game.materials.metal0 = 7;
+
+  const card = cardFor(game, { material: "metal0", goes: "Abre a Forja" })!;
+
+  assert.match(card, /Sucata de Cobre/);
+  assert.match(card, /Você tem <b>7<\/b>/);
+  assert.match(card, /Cai em/);
+  assert.match(card, /Abre a Forja/);
+});
+
+test("an elixir card shows the floors it covers and the doses", () => {
+  const game = view();
+  game.elixirs[3] = 20;
+
+  const card = cardFor(game, { elixir: "3" })!;
+
+  assert.match(card, /grau 3/);
+  assert.match(card, /andar 30/);
+  assert.match(card, /<b>20<\/b> doses/);
+});
+
+test("a training weapon card shows its charges and the mastery it trains", () => {
+  const card = cardFor(view(), { wand: `${WAND_IDS[0]}:0` })!;
+
+  assert.match(card, /500 cargas/);
+  assert.match(card, /Treina/);
+});
+
+test("an element that is not an item has no card", () => {
+  assert.equal(cardFor(view(), { tip: "Ouro" }), null);
+});

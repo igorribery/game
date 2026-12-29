@@ -12,7 +12,7 @@ import { bar } from "./ui.js";
 
 let chosen: ClassId = "warrior";
 
-const singleOf = (cls: ClassId): number => damage({ cls, level: 1, weapon: 1, armor: 1, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, STARTING_SKILL])) });
+const singleOf = (cls: ClassId): number => damage({ cls, level: 1, attack: 0, health: 0, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, STARTING_SKILL])) });
 /** O que a melhor habilidade de área causa por segundo em cada monstro além do alvo. */
 const areaOf = (cls: ClassId): number => CLASSES[cls].damage * Math.max(...abilitiesOf(cls).map((id) => {
   const { splash = 0, burn, cooldown, cast } = ABILITIES[id];

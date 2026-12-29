@@ -91,7 +91,7 @@ test("the scene shows the element that fits the monster and the auras of the gro
   t.run(25);
   assert.ok(t.of("attack").some((c) => c.args[0] === "mage" && c.args[1] === "lightning"));
   assert.ok(t.of("hit").some((c) => c.args[1] === "lightning" && c.args[3].edge > 1));
-  assert.deepEqual(t.of("aura").slice(0, 2).map((c) => [c.args[0], c.args[1], c.args[3].length]), [["warrior", "warAura", 1], ["warrior", "ironAura", 1]]);
+  assert.deepEqual(t.of("aura").slice(0, 2).map((c) => [c.args[0], c.args[1], c.args[3].length]), [["warrior", "ironAura", 1], ["warrior", "warAura", 1]]);
   assert.ok(t.of("heal").length > 0 && t.of("heal").every((c) => c.args[0] === "priest"));
 });
 
@@ -161,8 +161,8 @@ test("burning, stunning and marking reach the scene with the monsters they hit",
 
 test("a lost wave drops every hero and tells the group fell", () => {
   const t = setup();
-  const floor = maxFloor(fighters(viewOf(["mage", "druid"], 20, 1))) + 40;
-  const view = viewOf(["mage", "druid"], 20, floor);
+  const floor = maxFloor(fighters(viewOf(["druid", "mage"], 20, 1))) + 40;
+  const view = viewOf(["druid", "mage"], 20, floor);
   t.battle.setView(view, null);
   t.run(fightOf(view).seconds + 0.1);
   assert.deepEqual(t.of("fall").map((c) => c.args[0]), ["druid", "mage"]);
@@ -298,9 +298,10 @@ test("the panel counts down each ability from its last use", () => {
   battle.setView(view, null);
   run(2.2);
   const { cooldown } = powerIn(fighters(view)[0], view.heroes[0].abilities[0]);
+  for (let i = 0; i < 400 && !((battle.shown()!.waits.mage?.[0] ?? 0) > 0); i++) run(TICK);
   const first = battle.shown()!.waits.mage!;
   assert.equal(first.length, 2);
-  assert.ok(first[0] > 0 && first[0] <= cooldown / 2, "começa meio carregada");
+  assert.ok(first[0] > 0 && first[0] <= cooldown, "depois do primeiro uso, recarrega");
   run(1);
   assert.ok(Math.abs(first[0] - 1 - battle.shown()!.waits.mage![0]) < 0.06);
   let peak = 0;
@@ -363,4 +364,13 @@ test("a floor picked by the player starts its fight at once", () => {
   assert.equal(t.of("wave").length, waves + 1);
   assert.equal(t.battle.shown()!.floor, 9);
   assert.equal(t.battle.shown()!.pin, 9);
+});
+
+test("a new floor shows every ability ready while the group still walks to it", () => {
+  const t = setup();
+  t.battle.setView(viewOf(["mage"], 50, 10, "ossuary"), null);
+  t.run(5);
+  assert.ok(t.battle.shown()!.waits.mage!.some((wait) => wait > 0), "já usou e está recarregando");
+  t.battle.jump(viewOf(["mage"], 50, 9, "ossuary"));
+  assert.ok((t.battle.shown()!.waits.mage ?? []).every((wait) => wait === 0), String(t.battle.shown()!.waits.mage));
 });

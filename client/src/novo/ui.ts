@@ -1,5 +1,5 @@
 // Peças de tela usadas por todas as telas: ícones, barras, avisos, confirmação e envio de ações.
-import { CONFIRM_TIER, ELEMENTS, TIERS, type ClassId, type Element, type Tier } from "../../../shared/catalog.js";
+import { CONFIRM_TIER, ELEMENTS, ITEM_LEVELS, TIERS, type ClassId, type Element, type Tier } from "../../../shared/catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "../../../shared/materials.js";
 import { byId, focusFirst } from "./dom.js";
 import { art } from "./icons.js";
@@ -28,7 +28,7 @@ export const screenTitle = (text: string, label = text): string => `<h2 data-key
 export const TITLE = '[data-key="title"]';
 
 /** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/materials_art.py: uma linha por família e uma coluna por faixa. */
-export const materialIcon = (id: MaterialId): string => `<span class="mat" style="--x:${MATERIAL_IDS.indexOf(id) % 7};--y:${Math.floor(MATERIAL_IDS.indexOf(id) / 7)}" aria-hidden="true"></span>`;
+export const materialIcon = (id: MaterialId): string => `<span class="mat" style="--x:${MATERIAL_IDS.indexOf(id) % ITEM_LEVELS.length};--y:${Math.floor(MATERIAL_IDS.indexOf(id) / ITEM_LEVELS.length)}" aria-hidden="true"></span>`;
 export const elementIcon = (element: Element): string => `<img class="el" src="/assets/novo/elementos/${element}.png" alt="">`;
 /** Ícone e nome do elemento. */
 export const elementTag = (element: Element): string => `<span class="element">${elementIcon(element)} ${ELEMENTS[element].name}</span>`;

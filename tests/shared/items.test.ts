@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindOf, slotsOf } from "../../shared/catalog.js";
+import { kindOf, PIECES, slotsOf } from "../../shared/catalog.js";
 import { equip, equipBest, fuse, fuseChance, melt, sell, unequip } from "../../shared/items.js";
 import { newGame, RuleError, unlockHero, toFighter, type GameState } from "../../shared/state.js";
 
@@ -33,7 +33,7 @@ test("selling and melting refuse impossible amounts", () => {
   s.bag[SWORD][0] = 2;
   for (const action of [sell, melt]) {
     for (const count of [0, -1, 1.5, NaN, Infinity, 3, "1" as never]) refusesUnchanged(s, () => action(s, SWORD, 0, count));
-    refusesUnchanged(s, () => action(s, 378, 0, 1));
+    refusesUnchanged(s, () => action(s, PIECES.length, 0, 1));
     refusesUnchanged(s, () => action(s, SWORD, 7 as never, 1));
   }
 });
@@ -95,8 +95,8 @@ test("a hero takes a piece off, fights weaker without it and puts it back", () =
   unequip(s, "warrior", SWORD_SLOT);
   assert.equal(s.heroes[0].gear[SWORD_SLOT], undefined);
   assert.equal(s.bag[SWORD][0], 1);
-  const { weapon } = toFighter(s.heroes[0]);
-  assert.ok(Math.abs(weapon - (0.75 * 0.7 + 0.25)) < 1e-9, "a espada vale três quartos do dano, e o anel o resto");
+  const { attack } = toFighter(s.heroes[0]);
+  assert.ok(Math.abs(attack - 0.25 * 6) < 1e-9, "a espada vale três quartos do ataque, e o anel o resto");
   refusesUnchanged(s, () => unequip(s, "warrior", SWORD_SLOT));
   refusesUnchanged(s, () => unequip(s, "warrior", STAFF_SLOT));
   refusesUnchanged(s, () => unequip(s, "mage", STAFF_SLOT));

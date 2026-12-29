@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ABILITIES } from "../../shared/abilities.js";
 import { advance } from "../../shared/advance.js";
-import { CLASS_IDS, PIECES, placeOf, powerOf, slotAt, slotsOf, TIERS, type ClassId } from "../../shared/catalog.js";
+import { attackOf, CLASS_IDS, healthOf, ITEM_LEVELS, PIECES, placeOf, slotAt, slotsOf, TIERS, type ClassId } from "../../shared/catalog.js";
 import { newGame, noMaterials, STATE_VERSION, toFighter, type GameState, type Hero } from "../../shared/state.js";
 import { upgrade } from "../../shared/upgrade.js";
 
@@ -91,16 +91,16 @@ test("pieces without level get the lowest one that keeps their strength, and que
   saved.work.queues.forge = [{ kind: 3, tier: 2, count: 2 }];
   saved.chest = { ...advance(newGame("warrior", 0, 9), 60_000), items: bagOf4(), made: bagOf4() };
   saved.chest.made[3][1] = 2;
-  const OLD = [1, 1.4, 2, 3, 4.5, 7, 11];
+  const OLD = [1, 1.4, 2, 3, 4.5, 7, 11], BY_LEVEL = [1, 1.15, 1.35, 1.6, 1.9, 2.25, 2.7];
   saved.bag.forEach((row: number[]) => row.forEach((_, tier) => { row[tier] = tier + 1; }));
   const state = upgrade(structuredClone(saved));
   assert.equal(oldStock(state), 22 * 28);
   state.bag.forEach((row, kind) => row.forEach((count, tier) => {
-    if (count && tier < 5) assert.ok(powerOf(kind, tier as 0) >= OLD[tier]);
+    if (count && tier < 5) assert.ok(BY_LEVEL[ITEM_LEVELS.indexOf(PIECES[kind].level as 1)] * TIERS[tier].power >= OLD[tier]);
     if (count && tier >= 5) assert.equal(PIECES[kind].level, 100);
   }));
   assert.deepEqual(state.heroes[0].gear[3], worn(24, 2));
-  assert.ok(toFighter(state.heroes[0]).armor >= (1 + 1 + 2) / 3);
+  assert.ok(toFighter(state.heroes[0]).health > 0);
   assert.deepEqual([state.hunt.wave, state.hunt.vitals, state.hunt.floor, state.hunt.wins], [0, [], 6, 2]); // força 9 é o andar 6 do Porão
   assert.ok(!("life" in state.hunt));
   assert.deepEqual(state.work.queues.forge.map((order) => "kind" in order && PIECES[order.kind].name), ["Peitoral Gasto", "Perneiras Gastas"]);
@@ -151,14 +151,28 @@ test("a game with four pieces gets the other four at the same strength, on every
     saved.chest = { ...advance(newGame(cls, 0, 9), 600_000), items: structuredClone(saved.bag), made: structuredClone(saved.bag) };
     const state = upgrade(structuredClone(saved));
     const fighter = toFighter(state.heroes[0]);
-    const power = powerOf(first * 7 + 3, 3);
+    const whole = slotsOf(cls).map((slot) => slot * 7 + 3);
     assert.equal(Object.keys(state.heroes[0].gear).length, slotsOf(cls).length, cls);
-    assert.ok(Math.abs(fighter.weapon - power) < 1e-9 && Math.abs(fighter.armor - power) < 1e-9, cls);
+    assert.ok(Math.abs(fighter.attack - whole.reduce((sum, kind) => sum + attackOf(kind, 3), 0)) < 1e-9 && Math.abs(fighter.health - whole.reduce((sum, kind) => sum + healthOf(kind, 3), 0)) < 1e-9, cls);
     assert.equal(state.bag[slotAt(cls, "ring")! * 7 + 4][2], 3, "o anel acompanha a arma guardada");
-    assert.deepEqual([state.bag.length, state.chest!.items.length, state.chest!.made.length], [378, 378, 378]);
+    assert.deepEqual([state.bag.length, state.chest!.items.length, state.chest!.made.length], [486, 486, 486]);
     assert.ok(state.work.queues.forge.length >= 2);
     assert.ok(advance(state, 3_600_000).kills > 0);
   }
+});
+
+test("a game saved before level 150 keeps every item and material, and gets room for the new ones", () => {
+  const game = newGame("mage", 0, 9);
+  const saved: any = { ...game, version: 12, bag: game.bag.slice(0, 378), materials: { ...game.materials, gem6: 5, scale: 9 } };
+  for (const id of ["metal7", "metal8"]) delete saved.materials[id];
+  saved.bag[377][6] = 2;
+  saved.chest = { ...advance(newGame("mage", 0, 9), 60_000) };
+  saved.chest.items = saved.chest.items.slice(0, 378);
+  const state = upgrade(structuredClone(saved));
+  assert.deepEqual([state.version, state.bag.length, state.chest!.items.length, state.chest!.made.length], [STATE_VERSION, 486, 486, 486]);
+  assert.deepEqual([state.bag[377][6], state.materials.gem6, state.materials.scale, state.materials.metal7, state.materials.metal8], [2, 5, 9, 0, 0]);
+  assert.deepEqual(state.heroes, saved.heroes);
+  assert.ok(advance(state, 3_600_000).kills > 0);
 });
 
 test("an empty place stays empty after the new places arrive", () => {

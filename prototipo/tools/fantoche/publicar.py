@@ -1,6 +1,6 @@
 """Grava no jogo os bonecos desta pasta: python publicar.py PASTA_DAS_POSES PASTA_DOS_RECORTES [NOMES]
 
-A primeira pasta vem de cut_vocations.py; a segunda, de cut_monsters.py.
+A primeira pasta vem de cut_vocations.py; a segunda, de cut_monsters.py e de `go run . tita PASTA` (armadura do Titã).
 Cria em public/assets/novo/luta uma folha .webp por herói e, de cada monstro, uma por elemento em que ele
 aparece (pairs.ts), a dourada e as de chefe.
 """
@@ -30,7 +30,8 @@ SPECS = {
     "rotworm": dict(body=242, top=58, cell=(150, 84, 10)), "dragon": dict(body=255, top=100, cell=(204, 138, 12)), "orc": ORC,
     "troll": dict(body=325, top=74, cell=(150, 128, 18)), "minotaur": dict(body=330, top=88, cell=(172, 144, 26)),
     "skeleton": dict(body=368, top=78, cell=(162, 124, 12)), "cyclops": dict(body=444, top=98, cell=(202, 162, 18)),
-    "demon": dict(body=395, top=106, cell=(214, 152, 34)),
+    "demon": dict(body=395, top=106, cell=(214, 152, 34)), "hydra": dict(body=321, top=120, cell=(208, 146, 14)),
+    "titan": dict(body=444, top=108, cell=(250, 168, 24)),
 }
 DENSITY = {"hero": 2, "common": 1.5, "boss": 2.5}
 WIDE = 170  # folhas mais largas que isto: chefe com menos pontos, para caber na memória do navegador
@@ -46,6 +47,9 @@ def figure(name, poses, crops):
     from beasts import BEASTS
     if name in BEASTS:
         return BEASTS[name](crops)
+    from giants import GIANTS
+    if name in GIANTS:
+        return GIANTS[name](crops)
     from brutes import BRUTES
     if name in BRUTES:
         return BRUTES[name](crops)
@@ -99,6 +103,8 @@ def hide_of(name, r, g, b):
         return (light > 100) & (r > b + 12) & (r < b * 1.9)
     if name == "cyclops":
         return (light > 74) & (r > b + 14) & (r < b * 2.1)
+    if name == "titan":  # a pedra; o bronze só puxa para a cor
+        return (np.abs(r - b) < 34) & (light > 24)
     if name == "demon":
         return (r > g * 1.7) & (r > b * 1.4)
     return light > -1  # bicho sem roupa: o corpo todo

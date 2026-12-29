@@ -32,6 +32,14 @@ const AIR: Readonly<Record<HuntId, Air>> = {
   abyss: ["#e08aff", -16],
   eternalPeak: ["#ffffff", 14],
   brokenThrone: ["#ffb08a", -5],
+  buriedCity: ["#e8c890", 5],
+  livingCrater: ["#ff7a2b", -22],
+  hydraTemple: ["#b0ffc8", -5],
+  glassCathedral: ["#e8d8ff", 3],
+  titanVault: ["#ffd070", -3],
+  stormSea: ["#bfe4ff", 18],
+  frozenRoot: ["#ffffff", 11],
+  sunPalace: ["#ffe9a0", -4],
 };
 
 /** Cor e velocidade vertical. */

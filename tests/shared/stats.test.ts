@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLASS_IDS, damageShare, isTwoHanded, ITEM_LEVELS, kindOf, lifeShare, PIECES, PLACE_IDS, placeOf, powerOf, slotAt, slotsOf } from "../../shared/catalog.js";
+import { attackOf, CLASS_IDS, damageShare, isTwoHanded, ITEM_LEVELS, kindOf, lifeShare, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, slotsOf } from "../../shared/catalog.js";
 import { effectsOf, isElemental, STAT_IDS, STAT_LIMITS, statsOf, type StatId } from "../../shared/stats.js";
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 const named = (name: string) => PIECES.findIndex((piece) => piece.name === name);
 const fullSet = (cls: (typeof CLASS_IDS)[number]) => effectsOf(slotsOf(cls).map((slot) => statsOf(kindOf(slot, 6), 6)));
 
-test("there are 378 items, each with its own name", () => {
-  assert.equal(PIECES.length, 378);
-  assert.equal(new Set(PIECES.map(({ name }) => name)).size, 378);
-  assert.deepEqual([...ITEM_LEVELS], [1, 10, 25, 40, 55, 70, 100]);
+test("there are 486 items, each with its own name", () => {
+  assert.equal(PIECES.length, 486);
+  assert.equal(new Set(PIECES.map(({ name }) => name)).size, 486);
+  assert.deepEqual([...ITEM_LEVELS], [1, 10, 25, 40, 55, 70, 100, 150, 250]);
+});
+
+test("a new item level never moves the number of an old item", () => {
+  const { slot, level } = PIECES[3 * 7 + 6];
+  assert.deepEqual([slot, level], [3, 100]);
+  PIECES.forEach((piece, kind) => assert.deepEqual([kindOf(piece.slot, rankOf(kind)), slotOf(kind), ITEM_LEVELS[rankOf(kind)]], [kind, piece.slot, piece.level]));
+  assert.ok(PIECES.slice(0, 378).every((piece) => piece.level <= 100) && PIECES.slice(378).every((piece) => piece.level > 100));
 });
 
 test("each class fills the eight places once, and only the bows need both hands", () => {
@@ -31,16 +38,16 @@ test("the pieces of a class split the whole damage and the whole life, and a two
 test("a rare Arco do Falcão has the numbers of the design", () => {
   const bow = named("Arco do Falcão");
   assert.equal(PIECES[bow].level, 40);
-  near(powerOf(bow, 2), 2.32);
-  near(statsOf(bow, 2).attackSpeed!, 17.1);
-  near(statsOf(bow, 2).crit!, 8.075);
+  near(attackOf(bow, 2), 0.75 * 6 * Math.sqrt(40) * 1.45);
+  near(statsOf(bow, 2).attackSpeed!, 36 * 0.42);
+  near(statsOf(bow, 2).crit!, 17 * 0.42);
 });
 
-test("rarity and level always improve every attribute", () => {
-  for (const slot of slotsOf("arbalist")) {
-    for (const [weak, strong] of [[statsOf(kindOf(slot, 2), 2), statsOf(kindOf(slot, 2), 3)], [statsOf(kindOf(slot, 2), 2), statsOf(kindOf(slot, 3), 2)]]) {
-      for (const id of Object.keys(weak) as StatId[]) assert.ok(strong[id]! > weak[id]!, id);
-    }
+test("rarity improves every percentage, and the level of the item does not touch them", () => {
+  for (const cls of CLASS_IDS) for (const slot of slotsOf(cls)) for (const tier of [0, 1, 2, 3, 4, 5] as const) {
+    const weak = statsOf(kindOf(slot, 2), tier), strong = statsOf(kindOf(slot, 2), (tier + 1) as 1);
+    for (const id of Object.keys(weak) as StatId[]) assert.ok(strong[id]! > weak[id]!, id);
+    for (const rank of [0, 3, 6] as const) assert.deepEqual(statsOf(kindOf(slot, rank), tier), weak);
   }
 });
 

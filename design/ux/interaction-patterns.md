@@ -40,3 +40,7 @@ Criados com os menus compactos (2026-12-26). Antes de inventar um padrão novo, 
 ## Tamanhos
 - A partir de 1100 pontos de largura a página não rola; só as listas rolam por dentro.
 - Texto nunca menor que 12 pontos. Alvo de clique de pelo menos 24 pontos no computador e 40 no celular.
+
+## Trocar de lugar
+
+Cartões em fila (ordem dos heróis na Caçada): arrastar um sobre o outro troca os dois; botões ◀ ▶ fazem o mesmo para teclado e toque. Quando há intervalo entre trocas, os botões ficam desligados e o cartão diz quanto falta.

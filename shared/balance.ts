@@ -1,26 +1,40 @@
 // Fórmulas de combate e evolução. Funções puras, usadas pelo servidor e pela tela.
 import { CLASSES, ELEMENT_RULES, FRONT_ORDER, MAX_TEAM, SKILLS, type ClassId, type Curve, type Element, type Foe, type SkillId } from "./catalog.js";
 import { ABILITIES, isPassive, startingAbilities, type AbilityDef, type AbilityId, type Loadout } from "./abilities.js";
-import { PASSIVES, type PassiveDef } from "./passives.js";
+import { PASSIVES, type PassiveDef, type PassiveId } from "./passives.js";
 import { CALM_FLOORS, ROLES, waveAt, type Role } from "./waves.js";
 import { DAMAGE_BONUS_LIMIT, ELEMENTAL_LIMIT, guardAgainst, STAT_LIMITS, type ResistId, type Stats } from "./stats.js";
 
 /** Caminhada até a próxima luta de quem tem passo 1 e nenhuma Velocidade. */
 export const REST_SECONDS = 3;
 export const STARTING_SKILL = 10;
-export const MOB_GROWTH = 1.065;
-const GOLD_GROWTH = 1.04;
-const MOB_FLOOR_1 = { hp: 143, atk: 0.72, xp: 1.12, gold: 1 };
+/** Um valor do monstro: quanto vale na força 1, quanto cresce por força até KNEE e, dali em diante, a potência da força que ele segue. */
+interface Growth { first: number; rate: number; beyond: number }
+/** Força do fim do conteúdo de hoje. Até ela o herói cresce depressa; depois, devagar, e o monstro acompanha em vez de disparar. */
+export const KNEE = 100;
+const MOB: Readonly<Record<"hp" | "atk" | "xp" | "gold", Growth>> = {
+  hp: { first: 565, rate: 1.034, beyond: 0.35 },
+  atk: { first: 1.4, rate: 1.0445, beyond: 1 },
+  xp: { first: 2.7, rate: 1.053, beyond: 1.25 },
+  gold: { first: 1, rate: 1.04, beyond: 1.5 },
+};
+const grown = ({ first, rate, beyond }: Growth, strength: number): number =>
+  first * rate ** (Math.min(strength, KNEE) - 1) * Math.max(1, strength / KNEE) ** beyond;
+/** O começo é mais leve: o monstro da força 1 tem só `part` do valor, e chega ao inteiro na força `until`. */
+interface Ease { part: number; until: number }
+const NOVICE: Readonly<Record<"hp" | "atk" | "xp", Ease>> = { hp: { part: 0.4, until: 20 }, atk: { part: 0.65, until: 20 }, xp: { part: 0.4, until: 20 } };
+const eased = ({ part, until }: Ease, strength: number): number => Math.min(1, part + ((1 - part) * (strength - 1)) / (until - 1));
 const XP_BONUS_PER_EXTRA_HERO = 0.2;
 
 export interface Fighter {
   cls: ClassId;
   level: number;
+  /** Já com a maestria que as peças dão. */
   skills: Partial<Record<SkillId, number>>;
-  /** Média dos multiplicadores das peças de dano: arma, orbe e anel. */
-  weapon: number;
-  /** Média dos multiplicadores das outras peças. */
-  armor: number;
+  /** Ataque fixo que as peças somam: arma, orbe e anel. */
+  attack: number;
+  /** Vida fixa que as outras peças somam. */
+  health: number;
   /** Soma dos atributos das peças. */
   stats?: Stats;
   /** Habilidades e passiva escolhidas. Sem elas, valem as duas com que o herói chega. */
@@ -33,22 +47,22 @@ export const NEUTRAL: Foe = { attack: null, takes: {}, defense: 0, area: 0 };
 export const GUARD = { without: 1.5, with: 0.7 };
 /** Dano de quem respira o ar pesado sem elixir. */
 export const HEAVY_AIR = 0.5;
-/** Teto da cura por segundo. A maestria chega perto dele aos poucos, sem passar. */
-const HEALING_LIMIT = 0.02;
-/** Teto do que a maestria Penetração ignora. Metade dele sai na 60. */
+/** Cura contínua do Sacerdote por segundo, em relação à força de cura dele. */
+const MENDING_PER_SECOND = 0.035;
+/** Tetos de cada cura, em parte da vida de quem a recebe: maestria alta não deixa o time imortal. */
+export const HEAL_CAPS = { second: 0.02, one: 0.075, all: 0.17, revive: 0.8 };
+/** Teto do que a maestria Penetração ignora. */
 const PENETRATION_LIMIT = 0.5;
-const HALF_EFFECT_SKILL = 60;
-/** A skill pesa ao quadrado: ela, e não o nível, é a maior parte do dano. */
+/** A maestria pesa ao quadrado e é a maior parte do dano. O nível entra pela raiz: nunca para de somar, e nunca passa a maestria. */
 const BASE_DAMAGE = 27;
 const SKILL_WEIGHT = 1 / 16;
+const LEVEL_WEIGHT = 15;
 /** Quanto maior, menos a Defesa e a Defesa Elemental seguram. */
 const GUARD_SCALE = 7000;
 export const CRIT = { chance: 0.05, bonus: 0.5 };
 /** O dano base já conta com o crítico que todos têm. */
 const BASE_CRIT = 1 + CRIT.chance * CRIT.bonus;
 
-/** Parte do efeito máximo: metade na skill 60, dois terços na 120. */
-export const reach = (skill: number): number => skill / (skill + HALF_EFFECT_SKILL);
 /** Quanto do golpe entra. `pierced`: parte da resistência física que ele ignora. */
 export const matchup = (element: Element, { takes }: Foe, pierced = 0): number => {
   const part = takes[element] ?? 1;
@@ -60,13 +74,16 @@ const skillOf = (f: Fighter, id: SkillId): number => f.skills[id] ?? 0;
 /** O teto vale aqui também: nenhuma fonte nova o fura por esquecer de passar por `effectsOf`. */
 const statOf = (f: Fighter, id: keyof Stats): number => Math.min(STAT_LIMITS[id], f.stats?.[id] ?? 0);
 /** Parte da defesa e da resistência física que a maestria Penetração ignora. */
-export const penetrationAt = (skill: number): number => PENETRATION_LIMIT * reach(skill);
+export const penetrationAt = (level: number, skill: number): number => PENETRATION_LIMIT * effectAt(level, skill);
+const penetrationOf = (f: Fighter): number => (CLASSES[f.cls].skills.includes("penetration") ? penetrationAt(f.level, skillOf(f, "penetration")) : 0);
 /** Parte do dano que passa pela defesa do monstro. Maestria e peças somam, até o teto do atributo. */
 const throughDefense = (f: Fighter, foe: Foe): number =>
-  1 - foe.defense * (1 - Math.min(STAT_LIMITS.pierce, statOf(f, "pierce") + penetrationAt(skillOf(f, "penetration"))));
+  1 - foe.defense * (1 - Math.min(STAT_LIMITS.pierce, statOf(f, "pierce") + penetrationOf(f)));
 
-/** Força do golpe antes da arma. */
-export const powerAt = (level: number, skill: number): number => BASE_DAMAGE + level + skill ** 2 * SKILL_WEIGHT;
+/** Força do golpe antes das peças. */
+export const powerAt = (level: number, skill: number): number => BASE_DAMAGE + LEVEL_WEIGHT * Math.sqrt(level) + skill ** 2 * SKILL_WEIGHT;
+/** Força do golpe com o ataque das peças. Tudo soma, nada multiplica. */
+const forceIn = (f: Fighter, id: SkillId): number => (powerAt(f.level, skillOf(f, id)) + f.attack) * CLASSES[f.cls].damage;
 /** Parte do golpe que passa pela Defesa ou pela Defesa Elemental. Nunca chega a zero. */
 export const throughGuard = (skill: number): number => 1 / (1 + skill ** 2 / GUARD_SCALE);
 
@@ -79,11 +96,40 @@ export const elementalDefense = (f: Fighter, attack: ResistId): number =>
 /** Dano por segundo que a maestria vale, a base de golpes e habilidades. */
 const baseDamage = (f: Fighter, id: SkillId, foe: Foe): number => {
   const { element } = SKILLS[id];
-  return element ? (powerAt(f.level, skillOf(f, id)) * f.weapon * CLASSES[f.cls].damage * matchup(element, foe, penetrationAt(skillOf(f, "penetration"))) * throughDefense(f, foe)) / BASE_CRIT : 0;
+  return element ? (forceIn(f, id) * matchup(element, foe, penetrationOf(f)) * throughDefense(f, foe)) / BASE_CRIT : 0;
 };
 
-/** Parte da força cheia de um efeito que não é dano: 57% na maestria 10, 75% na 60, 83% na 120. */
-export const strengthOf = (skill: number): number => 0.5 + reach(skill) / 2;
+/** Força de cura que cada nível acima do 100 soma: a vida cresce em linha reta, e a cura só pelo golpe ficaria para trás. */
+const HEAL_PER_HIGH_LEVEL = 2;
+const HIGH_LEVEL = 100;
+const highHealing = (level: number): number => HEAL_PER_HIGH_LEVEL * Math.max(0, level - HIGH_LEVEL);
+/** Força de cura: cresce com o nível, a maestria e o ataque das peças, como o dano. Só quem tem a maestria de Luz. */
+const healPower = (f: Fighter): number => (CLASSES[f.cls].skills.includes("healing") ? forceIn(f, "healing") + highHealing(f.level) : 0);
+/** Cura contínua por segundo do Sacerdote, antes da arma e das peças. */
+export const mendingAt = (level: number, skill: number): number => MENDING_PER_SECOND * (powerAt(level, skill) * CLASSES.priest.damage + highHealing(level));
+
+/** Força de golpe com que um efeito chega à metade do máximo: perto de nível 20 e maestria 60. */
+const HALF_EFFECT = 320;
+/** Parte do máximo de um efeito que começa em quase nada: cresce com o nível e a maestria, como o dano, e nunca chega a 100%. */
+export const effectAt = (level: number, skill: number): number => powerAt(level, skill) / (powerAt(level, skill) + HALF_EFFECT);
+/** O mesmo para os efeitos que já nascem com metade da força: 57% no começo, 75% no nível 20 com maestria 60, 84% no 100 com 90. */
+export const steadyEffectAt = (level: number, skill: number): number => 0.5 + effectAt(level, skill) / 2;
+
+/** O que a passiva vale neste nível e nesta maestria. */
+export function passiveAt(id: PassiveId, level: number, skill: number): Partial<PassiveDef> {
+  const { lastStand, blessing, manaShield, regen, drain, slow, armorBreak, bossDamage } = PASSIVES[id];
+  const slight = effectAt(level, skill), strong = steadyEffectAt(level, skill);
+  return {
+    ...(lastStand && { lastStand: { ...lastStand, guard: lastStand.guard * strong } }),
+    ...(manaShield && { manaShield: { ...manaShield, guard: manaShield.guard * strong } }),
+    ...(blessing && { blessing: { damage: blessing.damage * slight, guard: blessing.guard * slight } }),
+    ...(drain && { drain: drain * slight }),
+    ...(regen && { regen: regen * strong }),
+    ...(slow && { slow: slow * strong }),
+    ...(armorBreak && { armorBreak: armorBreak * strong }),
+    ...(bossDamage && { bossDamage: bossDamage * strong }),
+  };
+}
 
 /** Uma habilidade pronta para a luta, com a maestria, os atributos e o monstro na conta. */
 export interface Power {
@@ -98,30 +144,40 @@ export interface Power {
   /** Dano de cada segundo depois do acerto. */
   burn: number;
   burnSplash: number;
-  /** Quanto os efeitos e a cura valem da força cheia. */
+  /** Quanto os efeitos valem da força cheia. */
   strength: number;
+  /** Segundos que ela atordoa e que deixa o herói imune, já com a força. */
+  stun: number;
+  immune: number;
+  /** Vida que a habilidade devolve, a um e a cada um, e a vida com que o caído volta. */
+  healOne: number;
+  healAll: number;
+  revive: number;
 }
 
 export function powerIn(f: Fighter, id: AbilityId, foe: Foe = NEUTRAL): Power {
   const def = ABILITIES[id];
   const { hit = 0, splash = 0, burn } = def;
   const base = baseDamage(f, def.skill, foe);
+  const healing = healPower(f);
+  const strength = steadyEffectAt(f.level, skillOf(f, def.drain ? "lifesteal" : def.skill));
   return {
     id, def, useless: hit > 0 && base === 0,
     cooldown: def.cooldown * (1 - statOf(f, "cooldown")),
     cast: def.cast * (1 - statOf(f, "cast")),
     hit: base * hit, splash: base * splash, burn: base * (burn?.hit ?? 0), burnSplash: base * (burn?.splash ?? 0),
-    strength: strengthOf(skillOf(f, def.drain ? "lifesteal" : def.skill)),
+    strength, stun: (def.stun?.seconds ?? 0) * strength, immune: (def.immune ?? 0) * strength,
+    healOne: healing * (def.healOne ?? 0), healAll: healing * (def.healAll ?? 0), revive: healing * (def.revive ?? 0),
   };
 }
 const loadoutOf = (f: Fighter): Loadout => f.abilities ?? startingAbilities(f.cls);
 /** Só as que ele lança. A passiva ocupa o lugar, mas não tem recarga. */
 export const powersOf = (f: Fighter, foe: Foe = NEUTRAL): Power[] => loadoutOf(f).flatMap((id) => (isPassive(id) ? [] : [powerIn(f, id, foe)]));
 const NO_PASSIVE: Partial<PassiveDef> = {};
-/** O que a passiva dele faz, se ele a leva. */
+/** O que a passiva dele faz, se ele a leva, com o nível e a maestria na conta. */
 const passiveOf = (f: Fighter): Partial<PassiveDef> => {
   const id = loadoutOf(f).find(isPassive);
-  return id ? PASSIVES[id] : NO_PASSIVE;
+  return id ? passiveAt(id, f.level, Math.max(...PASSIVES[id].skills.map((skill) => skillOf(f, skill)))) : NO_PASSIVE;
 };
 
 /** Os golpes comuns do herói. */
@@ -159,7 +215,7 @@ export function damage(f: Fighter, foe: Foe = NEUTRAL): number {
   }
   return ((hit / every) * (1 - busy) + spells) * (1 + crit * (critPower - 1));
 }
-export const life = (f: Fighter): number => (150 + f.level * 15) * f.armor * CLASSES[f.cls].life;
+export const life = (f: Fighter): number => (150 + f.level * 15 + f.health) * CLASSES[f.cls].life;
 
 export const byFrontOrder = <T extends { cls: ClassId }>(team: readonly T[]): T[] =>
   [...team].sort((a, b) => FRONT_ORDER.indexOf(a.cls) - FRONT_ORDER.indexOf(b.cls));
@@ -172,8 +228,10 @@ export interface Striker extends Rhythm {
   maxLife: number;
   /** Parte do ataque dos monstros que passa pelas defesas dele. */
   taken: number;
-  /** Parte da vida do ferido que ele devolve por segundo. */
+  /** Parte da vida do ferido que ele devolve por segundo, pelo Toque Vampírico. */
   healing: number;
+  /** Vida que ele devolve por segundo ao mais ferido, pela maestria de Luz. */
+  mending: number;
   /** Bônus de cura e de dreno dos itens, para as habilidades que devolvem vida. */
   care: number;
   /** Quanto o tempo de andar dele vale: `(1 − Velocidade) ÷ passo`. */
@@ -202,18 +260,16 @@ export interface Force {
 const guardOf = (attack: Element | null, has: (cls: ClassId) => boolean): number =>
   attack === null ? 1 : has(ELEMENT_RULES[attack].guardian) ? GUARD.with : GUARD.without;
 
-/** Parte da vida por segundo que o Toque Vampírico devolve ao mais ferido, sem peças. */
-export const drainAt = (skill: number): number => (PASSIVES.vampiricTouch.drain ?? 0) * reach(skill);
-const healingOf = (f: Fighter): number => (passiveOf(f).drain ? drainAt(skillOf(f, "lifesteal")) : 0) * (1 + statOf(f, "drain")) + HEALING_LIMIT * reach(skillOf(f, "healing")) * (1 + statOf(f, "heal"));
+/** Parte da vida por segundo que o Toque Vampírico devolve ao mais ferido, com as peças. */
+const healingOf = (f: Fighter): number => (passiveOf(f).drain ?? 0) * (1 + statOf(f, "drain"));
 
 /** O que as passivas do Sacerdote e do Arqueiro mudam para o grupo: dano a mais e parte do ataque que passa. */
 export function groupPassives(team: readonly Fighter[]): { bonus: number; taken: number } {
   let bonus = 0, taken = 1;
   for (const f of team) {
     const { blessing, slow = 0, armorBreak = 0 } = passiveOf(f);
-    const blessed = reach(skillOf(f, "blessing"));
-    bonus += (blessing?.damage ?? 0) * blessed + armorBreak;
-    taken *= (1 - (blessing?.guard ?? 0) * blessed) * (1 - slow);
+    bonus += (blessing?.damage ?? 0) + armorBreak;
+    taken *= (1 - (blessing?.guard ?? 0)) * (1 - slow);
   }
   return { bonus: Math.min(DAMAGE_BONUS_LIMIT, bonus), taken };
 }
@@ -224,14 +280,14 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
   const boost = (1 + bonus) * (weakened ? HEAVY_AIR : 1);
   const shared = guardOf(foe.attack, has) * taken;
   const { attack } = foe;
-  const strikers = byFrontOrder(team).map((f): Striker => {
+  const strikers = team.map((f): Striker => {
     const skill = bestSkill(f, foe);
     const rhythm = rhythmOf(f, skill, foe);
     const stride = (1 - statOf(f, "speed")) / CLASSES[f.cls].pace;
     return {
       ...rhythm, hit: rhythm.hit * boost,
       stride, walk: REST_SECONDS * stride,
-      cls: f.cls, skill, passive: passiveOf(f), maxLife: life(f), healing: healingOf(f), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
+      cls: f.cls, skill, passive: passiveOf(f), maxLife: life(f), healing: healingOf(f), mending: MENDING_PER_SECOND * healPower(f) * (1 + statOf(f, "heal")), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
       powers: powersOf(f, foe).map((power) => ({ ...power, hit: power.hit * boost, splash: power.splash * boost, burn: power.burn * boost, burnSplash: power.burnSplash * boost })),
       taken: shared * (attack === null || attack === "fisico" ? throughArmor(f, attack) : 1 - elementalDefense(f, attack)),
     };
@@ -240,13 +296,12 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
 }
 
 /** Quem tem defesa tem menos vida, na mesma medida: a força do monstro depende só do andar. */
-export function mob(floor: number, defense = 0): { hp: number; atk: number; xp: number; gold: number } {
-  const growth = MOB_GROWTH ** (floor - 1);
+export function mob(strength: number, defense = 0): { hp: number; atk: number; xp: number; gold: number } {
   return {
-    hp: MOB_FLOOR_1.hp * growth * (1 - defense),
-    atk: MOB_FLOOR_1.atk * growth,
-    xp: MOB_FLOOR_1.xp * growth,
-    gold: MOB_FLOOR_1.gold * GOLD_GROWTH ** (floor - 1),
+    hp: grown(MOB.hp, strength) * eased(NOVICE.hp, strength) * (1 - defense),
+    atk: grown(MOB.atk, strength) * eased(NOVICE.atk, strength),
+    xp: grown(MOB.xp, strength) * eased(NOVICE.xp, strength),
+    gold: grown(MOB.gold, strength),
   };
 }
 
@@ -261,9 +316,9 @@ export const xpToNext = (level: number): number => 50 * level ** 2 - 150 * level
 export const skillCost = (skill: number): number =>
   50 * 1.1 ** (Math.min(skill, SKILL_KNEE) - STARTING_SKILL) * 1.15 ** Math.max(0, skill - SKILL_KNEE);
 const SKILL_KNEE = 40;
-const EARLY_LEVELS = 20;
-/** XP ×5,5 no nível 1, caindo até ×1 no nível 20. */
-export const earlyXp = (level: number): number => Math.max(1, 5.5 - ((level - 1) * 4.5) / (EARLY_LEVELS - 1));
+const EARLY_LEVELS = 16;
+/** XP ×4,5 no nível 1, caindo até ×1 no nível 16. */
+export const earlyXp = (level: number): number => Math.max(1, 4.5 - ((level - 1) * 3.5) / (EARLY_LEVELS - 1));
 
 /** Um monstro da luta. O ataque é por segundo. */
 export interface FoeUnit {

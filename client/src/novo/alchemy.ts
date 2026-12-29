@@ -4,18 +4,30 @@ import { clearFloor } from "../../../shared/combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, type HuntDef } from "../../../shared/dungeons.js";
 import { bestLevel, fighters } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { elixirRecipe, FLOORS_PER_GRADE } from "../../../shared/work.js";
+import { elixirRecipe, FLOORS_PER_GRADE, HORN_FROM_GRADE } from "../../../shared/work.js";
 import { paintParts } from "./dom.js";
 import { duration, whole } from "./format.js";
 import { art } from "./icons.js";
+import { goTo } from "./nav.js";
 import { screenTitle, type Tab } from "./ui.js";
 import { boardTitle, handleWork, recipeSheet, resetCount, typeCount, workBoard } from "./workshop.js";
 
 /** Nulo: o grau do andar em que o time está. */
 let chosen: number | null = null;
-/** Volta para o grau do andar atual. */
+/** Grau pedido de outra tela: a troca de tela o mantém. */
+let asked: number | null = null;
+/** Volta para o grau do andar atual, ou para o que foi pedido. */
 export function resetGrade(): void {
-  chosen = null;
+  chosen = asked;
+  asked = null;
+}
+export const alchemyGrade = (): number | null => chosen;
+
+/** Abre a Alquimia neste grau. */
+export function openGrade(grade: number): void {
+  chosen = asked = grade;
+  resetCount();
+  goTo("alchemy");
 }
 
 const FRAME = `<section class="box grades"><header>${screenTitle("Elixir de Proteção", "Alquimia: Elixir de Proteção")}</header><div class="in">
@@ -49,10 +61,15 @@ function stockTime(view: GameView, grade: number): number {
   return (view.elixirs[grade] ?? 0) * clearFloor(forceOf(fighters(view), foeOf(hunt, floor)), floor).seconds;
 }
 
+/** O grau do andar atual, levado para dentro da faixa que usa o material. */
+export function openAlchemy(view: GameView, material: "slime" | "horn"): void {
+  openGrade(material === "slime" ? Math.min(gradeNow(view), HORN_FROM_GRADE - 1) : Math.max(gradeNow(view), HORN_FROM_GRADE));
+}
+
 function gradeButton(view: GameView, grade: number, current: number): string {
   const { level } = elixirRecipe(grade);
   const locked = view.work.skills.alchemy.level < level;
-  return `<button class="${locked ? "locked" : ""}" data-key="grade-${grade}" data-do="grade" data-grade="${grade}" aria-pressed="${grade === current}">
+  return `<button class="${locked ? "locked" : ""}" data-key="grade-${grade}" data-do="grade" data-grade="${grade}" data-elixir="${grade}" aria-pressed="${grade === current}">
     ${art("alchemy")}<span><b>Grau ${grade}</b><small class="mut">${usedIn(view, grade)}</small></span>${grade === gradeNow(view) ? '<span class="tag on">Do seu andar</span>' : ""}<em>${locked ? `nível ${level}` : `${whole(view.elixirs[grade] ?? 0)} doses`}</em></button>`;
 }
 

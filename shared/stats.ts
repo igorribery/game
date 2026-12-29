@@ -1,5 +1,5 @@
-// Atributos das peças: o que cada espaço dá, quanto cresce com nível e raridade, e os tetos.
-import { ELEMENTS, ITEM_LEVELS, rankOf, slotOf, TIERS, type Element, type Kind, type Tier } from "./catalog.js";
+// Atributos das peças: o que cada espaço dá, quanto cresce com a raridade, e os tetos.
+import { ELEMENTS, slotOf, TIERS, type Element, type Kind, type Tier } from "./catalog.js";
 
 export type ResistId = Exclude<Element, "fisico">;
 export type StatId = "attackSpeed" | "cooldown" | "cast" | "crit" | "critDamage" | "pierce" | "heal" | "drain" | "armor" | "all" | ResistId | "speed";
@@ -42,7 +42,7 @@ export const isElemental = (id: StatId): boolean => id === "all" || id in ELEMEN
 /** Bônus de dano somam entre si, nunca se multiplicam. */
 export const DAMAGE_BONUS_LIMIT = 0.5;
 
-/** Pontos que cada espaço dá no nível 100 Celestial, na ordem de SLOTS.
+/** Pontos que cada espaço dá no Celestial, de qualquer nível, na ordem de SLOTS.
  * Defesa elemental é rara: só duas peças de cada vocação a dão, a do peito (no Guerreiro, o escudo) e o acessório. */
 const SLOT_STATS: readonly Points[] = [
   { attackSpeed: 12, pierce: 11 },
@@ -101,10 +101,10 @@ const SLOT_STATS: readonly Points[] = [
   { critDamage: 16, all: 8 },
 ];
 
-const WORST = 0.1;
-const STEP = (1 - WORST) / (ITEM_LEVELS.length + TIERS.length - 2);
-/** Parte do máximo que a peça dá: 10% no pior item, 100% no nível 100 Celestial. */
-export const quality = (kind: Kind, tier: Tier): number => WORST + STEP * (rankOf(kind) + tier);
+/** Parte do máximo que a peça dá, por raridade. O nível do item não entra: ele já vale no ataque e na vida, que são fixos.
+ * Assim a porcentagem não dispara quando houver itens de nível 200, 500 ou 1000. */
+const QUALITY = [0.2, 0.3, 0.42, 0.56, 0.7, 0.85, 1];
+export const quality = (tier: Tier): number => QUALITY[tier];
 
 /** Os pontos da peça. */
 export function statsOf(kind: Kind, tier: Tier): Readonly<Points> {
@@ -113,7 +113,7 @@ export function statsOf(kind: Kind, tier: Tier): Readonly<Points> {
 /** Uma conta por peça e raridade: a luta pergunta por elas milhares de vezes por hora simulada. */
 const KNOWN_STATS: Readonly<Points>[] = [];
 function countStats(kind: Kind, tier: Tier): Points {
-  const part = quality(kind, tier);
+  const part = quality(tier);
   return Object.fromEntries(Object.entries(SLOT_STATS[slotOf(kind)]).map(([id, most]) => [id, most * part]));
 }
 

@@ -1,10 +1,10 @@
 // Peça escolhida na tela Heróis: ficha, equipar, forja, vender e desmontar.
-import { CLASSES, EMPTY_POWER, PIECES, placeName, slotAt, TIERS, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
+import { CLASSES, PIECES, placeName, slotAt, TIERS, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { salvage } from "../../../shared/work.js";
 import { heroIn } from "./classes.js";
-import { factor, whole } from "./format.js";
+import { whole } from "./format.js";
 import { equipButton, takeOffButton } from "./gear.js";
 import { art } from "./icons.js";
 import { pieceHead, pieceStats } from "./piece-info.js";
@@ -38,7 +38,7 @@ function wornPiece(view: GameView, cls: ClassId, place: Place): string {
   const worn = heroIn(view, cls)!.gear[slotAt(cls, place)!];
   const owner = CLASSES[cls].name;
   if (worn) return `${pieceHead(worn.kind, worn.tier, `<br><small class="mut">${owner} está usando</small>`)}${pieceStats(worn.kind, worn.tier)}${takeOffButton(cls, place, "wide")}`;
-  return `<div class="piece-head">${emptySlot(cls, place)}<div><b>${placeName(cls, place)} de ${owner}</b><br>Vazio</div></div><p>Conta como ×${factor(EMPTY_POWER)} e não dá atributos.</p>
+  return `<div class="piece-head">${emptySlot(cls, place)}<div><b>${placeName(cls, place)} de ${owner}</b><br>Vazio</div></div><p>Sem peça aqui, nada soma ao herói.</p>
     <button class="btn wide" data-key="see" data-main data-do="see" data-cls="${cls}" data-place="${place}">Ver peças</button>`;
 }
 

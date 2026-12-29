@@ -174,7 +174,9 @@ func (p Pen) Skull(r float64, k *kit) {
 // kit são os materiais de uma peça. O nível do item (t) dá a forma, o pano, o couro e a madeira.
 // A raridade dá o metal, os enfeites, a pedra e o brilho.
 type kit struct {
-	t                                                 int
+	t                                                 int // forma da peça
+	lv                                                int // nível do item; do 7 em diante quem manda na cor e nos enfeites é o tema
+	two                                               *P3 // as duas cores do tema: folhas, fogo, vidro
 	metal, dark, trim, cloth, lining, hide, wood, gem *Mat
 	feather                                           *Mat
 	glow                                              string
@@ -224,14 +226,17 @@ func plate(c V, gloss float64) *Mat {
 	}}
 }
 
-func newKit(cls string, t, tier int) *kit {
+func newKit(cls, name string, t, tier int) *kit {
+	if t >= 7 {
+		return themes[cls][t-7].kit(name, t, tier)
+	}
 	c := classCloth[cls]
 	fade := [7]float64{.5, .16, 0, .08, .42, .34, .62}[t]
 	to := [7]string{"#7d6e5a", "#7d8a6a", "#5a9cff", "#e0952e", "#4a1420", "#fff4d8", "#8fc6f5"}[t]
 	if t == 1 {
 		c[0] = apprentice[cls]
 	}
-	k := &kit{t: t, glow: tierGlow[tier]}
+	k := &kit{t: t, lv: t, glow: tierGlow[tier]}
 	k.cloth = woven(tint(c[0], to, fade), .05*float64(t))
 	k.lining = woven(tint(c[1], to, fade*.6), 0)
 	k.hide = leather(tint("#7a4d2a", to, fade*.5))

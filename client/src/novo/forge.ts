@@ -32,6 +32,16 @@ export function resetForge(): void {
   boost = 0;
 }
 
+/** Abre a Forja em Fazer, já com esta peça. */
+export function openRecipe(nextKind: Kind, nextTier: Tier): void {
+  picked = nextKind;
+  mode = "make";
+  tier = nextTier;
+  boost = 0;
+  resetCount();
+  goTo("forge");
+}
+
 export function openForgeWith(nextKind: Kind, nextTier: Tier): void {
   picked = nextKind;
   mode = "fuse";
@@ -104,9 +114,9 @@ function fusePanel(view: GameView, kind: Kind): string {
   const { fuseScales } = TIERS[tier];
   const missing = missingToFuse(view, kind);
   const pity = view.pity[tier];
-  return `<div class="tile"><div class="fuse ${effect}">${Array.from({ length: FUSE_PIECES }, (_, i) => `<span class="slot" style="--c:${TIERS[tier].color}">${owned > i ? itemIcon(kind, tier) : ""}</span>`).join("")}<span class="arrow" aria-hidden="true">›</span>${stillSlot(kind, (tier + 1) as Tier)}</div>
+  return `<div class="tile"><div class="fuse ${effect}">${Array.from({ length: FUSE_PIECES }, (_, i) => `<span class="slot" ${owned > i ? `data-item="${kind}:${tier}"` : ""} style="--c:${TIERS[tier].color}">${owned > i ? itemIcon(kind, tier) : ""}</span>`).join("")}<span class="arrow" aria-hidden="true">›</span>${stillSlot(kind, (tier + 1) as Tier)}</div>
     <p><span class="chance">${decimal(fuseChance(view, tier, boost))}%</span> de virar ${TIERS[tier + 1].name}${pity ? ` (+${pity} pelas falhas)` : ""}</p></div>
-    <div class="tile"><h3>Custo</h3><ul class="cost">${goldTile(view.gold, fuseCost(kind, tier))}${fuseScales ? costTile(materialIcon("scale"), "Escamas", view.materials.scale, fuseScales) : ""}</ul></div>
+    <div class="tile"><h3>Custo</h3><ul class="cost">${goldTile(view.gold, fuseCost(kind, tier))}${fuseScales ? costTile(materialIcon("scale"), "Escamas", view.materials.scale, fuseScales, 'data-material="scale"') : ""}</ul></div>
     <div class="tile"><h3>Essência</h3><div class="row" role="group" aria-label="Reforço com essência">${boostRow()}</div></div>
     <div class="tile"><div class="row"><button class="btn go" data-key="fuse" data-do="fuse" ${missing ? "disabled" : ""}>${art("forge", true)}Fundir ${FUSE_PIECES}</button>
       <button class="btn" data-key="fuseall" data-do="fuseall" ${missing ? "disabled" : ""}>Fundir tudo que der</button><span class="missing">${missing}</span></div>

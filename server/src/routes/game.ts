@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
-import { challengeBoss, crown, setAbility, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
+import { challengeBoss, crown, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { cancelOrder, goToWork, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -16,6 +16,10 @@ const actions: Record<string, Action> = {
   ruler: (state, { look, name }) => crown(state, look, name),
   unlock: (state, { cls }) => unlockHero(state, cls),
   team: (state, { team }, now) => setTeam(state, team, now),
+  order: (state, { order: heroes }, now) => setOrder(state, heroes, now),
+  tally: (state) => {
+    delete state.tally;
+  },
   focus: (state, { cls, skill }) => setFocus(state, cls, skill),
   ability: (state, { cls, slot, ability }) => setAbility(state, cls, slot, ability),
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),

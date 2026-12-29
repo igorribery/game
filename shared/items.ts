@@ -1,5 +1,5 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
-import { CLASSES, LEVEL_GOLD, PIECES, powerOf, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
+import { attackOf, CLASSES, healthOf, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
 import type { MaterialId } from "./materials.js";
 import { heroOf, nextRandom, RuleError, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
@@ -65,8 +65,11 @@ export function unequip(state: GameState, cls: ClassId, slot: Slot): void {
 
 /** Quanto os atributos de uma peça perfeita valem perto do dano ou da vida dela. */
 const STATS_WORTH = 0.3;
+/** Quanto cada ponto de maestria vale em ataque, perto da maestria 70. */
+const MASTERY_WORTH = 9;
 /** Nota para comparar peças do mesmo espaço. */
-export const worthOf = ({ kind, tier }: Worn): number => powerOf(kind, tier) * (1 + STATS_WORTH * quality(kind, tier));
+export const worthOf = ({ kind, tier }: Worn): number =>
+  (attackOf(kind, tier) + MASTERY_WORTH * masteryOf(kind, tier) + healthOf(kind, tier)) * (1 + STATS_WORTH * quality(tier));
 
 /** A melhor peça guardada que o herói já pode usar no espaço. */
 function bestInBag(state: GameState, hero: Hero, slot: Slot): Worn | null {

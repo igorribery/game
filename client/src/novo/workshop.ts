@@ -17,7 +17,7 @@ export const SHOPS: Readonly<Record<Workshop, { name: string; at: string; to: st
 };
 
 export const orderName = (order: Order): string => ("grade" in order ? `Elixir de Proteção, grau ${order.grade}` : itemName(order.kind, order.tier));
-const orderIcon = (order: Order): string => ("grade" in order ? `<span class="slot">${art("alchemy")}</span>` : stillSlot(order.kind, order.tier));
+const orderIcon = (order: Order): string => ("grade" in order ? `<span class="slot" data-elixir="${order.grade}">${art("alchemy")}</span>` : stillSlot(order.kind, order.tier));
 /** Ex.: "3 peças" ou "20 doses". */
 const amountOf = (order: Order): string => ("grade" in order ? `${whole(order.count * LOT_DOSES)} doses` : `${whole(order.count)} ${order.count === 1 ? "peça" : "peças"}`);
 
@@ -115,10 +115,9 @@ function tooHigh(view: GameView, order: Order): string | null {
   return level > bestLevel(view) ? `Precisa de um herói no nível ${level}.` : null;
 }
 
-/** Um quadrado por custo: ícone, nome e "tem / precisa". Vermelho se não der. De onde vem fica no balão. */
-export function costTile(icon: string, name: string, have: number, need: number, from = "", amount = `${whole(have)} / ${whole(need)}`): string {
-  const tip = from ? `title="${from}"` : "";
-  return `<li class="${have < need ? "short" : ""}" ${tip}>${icon}<span>${name}</span><b>${amount}</b></li>`;
+/** Um quadrado por custo: ícone, nome e "tem / precisa". Vermelho se não der. `card`: atributo que abre a janelinha do item. */
+export function costTile(icon: string, name: string, have: number, need: number, card = "", amount = `${whole(have)} / ${whole(need)}`): string {
+  return `<li class="${have < need ? "short" : ""}" ${card}>${icon}<span>${name}</span><b>${amount}</b></li>`;
 }
 
 /** O ouro mostra só o preço: quanto o jogador tem já aparece no alto da tela. */
@@ -132,7 +131,7 @@ export function recipeSheet(view: GameView, order: Order, label: string): string
   const missing = tooHigh(view, order) ?? (level < recipe.level ? `Precisa de nível ${recipe.level} ${SHOPS[place].at}. Você tem ${level}.` : missingFor(view, recipe, count));
   const most = mostOf(view, order);
   const materials = Object.entries(recipe.materials) as [MaterialId, number][];
-  return `<ul class="cost">${materials.map(([id, need]) => costTile(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, sourcesOf(view, id))).join("")}${goldTile(view.gold, recipe.gold * count)}</ul>
+  return `<ul class="cost">${materials.map(([id, need]) => costTile(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, `data-material="${id}"`)).join("")}${goldTile(view.gold, recipe.gold * count)}</ul>
     <p>Leva <b>${duration(recipe.seconds * count)}</b> e dá <b>${whole(recipe.points * count)}</b> pontos ${SHOPS[place].at}.</p>
     <div class="row"><label for="make-count">${label}</label><input id="make-count" class="count" data-key="make" type="number" inputmode="numeric" min="1" max="${MAX_COUNT}" value="${count}">
       <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>

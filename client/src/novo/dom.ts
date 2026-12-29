@@ -54,7 +54,7 @@ export function paintParts(root: HTMLElement, frame: string, parts: Readonly<Rec
 export function onAction(root: HTMLElement, handler: (action: string, data: DOMStringMap, keyboard: boolean) => void): void {
   root.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-do]");
-    if (button && !button.disabled) handler(button.dataset.do!, button.dataset, event.detail === 0);
+    if (button && !button.disabled && button.getAttribute("aria-disabled") !== "true") handler(button.dataset.do!, button.dataset, event.detail === 0);
   });
 }
 

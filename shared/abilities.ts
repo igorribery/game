@@ -27,7 +27,7 @@ export type Trigger =
   | "healthy";
 export const TRIGGER_LIFE = { hurt: 0.5, wounded: 0.7, healthy: 0.5 };
 
-/** Força (de 0 a 1) e duração de um efeito. A força cheia só vem com maestria alta: ver `strengthOf`. */
+/** Força (de 0 a 1) e duração de um efeito. A força cheia só vem com nível e maestria altos: ver `steadyEffectAt`. */
 interface Lasting { part: number; seconds: number }
 
 export interface AbilityDef {
@@ -49,7 +49,7 @@ export interface AbilityDef {
   execute?: { below: number; times: number };
   /** Dano por segundo no alvo e nos outros, depois do acerto. */
   burn?: { hit: number; splash: number; seconds: number };
-  /** Segundos sem atacar. No chefe, a metade. `all`: a onda inteira. */
+  /** Segundos sem atacar, com a força cheia. No chefe, a metade. `all`: a onda inteira. */
   stun?: { seconds: number; all: boolean };
   /** Os monstros atacam menos. Duas ao mesmo tempo não somam: vale a mais forte. */
   slow?: Lasting;
@@ -57,7 +57,7 @@ export interface AbilityDef {
   mark?: Lasting;
   /** O time inteiro recebe menos dano. */
   teamGuard?: Lasting;
-  /** Só para ele: menos dano recebido, mais dano, golpes mais rápidos, e segundos sem sofrer nada. */
+  /** Só para ele: menos dano recebido, mais dano, golpes mais rápidos, e segundos sem sofrer nada, com a força cheia. */
   ownGuard?: Lasting;
   ownDamage?: Lasting;
   ownHaste?: Lasting;
@@ -77,12 +77,12 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   whirl: { name: "Corte Giratório", about: "Gira a espada e corta todos os monstros.", cls: "warrior", skill: "attack", cooldown: 8, cast: 0, hit: 1.75, splash: 0.95 },
   ironAura: { name: "Aura de Ferro", about: "Ele recebe muito menos dano.", cls: "warrior", skill: "defense", cooldown: 22, cast: 0, ownGuard: { part: 0.45, seconds: 8 } },
   warAura: { name: "Aura de Guerra", about: "Ele causa muito mais dano.", cls: "warrior", skill: "attack", cooldown: 21, cast: 0, ownDamage: { part: 0.9, seconds: 8 } },
-  bulwark: { name: "Muralha Viva", about: "Com menos de metade da vida, fica imune a tudo.", cls: "warrior", skill: "resistance", cooldown: 52, cast: 0, trigger: "hurt", immune: 5 },
+  bulwark: { name: "Muralha Viva", about: "Com menos de metade da vida, fica imune a tudo.", cls: "warrior", skill: "resistance", cooldown: 52, cast: 0, trigger: "hurt", immune: 5.6 },
 
   judgment: { name: "Julgamento", about: "Uma coluna de luz cai sobre o alvo.", cls: "priest", skill: "healing", cooldown: 9, cast: 1, hit: 4 },
-  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 18, cast: 0, trigger: "wounded", healAll: 0.14 },
+  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 18, cast: 0, trigger: "wounded", healAll: 0.35 },
   aegis: { name: "Égide Sagrada", about: "Um escudo de luz protege o time inteiro.", cls: "priest", skill: "blessing", cooldown: 27, cast: 0.5, teamGuard: { part: 0.6, seconds: 6 } },
-  resurrection: { name: "Ressurreição", about: "Levanta um herói que caiu.", cls: "priest", skill: "healing", cooldown: 115, cast: 2, trigger: "fallen", revive: 0.6 },
+  resurrection: { name: "Ressurreição", about: "Levanta um herói que caiu.", cls: "priest", skill: "healing", cooldown: 115, cast: 2, trigger: "fallen", revive: 1.5 },
 
   meteor: { name: "Meteoro", about: "Demora a lançar, mas começa de longe. Esmaga e queima a onda toda.", cls: "mage", skill: "fire", cooldown: 18, cast: 3, far: true, hit: 7.4, splash: 4.7 },
   thunderbolt: { name: "Relâmpago", about: "Um raio forte em um alvo só.", cls: "mage", skill: "lightning", cooldown: 8, cast: 1.2, hit: 4.6, splash: 0.5 },
@@ -92,7 +92,7 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   iceLances: { name: "Lanças de Gelo", about: "Estacas de gelo atravessam o alvo.", cls: "druid", skill: "ice", cooldown: 8, cast: 1.2, hit: 3.8, splash: 0.5 },
   spikes: { name: "Espinhos de Pedra", about: "O chão se abre sob todos os monstros.", cls: "druid", skill: "earth", cooldown: 13, cast: 2, hit: 4.5, splash: 3 },
   blizzard: { name: "Nevasca", about: "Fere todos e deixa os monstros lentos.", cls: "druid", skill: "ice", cooldown: 16, cast: 1.5, hit: 2.1, splash: 1.55, slow: { part: 0.4, seconds: 6 } },
-  quake: { name: "Terremoto", about: "Atordoa a onda inteira. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 1.8, splash: 1.3, stun: { seconds: 3.5, all: true } },
+  quake: { name: "Terremoto", about: "Atordoa a onda inteira. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 1.8, splash: 1.3, stun: { seconds: 4.6, all: true } },
 
   siphon: { name: "Dreno Sombrio", about: "Fere todos e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1.5, hit: 2.6, splash: 1.3, drain: 0.065 },
   plague: { name: "Praga", about: "Uma doença consome todos os monstros aos poucos.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1.2, hit: 0.4, splash: 0.4, burn: { hit: 0.72, splash: 0.5, seconds: 8 } },
@@ -107,10 +107,10 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   piercing: { name: "Tiro Perfurante", about: "Um virote pesado em um alvo só.", cls: "arbalist", skill: "crossbow", cooldown: 10, cast: 1.2, hit: 4.5 },
   explosive: { name: "Virote Explosivo", about: "Estoura no alvo e fere quem está em volta.", cls: "arbalist", skill: "crossbow", cooldown: 13, cast: 1, hit: 3.05, splash: 2.05 },
   finisher: { name: "Tiro de Misericórdia", about: "Fere muito mais quem está com pouca vida.", cls: "arbalist", skill: "crossbow", cooldown: 9, cast: 0.8, hit: 2.5, execute: { below: 0.4, times: 2.5 } },
-  stunBolt: { name: "Virote Atordoante", about: "Fere e atordoa o alvo. Atordoado não ataca.", cls: "arbalist", skill: "crossbow", cooldown: 14, cast: 0.8, hit: 2.45, stun: { seconds: 4, all: false } },
+  stunBolt: { name: "Virote Atordoante", about: "Fere e atordoa o alvo. Atordoado não ataca.", cls: "arbalist", skill: "crossbow", cooldown: 14, cast: 0.8, hit: 2.45, stun: { seconds: 4.4, all: false } },
 
   // No fim, para as duas iniciais da Sacerdote não mudarem.
-  lightTouch: { name: "Toque de Luz", about: "Cura na hora quem apanhou, primeiro o da frente.", cls: "priest", skill: "healing", cooldown: 5, cast: 0, trigger: "scratched", instant: true, healOne: 0.06 },
+  lightTouch: { name: "Toque de Luz", about: "Cura na hora quem apanhou, primeiro o da frente.", cls: "priest", skill: "healing", cooldown: 5, cast: 0, trigger: "scratched", instant: true, healOne: 0.15 },
 };
 
 /** O que ocupa um lugar do herói: habilidade ou passiva. */

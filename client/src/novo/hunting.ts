@@ -1,15 +1,13 @@
-// Tela Caçada: os quadros sobre a luta, os heróis embaixo dela e, ao lado, o inventário, os elementos e os acontecimentos.
-import { CLASSES, ELEMENTS, MAX_TEAM } from "../../../shared/catalog.js";
-import { weaknessOf } from "../../../shared/defenses.js";
-import { FLOORS, foeOf, huntById, WING_STARTS, type WingFoe } from "../../../shared/dungeons.js";
+// Tela Caçada: os quadros sobre a luta, os heróis embaixo dela e, ao lado, o inventário e o analisador.
+import { MAX_TEAM } from "../../../shared/catalog.js";
+import { FLOORS, huntById } from "../../../shared/dungeons.js";
 import { FALLS_TO_RETREAT, openFloor } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { BOSS_STAGE } from "../../../shared/waves.js";
 import type { Hud, Shown } from "./battle.js";
 import { byId, paint } from "./dom.js";
-import { percent } from "./format.js";
-import { renderFeed } from "./feed.js";
-import { backdrop, guardOf } from "./foes.js";
+import { analyzer } from "./analyzer.js";
+import { backdrop } from "./foes.js";
 import { huntBag } from "./hunt-bag.js";
 import { heroCard, showHeroes, writeText } from "./hunt-heroes.js";
 import { floorMap } from "./floor-map.js";
@@ -17,7 +15,7 @@ import { hasHeavyAir } from "./hunts.js";
 import { art } from "./icons.js";
 import { dungeonNumbers, livesOf, stageName, teamOf, trainingList } from "./live.js";
 import type { Store } from "./store.js";
-import { elementIcon, toggle } from "./ui.js";
+import { toggle } from "./ui.js";
 
 /** A luta toma a largura toda e o inventário some. */
 let wide = false;
@@ -66,23 +64,16 @@ export function huntControls(view: GameView): string {
 // ---------- painéis ----------
 const freeSpot = '<button class="free" data-key="free" data-do="open" data-screen="depot">Espaço livre</button>';
 
-function wingNote(label: string, foe: WingFoe, view: GameView): string {
-  const { guardian, inTeam, taken } = guardOf(foe.element, view);
-  const { name } = CLASSES[guardian];
-  const weak = weaknessOf(foe.takes);
-  return `<p><small class="mut">${label}</small> ${foe.name}, fraco a ${elementIcon(weak)} ${ELEMENTS[weak].name} (${percent(foe.takes[weak])})<small class="${inTeam ? "up" : "down"}">${inTeam ? `${name} protege` : `sem ${name}`} (${taken})</small></p>`;
-}
+/** Abaixo disto a tela tem uma coluna só. */
+export const ONE_COLUMN = "(max-width:1099px)";
 
-/** O elemento de agora e o da próxima ala, para o jogador se preparar. */
-export function wingNotes(view: GameView): string {
-  const def = huntById(view.hunt.id);
-  const { floor } = view.hunt;
-  const next = WING_STARTS.find((first) => first > floor);
-  return `${wingNote(view.activity === "training" ? `No andar ${floor}:` : "Agora:", foeOf(def, floor), view)}${next ? wingNote(`No andar ${next}:`, foeOf(def, next), view) : ""}`;
+/** Na ordem da fila: o primeiro, que vai na frente, fica à esquerda (ou no alto, em uma coluna). */
+export function huntDock(view: GameView): string {
+  const stacked = globalThis.matchMedia?.(ONE_COLUMN).matches ?? false;
+  const cards = teamOf(view).map((hero, rank) => heroCard(hero, view.activity === "training", rank, view.team.length, stacked));
+  const free = freeSpot.repeat(MAX_TEAM - view.team.length);
+  return cards.join("") + free;
 }
-
-export const huntDock = (view: GameView): string =>
-  teamOf(view).map((hero) => heroCard(hero, view.activity === "training")).join("") + freeSpot.repeat(MAX_TEAM - view.team.length);
 
 // ---------- vida, recargas e onda ----------
 const stageOf = ({ floor, stage, waves }: Hud): string =>
@@ -113,6 +104,5 @@ export function renderHunting(store: Store, still: boolean, staged: Shown | null
   paintFrame(onScene(view, still ? null : staged));
   paint(byId("dock"), huntDock(view));
   huntBag(byId("hunt-bag"), view);
-  paint(byId("wings"), wingNotes(view));
-  renderFeed(byId("feed"));
+  paint(byId("analyzer"), analyzer(view));
 }

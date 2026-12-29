@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, CHEST_AFTER_MS, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
+import { advance, CHEST_AFTER_MS, dropOdds, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
 import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
 import { FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
@@ -82,7 +82,7 @@ test("the captain pays like six monsters", () => {
   let bosses = 0;
   while (s.kills <= commonAt(10)) bosses += advance(s, s.seenAt + 1000).bosses;
   assert.equal(bosses, 1);
-  near(s.gold - before.gold, mob(rats(10)).gold * 6 * HUNT_TYPES.items.gold * 0.5); // sozinho no nível 100: metade
+  near(s.gold - before.gold, mob(rats(10)).gold * 6 * HUNT_TYPES.items.gold * 0.5); // sozinho no nível 100: 50%
   near(totalXp(s.heroes[0]) - totalXp(before.heroes[0]), mob(rats(10)).xp * 6 * 0.5);
 });
 
@@ -156,7 +156,7 @@ test("each hero of a trio gets 1.4 / 3 of the experience and the bench gets none
 test("the first levels get extra experience", () => {
   const s = newGame("warrior", 0, 3);
   while (s.kills === 0) advance(s, s.seenAt + 1000);
-  near(s.heroes[0].xp, mob(1).xp * worthOf(floorWaves(huntById("rats"), 1)[0]) * earlyXp(1) * 0.5); // sozinho: metade
+  near(s.heroes[0].xp, mob(1).xp * worthOf(floorWaves(huntById("rats"), 1)[0]) * earlyXp(1) * 0.5); // sozinho: 50%
 });
 
 test("the group in the dungeon earns no skill, and the bench trains 35 points a minute", () => {
@@ -277,17 +277,27 @@ test("a clock that goes backwards changes nothing and play resumes", () => {
   assert.ok(s.kills > kills && s.kills < kills * 2);
 });
 
-test("a ready piece is uncommon or better, never celestial, and always serves a hero of the account", () => {
+test("hunts drop every rarity with the high ones very rare, bosses drop rare or better, and both serve a hero of the account", () => {
   const s = newGame("mage", 0, 11);
-  const tiers = Array(7).fill(0);
-  for (let i = 0; i < 500_000; i++) {
-    const { kind, tier } = rollItem(s, 6, 3);
-    assert.deepEqual([PIECES[kind].cls, PIECES[kind].level], ["mage", 40]);
-    tiers[tier]++;
-  }
-  assert.deepEqual([tiers[0], tiers[6]], [0, 0]);
-  near(tiers[1] / 500_000, 22 / 30, 0.005);
-  for (let i = 0; i < 1000; i++) assert.equal(rollItem(s, 1, 0).tier, 1);
+  const rolled = (odds: readonly number[]) => {
+    const tiers = Array(7).fill(0);
+    for (let i = 0; i < 500_000; i++) {
+      const { kind, tier } = rollItem(s, odds, 3);
+      assert.deepEqual([PIECES[kind].cls, PIECES[kind].level], ["mage", 40]);
+      tiers[tier] += 1 / 500_000;
+    }
+    return tiers;
+  };
+  const hunt = rolled(dropOdds(huntById("rats"), "hunt")), boss = rolled(dropOdds(huntById("rats"), "boss"));
+  [0.8, 0.18, 0.016, 0.0034, 0.00056, 0.00004, 0].forEach((part, tier) => near(hunt[tier], part, 0.005));
+  assert.ok(hunt[2] + hunt[3] > 0.015 && hunt[2] + hunt[3] < 0.025);
+  [0, 0, 0.8, 0.17, 0.028, 0.002, 0].forEach((part, tier) => near(boss[tier], part, 0.005));
+});
+
+test("a gold dungeon never gives a rare piece, not even from its boss", () => {
+  const gold = HUNTS.find((hunt) => hunt.type === "gold")!;
+  assert.deepEqual(dropOdds(gold, "hunt"), [80, 18]);
+  assert.deepEqual(dropOdds(gold, "boss"), [0, 100]);
 });
 
 test("common monsters drop the dungeon's materials and only captains and golden ones drop pieces", () => {

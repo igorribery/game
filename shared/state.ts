@@ -2,14 +2,14 @@
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
 import { byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
-import { CLASSES, CLASS_IDS, damageShare, EMPTY_POWER, GUARD_SKILLS, kindOf, lifeShare, MAX_TEAM, PIECES, powerOf, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { attackOf, CLASSES, CLASS_IDS, GUARD_SKILLS, healthOf, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
 import { FLOORS, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
 import { effectsOf, statsOf } from "./stats.js";
 
-export const STATE_VERSION = 12;
+export const STATE_VERSION = 13;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -125,6 +125,21 @@ export interface Report {
   capped: boolean;
 }
 
+/** O que a caçada rendeu desde a entrada na masmorra, para o analisador. */
+export interface Tally {
+  /** Tempo lutando, com o jogo aberto ou fechado. */
+  seconds: number;
+  kills: number;
+  gold: number;
+  /** XP média que cada herói do time recebeu. */
+  xp: number;
+  /** Dano que cada herói deu. */
+  damage: Partial<Record<ClassId, number>>;
+  items: number[][];
+  materials: Partial<Record<MaterialId, number>>;
+  keys: number;
+}
+
 export interface GameState {
   version: typeof STATE_VERSION;
   seed: number;
@@ -133,6 +148,10 @@ export interface GameState {
   heroes: Hero[];
   team: ClassId[];
   activity: Activity;
+  /** Ausente em contas que ainda não lutaram desde que o analisador chegou. */
+  tally?: Tally;
+  /** Última troca de ordem, em ms. */
+  orderedAt?: number;
   hunt: Hunt;
   /** Maior força com o capitão vencido. */
   record: number;
@@ -329,6 +348,7 @@ export function drinkElixir(state: GameState): void {
 /** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. Um boss em andamento é abandonado. */
 function restartFloor(state: GameState, now: number): void {
   state.clock = now;
+  delete state.tally; // o analisador conta só a sessão: o mesmo time, sem sair da masmorra
   state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
   drinkElixir(state);
 }
@@ -357,8 +377,34 @@ export function setTeam(state: GameState, team: ClassId[], now: number): void {
   if (!Array.isArray(team) || team.length < 1 || team.length > MAX_TEAM) throw new RuleError("team", "Leve de 1 a 3 heróis.");
   if (new Set(team).size !== team.length) throw new RuleError("team", "Cada herói só pode ir uma vez.");
   const heroes = team.map((cls) => heroOf(state, cls));
-  state.team = byFrontOrder(heroes).map((h) => h.cls);
+  // Quem fica mantém a ordem escolhida; quem entra ocupa o lugar padrão da vocação.
+  const order = state.team.filter((cls) => team.includes(cls));
+  for (const { cls } of byFrontOrder(heroes)) {
+    if (order.includes(cls)) continue;
+    const behind = order.findIndex((other) => FRONT_ORDER.indexOf(other) > FRONT_ORDER.indexOf(cls));
+    order.splice(behind < 0 ? order.length : behind, 0, cls);
+  }
+  state.team = order;
   restartFloor(state, now);
+}
+
+export const ORDER_WAIT_MS = 60_000;
+
+/** Milissegundos até a próxima troca de ordem. */
+export const orderWait = ({ orderedAt }: Pick<GameState, "orderedAt">, now: number): number => Math.max(0, (orderedAt ?? -ORDER_WAIT_MS) + ORDER_WAIT_MS - now);
+
+/** O primeiro vai na frente. A onda atual recomeça, e a vida e as recargas acompanham cada herói. */
+export function setOrder(state: GameState, order: ClassId[], now: number): void {
+  const same = Array.isArray(order) && order.length === state.team.length && state.team.every((cls) => order.includes(cls));
+  if (!same) throw new RuleError("team", "A ordem precisa ter os mesmos heróis do time.");
+  if (order.every((cls, i) => state.team[i] === cls)) return;
+  const wait = orderWait(state, now);
+  if (wait > 0) throw new RuleError("order", `Troque a ordem de novo em ${Math.ceil(wait / 1000)} s.`);
+  const { vitals } = state.hunt;
+  if (vitals.length) state.hunt = { ...state.hunt, vitals: order.map((cls) => vitals[state.team.indexOf(cls)]) };
+  state.team = [...order];
+  state.orderedAt = now;
+  if (state.activity === "dungeon") state.clock = now;
 }
 
 /** Traz o grupo de volta para a vila. */
@@ -381,6 +427,7 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
   if (!Number.isInteger(floor) || floor < 1 || floor > open) throw new RuleError("floor", `Escolha um andar de 1 a ${open}.`);
   const { hunt: last } = state;
   const samePlace = last.id === id && last.floor === floor;
+  if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, floor, locked === true), shielded: samePlace && last.shielded };
   state.clock = now;
@@ -398,29 +445,28 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
   if (--state.keys[id]! === 0) delete state.keys[id];
   const { hunt: last } = state;
   const samePlace = last.id === id && last.floor === FLOORS;
+  if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
   state.clock = now;
   drinkElixir(state);
 }
 
+const wornBy = (hero: Hero): Worn[] => Object.values(hero.gear).filter((worn) => worn !== undefined);
+const sumOf = (worn: readonly Worn[], part: (kind: Kind, tier: Tier) => number): number => worn.reduce((sum, { kind, tier }) => sum + part(kind, tier), 0);
+/** Pontos que as peças somam a uma maestria treinada. Só as que atacam ganham. */
+export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? sumOf(wornBy(hero), masteryOf) : 0);
+
 export function toFighter(hero: Hero): Fighter {
-  const slots = slotsOf(hero.cls);
-  const power = (slot: Slot): number => {
-    const worn = hero.gear[slot];
-    return worn ? powerOf(worn.kind, worn.tier) : EMPTY_POWER;
-  };
-  // Divide pela soma das partes: sem isso o arredondamento tiraria um ponto de vida na tela.
-  const averageBy = (share: (slot: Slot) => number): number =>
-    slots.reduce((sum, slot) => sum + share(slot) * power(slot), 0) / slots.reduce((sum, slot) => sum + share(slot), 0);
+  const worn = wornBy(hero);
   return {
     cls: hero.cls,
     level: hero.level,
-    skills: Object.fromEntries(Object.entries(hero.skills).map(([id, { level }]) => [id, level])),
-    weapon: averageBy(damageShare),
-    armor: averageBy(lifeShare),
+    skills: Object.fromEntries((Object.entries(hero.skills) as [SkillId, Training][]).map(([id, { level }]) => [id, level + extraMastery(hero, id)])),
+    attack: sumOf(worn, attackOf),
+    health: sumOf(worn, healthOf),
     abilities: hero.abilities,
-    stats: effectsOf(Object.values(hero.gear).map((worn) => statsOf(worn!.kind, worn!.tier))),
+    stats: effectsOf(worn.map(({ kind, tier }) => statsOf(kind, tier))),
   };
 }
 

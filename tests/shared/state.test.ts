@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { CLASS_IDS, slotsOf } from "../../shared/catalog.js";
 import { huntById, stagesOn } from "../../shared/dungeons.js";
 import { ABILITIES, type AbilityId } from "../../shared/abilities.js";
-import { crown, fighters, newGame, newHunt, newRuler, nextHunt, nextRandom, nextUnlock, RuleError, setAbility, setFocus, setHunt, setTeam, startTraining, unlockHero, type Hunt } from "../../shared/state.js";
+import { crown, fighters, newGame, newHunt, newRuler, nextHunt, nextRandom, nextUnlock, RuleError, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type Hunt } from "../../shared/state.js";
+import { advance } from "../../shared/advance.js";
 
 const NOW = 1_000_000;
 const start = () => newGame("warrior", NOW, 42);
@@ -20,9 +21,10 @@ test("a new game starts with one common-geared hero on floor 1", () => {
   assert.deepEqual(s.hunt, { id: "rats", floor: 1, home: 1, locked: false, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false, challenge: false });
   assert.equal(s.record, 1);
   assert.equal(s.bag.flat().reduce((a, b) => a + b, 0), 0);
-  const [{ stats, ...fighter }] = fighters(s);
-  assert.deepEqual(fighter, { cls: "warrior", level: 1, skills: { attack: 10, defense: 10, resistance: 10 }, weapon: 1, armor: 1, abilities: ["whirl", "ironAura"] });
-  assert.ok(Math.abs(stats!.armor! - (0.6 * 8.4) / (8.4 + 60)) < 1e-9);
+  const [{ stats, attack, health, ...fighter }] = fighters(s);
+  assert.ok(Math.abs(attack - 6) < 1e-9 && Math.abs(health - 46) < 1e-9);
+  assert.deepEqual(fighter, { cls: "warrior", level: 1, skills: { attack: 10, defense: 10, resistance: 10 }, abilities: ["whirl", "ironAura"] });
+  assert.ok(Math.abs(stats!.armor! - (0.6 * 16.8) / (16.8 + 60)) < 1e-9);
 });
 
 test("the second and third heroes can be called at level 1, with the lowest attack skill of the group", () => {
@@ -204,4 +206,44 @@ test("the ruler has a look and a plain name, chosen once", () => {
   crown(s, "king", "Igor");
   assert.equal(s.ruler!.name, "Igor");
   refuses(() => crown(s, "queen", "Outra"));
+});
+
+test("the player picks who goes in front, once a minute, and life follows each hero", () => {
+  const s = start();
+  unlockHero(s, "mage");
+  setTeam(s, ["mage", "warrior"], NOW);
+  assert.deepEqual(s.team, ["warrior", "mage"]);
+  s.hunt.vitals = [{ life: 0.9, ready: [] }, { life: 0.4, ready: [] }];
+  setOrder(s, ["mage", "warrior"], NOW + 1000);
+  assert.deepEqual(s.team, ["mage", "warrior"]);
+  assert.deepEqual(s.hunt.vitals.map(({ life }) => life), [0.4, 0.9]);
+  assert.deepEqual(fighters(s).map(({ cls }) => cls), ["mage", "warrior"]);
+  refuses(() => setOrder(s, ["warrior", "mage"], NOW + 60_000));
+  refuses(() => setOrder(s, ["mage"], NOW + 90_000));
+  setOrder(s, ["warrior", "mage"], NOW + 61_000);
+  assert.deepEqual(s.team, ["warrior", "mage"]);
+});
+
+test("the analyzer counts since the group entered the dungeon", () => {
+  const s = start();
+  advance(s, NOW + 120_000);
+  assert.ok(s.tally!.seconds > 0 && s.tally!.kills === s.kills && s.tally!.gold === s.gold && s.tally!.xp > 0);
+  setHunt(s, "rats", 1, true, NOW + 120_000);
+  assert.ok(s.tally!.kills > 0, "changing floor or lock keeps the count");
+  startTraining(s, NOW + 121_000);
+  setHunt(s, "rats", 1, false, NOW + 122_000);
+  assert.equal(s.tally, undefined);
+});
+
+test("the hunt analyzer counts only the current session: leaving or changing the team starts it over", () => {
+  for (const end of [(state: ReturnType<typeof start>) => setTeam(state, ["warrior"], NOW + 20_000), (state: ReturnType<typeof start>) => startTraining(state, NOW + 20_000)]) {
+    // arrange
+    const state = start();
+    advance(state, NOW + 10 * 60_000);
+    assert.ok(state.tally!.seconds > 0);
+    // act
+    end(state);
+    // assert
+    assert.equal(state.tally, undefined);
+  }
 });

@@ -78,12 +78,18 @@ func main() {
 	switch os.Args[1] {
 	case "predios":
 		sheet(os.Args[2])
+	case "tita":
+		titan(os.Args[2])
 	case "itens":
 		items(os.Args[2])
 	case "prova":
 		from, _ := strconv.Atoi(os.Args[3])
 		to, _ := strconv.Atoi(os.Args[4])
-		proof(os.Args[2], from, to)
+		first := 0
+		if len(os.Args) > 5 {
+			first, _ = strconv.Atoi(os.Args[5])
+		}
+		proof(os.Args[2], from, to, first)
 	case "varinhas":
 		wands(os.Args[2])
 	case "magias":

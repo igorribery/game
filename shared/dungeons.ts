@@ -34,23 +34,31 @@ export type HuntId =
   | "deadKingVault"
   | "abyss"
   | "eternalPeak"
-  | "brokenThrone";
-export type MonsterId = "rat" | "bug" | "rotworm" | "skeleton" | "troll" | "orc" | "cyclops" | "minotaur" | "dragon" | "demon";
+  | "brokenThrone"
+  | "buriedCity"
+  | "livingCrater"
+  | "hydraTemple"
+  | "glassCathedral"
+  | "titanVault"
+  | "stormSea"
+  | "frozenRoot"
+  | "sunPalace";
+export type MonsterId = "rat" | "bug" | "rotworm" | "skeleton" | "troll" | "orc" | "cyclops" | "minotaur" | "dragon" | "demon" | "hydra" | "titan";
 export type HuntType = "gold" | "xp" | "items";
 
 export const MONSTERS: Readonly<Record<MonsterId, string>> = {
-  rat: "Rato", bug: "Besouro", rotworm: "Verme", skeleton: "Esqueleto", troll: "Troll", orc: "Orc", cyclops: "Ciclope", minotaur: "Minotauro", dragon: "Dragão", demon: "Demônio",
+  rat: "Rato", bug: "Besouro", rotworm: "Verme", skeleton: "Esqueleto", troll: "Troll", orc: "Orc", cyclops: "Ciclope", minotaur: "Minotauro", dragon: "Dragão", demon: "Demônio", hydra: "Hidra", titan: "Titã",
 };
 
 /** Força do ataque em área em quem está atrás. Bicho pequeno só ataca em área quando tem elemento. */
 const AREA = { small: 0.2, medium: 0.35, large: 0.5 };
 const SMALL: readonly MonsterId[] = ["rat", "bug", "rotworm", "troll"];
-const LARGE: readonly MonsterId[] = ["dragon", "demon"];
+const LARGE: readonly MonsterId[] = ["dragon", "demon", "hydra", "titan"];
 export const areaOf = (monster: MonsterId, element: Element): number =>
   LARGE.includes(monster) ? AREA.large : !SMALL.includes(monster) ? AREA.medium : element === "fisico" ? 0 : AREA.small;
 /** Nome do ataque em área, para a tela. */
 export const areaName = (monster: MonsterId): string =>
-  monster === "skeleton" ? "Flecha perfurante" : LARGE.includes(monster) ? "Sopro" : SMALL.includes(monster) ? "Magia" : "Onda de choque";
+  monster === "skeleton" ? "Flecha perfurante" : monster === "titan" ? "Tremor" : LARGE.includes(monster) ? "Sopro" : SMALL.includes(monster) ? "Magia" : "Onda de choque";
 
 export interface HuntTypeDef {
   name: string;
@@ -89,9 +97,10 @@ export const FLOORS = 10;
 const CURVES: readonly Curve[] = [
   { start: 1, step: 1.7 }, { start: 13, step: 2.2 }, { start: 32, step: 2.2 }, { start: 48, step: 2.2 },
   { start: 59, step: 2.2 }, { start: 67, step: 2.2 }, { start: 74, step: 2.6 },
+  { start: 77, step: 2.6 }, { start: 90, step: 3.2 },
 ];
 /** Essência que o boss paga, na ordem das faixas. */
-const BOSS_ESSENCE = [20, 30, 45, 60, 80, 100, 120];
+const BOSS_ESSENCE = [20, 30, 45, 60, 80, 100, 120, 140, 160];
 
 /** Cada masmorra tem um tema de dois elementos, um deles em duas alas. Opostos (luz e trevas, fogo e gelo, raio e terra) nunca dividem a mesma. A última ala sempre ataca em área, ou o boss dela seria fácil. */
 export const HUNTS: readonly HuntDef[] = [
@@ -123,6 +132,14 @@ export const HUNTS: readonly HuntDef[] = [
   { id: "abyss", name: "Abismo", type: "xp", level: 80, defense: 0.4, materials: ["leather6", "bone6"], wings: [["demon", "fogo"], ["demon", "trevas"], ["dragon", "fogo"]] },
   { id: "eternalPeak", name: "Pico Eterno", type: "items", level: 80, defense: 0.4, materials: ["wood6", "gem6", "scale"], wings: [["dragon", "gelo"], ["dragon", "luz"], ["demon", "gelo"]] },
   { id: "brokenThrone", name: "Trono Partido", type: "items", level: 80, defense: 0.4, materials: ["metal6", "cloth6"], wings: [["demon", "terra"], ["dragon", "trevas"], ["demon", "terra"]] },
+  { id: "buriedCity", name: "Cidade Soterrada", type: "gold", level: 120, defense: 0.45, materials: ["horn"], wings: [["cyclops", "terra"], ["minotaur", "fisico"], ["hydra", "terra"]] },
+  { id: "livingCrater", name: "Cratera Viva", type: "xp", level: 120, defense: 0.45, materials: ["wood7", "metal7"], wings: [["dragon", "fogo"], ["hydra", "terra"], ["demon", "fogo"]] },
+  { id: "hydraTemple", name: "Templo da Hidra", type: "items", level: 120, defense: 0.45, materials: ["leather7", "bone7", "scale"], wings: [["hydra", "gelo"], ["demon", "trevas"], ["hydra", "gelo"]] },
+  { id: "glassCathedral", name: "Catedral de Vidro", type: "items", level: 120, defense: 0.45, materials: ["cloth7", "gem7"], wings: [["demon", "luz"], ["hydra", "raio"], ["dragon", "luz"]] },
+  { id: "titanVault", name: "Cofre dos Titãs", type: "gold", level: 200, defense: 0.5, materials: ["horn"], wings: [["titan", "fisico"], ["dragon", "luz"], ["titan", "fisico"]] },
+  { id: "stormSea", name: "Mar de Tempestades", type: "xp", level: 200, defense: 0.5, materials: ["leather8", "bone8"], wings: [["hydra", "raio"], ["demon", "trevas"], ["titan", "raio"]] },
+  { id: "frozenRoot", name: "Raiz Congelada", type: "items", level: 200, defense: 0.5, materials: ["wood8", "gem8", "scale"], wings: [["titan", "gelo"], ["hydra", "terra"], ["titan", "gelo"]] },
+  { id: "sunPalace", name: "Palácio do Sol", type: "items", level: 200, defense: 0.5, materials: ["metal8", "cloth8"], wings: [["titan", "luz"], ["demon", "fogo"], ["titan", "luz"]] },
 ];
 /** Uma faixa de masmorras para cada nível de item. */
 const HUNT_LEVELS = [...new Set(HUNTS.map(({ level }) => level))];
@@ -142,6 +159,7 @@ const ELEMENT_SUFFIX: Readonly<Record<Element, string>> = {
 };
 
 export const nameOf = (monster: MonsterId, element: Element): string => MONSTERS[monster] + ELEMENT_SUFFIX[element];
+export const goldenName = (monster: MonsterId): string => `${MONSTERS[monster]} ${monster === "hydra" ? "dourada" : "dourado"}`;
 
 /** Primeiro andar de cada ala. */
 export const WING_STARTS = [1, 4, 7] as const;
@@ -167,6 +185,8 @@ const COMPANIONS: Readonly<Record<MonsterId, Readonly<Partial<Record<Role, Monst
   minotaur: { small: "orc", brute: "cyclops", shooter: "skeleton", caster: "demon" },
   dragon: { small: "skeleton", brute: "minotaur", shooter: "cyclops", caster: "demon" },
   demon: { small: "skeleton", brute: "minotaur", shooter: "cyclops" },
+  hydra: { small: "troll", brute: "cyclops", caster: "demon" },
+  titan: { small: "minotaur", brute: "dragon", shooter: "cyclops", caster: "demon" },
 };
 export const monsterIn = (foe: WingFoe, role: Role): MonsterId => COMPANIONS[foe.monster][role] ?? foe.monster;
 /** Ondas do andar, sem o capitão, e quem vem em uma etapa. */

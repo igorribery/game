@@ -67,7 +67,7 @@ test("time passes on the server and only once", async () => {
 
 test("a repeated request counts once", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.bag[0][0] = 9; s.gold = 1000; });
+  await edit(p.userId, (s) => { s.seed = 1; s.bag[0][0] = 9; s.gold = 1000; }); // com o sorteio fixo, a fusão sempre dá certo
   const body = { requestId: "same-request", kind: 0, tier: 0, boost: 0, all: false };
   const first = await p.call("/fuse", body);
   const second = await p.call("/fuse", body);
@@ -96,7 +96,7 @@ test("no request creates gold, items or levels", async () => {
   const before = await p.game();
   const attempts: [string, object][] = [
     ...[-1, 1.5, "1e9", null, 3, true].map((count): [string, object] => ["/sell", { kind: 49, tier: 1, count }]),
-    ["/melt", { kind: 378, tier: 1, count: 1 }],
+    ["/melt", { kind: 486, tier: 1, count: 1 }],
     ["/sell", { kind: 49, tier: "ouro", count: 1 }],
     ["/sell", { kind: "__proto__", tier: 1, count: 1 }],
     ["/team", { team: ["mage", "druid", "warrior", "archer"] }],

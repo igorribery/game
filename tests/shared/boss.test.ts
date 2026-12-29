@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance } from "../../shared/advance.js";
-import { bossEssence, FLOORS, huntById, HUNTS } from "../../shared/dungeons.js";
+import { advance, BOSS_WORTH } from "../../shared/advance.js";
+import { mob, xpShare } from "../../shared/balance.js";
+import { bossEssence, FLOORS, HUNT_TYPES, huntById, HUNTS, powerOn } from "../../shared/dungeons.js";
 import { challengeBoss, newGame, RuleError, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../shared/state.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
@@ -48,12 +49,19 @@ test("a second order during the fight spends no other key", () => {
   assert.deepEqual([s.keys.rats, s.hunt.floor, s.hunt.challenge], [1, FLOORS, true]);
 });
 
-test("a beaten boss pays only essence, and the group goes back to floor 10", () => {
+test("a beaten boss pays XP, gold, essence and one rare or better piece, and the group goes back to floor 10", () => {
   const s = ready();
   challengeBoss(s, "rats", 0);
   const before = fightOut(s);
+  const byTier = s.bag[0].map((_, tier) => s.bag.reduce((sum, row) => sum + row[tier], 0));
+  assert.deepEqual([byTier.slice(0, 2), byTier.reduce((a, b) => a + b)], [[0, 0], 1]);
   assert.deepEqual([s.essence - before.essence, s.slain.rats, s.kills - before.kills], [bossEssence(rats), 1, 1]);
-  assert.deepEqual([s.gold, s.heroes.map((h) => h.xp), s.materials], [before.gold, before.xp, before.materials]);
+  const { xp, gold } = mob(powerOn(rats, FLOORS));
+  const pays = HUNT_TYPES[rats.type];
+  assert.equal(s.gold - before.gold, gold * BOSS_WORTH * pays.gold);
+  assert.ok(s.heroes.every((h, i) => h.xp !== before.xp[i]));
+  assert.ok(s.tally!.xp >= xp * BOSS_WORTH * pays.xp * xpShare(3));
+  assert.deepEqual(s.materials, before.materials);
   assert.deepEqual([s.hunt.floor, s.hunt.wave, s.hunt.vitals, s.keys.rats], [FLOORS, 0, [], undefined]);
 });
 

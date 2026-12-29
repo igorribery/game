@@ -37,7 +37,7 @@ function pieceGrid(grid: number[][]): string {
 }
 
 const materialRow = ({ materials }: Report): string => `<div class="row">${(Object.entries(materials) as [MaterialId, number][]).map(([id, count]) =>
-  `<span class="row">${materialIcon(id)}<span><b>${whole(count)}</b> ${MATERIALS[id].name}</span></span>`).join("")}</div>`;
+  `<span class="row" data-material="${id}">${materialIcon(id)}<span><b>${whole(count)}</b> ${MATERIALS[id].name}</span></span>`).join("")}</div>`;
 
 function dungeonSummary(report: Report): string {
   const levels = Object.entries(report.levels).map(([cls, gained]) => `<li>${CLASSES[cls as ClassId].name}: +${gained} ${gained === 1 ? "nível" : "níveis"}</li>`).join("");

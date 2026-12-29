@@ -34,6 +34,8 @@ const BY_MONSTER: Readonly<Record<MonsterId, Partial<Defenses>>> = {
   minotaur: { fisico: -5, gelo: 5, terra: 5, luz: -5 },
   dragon: { fisico: -5, fogo: -5, gelo: 5, terra: -5 },
   demon: { fogo: -10, gelo: 5, luz: 5, trevas: -5 },
+  hydra: { fogo: 5, raio: 5, gelo: -5, terra: -5 },
+  titan: { fisico: -5, trevas: 5, luz: -5, fogo: -5 },
 };
 
 const LIST = Object.keys(BY_ELEMENT) as Element[];

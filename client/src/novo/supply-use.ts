@@ -1,0 +1,62 @@
+// Clicar em um material ou elixir leva ao lugar que o usa: Forja, Fusão ou Alquimia.
+import { CLASS_IDS, ITEM_LEVELS, kindOf, slotAt, TIERS, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
+import { materialsOf, type ForgeMaterial, type MaterialId } from "../../../shared/materials.js";
+import type { GameView } from "../../../shared/view.js";
+import { PIECE_RECIPES } from "../../../shared/work.js";
+import { openAlchemy, openGrade } from "./alchemy.js";
+import { heroIn } from "./classes.js";
+import { openForgeWith, openRecipe } from "./forge.js";
+import { placesOf } from "./pieces.js";
+
+export interface PieceRef { kind: Kind; tier: Tier }
+
+/** Os heróis do time vêm primeiro. */
+const classesFor = (view: GameView): ClassId[] => [...view.team, ...CLASS_IDS.filter((cls) => !view.team.includes(cls))];
+
+/** Uma peça do nível do material cuja receita o leva: a raridade mais baixa que o usa. */
+export function forgeFor(view: GameView, id: ForgeMaterial): PieceRef {
+  const rank = Number(id.at(-1));
+  for (const cls of classesFor(view)) {
+    for (const [tier, { amounts }] of PIECE_RECIPES.entries()) {
+      const place = placesOf(cls).find((one) => materialsOf(cls, one, rank, amounts.length).includes(id));
+      if (place) return { kind: kindOf(slotAt(cls, place)!, rank), tier: tier as Tier };
+    }
+  }
+  throw new Error(`Nenhuma peça leva ${id}.`);
+}
+
+const FIRST_SCALE_TIER = TIERS.findIndex((tier) => tier.fuseScales > 0) as Tier;
+
+/** A maior pilha que já pede escama. Sem nenhuma, a arma do primeiro herói na primeira raridade que pede. */
+export function fusionFor(view: GameView): PieceRef {
+  let best: (PieceRef & { owned: number }) | null = null;
+  view.bag.forEach((tiers, kind) => tiers.forEach((owned, tier) => {
+    // A última raridade não funde.
+    if (tier >= FIRST_SCALE_TIER && tier < TIERS.length - 1 && owned > (best?.owned ?? 0)) best = { kind, tier: tier as Tier, owned };
+  }));
+  if (best) {
+    const { kind, tier } = best as PieceRef;
+    return { kind, tier };
+  }
+  const cls = view.team[0];
+  const level = heroIn(view, cls)?.level ?? 1;
+  return { kind: kindOf(slotAt(cls, "weapon")!, ITEM_LEVELS.findLastIndex((needed) => needed <= level)), tier: FIRST_SCALE_TIER };
+}
+
+function useMaterial(view: GameView, id: MaterialId): void {
+  if (id === "slime" || id === "horn") return openAlchemy(view, id);
+  if (id === "scale") {
+    const { kind, tier } = fusionFor(view);
+    return openForgeWith(kind, tier);
+  }
+  const { kind, tier } = forgeFor(view, id);
+  openRecipe(kind, tier);
+}
+
+/** Verdadeiro quando o clique era de um material ou elixir. */
+export function useSupply(view: GameView, action: string, data: Readonly<Record<string, string | undefined>>): boolean {
+  if (action === "use-material") useMaterial(view, data.id as MaterialId);
+  else if (action === "use-elixir") openGrade(Number(data.grade));
+  else return false;
+  return true;
+}

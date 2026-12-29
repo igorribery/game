@@ -4,7 +4,7 @@ import type { Hero, Worn } from "../../../shared/state.js";
 import { whole } from "./format.js";
 import { placeIn } from "./pieces.js";
 
-/** Onde está o desenho da peça: uma folha por classe, com os sete níveis de cada espaço em linhas seguidas e uma coluna por raridade. */
+/** Onde está o desenho da peça: uma folha por classe, com os níveis de cada espaço em linhas seguidas e uma coluna por raridade. */
 export function itemArt(kind: Kind): { file: string; row: number; rows: number } {
   const { cls } = PIECES[kind];
   const slots = slotsOf(cls); // os espaços de uma classe não são vizinhos em SLOTS
@@ -26,12 +26,12 @@ const inside = (kind: Kind, tier: Tier, count?: number): string =>
 
 /** Peça que só aparece, sem clique. */
 export const stillSlot = (kind: Kind, tier: Tier, count?: number): string =>
-  `<span class="slot" role="img" aria-label="${slotLabel(kind, tier, count)}" title="${itemName(kind, tier)}" style="--c:${TIERS[tier].color}">${inside(kind, tier, count)}</span>`;
+  `<span class="slot" role="img" aria-label="${slotLabel(kind, tier, count)}" data-item="${kind}:${tier}" style="--c:${TIERS[tier].color}">${inside(kind, tier, count)}</span>`;
 
 /** Peça guardada que pode ser escolhida. Sem nenhuma, fica apagada. */
 export const stackKey = (action: string, kind: Kind, tier: Tier): string => `${action}-${kind}-${tier}`;
 export const stackSlot = (kind: Kind, tier: Tier, owned: number, pressed: boolean, action: string): string =>
-  `<button class="slot${owned ? "" : " none"}" style="--c:${TIERS[tier].color}" aria-label="${slotLabel(kind, tier, owned)}" title="${itemName(kind, tier)}" aria-pressed="${pressed}"
+  `<button class="slot${owned ? "" : " none"}" style="--c:${TIERS[tier].color}" aria-label="${slotLabel(kind, tier, owned)}" data-item="${kind}:${tier}" aria-pressed="${pressed}"
     data-key="${stackKey(action, kind, tier)}" data-do="${action}" data-kind="${kind}" data-tier="${tier}">${inside(kind, tier, owned)}</button>`;
 
 /** Lugar vazio que só aparece, com o desenho da peça comum quase apagado. */
@@ -47,6 +47,6 @@ export function wornSlot({ cls, gear }: Hero, place: Place, pressed: boolean): s
   if (slot === null) return twoHands(cls);
   const worn: Worn | undefined = gear[slot];
   const label = worn ? slotLabel(worn.kind, worn.tier) : `${placeName(cls, placeOf(slot))}: vazio`;
-  return `<button class="slot${worn ? "" : " bare"}" ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" title="${worn ? itemName(worn.kind, worn.tier) : label}" aria-pressed="${pressed}"
+  return `<button class="slot${worn ? "" : " bare"}" ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" ${worn ? `data-item="${worn.kind}:${worn.tier}"` : `title="${label}"`} aria-pressed="${pressed}"
     data-key="worn-${cls}-${place}" data-do="worn" data-cls="${cls}" data-place="${place}">${worn ? inside(worn.kind, worn.tier) : itemIcon(kindOf(slot, 0), 0)}</button>`;
 }

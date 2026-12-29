@@ -15,6 +15,29 @@ class Bend:
         self.name, self.region, self.pivot, self.soft = name, region, np.array(pivot, float), soft
 
 
+def stretch(image, rest, to_be, cells, view, size):
+    """Leva cada quadrado da malha de `rest`, em pontos do desenho, para `to_be`, visto por `view`."""
+    width, height = size
+    at = to_be @ view[:, :2].T + view[:, 2]
+    mx, my = np.full((height, width), -1e4, np.float32), np.full((height, width), -1e4, np.float32)
+    for j, i in cells:
+        for tri in (((j, i), (j, i + 1), (j + 1, i)), ((j + 1, i + 1), (j + 1, i), (j, i + 1))):
+            to = np.array([at[t] for t in tri], np.float32)
+            x0, y0 = np.floor(to.min(0)).astype(int) - 1
+            x1, y1 = np.ceil(to.max(0)).astype(int) + 2
+            x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            back = cv2.getAffineTransform(to, np.array([rest[t] for t in tri], np.float32))
+            mask = np.zeros((y1 - y0, x1 - x0), np.uint8)
+            cv2.fillConvexPoly(mask, np.round((to - [x0, y0]) * 16).astype(np.int32), 1, shift=4)
+            ys, xs = np.nonzero(mask)
+            X, Y = xs + x0, ys + y0
+            mx[Y, X] = back[0, 0] * X + back[0, 1] * Y + back[0, 2]
+            my[Y, X] = back[1, 0] * X + back[1, 1] * Y + back[1, 2]
+    return cv2.remap(image, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+
+
 class Skin:
     """`folds`: do mais solto ao que carrega os outros. Região nula: o desenho todo."""
 
@@ -57,25 +80,7 @@ class Skin:
 
     def draw(self, pose, view, size):
         """`view`: matriz 2x3 do desenho para o quadro de saída, de tamanho `size` (largura, altura)."""
-        width, height = size
-        at = self.bent(pose) @ view[:, :2].T + view[:, 2]
-        mx, my = np.full((height, width), -1e4, np.float32), np.full((height, width), -1e4, np.float32)
-        for j, i in self.cells:
-            for tri in (((j, i), (j, i + 1), (j + 1, i)), ((j + 1, i + 1), (j + 1, i), (j, i + 1))):
-                to = np.array([at[t] for t in tri], np.float32)
-                x0, y0 = np.floor(to.min(0)).astype(int) - 1
-                x1, y1 = np.ceil(to.max(0)).astype(int) + 2
-                x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
-                if x1 <= x0 or y1 <= y0:
-                    continue
-                back = cv2.getAffineTransform(to, np.array([self.rest[t] for t in tri], np.float32))
-                mask = np.zeros((y1 - y0, x1 - x0), np.uint8)
-                cv2.fillConvexPoly(mask, np.round((to - [x0, y0]) * 16).astype(np.int32), 1, shift=4)
-                ys, xs = np.nonzero(mask)
-                X, Y = xs + x0, ys + y0
-                mx[Y, X] = back[0, 0] * X + back[0, 1] * Y + back[0, 2]
-                my[Y, X] = back[1, 0] * X + back[1, 1] * Y + back[1, 2]
-        return cv2.remap(self.image, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        return stretch(self.image, self.rest, self.bent(pose), self.cells, view, size)
 
 
 class Beast:

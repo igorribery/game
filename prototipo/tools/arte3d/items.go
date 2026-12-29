@@ -13,25 +13,26 @@ import (
 
 // piece desenha um espaço de equipamento. A ordem é a de SLOTS em shared/catalog.ts.
 type piece struct {
+	name string
 	cls  string
 	draw func(Pen, *kit)
 }
 
 var pieces = []piece{
-	{"warrior", sword}, {"warrior", shield}, {"warrior", greatHelm}, {"warrior", cuirass},
-	{"priest", scepter}, {"priest", mitre}, {"priest", vestment},
-	{"mage", fireStaff}, {"mage", witchHat}, {"mage", mantle},
-	{"druid", branch}, {"druid", antlers}, {"druid", leafCloak},
-	{"warlock", skullStaff}, {"warlock", hood}, {"warlock", tatters},
-	{"archer", longbow}, {"archer", hunterCap}, {"archer", jerkin},
-	{"arbalist", crossbow}, {"arbalist", goggles}, {"arbalist", coat},
-	{"warrior", plateLegs}, {"warrior", sabatons}, {"warrior", signet}, {"warrior", medal},
-	{"priest", cassock}, {"priest", sandals}, {"priest", weddingBand}, {"priest", rosary}, {"priest", reliquary},
-	{"mage", balloonPants}, {"mage", curledShoes}, {"mage", arcaneRing}, {"mage", moonAmulet}, {"mage", flameOrb},
-	{"druid", leafPants}, {"druid", rootBoots}, {"druid", sproutRing}, {"druid", leafNecklace}, {"druid", worldSeed},
-	{"warlock", ragPants}, {"warlock", clawBoots}, {"warlock", boneRing}, {"warlock", toothTalisman}, {"warlock", darkSkull},
-	{"archer", hunterBreeches}, {"archer", hunterBoots}, {"archer", thumbGuard}, {"archer", fangPendant},
-	{"arbalist", dungarees}, {"arbalist", combatBoots}, {"arbalist", gearRing}, {"arbalist", pocketWatch},
+	{"sword", "warrior", sword}, {"shield", "warrior", shield}, {"greatHelm", "warrior", greatHelm}, {"cuirass", "warrior", cuirass},
+	{"scepter", "priest", scepter}, {"mitre", "priest", mitre}, {"vestment", "priest", vestment},
+	{"fireStaff", "mage", fireStaff}, {"witchHat", "mage", witchHat}, {"mantle", "mage", mantle},
+	{"branch", "druid", branch}, {"antlers", "druid", antlers}, {"leafCloak", "druid", leafCloak},
+	{"skullStaff", "warlock", skullStaff}, {"hood", "warlock", hood}, {"tatters", "warlock", tatters},
+	{"longbow", "archer", longbow}, {"hunterCap", "archer", hunterCap}, {"jerkin", "archer", jerkin},
+	{"crossbow", "arbalist", crossbow}, {"goggles", "arbalist", goggles}, {"coat", "arbalist", coat},
+	{"plateLegs", "warrior", plateLegs}, {"sabatons", "warrior", sabatons}, {"signet", "warrior", signet}, {"medal", "warrior", medal},
+	{"cassock", "priest", cassock}, {"sandals", "priest", sandals}, {"weddingBand", "priest", weddingBand}, {"rosary", "priest", rosary}, {"reliquary", "priest", reliquary},
+	{"balloonPants", "mage", balloonPants}, {"curledShoes", "mage", curledShoes}, {"arcaneRing", "mage", arcaneRing}, {"moonAmulet", "mage", moonAmulet}, {"flameOrb", "mage", flameOrb},
+	{"leafPants", "druid", leafPants}, {"rootBoots", "druid", rootBoots}, {"sproutRing", "druid", sproutRing}, {"leafNecklace", "druid", leafNecklace}, {"worldSeed", "druid", worldSeed},
+	{"ragPants", "warlock", ragPants}, {"clawBoots", "warlock", clawBoots}, {"boneRing", "warlock", boneRing}, {"toothTalisman", "warlock", toothTalisman}, {"darkSkull", "warlock", darkSkull},
+	{"hunterBreeches", "archer", hunterBreeches}, {"hunterBoots", "archer", hunterBoots}, {"thumbGuard", "archer", thumbGuard}, {"fangPendant", "archer", fangPendant},
+	{"dungarees", "arbalist", dungarees}, {"combatBoots", "arbalist", combatBoots}, {"gearRing", "arbalist", gearRing}, {"pocketWatch", "arbalist", pocketWatch},
 }
 
 func at(k *kit, v ...float64) float64 { return v[min(k.t, len(v)-1)] }
@@ -373,6 +374,9 @@ func fireStaff(p Pen, k *kit) {
 		h.Rz(360/float64(n)*float64(i)+90).Tube(1.8, .5, k.trim, V{0, 1, 0}, V{r, 0, 4}, V{r, 0, 11}, V{r * .5, 0, 17})
 	}
 	fire := []*Mat{crystal("#b06a4a", .15), crystal("#ff8a3c", .5), crystal("#ff7a2b", .7), crystal("#ff9a2b", .9), crystal("#ff3a2b", 1), crystal("#ffd45a", 1), crystal("#9fdcff", 1)}[k.t]
+	if k.two != nil {
+		fire = crystal(k.two[1], .9)
+	}
 	h.At(0, 0, 2).Gem(at(k, 3.4, 4, 4.8, 5.2, 5.6, 5.8, 6), at(k, 12, 14, 17, 19, 20, 21, 22), fire)
 	h.At(0, 0, 3).Rx(180).Gem(at(k, 3.4, 4, 4.8, 5.2, 5.6, 5.8, 6), 4, fire)
 	if k.t >= 2 { // labaredas
@@ -380,6 +384,9 @@ func fireStaff(p Pen, k *kit) {
 		for i := 0; i < n; i++ {
 			a := (float64(i) - float64(n-1)/2) * 32
 			h.At(0, -3, 6).Ry(a).At(0, 0, 6).Cone(3, .2, 15+4*hash(i, 2, k.t), glow([]string{"#ff7a1f", "#ffb83c", "#ff2b2b", "#ffd45a", "#8fc8ff"}[min(4, k.t-2)], .8))
+			if k.two != nil {
+				h.S.Prims[len(h.S.Prims)-1].M = glow(k.two[i%2], .8)
+			}
 		}
 	}
 	if k.t >= 5 {
@@ -477,8 +484,11 @@ func branch(p Pen, k *kit) {
 	} else if k.t == 3 {
 		green = leaves("#8a4416", "#f0b03c", .5)
 	}
+	if k.two != nil {
+		green = leaves(k.two[0], k.two[1], .5)
+	}
 	green.Leaf = false
-	if k.t >= 4 {
+	if k.t >= 4 && k.two == nil {
 		green = &Mat{F: k.feather.F}
 	}
 	p.Tube(1.7, 2.6, k.wood, V{0, 0, -35}, V{2, 0, -22}, V{-2, 0, -8}, V{1.6, 0, 4}, V{-1, 0, 13})
@@ -498,6 +508,9 @@ func branch(p Pen, k *kit) {
 	if k.t < 3 {
 		stone = crystal([]string{"#7a9a6a", "#5ce07a", "#6ee7f5"}[k.t], .2+.25*float64(k.t))
 	}
+	if k.two != nil {
+		stone = crystal(k.two[1], .7)
+	}
 	p.At(-.6, 0, 22-r*.5).Gem(r*.42, r*1.15, stone)
 	if k.t >= 3 {
 		for i := 0; i < 3; i++ {
@@ -513,6 +526,9 @@ func antlers(p Pen, k *kit) {
 	horn := leather(hex([]string{"#a08a68", "#b89a6a", "#c8b48a", "#e0a848", "#5a2430", "#fff0cc", "#a8e8ff"}[k.t]))
 	if k.t == 6 {
 		horn = crystal("#a8ecff", .4)
+	}
+	if k.two != nil {
+		horn = k.wood
 	}
 	s := at(k, .62, .76, .88, 1, 1.05, 1.08, 1.1)
 	p = p.At(0, 0, -8)
@@ -538,6 +554,9 @@ func antlers(p Pen, k *kit) {
 		green = leaves("#c8a23c", "#fff0b0", .5)
 	} else if k.t == 6 {
 		green = leaves("#4a78d8", "#a8f0ff", .5)
+	}
+	if k.two != nil {
+		green = leaves(k.two[0], k.two[1], .55)
 	}
 	green = &Mat{F: green.F}
 	p.At(0, 0, -11).Oval(16, 11, 1.06, 10, k.hide) // tiara de couro e a grinalda
@@ -575,6 +594,9 @@ func leafCloak(p Pen, k *kit) {
 		a, b = "#c09a3c", "#fff4c4"
 	case 6:
 		a, b = "#3a66c8", "#a8f4ff"
+	}
+	if k.two != nil {
+		a, b = k.two[0], k.two[1]
 	}
 	leafy := &Mat{F: leaves(a, b, .6).F}
 	p.At(0, -3, 0).Puff(mirror(P2{0, -26}, P2{19, -25}, P2{18, 0}, P2{15, 14}, P2{8, 22}, P2{0, 21}), true, 9, 6, k.hide, nil, 0)
@@ -652,8 +674,12 @@ func hood(p Pen, k *kit) {
 	p.Puff(cape, true, 11, 9, k.cloth, nil, 0)
 	p.At(0, 5, 1).Puff(mirror(P2{0, -13}, P2{9, -10}, P2{12, 2}, P2{8, 13}, P2{0, 18}), true, 5, 6, k.cloth, k.trim, at(k, 1.4, 1.8, 2.2, 2.4)) // borda do capuz
 	p.At(0, 8.2, 0).Puff(mirror(P2{0, -10}, P2{7, -8}, P2{9, 2}, P2{6, 10}, P2{0, 14}), true, 4, 3.6, flat("#07050a"), nil, 0)
+	eyes := [7]string{"#8a7aa0", "#a86ae0", "#b852ff", "#ffb02e", "#ff2b45", "#fff0a8", "#7fe9ff"}[k.t]
+	if k.two != nil {
+		eyes = k.two[1]
+	}
 	p.Both(func(q Pen) { // olhos
-		q.At(3.8, 12, 1).Ry(-14).Ball(2.5, .8, at(k, .8, 1, 1.2, 1.4), glow([]string{"#8a7aa0", "#a86ae0", "#b852ff", "#ffb02e", "#ff2b45", "#fff0a8", "#7fe9ff"}[k.t], 1.2))
+		q.At(3.8, 12, 1).Ry(-14).Ball(2.5, .8, at(k, .8, 1, 1.2, 1.4), glow(eyes, 1.2))
 	})
 	if k.t >= 1 {
 		p.At(0, 9, -17).Skull(at(k, 0, 4, 4.6, 5, 5.4, 5.4, 5.6), k)
@@ -767,7 +793,7 @@ func hunterCap(p Pen, k *kit) {
 		q := p.At(3, -2-float64(i), 0).Ry(38 + float64(i)*17)
 		l := 33 - float64(i)*4
 		c := k.feather
-		if k.t < 3 {
+		if k.t < 3 && k.two == nil {
 			c = plate(hex([]string{"#a89a80", "#c8443c", "#e8e4d8"}[k.t]), .1)
 		}
 		q.At(0, 0, l*.55).Ball(4, 1.2, l*.46, c)
@@ -905,6 +931,9 @@ func goggles(p Pen, k *kit) {
 	}
 	p.At(0, 0, 1).Cone(19.2, 18.8, 5, k.lining) // tira dos óculos
 	lens := crystal([]string{"#7a94a0", "#5ce07a", "#5a9cff", "#ffb02e", "#ff3d58", "#ffe48a", "#7fe9ff"}[k.t], .35+.08*float64(k.t))
+	if k.two != nil {
+		lens = crystal(k.two[1], .7)
+	}
 	r := at(k, 5.8, 6.2, 6.8, 7.2, 7.4, 7.6, 7.8)
 	p.Both(func(q Pen) {
 		g := q.At(7.8, 15, 3.4).Rz(-14).Rx(-90)
@@ -979,9 +1008,17 @@ func coat(p Pen, k *kit) {
 }
 
 // ---------- folha ----------
-const slot = 64
+const slot, levels = 64, 9
 
-func icon(it piece, t, tier int) []Pixel { return shoot(it.draw, newKit(it.cls, t, tier)) }
+// icon desenha a peça e, do nível 150 em diante, os enfeites do tema por cima.
+func icon(it piece, t, tier int) []Pixel {
+	return shoot(func(p Pen, k *kit) {
+		it.draw(p, k)
+		if t >= 7 {
+			themes[it.cls][t-7].adorn(p, k, it.name)
+		}
+	}, newKit(it.cls, it.name, t, tier))
+}
 
 func shoot(draw func(Pen, *kit), k *kit) []Pixel {
 	s := &Scene{Sun: V{-.55, .72, .62}.Norm(), SunCol: V{1.35, 1.27, 1.1}, Sky: V{.5, .54, .64}}
@@ -1015,16 +1052,16 @@ func items(out string) {
 	var wg sync.WaitGroup
 	gate := make(chan bool, max(1, runtime.NumCPU()*2/3))
 	for cls, slots := range sheets {
-		img := image.NewNRGBA(image.Rect(0, 0, slot*7, slot*7*len(slots)))
+		img := image.NewNRGBA(image.Rect(0, 0, slot*7, slot*levels*len(slots)))
 		var cells sync.WaitGroup
 		for r, it := range slots {
-			for i := 0; i < 49; i++ {
+			for i := 0; i < 7*levels; i++ {
 				cells.Add(1)
 				gate <- true
 				go func() {
 					defer cells.Done()
 					t, tier := i/7, i%7
-					stamp(img, icon(it, t, tier), tier*slot, (r*7+t)*slot, tier)
+					stamp(img, icon(it, t, tier), tier*slot, (r*levels+t)*slot, tier)
 					<-gate
 				}()
 			}
@@ -1086,16 +1123,17 @@ func stamp(img *image.NRGBA, px []Pixel, ox, oy, t int) {
 	}
 }
 
-// proof grava uma prova rápida: uma linha por item, os sete níveis, cada um na raridade de mesmo número.
-func proof(out string, from, to int) {
-	img := image.NewNRGBA(image.Rect(0, 0, slot*7, slot*(to-from)))
+// proof grava uma prova rápida: uma linha por item, os níveis de `first` em diante, cada um na raridade de mesmo número.
+func proof(out string, from, to, first int) {
+	img := image.NewNRGBA(image.Rect(0, 0, slot*levels, slot*(to-from)))
 	var cells sync.WaitGroup
 	for r, it := range pieces[from:to] {
-		for t := 0; t < 7; t++ {
+		for t := first; t < levels; t++ {
 			cells.Add(1)
 			go func() {
 				defer cells.Done()
-				stamp(img, icon(it, t, t), t*slot, r*slot, t)
+				tier := []int{0, 1, 2, 3, 4, 5, 6, 2, 5}[t]
+				stamp(img, icon(it, t, tier), t*slot, r*slot, tier)
 			}()
 		}
 	}

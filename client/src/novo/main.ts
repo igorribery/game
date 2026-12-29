@@ -8,25 +8,27 @@ import { setupChoice } from "./choose.js";
 import { chosenRuler, forgetRuler, setupCrown } from "./crown.js";
 import { byId, focusFirst, onAction, showInside } from "./dom.js";
 import { isSaving, toggleSaving } from "./energy.js";
-import { clearFeed, tellNews } from "./feed.js";
 import { createFightView } from "./fight-view.js";
 import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { renderGroup } from "./hud.js";
-import { renderHunting, showVitals, toggleWide } from "./hunting.js";
+import { ONE_COLUMN, renderHunting, showVitals, toggleWide } from "./hunting.js";
 import { followFloorOrders, orderHunt } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
 import { labelOf, renderMenu, renderProfile } from "./menu.js";
 import { setNavigator, type Screen } from "./nav.js";
 import { PLACES } from "./places.js";
-import { showShelf } from "./bag-stock.js";
+import { showHuntTab } from "./hunt-bag.js";
+import { useSupply } from "./supply-use.js";
+import { followDrag, showOrderWait } from "./hunt-heroes.js";
+import { orderWait } from "../../../shared/state.js";
 import { pathOf, screenAt } from "./routes.js";
 import { resetAmount } from "./shop.js";
 import { createStore, type Status } from "./store.js";
 import { setupTips } from "./tips.js";
 import { enterScreen, popIn } from "./transitions.js";
-import { openDialog, say, TITLE, type After } from "./ui.js";
+import { openDialog, say, send, TITLE, type After } from "./ui.js";
 import { createVillage } from "./village.js";
 import { createVillageScreen, type VillageScreen } from "./village-screen.js";
 import { busyAt, resetCount, tickWork } from "./workshop.js";
@@ -38,7 +40,7 @@ const store = createStore(
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Abaixo disto as caixas ficam em uma coluna e a página rola. */
-const oneColumn = matchMedia("(max-width:1099px)");
+const oneColumn = matchMedia(ONE_COLUMN);
 /** Intervalo entre duas escritas da vida no painel da Caçada. */
 const VITALS_MS = 250;
 let screen: Screen = screenAt(location.pathname);
@@ -74,12 +76,24 @@ function renderBattle(): void {
   renderHunting(store, !showsBattle(), fight.shown());
   fight.show("battle-view", view, store.report);
   showVitals(view, fight.shown());
+  tickOrder();
+}
+
+function tickOrder(): void {
+  const { view } = store;
+  if (screen === "battle" && view?.ruler) showOrderWait(byId("dock"), orderWait(view, store.now()));
+}
+
+/** Troca dois heróis de lugar. */
+async function swapPlaces(from: ClassId, to: ClassId): Promise<void> {
+  const { team } = store.view!;
+  const order = team.map((cls) => (cls === from ? to : cls === to ? from : cls));
+  if (await send(store, "/order", { order })) say("Ordem trocada. A próxima troca libera em 60 s.", "good");
 }
 
 /** Mostra uma tela por vez: a vila, a luta ou um prédio. */
 function renderGame(): void {
   const panel = byId("panel");
-  tellNews(store.report);
   byId("village").hidden = screen !== "village";
   byId("battle").hidden = screen !== "battle";
   panel.hidden = screen === "village" || screen === "battle";
@@ -157,7 +171,6 @@ function forgetAccount(): void {
   village?.hide();
   village = null;
   screen = screenAt(location.pathname); // quem entra de novo volta para a tela do endereço
-  clearFeed();
   resetBag();
   resetForge();
   resetAmount();
@@ -221,6 +234,7 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
     if (data.cls) showHero(data.cls as ClassId);
     return openScreen(data.screen as Screen);
   }
+  if (useSupply(store.view!, action, data)) return;
   if (action === "change") return openScreen("gate");
   if (action === "watch") return openScreen("battle");
   if (action === "pick") {
@@ -229,7 +243,12 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   }
   if (action === "fold") toggleFold();
   else if (action === "widen") toggleWide();
-  else if (action === "shelf") showShelf(data.shelf!);
+  else if (action === "hunt-tab") showHuntTab(data.tab!);
+  else if (action === "tally") await send(store, "/tally", {});
+  else if (action === "move") {
+    const { team } = store.view!;
+    await swapPlaces(data.cls as ClassId, team[team.indexOf(data.cls as ClassId) + Number(data.step)]);
+  }
   else await orderHunt(action, data, store);
   if (store.view) renderGame();
   if (action === "widen") dispatchEvent(new Event("resize")); // a área da luta mudou de tamanho
@@ -271,10 +290,13 @@ byId("game").addEventListener("input", readField);
 addEventListener("keydown", readKey);
 addEventListener("popstate", followAddress);
 store.subscribe(render);
+oneColumn.addEventListener("change", () => { if (store.view?.ruler) renderGame(); });
 followFloorOrders((view) => fight.jump(view));
+followDrag(byId("dock"), (from, to) => void swapPlaces(from, to).then(() => { if (store.view) renderGame(); }));
+setInterval(() => { if (!document.hidden) tickOrder(); }, 1000);
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
-setupTips();
+setupTips(() => store.view);
 setupLogin(signIn);
 setupCrown(store, render);
 setupChoice(store);

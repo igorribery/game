@@ -22,6 +22,8 @@ export interface Store {
   readonly status: Status;
   /** O que aconteceu desde a resposta anterior. Nulo quando não houve resposta. */
   readonly report: Report | null;
+  /** Relógio do servidor, em ms. */
+  now(): number;
   subscribe(fn: () => void): () => void;
   sync(): Promise<void>;
   act(path: string, body: object): Promise<unknown>;
@@ -52,6 +54,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
   let timer: unknown = null;
   let failures = 0;
   let session = 0;
+  let skew = 0;
 
   function schedule(ms: number): void {
     clock.clearTimeout(timer);
@@ -60,6 +63,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
 
   function succeed(answer: GameResponse): void {
     view = answer.game;
+    skew = answer.now - Date.now();
     report = answer.report ?? null;
     status = "ready";
     failures = 0;
@@ -116,6 +120,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
     get view() { return view; },
     get status() { return status; },
     get report() { return report; },
+    now: () => Date.now() + skew,
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

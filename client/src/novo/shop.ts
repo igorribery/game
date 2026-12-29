@@ -39,7 +39,7 @@ function outcome(hero: Hero, id: WandId, charges: number): string {
 function offer(view: GameView, hero: Hero, id: WandId, size: number): string {
   const { name, charges } = WAND_SIZES[size];
   const price = wandPrice(id, size) * amount;
-  return `<li>${wandIcon(id, size)}<div><b>${name}</b><small class="mut">${whole(charges)} cargas, ${duration(charges * SECONDS_PER_CHARGE)}</small><small>${outcome(hero, id, charges * amount)}</small></div>
+  return `<li data-wand="${id}:${size}">${wandIcon(id, size)}<div><b>${name}</b><small class="mut">${whole(charges)} cargas, ${duration(charges * SECONDS_PER_CHARGE)}</small><small>${outcome(hero, id, charges * amount)}</small></div>
     <div class="buy"><button class="btn sm ${view.gold >= price ? "go" : ""}" data-key="buy-${id}-${size}" data-do="buy" data-skill="${id}" data-size="${size}" ${view.gold < price ? "disabled" : ""}
       aria-label="Comprar ${amount} ${wandName(id, size)} por ${whole(price)} de ouro">${art("gold", true)}${whole(price)}</button><small class="mut">Tem ${whole(view.wands[id][size])}</small></div></li>`;
 }

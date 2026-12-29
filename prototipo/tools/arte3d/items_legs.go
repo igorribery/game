@@ -30,8 +30,11 @@ func (p Pen) Blossom(s float64, petal, heart *Mat) {
 }
 
 // foliage dá a cor das folhas do druida em cada nível.
-func foliage(t int) *Mat {
-	c := [7]P3{{"#5a5230", "#c8b468"}, {"#4a8a2a", "#c8e46a"}, {"#174a3a", "#4fa880"}, {"#8a4416", "#f0b03c"}, {"#4a1220", "#d04048"}, {"#6f9a3a", "#fff4c4"}, {"#3a66c8", "#a8f4ff"}}[t]
+func foliage(k *kit) *Mat {
+	if k.two != nil {
+		return &Mat{F: leaves(k.two[0], k.two[1], .6).F}
+	}
+	c := [7]P3{{"#5a5230", "#c8b468"}, {"#4a8a2a", "#c8e46a"}, {"#174a3a", "#4fa880"}, {"#8a4416", "#f0b03c"}, {"#4a1220", "#d04048"}, {"#6f9a3a", "#fff4c4"}, {"#3a66c8", "#a8f4ff"}}[k.t]
 	return &Mat{F: leaves(c[0], c[1], .6).F}
 }
 
@@ -168,7 +171,7 @@ func balloonPants(p Pen, k *kit) {
 }
 
 func leafPants(p Pen, k *kit) {
-	leafy := foliage(k.t)
+	leafy := foliage(k)
 	p.Both(func(q Pen) {
 		q.At(11, 0, -28).Oval(5.4, 5.4, 1.2, 42, k.wood)
 		rows := int(at(k, 4, 5, 5, 6))

@@ -36,7 +36,7 @@ func wandKit(row [3]string, size int) *kit {
 	if arms[row[0]] != nil {
 		shape = size + 1
 	}
-	k := newKit(row[1], shape, wandTier[size])
+	k := newKit(row[1], "", shape, wandTier[size])
 	k.gem = crystal(row[2], [3]float64{.35, .65, .95}[size])
 	return k
 }
