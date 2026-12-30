@@ -33,7 +33,12 @@ Inventário            [Itens] [Materiais] [Elixires]
 ```
 
 ### Layout Zones
-Um painel só, na largura toda. O painel "Peça escolhida" só existe na aba Itens do Inventário.
+Em Heróis e no Inventário há um painel à direita. Clicar em um material, elixir ou poção mostra a ficha dele ali, e só o botão "Ir para a Forja / Fusão / Alquimia" troca de tela. Na Caçada, sem painel, o clique leva direto.
+
+**Ficha** (aprovada em 2026-12-30): sem repetir a quantidade e sem frase miúda.
+- Material: onde cai (cenários das masmorras) e o que dá para criar com o estoque.
+- Elixir: o que ele evita, onde serve e o que o lote leva.
+- Poção: efeito, duração, quem do time aproveita e os ingredientes.
 
 ### Component Inventory
 | Peça | Conteúdo | Padrão |
@@ -96,7 +101,7 @@ Só português. Nome de material: até 18 letras hoje ("Aço da Tempestade"), em
 - [ ] Clicar em qualquer material de peça abre a Forja com uma peça cuja receita o contém.
 - [ ] Clicar em Escama abre a Forja em Fundir.
 - [ ] Clicar em um elixir abre a Alquimia naquele grau.
-- [ ] Fora da aba Itens, o painel "Peça escolhida" não aparece no Inventário.
+- [ ] Fora da aba Itens, o painel da direita mostra a ficha do suprimento escolhido.
 - [ ] Em 1150×750 ou mais, a grade aparece sem rolar a página.
 - [ ] Trocar de aba redesenha na hora, sem pedido ao servidor.
 

@@ -21,10 +21,10 @@ test("selling and melting pay the design values", () => {
   const s = start();
   s.bag[SWORD][2] = 3;
   assert.equal(sell(s, SWORD, 2, 1), 12);
-  assert.equal(melt(s, SWORD, 2, 2), 16);
+  assert.equal(melt(s, SWORD, 2, 2), 6);
   assert.equal(s.gold, 12);
-  assert.equal(s.essence, 16);
-  assert.deepEqual([s.materials.metal0, s.materials.leather0, s.materials.bone0], [6, 5, 4], "um quarto da receita de cada peça");
+  assert.equal(s.essence, 6);
+  assert.deepEqual([s.materials.metal0, s.materials.leather0, s.materials.bone0], [0, 0, 0], "desmontar não devolve material");
   assert.equal(s.bag[SWORD][2], 0);
 });
 

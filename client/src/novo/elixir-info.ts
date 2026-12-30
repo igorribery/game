@@ -1,5 +1,5 @@
 // Onde cada grau do Elixir de Proteção serve. O grau segue a força dos monstros, e não o número do andar.
-import { FLOORS, HUNT_TYPES, HUNTS, powerOn, type HuntDef } from "../../../shared/dungeons.js";
+import { FLOORS, HUNT_TYPES, HUNTS, powerOn, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { FLOORS_PER_GRADE } from "../../../shared/work.js";
@@ -23,9 +23,10 @@ const range = (floors: readonly number[]): string => (floors.length > 1 ? `${flo
 export const usedIn = (view: GameView, grade: number): string => floorsOf(view, grade).map(({ hunt, floors }) =>
   `${hunt.name} ${range(floors)}`).join(", ");
 
-/** As masmorras em que o grau serve: o cenário de cada uma ao fundo, com o nome e os andares por cima. */
-export const spotsOf = (view: GameView, grade: number): string => {
-  const spots = floorsOf(view, grade);
-  return `<span class="spots">${spots.map(({ hunt, floors }, index) =>
-    `<span class="spot"><i style="--i:${index};--n:${spots.length};${backdrop(hunt.id)}"></i><em>${hunt.name}</em><small>${floors.length > 1 ? "andares" : "andar"} ${range(floors)}</small></span>`).join("")}</span>`;
-};
+/** Masmorras lado a lado: o cenário de cada uma ao fundo, com o nome e uma linha por cima. */
+export const spotRow = (spots: readonly { id: HuntId; name: string; note: string }[]): string => `<span class="spots">${spots.map(({ id, name, note }, index) =>
+  `<span class="spot"><i style="--i:${index};--n:${spots.length};${backdrop(id)}"></i><em>${name}</em><small>${note}</small></span>`).join("")}</span>`;
+
+/** As masmorras em que o grau serve, com os andares. */
+export const spotsOf = (view: GameView, grade: number): string => spotRow(floorsOf(view, grade).map(({ hunt, floors }) =>
+  ({ id: hunt.id, name: hunt.name, note: `${floors.length > 1 ? "andares" : "andar"} ${range(floors)}` })));

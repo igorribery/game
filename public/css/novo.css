@@ -51,7 +51,8 @@ em{font-style:normal}
 select.btn{max-width:130px}select option{background:var(--panel2);color:var(--text);font-weight:400}
 input{height:32px;padding:0 10px;background:var(--ink);border:1px solid var(--line);border-radius:var(--r2)}
 input:focus{border-color:var(--pick);box-shadow:0 0 0 3px #ffd98a2b;outline:0}
-.count{width:64px;text-align:center}
+.count{width:64px;text-align:center;appearance:textfield}.count::-webkit-inner-spin-button,.count::-webkit-outer-spin-button{appearance:none;margin:0}
+.stepper{display:inline-flex;align-items:center;gap:4px}.stepper .btn{width:32px;height:32px;padding:0;font-size:18px;font-weight:700}.stepper .count{height:32px}
 .bar{display:block;height:8px;overflow:hidden;background:#05070b;border-radius:99px;box-shadow:inset 0 1px 2px #000}
 .bar i{display:block;height:100%;width:var(--v);border-radius:inherit;background:linear-gradient(color-mix(in srgb,var(--c) 70%,#fff),var(--c) 55%);transition:width .35s ease-out}
 
@@ -187,7 +188,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .hero-card .what b{font:700 15px/1.1 var(--font);color:var(--title)}
 .hero-card .what small{color:var(--mut)}
 .hero-card.absent b{color:var(--mut)}
-.worn-icons{--s:min(58px,38cqw);--ic:calc(var(--s) - 4px);position:absolute;inset:78px 0 auto;z-index:1;display:grid;grid-template-columns:repeat(2,var(--s));justify-content:center;gap:5px;transition:opacity .2s .16s}
+.worn-icons{--s:min(58px,38cqw);--ic:calc(var(--s) - 4px);position:absolute;inset:78px 0 auto;z-index:1;display:grid;grid-template-columns:repeat(2,var(--s));justify-content:center;gap:12px;transition:opacity .2s .16s}
 .worn-icons .slot b{font-size:11px}
 .bag[data-open] .worn-icons{opacity:0;transition:opacity .08s}
 .bag[data-open] .hero-card .what small,.bag[data-open] .hero-card .tag.call{display:none}
@@ -210,7 +211,18 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .chosen>.in>:not(.btn){grid-column:1/-1}
 .chosen .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .chosen [data-key=equip]:not(:has(+[data-key=forge])),.chosen .need+.btn,.chosen [data-key=takeoff],.chosen [data-key=see]{grid-column:1/-1}
+.chosen [data-key=sell],.chosen [data-key=melt]{min-height:52px;font-size:16px;font-weight:700}
+/* Inventário e ficha com respiro. */
+.bag .stored>header,.inventory .stored>header{padding:8px 14px;gap:12px}
+.bag .stored .tabs,.inventory .stored .tabs,.bag .stored [data-part=filters],.inventory .stored [data-part=filters]{gap:10px}
+.bag .stored>.in,.inventory .stored>.in{padding:14px}
+.bag .stored .grid,.inventory .stored .grid{gap:12px}
+.bag>.chosen>.in,.inventory>.chosen>.in{padding:18px;gap:16px 14px}
+.chosen .piece-head{gap:16px}.chosen .stats{gap:4px 28px}.chosen .stats li{padding:7px 0}.chosen p{margin:0;line-height:1.6}
+.chosen .stepper{gap:10px}.chosen [data-key=go-supply]{grid-column:1/-1;min-height:52px;font-size:16px}
 .chosen .piece-head{animation:slide .24s ease-out;--from:18px}
+/* Tela baixa: o respiro encolhe para vender e desmontar continuarem à vista. */
+@media(max-height:820px) and (min-width:761px){.bag>.chosen>.in,.inventory>.chosen>.in{padding:10px;gap:8px 10px}.chosen .stats{gap:0 20px}.chosen .stats li{padding:3px 0}.chosen p{line-height:1.4}.chosen [data-key=sell],.chosen [data-key=melt],.chosen [data-key=go-supply]{min-height:40px}.bag .stored .grid,.inventory .stored .grid{gap:8px}.bag .stored>.in,.inventory .stored>.in{padding:8px}.bag .stored>header,.inventory .stored>header{padding-block:4px}}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}}
 @keyframes slide{from{opacity:0;transform:translateX(var(--from))}}
 @keyframes hop{45%{transform:translateY(-9px)}}
@@ -573,7 +585,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .grid{gap:6px}
   .stored h2{white-space:nowrap}select.btn{max-width:104px;padding-inline:4px}
   .bag{--tray:92px;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}
-  .hero-card .what b{font-size:13px}.worn-icons{--s:min(50px,40cqw);inset:64px 0 auto;gap:4px}
+  .hero-card .what b{font-size:13px}.worn-icons{--s:min(50px,40cqw);inset:64px 0 auto;gap:8px}
   .open-sheet{padding:7px;gap:7px}.body-side,.page-side{gap:5px}.open-sheet .doll{padding:6px}
   .open-sheet .nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.open-sheet .nums b{font-size:12.5px}
   .mats{max-height:82px}.mats .stock-item{min-height:38px;font-size:12px;gap:4px;padding:2px 4px}.mats .mat,.mats .wand,.mats .art{width:28px;height:28px}
@@ -716,3 +728,23 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .place b{color:var(--title)}.place small{color:var(--mut)}
 .dock .m[draggable]{cursor:grab}
 .place .btn[aria-disabled=true]{opacity:.45;cursor:default}
+/* Ficha de material, elixir e poção */
+.chosen>.in>.supply-part,.chosen>.in>.supply-stats,.chosen>.in>.pick-one{grid-column:1/-1}
+.tag{display:inline-block;padding:2px 8px;margin-top:4px;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2);font-size:12px}
+.supply-part h3{margin:0 0 6px;color:var(--gold)}
+.where{position:relative;isolation:isolate;display:flex;min-height:76px;border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
+.where .spot{align-content:end;padding:8px 4px}
+.uses{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.uses li{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2)}
+.uses li .slot{--s:40px;--ic:34px;flex:none}.uses li .flask,.uses li .mat,.uses li>.art{width:34px;height:34px;flex:none}
+.uses li>span:not(.slot){display:grid;min-width:0}.uses li small{font-size:12.5px}
+.uses li>em{margin-left:auto;text-align:right;font-style:normal;font-weight:700;font-size:15px;color:#7fd69a;white-space:nowrap}
+.uses li>em i{display:block;font-style:normal;font-weight:400;font-size:11.5px;color:var(--text,#e8ebf2)}.uses li.short>em{color:var(--bad)}
+.supply-stats{display:flex;gap:8px}.supply-stats>div{flex:1;display:grid;justify-items:center;padding:8px;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2);text-align:center}
+.supply-stats b{font-size:22px}.supply-stats .bad b{color:var(--bad)}
+.takers{display:flex;flex-wrap:wrap;gap:6px}
+.pick-one{margin:0;padding:28px 0;text-align:center;font-size:16px;font-weight:700}
+.chosen .piece-head .flask,.chosen .piece-head>.mat,.chosen .piece-head>.art{width:52px;height:52px}
+@media(max-height:820px) and (min-width:761px){.where{min-height:46px}.where .spot{padding:4px}.uses{gap:3px}.uses li{padding:1px 8px;line-height:1.2}.uses li small{font-size:11.5px}.uses li .slot{--s:30px;--ic:26px}.uses li .flask,.uses li .mat,.uses li>.art{width:28px;height:28px}.chosen .piece-head .flask,.chosen .piece-head>.mat,.chosen .piece-head>.art{width:38px;height:38px}.supply-part h3{margin-bottom:2px}.chosen .tag{margin-top:0}.supply-stats>div{padding:4px}.supply-stats b{font-size:17px}}
+.item-card{width:300px}.item-card .tags{display:flex;flex-wrap:wrap;gap:4px;margin:0}.item-card .tag{margin:0}.item-card .supply-part h3{font-size:13px}.item-card .where{min-height:54px}.item-card .supply-stats b{font-size:18px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0}.tags .tag{margin:0}.tag:empty{display:none}.shop .tag,.skills .tag{justify-self:start}

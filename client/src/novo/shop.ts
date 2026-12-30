@@ -10,7 +10,7 @@ import { skillIcon } from "./hero-skills.js";
 import { art, wandIcon } from "./icons.js";
 import { goTo } from "./nav.js";
 import type { Store } from "./store.js";
-import { confirmed, portrait, say, screenTitle, send, toggle, type Tab } from "./ui.js";
+import { confirmed, portrait, say, screenTitle, send, toggle, type Tab, tags } from "./ui.js";
 
 const AMOUNTS = [1, 5, 10];
 let amount = 1;
@@ -24,9 +24,9 @@ export function showCustomer(cls: ClassId): void {
 }
 
 const FRAME = `<section class="box"><header>${screenTitle("Loja")}<div class="row" role="group" aria-label="Quantidade por compra" data-part="amounts"></div></header>
-    <div class="in"><p>A arma de treino faz a maestria subir muito mais rápido enquanto o herói está na vila. O preço por carga é o mesmo em todos os tamanhos.</p>
+    <div class="in">${tags("Sobe a maestria muito mais rápido na vila", "Mesmo preço por carga em todo tamanho")}
     <div class="tabs customers" role="group" aria-label="Herói" data-part="customers"></div><ul class="shelves" data-part="shelves"></ul></div>
-    <footer><span>A loja não compra de volta. Use a arma em Treino.</span><button class="btn go" data-key="to-training" data-do="training">${art("attack", true)}Ir para Treino</button></footer></section>`;
+    <footer><span class="tag">A loja não compra de volta</span><button class="btn go" data-key="to-training" data-do="training">${art("attack", true)}Ir para Treino</button></footer></section>`;
 
 /** Nível a que cada maestria da arma chegaria com a compra. */
 function outcome(hero: Hero, id: WandId, charges: number): string {

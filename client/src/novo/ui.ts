@@ -46,6 +46,10 @@ export const bar = (part: number, color: string, more = ""): string => `<span cl
 export const toggle = (on: boolean, label: string, key: string, action: string, data = "", more = ""): string =>
   `<button class="btn sm ${on ? "go" : ""}" data-key="${key}" data-do="${action}" ${data} aria-pressed="${on}" ${more}>${label}</button>`;
 
+/** Quantidade com os botões de menos e mais, no lugar das setinhas do navegador. */
+export const stepper = (id: string, key: string, value: number, max: number): string =>
+  `<span class="stepper"><button class="btn sm" data-key="less" data-do="less" aria-label="Menos um">−</button><input id="${id}" class="count" data-key="${key}" type="number" inputmode="numeric" min="1" max="${max}" value="${value}"><button class="btn sm" data-key="more" data-do="more" aria-label="Mais um">+</button></span>`;
+
 /** Vale para o time inteiro, e o texto do botão não diz isso. */
 export const bestButton = (small = false): string =>
   `<button class="btn go ${small ? "sm" : ""}" data-key="best" data-do="best" title="Vale para todos os heróis" aria-label="Equipar os melhores em todos os heróis">${art("bag", true)}Equipar os melhores</button>`;
@@ -115,3 +119,8 @@ export async function sendItem(store: Store, path: string, tier: Tier, question:
   if (busy || !(await confirmed(question))) return null;
   return send(store, path, { ...body, tier, confirm: true });
 }
+
+/** Informações curtas em etiquetas: o jogo não usa frase miúda cinza. */
+export const tags = (...texts: string[]): string => `<p class="tags">${texts.filter(Boolean).map((text) => `<span class="tag">${text}</span>`).join("")}</p>`;
+/** O quadro ainda sem o que mostrar. `about`: etiquetas dizendo como encher. */
+export const emptyState = (title: string, ...about: string[]): string => `<p class="pick-one">${title}</p>${about.length ? tags(...about) : ""}`;

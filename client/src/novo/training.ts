@@ -11,7 +11,7 @@ import { art } from "./icons.js";
 import { goTo } from "./nav.js";
 import { showCustomer } from "./shop.js";
 import type { Store } from "./store.js";
-import { portrait, say, screenTitle, send, type Tab } from "./ui.js";
+import { portrait, say, screenTitle, send, type Tab, emptyState } from "./ui.js";
 
 const FRAME = `<section class="box"><header>${screenTitle("Treino")}<div class="row" data-part="order"></div></header>
   <div class="in"><ul class="trainers" data-scroll="trainers" data-part="heroes"></ul></div></section>`;
@@ -27,7 +27,7 @@ const trainer = (view: GameView, hero: Hero): string =>
 /** Só aparece quem está treinando agora: quem caça fica de fora. */
 function trainers(view: GameView): string {
   const training = view.heroes.filter((hero) => !isInDungeon(view, hero.cls));
-  return training.length ? training.map((hero) => trainer(view, hero)).join("") : '<li class="mut">Ninguém está treinando: o time está na masmorra.</li>';
+  return training.length ? training.map((hero) => trainer(view, hero)).join("") : `<li>${emptyState("Ninguém está treinando", "O time está na masmorra")}</li>`;
 }
 
 /** Clicar na maestria em foco volta a treinar todas. */

@@ -24,6 +24,17 @@ Criados com os menus compactos (2026-12-26). Antes de inventar um padrão novo, 
 - Um clique escolhe e a ficha aparece ao lado, com as ações. Nada é gasto no primeiro clique.
 - Em telas de até 1099 pontos há uma coluna, e a página rola sozinha até a ficha.
 
+## Ficha de item (padrão do jogo, aprovado em 2026-12-30)
+- **Onde:** `client/src/novo/supply-sheet.ts` e `item-card.ts`. Vale para toda ficha, painel ou janelinha.
+- Cabeçalho: desenho grande, nome e uma etiqueta (`.tag`) dizendo o que é.
+- Depois, quadros com título dourado: número em destaque (`.supply-stats`), masmorras com o cenário ao fundo (`.where` + `spotRow`), linhas com desenho, nome e "tem / precisa" (`.uses`, `.cost`).
+- **Não entra:** frase pequena cinza, nem informação que a tela já mostra (a quantidade que está no espaço).
+- A janelinha do mouse é a versão curta: cabeçalho, números e onde cai ou serve. As listas ficam no painel.
+
+## Avisos e quadros vazios
+- **Onde:** `tags` e `emptyState` em `ui.ts`. Vale em todas as telas.
+- Regra do jogo vai em etiquetas curtas; quadro sem nada mostra um título grande e uma etiqueta dizendo como encher. Nunca frase miúda cinza.
+
 ## Botões de alternar
 - **Onde:** `toggle` em `ui.ts`. Filtros, abas e modos. Usam `aria-pressed`, e o ligado é dourado.
 

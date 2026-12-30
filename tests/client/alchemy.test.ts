@@ -70,13 +70,13 @@ test("the elixir switch appears only where the air is heavy", () => {
   assert.match(huntControls(toView(state)), /Elixir: auto/);
 });
 
-test("the potion window tells the effect, the duration and the stock", () => {
+test("the potion window tells the effect and the duration, without repeating the stock", () => {
   const state = kingdom();
   state.potions.guard_gelo_0 = 3;
   const card = cardFor(toView(state), { potion: "guard_gelo_0" })!;
-  assert.match(card, /−4% de dano recebido de Gelo/);
-  assert.match(card, /2 h de caçada/);
-  assert.match(card, /<b>3<\/b>/);
+  assert.match(card, /<b>−4%<\/b><small>recebido de Gelo/);
+  assert.match(card, /<b>2 h<\/b><small>de caçada/);
+  assert.doesNotMatch(card, /Você tem|class="mut"/);
 });
 
 test("each elixir grade has its own numbered flask", async () => {

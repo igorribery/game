@@ -8,7 +8,7 @@ import type { GameView } from "../../../shared/view.js";
 import { duration, whole } from "./format.js";
 import { teamOf } from "./live.js";
 import { itemIcon } from "./slots.js";
-import { materialIcon, portrait, tierName } from "./ui.js";
+import { materialIcon, portrait, tierName, emptyState } from "./ui.js";
 
 const row = (label: string, value: string): string => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
 
@@ -47,7 +47,7 @@ export function analyzer(view: GameView): string {
   const { tally } = view;
   const seconds = tally?.seconds ?? 0;
   const hourly = (total: number): string => (seconds ? whole(Math.round((total * 3600) / seconds)) : "0");
-  if (view.activity === "training") return '<header><h2>Analisador da caçada</h2></header><p class="mut">A contagem começa quando o grupo entra numa masmorra.</p>';
+  if (view.activity === "training") return `<header><h2>Analisador da caçada</h2></header>${emptyState("Sem caçada agora", "Conta quando o grupo entra numa masmorra")}`;
   return `<header><h2>Analisador da caçada</h2><button class="btn sm" data-key="tally" data-do="tally" title="Recomeçar a contagem">Zerar</button></header>
     <dl class="rates">${row("Tempo de caçada", duration(seconds))}${row("Ouro/h", hourly(tally?.gold ?? 0))}${row("Abates/h", hourly(tally?.kills ?? 0))}</dl>
     ${perHero(view)}

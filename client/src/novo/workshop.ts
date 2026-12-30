@@ -11,7 +11,7 @@ import { art, flask } from "./icons.js";
 import { potionIcon } from "./potion-info.js";
 import type { Store } from "./store.js";
 import { itemName, stillSlot } from "./slots.js";
-import { bar, materialIcon, say, send } from "./ui.js";
+import { bar, materialIcon, say, send, stepper, emptyState } from "./ui.js";
 
 export const SHOPS: Readonly<Record<Workshop, { name: string; at: string; to: string }>> = {
   forge: { name: "Forja", at: "na forja", to: "para a forja" },
@@ -98,7 +98,7 @@ export function queueBoard(view: GameView, place: Workshop): string {
   const busy = busyAt(view);
   return `<div class="row apart"><h3>Fila</h3><small>${queue.length} de ${MAX_ORDERS}</small></div><p>${placeNote(view, place)}</p>
     ${busy && busy !== place && queue.length ? `<button class="btn go wide" data-key="work-here" data-do="work" data-place="${place}">Trabalhar aqui agora</button>` : ""}
-    ${queue.length ? `<ul class="queue" data-scroll="queue">${queue.map((order, i) => queueRow(order, i, place, busy === place)).join("")}</ul>` : '<p class="mut" title="O material e o ouro saem quando você manda fazer">Nada na fila.</p>'}`;
+    ${queue.length ? `<ul class="queue" data-scroll="queue">${queue.map((order, i) => queueRow(order, i, place, busy === place)).join("")}</ul>` : emptyState("Nada na fila")}`;
 }
 
 /** O extrato cai onde há monstros do elemento. Os outros, onde a masmorra diz. */
@@ -107,13 +107,7 @@ function gives(hunt: HuntDef, id: MaterialId): boolean {
   return element ? hunt.wings.some(([, one]) => one === element) : hunt.materials.includes(id);
 }
 
-/** Masmorras abertas que soltam o material. */
-export function sourcesOf(view: GameView, id: MaterialId): string {
-  const open = HUNTS.filter((hunt) => gives(hunt, id) && hunt.level <= bestLevel(view));
-  if (open.length) return `Cai em: ${open.map((hunt) => hunt.name).join(", ")}.`;
-  const next = HUNTS.find((hunt) => gives(hunt, id))!;
-  return `Cai em ${next.name}, a partir do nível ${next.level}.`;
-}
+export const huntsWith = (id: MaterialId): HuntDef[] => HUNTS.filter((hunt) => gives(hunt, id));
 
 let count = 1;
 export const resetCount = (): void => { count = 1; };
@@ -150,7 +144,7 @@ export function recipeSheet(view: GameView, order: Order, label: string, frame =
   const materials = Object.entries(recipe.materials) as [MaterialId, number][];
   return `${frame(`<ul class="cost">${materials.map(([id, need]) => costTile(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, `data-material="${id}"`)).join("")}${goldTile(view.gold, recipe.gold * count)}</ul>
     <p>Leva <b>${duration(recipe.seconds * count)}</b> e dá <b>${whole(recipe.points * count)}</b> pontos ${SHOPS[place].at}.</p>
-    <div class="row"><label for="make-count">${label}</label><input id="make-count" class="count" data-key="make" type="number" inputmode="numeric" min="1" max="${MAX_COUNT}" value="${count}">
+    <div class="row"><label for="make-count">${label}</label>${stepper("make-count", "make", count, MAX_COUNT)}
       <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>`)}
     <div class="row"><button class="btn go" data-key="make-go" data-do="make" ${missing ? "disabled" : ""}>${art(place, true)}Criar</button><span class="missing">${missing ?? ""}</span></div>`;
 }
@@ -158,6 +152,7 @@ export function recipeSheet(view: GameView, order: Order, label: string, frame =
 /** Ações da fila e da receita. Devolve se cuidou da ação. */
 export async function handleWork(action: string, data: DOMStringMap, order: Order, store: Store): Promise<boolean> {
   if (action === "most") count = Number(data.most);
+  else if (action === "less" || action === "more") typeCount(String(count + (action === "more" ? 1 : -1)));
   else if (action === "make") {
     const place = workshopOf(order);
     const away = busyAt(store.view!);

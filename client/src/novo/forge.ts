@@ -15,7 +15,7 @@ import { DOLL, placesOf } from "./pieces.js";
 import { pickRefine, refineAction, refineParts, REFINE_FRAME, resetRefine } from "./refine.js";
 import { itemIcon, itemName, stackSlot, stillSlot } from "./slots.js";
 import type { Store } from "./store.js";
-import { materialIcon, portrait, say, screenTitle, sendItem, toggle, type Tab } from "./ui.js";
+import { materialIcon, portrait, say, screenTitle, sendItem, toggle, type Tab, tags } from "./ui.js";
 import { boardTitle, costTile, goldTile, handleWork, recipeSheet, resetCount, typeCount, workBoard } from "./workshop.js";
 
 let mode: "make" | "fuse" | "refine" = "make";
@@ -103,8 +103,8 @@ function aboutPiece(view: GameView, kind: Kind, shown: Tier): string {
   const { name } = CLASSES[cls];
   const hero = heroIn(view, cls);
   const worn = hero?.gear[slot];
-  const now = !hero ? `${name} ainda não foi recrutado.` : `${name} usa agora: ${worn ? itemName(worn.kind, worn.tier, worn.plus) : "nada"}.`;
-  return `${pieceHead(kind, shown, `<br><small class="mut">${now}</small>`)}${pieceStats({ kind, tier: shown }, hero)}`;
+  const now = !hero ? `${name} não recrutado` : `${name} usa: ${worn ? itemName(worn.kind, worn.tier, worn.plus) : "nada"}`;
+  return `${pieceHead(kind, shown, `<br><span class="tag">${now}</span>`)}${pieceStats({ kind, tier: shown }, hero)}`;
 }
 
 // ---------- fusão ----------
@@ -122,7 +122,7 @@ function celestialPanel(kind: Kind): string {
   const about = fusing
     ? `<p>Para criar uma peça <b style="color:${TIERS[CELESTIAL].color}">${TIERS[CELESTIAL].name}</b>, funda <b>${pieces}</b>.</p>`
     : `<p>Peças ${name} não se fazem na forja: <b>só fundindo</b>.</p>
-    <small class="mut">Funda ${pieces} para tentar uma ${TIERS[CELESTIAL].name}.</small>`;
+    ${tags(`Gasta ${pieces}`)}`;
   return `<div class="tile"><div class="fuse">${fuseRow(kind, before, 0)}</div>${about}</div>
     <div class="tile"><div class="row"><button class="btn go" data-key="to-fuse" data-do="to-fuse">${art("forge", true)}${fusing ? `Ver a fusão de ${TIERS[before].name}` : "Ir para a fusão"}</button></div></div>`;
 }

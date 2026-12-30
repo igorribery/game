@@ -1,9 +1,8 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
 import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
-import type { MaterialId } from "./materials.js";
 import { heroOf, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
-import { fusionBonus, salvage } from "./work.js";
+import { fusionBonus } from "./work.js";
 
 export const FUSE_PIECES = 5;
 export const MAX_BOOST = 4;
@@ -53,7 +52,6 @@ export function melt(state: GameState, kind: Kind, tier: Tier, count: number, pl
   const essence = TIERS[tier].melt * count;
   take(state, { kind, tier, plus }, count);
   state.essence += essence;
-  for (const [id, back] of Object.entries(salvage(kind, tier, count)) as [MaterialId, number][]) state.materials[id] += back;
   return essence;
 }
 

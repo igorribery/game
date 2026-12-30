@@ -9,7 +9,7 @@ import { decimal, percent, whole } from "./format.js";
 import { skillIcon } from "./hero-skills.js";
 import { abilityIcon } from "./icons.js";
 import type { Store } from "./store.js";
-import { say, send, toggle } from "./ui.js";
+import { say, send, toggle, tags } from "./ui.js";
 
 const time = (seconds: number): string => `${decimal(seconds)}\u00a0s`;
 const share = (part: number): string => `${Math.round(part * 100)}%`;
@@ -90,7 +90,7 @@ const slotButtons = (hero: Hero, id: ChoiceId, locked: boolean): string => Array
 /** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `locked`: ele está na masmorra. */
 export function abilityList(cls: ClassId, hero?: Hero, locked = false): string {
   const fighter = hero && toFighter(hero);
-  return `${locked ? `<p class="mut">${LOCKED}</p>` : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
+  return `${locked ? tags(LOCKED) : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
     const { name, about } = choiceInfo(id);
     return `<li class="${hero?.abilities.includes(id) ? "on" : ""}">${abilityIcon(id)}<div><div class="row apart"><b>${name}</b>${kindTag(id)}</div>
       <small>${about}</small>${factsLine(factsOf(id, fighter))}</div>${hero ? `<div class="use" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;

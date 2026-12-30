@@ -15,6 +15,7 @@ test("a stored piece card shows its stats compared with what the hero wears", ()
   assert.match(card, /Ataque/);
   assert.match(card, /Guardadas: 0/);
   assert.match(card, /Comparado com/);
+  assert.doesNotMatch(card, /class="mut"/);
 });
 
 test("the worn piece card says who wears it and compares nothing", () => {
@@ -27,27 +28,27 @@ test("the worn piece card says who wears it and compares nothing", () => {
   assert.doesNotMatch(card, /class="(up|down|same)"/);
 });
 
-test("a material card shows the use, the stock and where it drops", () => {
+test("a material card shows where it drops and where the click leads, with no small gray text", () => {
   const game = view();
   game.materials.metal0 = 7;
 
   const card = cardFor(game, { material: "metal0", goes: "Abre a Forja" })!;
 
   assert.match(card, /Sucata de Cobre/);
-  assert.match(card, /Você tem <b>7<\/b>/);
-  assert.match(card, /Cai em/);
+  assert.match(card, /Onde cai/);
+  assert.doesNotMatch(card, /Você tem|class="mut"|O que você cria/);
   assert.match(card, /Abre a Forja/);
 });
 
-test("an elixir card shows the floors it covers and the doses", () => {
+test("an elixir card shows the floors it covers, without the recipe", () => {
   const game = view();
   game.elixirs[3] = 20;
 
   const card = cardFor(game, { elixir: "3" })!;
 
-  assert.match(card, /grau 3/);
-  assert.match(card, /Serve em: \S+/);
-  assert.match(card, /<b>20<\/b> doses/);
+  assert.match(card, /Elixir de Proteção 3/);
+  assert.match(card, /Onde serve/);
+  assert.doesNotMatch(card, /Um lote faz/);
 });
 
 test("a training weapon card shows its charges and the mastery it trains", () => {

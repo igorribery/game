@@ -152,7 +152,28 @@ test("when the chosen stack runs out, no other piece is offered for sale", async
   state.bag[0][0] = 0;
   bagTab.render(root, storeOf(state));
   assert.doesNotMatch(fake.shown, /data-do="(sell|melt)"/);
-  assert.match(fake.shown, /Escolha uma peça/);
+  assert.match(fake.shown, /Clique em uma peça/);
+});
+
+test("the quantity has its own buttons, and changing shelf drops the chosen piece", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  state.bag[0][0] = 3;
+  const store = storeOf(state);
+  await bagTab.handle("shelf", { tab: "items" }, store);
+  await bagTab.handle("pick", { kind: "0", tier: "0" }, store);
+  await bagTab.handle("more", {}, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /value="2"/);
+  assert.match(fake.shown, /Desmontar por 2 de essência/);
+  await bagTab.handle("less", {}, store);
+  await bagTab.handle("less", {}, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /value="1"/);
+  await bagTab.handle("shelf", { tab: "materials" }, store);
+  bagTab.render(root, store);
+  assert.doesNotMatch(fake.shown, /data-do="(sell|melt)"/);
+  await bagTab.handle("shelf", { tab: "items" }, store);
 });
 
 test("a piece shows its level, its attributes and how it compares with the one in use", async () => {
@@ -446,7 +467,7 @@ test("the refine shows the next level, its price and its risk, and sends the wor
   assert.doesNotMatch(fake.shown, /▲ 0</, "o ganho de 1% aparece");
   assert.match(fake.shown, /class="refine-gain"[^>]*>\(\+[\d,]+\)/, "mostra o que veio do refino");
   assert.match(fake.shown, /45%<\/span> de chegar ao \+6/);
-  assert.match(fake.shown, /a peça desce para \+4\. Ela nunca se perde/);
+  assert.match(fake.shown, /desce para \+4<\/span>.*A peça nunca se perde/s);
   assert.match(fake.shown, /data-do="refine" disabled/);
   Object.assign(state, { gold: 1e6, essence: 1e6 });
   forgeTab.render(root, storeOf(state));
@@ -471,7 +492,7 @@ test("a stored refined piece has its own place in the bag, with its level", asyn
   assert.match(fake.shown, new RegExp(`data-item="${kind}:2:4"[^>]*data-plus="4"`, "s"));
   await inventoryTab.handle("pick", { kind: String(kind), tier: "2", plus: "4" }, storeOf(state));
   inventoryTab.render(root, storeOf(state));
-  assert.match(fake.shown, /Espada Curta \+4<\/b>.*Você tem 1\./s);
+  assert.match(fake.shown, /Espada Curta \+4<\/b>.*Guardadas: 1</s);
   assert.doesNotMatch(fake.shown, /Levar à forja/);
   resetBag();
 });
@@ -622,6 +643,51 @@ test("opening the materials tab swaps the pieces and their filters for the list,
   const heroes = newRoot();
   bagTab.render(heroes.root, storeOf(state));
   assert.match(heroes.fake.shown, /data-do="pick"/);
+  resetBag();
+});
+
+test("a material is shown in the side panel, and only its button leaves the screen", async () => {
+  resetBag();
+  const state = newGame("warrior", 0, 1);
+  state.materials.metal2 = 18;
+  const store = storeOf(state);
+  const { fake, root } = newRoot();
+  await bagTab.handle("shelf", { tab: "materials" }, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /Material escolhido/);
+  assert.doesNotMatch(fake.shown, /data-goes|go-supply/);
+
+  await bagTab.handle("use-material", { id: "metal2", material: "metal2", key: "use-metal2" }, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /Onde cai/);
+  assert.match(fake.shown, /O que você cria com ele/);
+  assert.doesNotMatch(fake.shown, /Você tem/);
+  assert.match(fake.shown, /data-do="go-supply">Ir para a Forja</);
+
+  await bagTab.handle("shelf", { tab: "items" }, store);
+  bagTab.render(root, store);
+  assert.doesNotMatch(fake.shown, /go-supply/);
+  resetBag();
+});
+
+test("an elixir shows where it serves and a potion shows its effect", async () => {
+  resetBag();
+  const state = newGame("warrior", 0, 1);
+  state.elixirs[2] = 20;
+  state.potions.attack_fogo_0 = 3;
+  const store = storeOf(state);
+  const { fake, root } = newRoot();
+  await bagTab.handle("shelf", { tab: "elixirs" }, store);
+  await bagTab.handle("use-elixir", { grade: "2", elixir: "2", key: "use-elixir-2" }, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /Onde serve/);
+  assert.match(fake.shown, /Um lote faz 10 doses/);
+
+  await bagTab.handle("use-potion", { potion: "attack_fogo_0", key: "use-potion-attack_fogo_0" }, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /de dano de Fogo/);
+  assert.match(fake.shown, /Quem do time aproveita/);
+  assert.doesNotMatch(fake.shown, /Você tem/);
   resetBag();
 });
 

@@ -9,6 +9,7 @@ import { whole } from "./format.js";
 import { hasHeavyAir, isThere } from "./hunts.js";
 import { flask } from "./icons.js";
 import { AIR_LOSS } from "./potion-info.js";
+import { tags } from "./ui.js";
 
 /** O primeiro e o último andar, entre `first` e `last`, em que o time sofre o debuff. Nulo: em nenhum. */
 export interface AirGap { first: number; last: number }
@@ -38,7 +39,7 @@ function gapPopover(view: GameView, hunt: HuntDef, gap: AirGap, key: string): st
   const canUse = !view.autoElixir && lowest !== null;
   const grade = !view.autoElixir && highest !== null ? highest : gradeFor(hunt, gap.last);
   return `<div class="air-pop bad"><b class="need">Ar pesado ${floorsText(gap)}: ${AIR_LOSS}</b>
-      <p>Nas masmorras de XP o time só luta com força total bebendo o Elixir de Proteção. Cada dose vale um andar para o time todo.${view.autoElixir ? "" : " O elixir automático está desligado."}</p>
+      ${tags("Beba o Elixir de Proteção", "1 dose = 1 andar, time todo", view.autoElixir ? "" : "Elixir automático desligado")}
       ${elixirItem(view, grade)}
       <div class="row">${canUse ? `<button type="button" class="btn sm go" data-key="air-use-${key}" data-do="auto-elixir" data-on="true">Usar elixir</button>` : ""}${highest === null ? `<button type="button" class="btn sm ${canUse ? "" : "go"}" data-key="air-make-${key}" data-do="use-elixir" data-grade="${gradeFor(hunt, gap.last)}">Criar na Alquimia</button>` : ""}</div></div>`;
 }

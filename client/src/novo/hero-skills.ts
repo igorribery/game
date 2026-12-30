@@ -71,7 +71,7 @@ function skillInfo(view: GameView, hero: Hero, id: SkillId, action = ""): string
   const { level, points } = hero.skills[id]!;
   const charges = chargesOf(view, hero, wandOf(id));
   return `<div class="row apart"><span>${skillIcon(id)} <b>${name} ${levelTag(hero, id)}</b></span>${action}</div>
-    ${bar(points / skillCost(level), "--skill")}<small>${pace(view, hero, id, charges)}</small><small class="mut">${about} ${worth(hero, id, level + extraMastery(hero, id))}</small>`;
+    ${bar(points / skillCost(level), "--skill")}<small>${pace(view, hero, id, charges)}</small><span class="tag" title="${about}">${worth(hero, id, level + extraMastery(hero, id))}</span>`;
 }
 
 /** Só para ver: o foco e as armas de treino ficam na tela Treino. */

@@ -4,6 +4,7 @@ import { bagTabs, stockList, type BagTabId } from "./bag-stock.js";
 import { paintParts } from "./dom.js";
 import { stacksOf } from "./pieces.js";
 import { stackSlot } from "./slots.js";
+import { emptyState } from "./ui.js";
 
 let tab: BagTabId = "items";
 export function showHuntTab(next: string): void {
@@ -17,7 +18,7 @@ function pieces(view: GameView): string {
   const stacks = stacksOf(view.bag, { cls: null, place: null }, view.refined);
   return stacks.length
     ? `<div class="grid fill" data-scroll="hunt-bag">${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, false, "pick", plus)).join("")}</div>`
-    : '<p class="mut">Nenhuma peça guardada.</p>';
+    : emptyState("Nenhuma peça guardada");
 }
 
 export function huntBag(root: HTMLElement, view: GameView): void {

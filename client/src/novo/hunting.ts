@@ -16,7 +16,7 @@ import { art } from "./icons.js";
 import { AIR_LOSS } from "./potion-info.js";
 import { dungeonNumbers, livesOf, stageName, teamOf, trainingList } from "./live.js";
 import type { Store } from "./store.js";
-import { toggle } from "./ui.js";
+import { toggle, tags } from "./ui.js";
 
 /** A luta toma a largura toda e o inventário some. */
 let wide = false;
@@ -33,7 +33,7 @@ function floorNote({ floor, home, locked, wins, need, falls, challenge }: GameVi
 
 export function huntFrame(view: GameView): string {
   const { hunt, activity } = view;
-  if (activity === "training") return "<h3>O time está treinando</h3><small>As maestrias sobem, mas ninguém ganha XP, ouro nem itens.</small>";
+  if (activity === "training") return `<h3>O time está treinando</h3>${tags("Maestrias sobem", "Sem XP, ouro nem itens")}`;
   const def = huntById(hunt.id);
   const noAir = hasHeavyAir(def) && !hunt.shielded;
   return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)} Aberto até o andar ${openFloor(view, hunt.id)}.</small>

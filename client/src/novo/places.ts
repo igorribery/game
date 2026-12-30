@@ -8,7 +8,7 @@ import type { IconId } from "./icons.js";
 import type { RoomId } from "./nav.js";
 import { shopTab } from "./shop.js";
 import { trainingTab } from "./training.js";
-import { screenTitle, type Tab } from "./ui.js";
+import { screenTitle, type Tab, tags } from "./ui.js";
 import { PLACE_IDS, type PlaceId } from "./village.js";
 import { PHASE_ROWS, PLACE_SPOTS } from "./village-data.js";
 
@@ -25,7 +25,7 @@ const phaseList = (place: PlaceId): string => PLACE_SPOTS[place].phases
 const templeTab: Tab = {
   layout: "temple",
   render(root) {
-    paint(root, `<section class="box"><header>${screenTitle("Templo")}</header><div class="in"><p>Cada prédio vai passar por três fases. As evoluções ainda não estão abertas: falta decidir o benefício de cada uma.</p>
+    paint(root, `<section class="box"><header>${screenTitle("Templo")}</header><div class="in">${tags("3 fases por prédio", "Evoluções ainda fechadas")}
       <div class="phases">${PLACE_IDS.map((id) => `<section><h3>${PLACES[id].name}</h3><ol>${phaseList(id)}</ol></section>`).join("")}</div></div></section>`);
   },
   handle() {},

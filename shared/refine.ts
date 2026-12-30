@@ -1,5 +1,5 @@
 // Refino: ouro e essência deixam a peça que o herói usa mais forte, de +1 a +7. A peça nunca se perde.
-import { LEVEL_GOLD, rankOf, slotsOf, TIERS, type ClassId, type Slot } from "./catalog.js";
+import { LEVEL_GOLD, rankOf, slotsOf, type ClassId, type Slot } from "./catalog.js";
 import { heroOf, nextRandom, RuleError, type GameState, type Worn } from "./state.js";
 
 /** Chance de cada nível, do +1 ao +7, em porcentagem. */
@@ -9,8 +9,8 @@ export const MAX_PLUS = REFINE_CHANCES.length;
 export const SAFE_PLUS = 4;
 /** Ouro do +1 por raridade, no primeiro nível de item. Cada nível de refino dobra. */
 const REFINE_GOLD: readonly number[] = [5, 25, 150, 1000, 11_000, 150_000, 2_000_000];
-/** Depois do seguro, cada passo gasta essência: tantas vezes o que se ganha ao desmontar uma peça igual. */
-const ESSENCE_PIECES = 5;
+/** Depois do seguro, cada passo gasta essência: o +5 gasta isto, o +6 o dobro, o +7 o triplo. Por raridade. */
+const REFINE_ESSENCE: readonly number[] = [5, 15, 40, 110, 325, 975, 2915];
 
 export interface RefineCost {
   gold: number;
@@ -19,7 +19,7 @@ export interface RefineCost {
 
 /** Custo da próxima tentativa: `ouro da raridade × nível do item × 2^refino`. */
 export function refineCost({ kind, tier, plus = 0 }: Worn): RefineCost {
-  return { gold: Math.ceil(REFINE_GOLD[tier] * LEVEL_GOLD[rankOf(kind)] * 2 ** plus), essence: TIERS[tier].melt * ESSENCE_PIECES * Math.max(0, plus + 1 - SAFE_PLUS) };
+  return { gold: Math.ceil(REFINE_GOLD[tier] * LEVEL_GOLD[rankOf(kind)] * 2 ** plus), essence: REFINE_ESSENCE[tier] * Math.max(0, plus + 1 - SAFE_PLUS) };
 }
 export const refineChance = ({ plus = 0 }: Worn): number => REFINE_CHANCES[plus] ?? 0;
 /** Refino da peça se a tentativa falhar. */

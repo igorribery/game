@@ -46,7 +46,7 @@ export function floorPanel(hunt: HuntDef, floor: number, view: GameView, creatur
 // ---------- boss ----------
 export function bossPanel(hunt: HuntDef, view: GameView): string {
   const slain = view.slain[hunt.id] ?? 0;
-  return `<div class="row apart"><h3>O boss: ${hunt.name}</h3>${airLabel(view, hunt, FLOORS)}<small class="mut">${slain ? `Vencido ${whole(slain)} ${slain === 1 ? "vez" : "vezes"}` : "Ainda não vencido"}</small></div>
+  return `<div class="row apart"><h3>O boss: ${hunt.name}</h3>${airLabel(view, hunt, FLOORS)}<span class="tag">${slain ? `Vencido ${whole(slain)} ${slain === 1 ? "vez" : "vezes"}` : "Ainda não vencido"}</span></div>
     ${creatureSheet(hunt, FLOORS, view, "boss")}
     <p class="need fine">Enfrentar gasta 1 chave, vencendo ou não.</p>`;
 }

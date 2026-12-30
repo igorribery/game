@@ -13,17 +13,18 @@ import { duration, whole } from "./format.js";
 import { flask } from "./icons.js";
 import { goTo } from "./nav.js";
 import { AIR_LOSS, amountOf, effectOf, POTION_TIME, potionIcon, takersOf, USES } from "./potion-info.js";
-import { portrait, say, screenTitle, send, toggle, type Tab } from "./ui.js";
+import { portrait, say, screenTitle, send, toggle, type Tab, tags, emptyState } from "./ui.js";
 import { handleWork, queueBoard, recipeSheet, resetCount, skillBar, typeCount } from "./workshop.js";
 
 type Shelf = "elixir" | PotionUse;
 type Choice = { grade: number } | { potion: PotionId };
 const SHELVES: Readonly<Record<Shelf, string>> = { elixir: "Proteção", ...USES };
-const ABOUT: Readonly<Record<Shelf, string>> = {
-  elixir: `Nas masmorras de XP o ar é pesado: sem elixir, o time causa ${AIR_LOSS}.`,
-  attack: `Aumenta o dano de um elemento. Cada poção é de um herói só e dura ${POTION_TIME} de caçada.`,
-  guard: `Reduz o golpe de um elemento. Cada poção é de um herói só e dura ${POTION_TIME} de caçada.`,
-  xp: `Aumenta a XP. Cada poção é de um herói só e dura ${POTION_TIME} de caçada.`,
+const ONE_HERO = ["1 herói por poção", `Dura ${POTION_TIME} de caçada`];
+const ABOUT: Readonly<Record<Shelf, readonly string[]>> = {
+  elixir: ["Masmorras de XP têm ar pesado", `Sem elixir: ${AIR_LOSS}`],
+  attack: ["Mais dano de um elemento", ...ONE_HERO],
+  guard: ["Menos golpe de um elemento", ...ONE_HERO],
+  xp: ["Mais XP", ...ONE_HERO],
 };
 
 /** Nulo: o elixir do andar em que o time está. */
@@ -47,7 +48,7 @@ export const openGrade = (grade: number): void => openAt({ grade });
 export const openPotion = (potion: PotionId): void => openAt({ potion });
 
 const FRAME = `<section class="box brew-top"><div class="in">${screenTitle("Alquimia")}<div data-part="skill"></div></div></section>
-  <section class="box grades"><header><div class="row" role="group" aria-label="Tipo de poção" data-part="tabs"></div></header><div class="in"><p data-part="about"></p><div class="brew-rows" data-part="rows" data-scroll="brews"></div></div></section>
+  <section class="box grades"><header><div class="row" role="group" aria-label="Tipo de poção" data-part="tabs"></div></header><div class="in"><div data-part="about"></div><div class="brew-rows" data-part="rows" data-scroll="brews"></div></div></section>
   <section class="box recipe"><header><h2 data-part="title"></h2></header><div class="in" data-part="recipe"></div></section>
   <section class="box work"><header><h2>Trabalho</h2></header><div class="in" data-part="board"></div></section>`;
 
@@ -108,8 +109,7 @@ function elixirSheet(view: GameView, grade: number): string {
   const stock = view.elixirs[grade] ?? 0;
   const about = `<div class="brew-head">${flask(null, "elixir", grade)}<ul><li><b>Livra o time todo do ar pesado</b></li><li>1 dose por andar</li></ul></div>
     <h3>Onde serve</h3>${spotsOf(view, grade)}
-    <p class="mut">Só nas masmorras de XP. O grau também serve nos andares que pedem um grau menor.</p>
-    <p>Você tem <b>${whole(stock)}</b> doses${stock ? `, para cerca de <b>${duration(stockTime(view, grade))}</b> de caçada` : ""}.</p>`;
+    ${tags("Serve também onde pedem grau menor", stock ? `Estoque dá ${duration(stockTime(view, grade))} de caçada` : "")}`;
   // o cenário cobre tudo menos o botão de fazer
   return recipeSheet(view, { grade, count: 1 }, "Lotes de 10 doses", (body) => `<div class="scene-sheet">${about}${body}</div>`);
 }
@@ -117,7 +117,7 @@ function elixirSheet(view: GameView, grade: number): string {
 /** Quem aproveita a poção, com o botão de beber agora. */
 function takers(view: GameView, id: PotionId): string {
   const heroes = takersOf(view.heroes, id);
-  if (!heroes.length) return `<p class="mut">Nenhum herói seu usa golpes de ${ELEMENTS[POTIONS[id].element!].name}.</p>`;
+  if (!heroes.length) return emptyState(`Ninguém usa golpes de ${ELEMENTS[POTIONS[id].element!].name}`);
   const { use } = POTIONS[id];
   return `<h3>Dar a um herói</h3><div class="takers">${heroes.map(({ cls, buffs }) => {
     const now = buffs[use];
@@ -127,9 +127,8 @@ function takers(view: GameView, id: PotionId): string {
 }
 
 function potionSheet(view: GameView, id: PotionId): string {
-  const { use, name } = POTIONS[id];
+  const { use } = POTIONS[id];
   return `<div class="brew-head">${potionIcon(id)}<ul><li><b>${effectOf(id)}</b></li><li>Dura ${POTION_TIME} de caçada. Parado na vila, o tempo não corre</li><li>Vale só para o herói que beber${use === "xp" ? ", uma por dia" : ""}</li></ul></div>
-    <p>Você tem <b>${whole(view.potions[id] ?? 0)}</b> ${name}.</p>
     ${recipeSheet(view, { potion: id, count: 1 }, "Quantidade")}${takers(view, id)}`;
 }
 
@@ -154,7 +153,7 @@ export const alchemyTab: Tab = {
     paintParts(root, FRAME, {
       skill: skillBar(view, "alchemy"),
       tabs: (Object.keys(SHELVES) as Shelf[]).map((one) => toggle(one === shelf, SHELVES[one], `shelf-${one}`, "shelf", `data-shelf="${one}"`)).join(""),
-      about: ABOUT[shelf],
+      about: tags(...ABOUT[shelf]),
       rows: "grade" in choice ? elixirRows(view, choice.grade) : potionRows(view, POTIONS[choice.potion].use, choice.potion),
       title: "grade" in choice ? `Elixir de Proteção, grau ${choice.grade}` : POTIONS[choice.potion].name,
       recipe: "grade" in choice ? elixirSheet(view, choice.grade) : potionSheet(view, choice.potion),

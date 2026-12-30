@@ -6,7 +6,7 @@ import { familiesOf, FAMILIES, MATERIAL_IDS, MATERIALS } from "../../shared/mate
 import { HUNTS, rankIn } from "../../shared/dungeons.js";
 import { fuseCost, melt, PITY_POINTS, sell } from "../../shared/items.js";
 import { newGame, RuleError, startTraining, type GameState } from "../../shared/state.js";
-import { cancelOrder, elixirRecipe, goToWork, order, PIECE_RECIPES, pieceRecipe, salvage, workCost } from "../../shared/work.js";
+import { cancelOrder, elixirRecipe, goToWork, order, PIECE_RECIPES, pieceRecipe, workCost } from "../../shared/work.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 /** Tempo de uma peça Comum. */
@@ -135,10 +135,9 @@ test("making a piece to sell or melt always loses, and so does fusing it", () =>
     assert.ok(sell(s, 0, tier as 0, 1) < recipe.gold);
     const before = { ...s.materials };
     melt(s, 0, tier as 0, 1);
-    for (const [id, need] of Object.entries(pieceRecipe(0, tier as 0).materials) as [keyof typeof before, number][]) assert.ok(s.materials[id] - before[id] <= need / 4);
+    assert.deepEqual(s.materials, before);
   });
   TIERS.slice(1).forEach((made, tier) => assert.ok(made.sell < 3 * TIERS[tier].sell + fuseCost(0, tier as 0)));
-  assert.deepEqual(salvage(0, 6, 1), salvage(0, 3, 1));
 });
 
 /** Faixa de um material da forja, pelo número no fim do nome. */

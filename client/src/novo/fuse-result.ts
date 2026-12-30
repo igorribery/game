@@ -4,7 +4,7 @@ import type { FuseResult } from "../../../shared/items.js";
 import { byId } from "./dom.js";
 import { whole } from "./format.js";
 import { itemName, stillSlot } from "./slots.js";
-import { openDialog } from "./ui.js";
+import { openDialog, tags } from "./ui.js";
 
 /** Depois desta, as peças entram juntas, para a lista grande não demorar. */
 const LAST_DELAYED = 20;
@@ -15,7 +15,7 @@ const loot = (kind: Kind, tier: Tier, made: number): string => `<ul class="loot"
 
 export function showFused(kind: Kind, tier: Tier, { made, failed, spent }: FuseResult, all: boolean): void {
   byId("fused-title").textContent = made ? "Deu certo!" : "Nenhuma deu certo";
-  const tally = all ? `<p class="mut">${plural(made, "deu certo", "deram certo")}, ${plural(failed, "falhou", "falharam")}. Custou ${whole(spent)} de ouro.</p>` : "";
+  const tally = all ? tags(plural(made, "deu certo", "deram certo"), plural(failed, "falhou", "falharam"), `Custou ${whole(spent)} de ouro`) : "";
   byId("fused-body").innerHTML = `${made ? loot(kind, tier, made) : ""}${tally}`;
   openDialog(byId<HTMLDialogElement>("fused"));
 }

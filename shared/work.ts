@@ -12,8 +12,6 @@ export const LOT_DOSES = 10;
 export const FLOORS_PER_GRADE = 10;
 export const HORN_FROM_GRADE = 9;
 const LOT_MATERIAL = 5;
-/** Peças altas caem prontas ou vêm da fusão: devolver a receita inteira delas daria material de graça. */
-const SALVAGE_TIER = 3;
 /** Pontos de um lote, vezes o grau: a skill acompanha a subida do time. */
 const LOT_POINTS = 10;
 const LOT_SECONDS = 300;
@@ -187,10 +185,4 @@ function learn(state: GameState, place: Workshop, points: number, report: Report
     skill.level++;
     report.work[place] = (report.work[place] ?? 0) + 1;
   }
-}
-
-/** Material devolvido ao desmontar: um quarto da receita. De Mítico para cima, como um Lendário. */
-export function salvage(kind: Kind, tier: Tier, count: number): Partial<Record<MaterialId, number>> {
-  const { materials } = pieceRecipe(kind, Math.min(tier, SALVAGE_TIER) as Tier);
-  return Object.fromEntries(Object.entries(materials).map(([id, need]) => [id, Math.floor((need * count) / 4)]));
 }

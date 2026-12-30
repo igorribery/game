@@ -42,7 +42,7 @@ export function teamButtons({ team }: GameView, { cls }: Hero): string {
   const inside = team.includes(cls), alone = inside && team.length === 1;
   const label = inside ? "Tirar do time" : team.length < MAX_TEAM ? "Levar" : "Levar no lugar de…";
   return `<button class="btn" data-key="team" data-do="team" data-cls="${cls}" ${alone ? 'disabled aria-describedby="team-why"' : ""}>${label}</button>
-    ${alone ? '<small class="mut" id="team-why">O time precisa de 1 herói</small>' : ""}`;
+    ${alone ? '<span class="tag" id="team-why">O time precisa de 1 herói</span>' : ""}`;
 }
 export const callButton = (view: GameView, cls: ClassId): string => canCall(view)
   ? `<button class="btn go" data-key="unlock" data-do="unlock" data-cls="${cls}">Chamar ${CLASSES[cls].name}</button>`

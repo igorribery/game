@@ -10,7 +10,7 @@ import { compared, pieceHead } from "./piece-info.js";
 import { DOLL, placesOf } from "./pieces.js";
 import { stillSlot, wornSlot } from "./slots.js";
 import type { Store } from "./store.js";
-import { portrait, say, screenTitle, send } from "./ui.js";
+import { portrait, say, screenTitle, send, tags, emptyState } from "./ui.js";
 import { costTile, goldTile } from "./workshop.js";
 
 /** Um nível soma só 1%: com uma casa o ganho sumiria. */
@@ -47,11 +47,11 @@ const heroRow = (view: GameView, { cls }: Hero): string => view.heroes.map((hero
 const wornRow = (hero: Hero): string => placesOf(hero.cls, [...DOLL.left, ...DOLL.right]).map((place) => wornSlot(hero, place, place === placeNow(hero))).join("");
 
 function about(hero: Hero, worn: Worn | undefined): string {
-  if (!worn) return `<p class="mut">${CLASSES[hero.cls].name} não usa nada aqui. Equipe uma peça para refinar.</p>`;
+  if (!worn) return emptyState(`${CLASSES[hero.cls].name} não usa nada aqui`, "Equipe uma peça para refinar");
   const { kind, tier, plus = 0 } = worn;
   const full = plus >= MAX_PLUS;
   const next = full ? worn : { kind, tier, plus: plus + 1 };
-  return `${pieceHead(kind, tier, `<br><small class="mut">${full ? "No refino máximo" : `▲ é o que o +${plus + 1} soma`}</small>`, plus)}${compared(next, !full, worn, fine, worn)}`;
+  return `${pieceHead(kind, tier, `<br><span class="tag">${full ? "No refino máximo" : `▲ o que o +${plus + 1} soma`}</span>`, plus)}${compared(next, !full, worn, fine, worn)}`;
 }
 
 function missing(view: GameView, worn: Worn): string {
@@ -59,7 +59,7 @@ function missing(view: GameView, worn: Worn): string {
   return view.gold < gold ? "Falta ouro." : view.essence < essence ? "Falta essência." : "";
 }
 
-const failNote = (plus: number): string => (plusAfterFail(plus) < plus ? `Se falhar, a peça desce para +${plusAfterFail(plus)}.` : "Se falhar, a peça continua igual.");
+const failNote = (plus: number): string => (plusAfterFail(plus) < plus ? `Falhou: desce para +${plusAfterFail(plus)}` : "Falhou: continua igual");
 
 function panel(view: GameView, worn: Worn | undefined): string {
   if (!worn) return "";
@@ -71,7 +71,7 @@ function panel(view: GameView, worn: Worn | undefined): string {
       <p><span class="chance">${whole(chance)}%</span> de chegar ao +${plus + 1}</p></div>
     <div class="tile"><h3>Custo</h3><ul class="cost">${goldTile(view.gold, gold)}${essence ? costTile(art("essence"), "Essência", view.essence, essence) : ""}</ul></div>
     <div class="tile"><div class="row"><button class="btn go" data-key="refine" data-do="refine" ${lacks ? "disabled" : ""}>${art("forge", true)}Refinar</button><span class="missing">${lacks}</span></div>
-      <small class="mut" title="Cada nível soma 1% ao ataque, à vida e aos atributos da peça. Trocar de peça não leva o refino junto.">${chance < 100 ? `${failNote(plus)} Ela nunca se perde.` : ""}</small></div>`;
+      <div title="Cada nível soma 1% ao ataque, à vida e aos atributos da peça. Trocar de peça não leva o refino junto.">${chance < 100 ? tags(failNote(plus), "A peça nunca se perde") : ""}</div></div>`;
 }
 
 export function refineParts(view: GameView): Record<string, string> {
