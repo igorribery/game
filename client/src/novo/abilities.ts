@@ -29,7 +29,7 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
     hit && `<b>${whole(hit)}</b> de dano${splash ? `, <b>${whole(splash)}</b> nos outros` : ""}`,
     burn && `Mais <b>${whole(burn)}</b> por segundo${burnSplash ? `, <b>${whole(burnSplash)}</b> nos outros` : ""}, ${time(def.burn!.seconds)}`,
     execute && `Dano ×${decimal(execute.times)} abaixo de ${share(execute.below)} da vida`,
-    stun && `Atordoa ${stun.all ? "todos" : "o alvo"} por ${time(stunned)}, capitães e boss pela metade`,
+    stun && `Atordoa ${stun.all ? "todos" : "o alvo"} por ${time(stunned)}, chefes e boss pela metade`,
     slow && lasting(slow, (part) => `Monstros batem ${part} menos`),
     mark && lasting(mark, (part) => `Alvo recebe ${part} mais dano dele`),
     teamGuard && lasting(teamGuard, (part) => `Time recebe ${part} menos dano`),
@@ -57,7 +57,7 @@ function passiveFacts(id: PassiveId, { level, skills }: Fighter): string[] {
     drain && `Devolve ${fine(drain)} da vida por segundo ao mais ferido`,
     slow && `Monstros batem ${percent(slow)} menos`,
     armorBreak && `Recebem ${percent(armorBreak)} mais dano`,
-    bossDamage && `Causa ${percent(bossDamage)} mais dano em capitães e no boss`,
+    bossDamage && `Causa ${percent(bossDamage)} mais dano em chefes e no boss`,
   ].filter((fact): fact is string => Boolean(fact));
 }
 

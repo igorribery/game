@@ -15,21 +15,25 @@ export const OFFLINE_CAP_MS = 12 * 3_600_000;
 export const CHEST_AFTER_MS = 5 * 60_000;
 const LUCK_SPREAD = 0.05;
 /** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
-export const MATERIAL_CHANCE = 0.05;
-/** Chance do extrato do elemento da ala: cai em toda masmorra, cinco vezes mais raro que o material dela. */
-export const EXTRACT_CHANCE = 0.01;
-/** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 3 horas. */
-export const KEY_CHANCE = 1 / 1200;
+export const MATERIAL_CHANCE = 0.1;
+/** Chance do extrato do elemento da ala: cai em toda masmorra, cinco vezes mais raro que o material base dela. */
+export const EXTRACT_CHANCE = 0.02;
+/** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 2 horas. */
+export const KEY_CHANCE = 1 / 800;
 /** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
 /** O boss paga XP e ouro como este tanto de monstros comuns do andar 10. */
 export const BOSS_WORTH = 300;
-export const BOSS_PIECE_CHANCE = 0.025;
+export const BOSS_PIECE_CHANCE = 0.05;
 /** Peças prontas de cada monstro dourado. */
 export const GOLDEN_PIECES = 2;
 const DROP_FALLOFF = 1.06;
 export const GOLDEN_GOLD = 10;
 /** O treino anda em trechos iguais, para render o mesmo com o jogo aberto ou fechado. */
 const TRAINING_STEP_SECONDS = 10;
+
+/** As chances do tipo da masmorra: a de Itens solta mais. A ficha mostra as mesmas. */
+export const materialChance = (hunt: HuntDef): number => MATERIAL_CHANCE * HUNT_TYPES[hunt.type].materialBoost;
+export const captainPieceChance = (hunt: HuntDef): number => BOSS_PIECE_CHANCE * HUNT_TYPES[hunt.type].pieceBoost;
 
 export const newReport = (floor: number): Report => ({
   seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
@@ -218,7 +222,7 @@ function lootCaptain(state: GameState, hunt: HuntDef, baseGold: number, report: 
   dropKey(state, hunt, report, ROLES.captain.worth);
   earnGold(state, baseGold * ROLES.captain.worth, report);
   for (let i = 0; i < ROLES.captain.worth; i++) dropMaterial(state, hunt, report);
-  if (nextRandom(state) < BOSS_PIECE_CHANCE * falloff(state)) dropItem(state, hunt, report);
+  if (nextRandom(state) < captainPieceChance(hunt) * falloff(state)) dropItem(state, hunt, report);
 }
 
 function countKill(state: GameState, report: Report): void {
@@ -251,7 +255,7 @@ function dropMaterial(state: GameState, hunt: HuntDef, report: Report, worth = 1
     const { materials: dropped } = tallyOf(state);
     dropped[id] = (dropped[id] ?? 0) + 1;
   };
-  for (const id of hunt.materials) roll(id, MATERIAL_CHANCE);
+  for (const id of hunt.materials) roll(id, materialChance(hunt));
   const [, element] = hunt.wings[wingAt(state.hunt.floor)];
   roll(extractOf(element), EXTRACT_CHANCE);
 }

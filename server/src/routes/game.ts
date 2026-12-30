@@ -1,6 +1,7 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
+import { refine } from "../../../shared/refine.js";
 import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { cancelOrder, goToWork, order } from "../../../shared/work.js";
@@ -25,7 +26,7 @@ const actions: Record<string, Action> = {
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
   boss: (state, { id }, now) => challengeBoss(state, id, now),
   train: (state, _body, now) => startTraining(state, now),
-  equip: (state, { best, cls, kind, tier }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier)),
+  equip: (state, { best, cls, kind, tier, plus }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier, plus)),
   unequip: (state, { cls, slot }) => unequip(state, cls, slot),
   // Só os campos conhecidos entram na fila, que fica gravada no save.
   forge: (state, { kind, tier, count }) => order(state, { kind, tier, count }),
@@ -38,9 +39,10 @@ const actions: Record<string, Action> = {
   work: (state, { place }) => goToWork(state, place),
   buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
   wand: (state, { cls, skill }) => setWand(state, cls, skill),
-  sell: confirmed((state, { kind, tier, count }) => sell(state, kind, tier, count)),
-  melt: confirmed((state, { kind, tier, count }) => melt(state, kind, tier, count)),
+  sell: confirmed((state, { kind, tier, count, plus }) => sell(state, kind, tier, count, plus)),
+  melt: confirmed((state, { kind, tier, count, plus }) => melt(state, kind, tier, count, plus)),
   fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
+  refine: (state, { cls, slot }) => refine(state, cls, slot),
   chest: (state) => {
     state.chest = null;
   },
@@ -49,7 +51,7 @@ const actions: Record<string, Action> = {
 /** Exige `confirm: true` para gastar peças valiosas. */
 function confirmed(action: Action): Action {
   return (state, body, now) => {
-    if (body.tier >= CONFIRM_TIER && body.confirm !== true) {
+    if ((body.tier >= CONFIRM_TIER || body.plus > 0) && body.confirm !== true) {
       throw new HttpError(409, "Esta peça é valiosa. Confirme para continuar.", { code: "confirm" });
     }
     return action(state, body, now);

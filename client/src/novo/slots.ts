@@ -15,24 +15,28 @@ export function itemIcon(kind: Kind, tier: Tier): string {
   return `<span class="ic" style="background-image:url(/assets/novo/${file});background-size:${TIERS.length * 100}% ${rows * 100}%;background-position:${(tier / (TIERS.length - 1)) * 100}% ${(row / (rows - 1)) * 100}%"></span>`;
 }
 
-export const itemName = (kind: Kind, tier: Tier): string => `${PIECES[kind].name} (${TIERS[tier].name})`;
+/** Ex.: " +3". Vazio em quem não foi refinada. */
+export const plusText = (plus = 0): string => (plus ? ` +${plus}` : "");
+export const itemName = (kind: Kind, tier: Tier, plus = 0): string => `${PIECES[kind].name}${plusText(plus)} (${TIERS[tier].name})`;
+/** Valor de `data-item`, que abre a janelinha da peça. */
+const itemData = (kind: Kind, tier: Tier, plus = 0): string => `${kind}:${tier}${plus ? `:${plus}` : ""}`;
 const placeNameOf = (kind: Kind): string => placeName(PIECES[kind].cls, placeIn(kind));
 /** Ex.: "Capacete: Elmo Aberto, Incomum, nível 1". */
-export const slotLabel = (kind: Kind, tier: Tier, owned?: number): string =>
-  `${placeNameOf(kind)}: ${PIECES[kind].name}, ${TIERS[tier].name}, nível ${PIECES[kind].level}${owned === undefined ? "" : `, ${whole(owned)} ${owned === 1 ? "guardada" : "guardadas"}`}`;
+export const slotLabel = (kind: Kind, tier: Tier, owned?: number, plus = 0): string =>
+  `${placeNameOf(kind)}: ${PIECES[kind].name}${plusText(plus)}, ${TIERS[tier].name}, nível ${PIECES[kind].level}${owned === undefined ? "" : `, ${whole(owned)} ${owned === 1 ? "guardada" : "guardadas"}`}`;
 
-const inside = (kind: Kind, tier: Tier, count?: number): string =>
-  `${itemIcon(kind, tier)}<b class="l">${PIECES[kind].level}</b>${count === undefined ? "" : `<b class="n">${whole(count)}</b>`}`;
+const inside = (kind: Kind, tier: Tier, count?: number, plus = 0): string =>
+  `${itemIcon(kind, tier)}<b class="l">${PIECES[kind].level}</b>${plus ? `<b class="p">+${plus}</b>` : ""}${count === undefined || (plus && count === 1) ? "" : `<b class="n">${whole(count)}</b>`}`;
 
 /** Peça que só aparece, sem clique. */
-export const stillSlot = (kind: Kind, tier: Tier, count?: number): string =>
-  `<span class="slot" role="img" aria-label="${slotLabel(kind, tier, count)}" data-item="${kind}:${tier}" style="--c:${TIERS[tier].color}">${inside(kind, tier, count)}</span>`;
+export const stillSlot = (kind: Kind, tier: Tier, count?: number, plus = 0): string =>
+  `<span class="slot" role="img" aria-label="${slotLabel(kind, tier, count, plus)}" data-item="${itemData(kind, tier, plus)}" style="--c:${TIERS[tier].color}">${inside(kind, tier, count, plus)}</span>`;
 
 /** Peça guardada que pode ser escolhida. Sem nenhuma, fica apagada. */
-export const stackKey = (action: string, kind: Kind, tier: Tier): string => `${action}-${kind}-${tier}`;
-export const stackSlot = (kind: Kind, tier: Tier, owned: number, pressed: boolean, action: string): string =>
-  `<button class="slot${owned ? "" : " none"}" style="--c:${TIERS[tier].color}" aria-label="${slotLabel(kind, tier, owned)}" data-item="${kind}:${tier}" aria-pressed="${pressed}"
-    data-key="${stackKey(action, kind, tier)}" data-do="${action}" data-kind="${kind}" data-tier="${tier}">${inside(kind, tier, owned)}</button>`;
+export const stackKey = (action: string, kind: Kind, tier: Tier, plus = 0): string => `${action}-${kind}-${tier}${plus ? `-${plus}` : ""}`;
+export const stackSlot = (kind: Kind, tier: Tier, owned: number, pressed: boolean, action: string, plus = 0): string =>
+  `<button class="slot${owned ? "" : " none"}" style="--c:${TIERS[tier].color}" aria-label="${slotLabel(kind, tier, owned, plus)}" data-item="${itemData(kind, tier, plus)}" aria-pressed="${pressed}"
+    data-key="${stackKey(action, kind, tier, plus)}" data-do="${action}" data-kind="${kind}" data-tier="${tier}"${plus ? ` data-plus="${plus}"` : ""}>${inside(kind, tier, owned, plus)}</button>`;
 
 /** Lugar vazio que só aparece, com o desenho da peça comum quase apagado. */
 export const emptySlot = (cls: ClassId, place: Place): string => `<span class="slot bare">${itemIcon(kindOf(slotAt(cls, place)!, 0), 0)}</span>`;
@@ -46,7 +50,7 @@ export function wornSlot({ cls, gear }: Hero, place: Place, pressed: boolean): s
   const slot = slotAt(cls, place);
   if (slot === null) return twoHands(cls);
   const worn: Worn | undefined = gear[slot];
-  const label = worn ? slotLabel(worn.kind, worn.tier) : `${placeName(cls, placeOf(slot))}: vazio`;
-  return `<button class="slot${worn ? "" : " bare"}" ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" ${worn ? `data-item="${worn.kind}:${worn.tier}"` : `title="${label}"`} aria-pressed="${pressed}"
-    data-key="worn-${cls}-${place}" data-do="worn" data-cls="${cls}" data-place="${place}">${worn ? inside(worn.kind, worn.tier) : itemIcon(kindOf(slot, 0), 0)}</button>`;
+  const label = worn ? slotLabel(worn.kind, worn.tier, undefined, worn.plus) : `${placeName(cls, placeOf(slot))}: vazio`;
+  return `<button class="slot${worn ? "" : " bare"}" ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" ${worn ? `data-item="${itemData(worn.kind, worn.tier, worn.plus)}"` : `title="${label}"`} aria-pressed="${pressed}"
+    data-key="worn-${cls}-${place}" data-do="worn" data-cls="${cls}" data-place="${place}">${worn ? inside(worn.kind, worn.tier, undefined, worn.plus) : itemIcon(kindOf(slot, 0), 0)}</button>`;
 }

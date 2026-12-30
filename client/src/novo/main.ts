@@ -238,7 +238,7 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   if (action === "change") return openScreen("gate");
   if (action === "watch") return openScreen("battle");
   if (action === "pick") {
-    openBagWith(Number(data.kind), Number(data.tier) as Tier);
+    openBagWith(Number(data.kind), Number(data.tier) as Tier, Number(data.plus ?? 0));
     return openScreen("depot");
   }
   if (action === "fold") toggleFold();

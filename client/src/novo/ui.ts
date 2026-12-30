@@ -109,9 +109,9 @@ export async function send(store: Store, path: string, body: object): Promise<{ 
   }
 }
 
-/** Como `send`, mas pergunta antes de gastar peças lendárias ou melhores. */
-export async function sendItem(store: Store, path: string, tier: Tier, question: string, body: object): Promise<{ result: any } | null> {
-  if (tier < CONFIRM_TIER) return send(store, path, { ...body, tier });
+/** Como `send`, mas pergunta antes de gastar peças lendárias ou melhores, ou refinadas. */
+export async function sendItem(store: Store, path: string, tier: Tier, question: string, body: { kind: number; plus?: number; [field: string]: unknown }): Promise<{ result: any } | null> {
+  if (tier < CONFIRM_TIER && !body.plus) return send(store, path, { ...body, tier });
   if (busy || !(await confirmed(question))) return null;
   return send(store, path, { ...body, tier, confirm: true });
 }

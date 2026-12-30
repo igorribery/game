@@ -27,7 +27,7 @@ export function toggleWide(): void {
 // ---------- quadros ----------
 function floorNote({ floor, home, locked, wins, need, falls, challenge }: GameView["hunt"]): string {
   if (challenge) return "Luta com o boss. Sair ou trocar de masmorra agora perde a chave.";
-  const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} capitães para subir.` : floor === FLOORS ? "Último andar." : "Vença o capitão para subir.";
+  const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} chefes para subir.` : floor === FLOORS ? "Último andar." : "Vença o chefe para subir.";
   return falls ? `${progress} Caiu ${falls} de ${FALLS_TO_RETREAT} vezes seguidas.` : progress;
 }
 
@@ -79,7 +79,7 @@ export function huntDock(view: GameView): string {
 
 // ---------- vida, recargas e onda ----------
 const stageOf = ({ floor, stage, waves }: Hud): string =>
-  stage === BOSS_STAGE ? "Boss" : `Andar ${floor} de ${FLOORS} · ${stage >= waves ? "capitão" : `onda ${stage + 1} de ${waves}`}`;
+  stage === BOSS_STAGE ? "Boss" : `Andar ${floor} de ${FLOORS} · ${stage >= waves ? "chefe" : `onda ${stage + 1} de ${waves}`}`;
 
 function paintFrame(view: GameView): void {
   paint(byId("hunt-frame"), huntFrame(view));

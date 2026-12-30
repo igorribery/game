@@ -4,6 +4,7 @@ import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type Cl
 import type { MaterialId } from "../../shared/materials.js";
 import { FLOORS, foeOf, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
 import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
+import { MAX_PLUS, refine, refineCost } from "../../shared/refine.js";
 import { bestLevel, challengeBoss, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
 import { elementsOf, POTION_SIZES, POTIONS, type PotionId, type PotionSize } from "../../shared/potions.js";
@@ -32,13 +33,15 @@ interface BotOptions {
   solo?: ClassId;
   /** Gasta em varinhas o ouro que sobra da forja e dos elixires. */
   wands?: boolean;
+  /** Refina o que os heróis usam com o ouro que sobra. */
+  refines?: boolean;
   /** Para de jogar no fim da sessão em que isto for verdade. */
   enough?(reached: Milestones, day: number): boolean;
   /** Chamado a cada sessão, para medir. */
   watch?(state: GameState, day: number): void;
 }
 
-export function runBot({ seed, days, solo, wands, enough, watch }: BotOptions): Milestones {
+export function runBot({ seed, days, solo, wands, refines = true, enough, watch }: BotOptions): Milestones {
   const classes = solo ? [solo] : TRIO;
   const state = newGame(classes[0], 0, seed);
   const reached: Milestones = {};
@@ -50,7 +53,7 @@ export function runBot({ seed, days, solo, wands, enough, watch }: BotOptions): 
       now += now < FIRST_SESSION ? HALF_HOUR / 30 : HALF_HOUR;
       advance(state, now);
       state.chest = null;
-      manage(state, classes);
+      manage(state, classes, refines);
       note(state, now / DAY, reached);
       watch?.(state, now / DAY);
     }
@@ -155,7 +158,7 @@ function chooseHunt(state: GameState, wanted: HuntType): void {
   setHunt(state, ranked[0].id, Math.min(openFloor(state, ranked[0].id), Math.max(1, ranked[0].reach)), false, state.seenAt);
 }
 
-function manage(state: GameState, classes: ClassId[]): void {
+function manage(state: GameState, classes: ClassId[], refining: boolean): void {
   const next = classes[state.heroes.length];
   const level = nextUnlock(state);
   if (next && level && bestLevel(state) >= level) {
@@ -170,6 +173,7 @@ function manage(state: GameState, classes: ClassId[]): void {
   brew(state);
   brewPotions(state);
   forge(state);
+  if (refining) refineSpare(state);
 }
 
 /** Funde o que ainda pode melhorar alguém. O resto fica guardado, ou iria para o mercado. */
@@ -198,6 +202,17 @@ function brew(state: GameState): void {
   // Um grau que ainda não alcança o andar só serve para treinar a alquimia.
   if (queued || (known === grade && (state.elixirs[known] ?? 0) >= DOSES_PER_SESSION)) return;
   if (!missingFor(state, elixirRecipe(known), 1)) order(state, { grade: known, count: 1 });
+}
+
+/** Refina primeiro o passo mais barato, só com o ouro que sobra depois da reserva da forja e do elixir. */
+function refineSpare(state: GameState): void {
+  const reserve = 2 * bestRecipe(state).gold + 2 * elixirNow(state).gold;
+  for (;;) {
+    const steps = state.heroes.flatMap(({ cls, gear }) => slotsOf(cls).flatMap((slot) => (gear[slot] && (gear[slot]!.plus ?? 0) < MAX_PLUS ? [{ cls, slot, ...refineCost(gear[slot]!) }] : [])))
+      .filter(({ gold, essence }) => state.gold - reserve >= gold && state.essence >= essence).sort((a, b) => a.gold - b.gold);
+    if (!steps.length) return;
+    refine(state, steps[0].cls, steps[0].slot);
+  }
 }
 
 /** Uma poção de ataque e uma de defesa guardadas para cada herói, do maior tamanho que o rei sabe fazer. */

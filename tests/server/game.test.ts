@@ -151,6 +151,18 @@ test("legendary pieces ask for confirmation", async () => {
   }
 });
 
+test("a worn piece is refined for its price, and selling a refined one asks first", async () => {
+  const p = await player("warrior");
+  await edit(p.userId, (s) => { s.gold = 1e6; s.refined = [{ kind: 0, tier: 0, plus: 2 }]; });
+  const done = await p.call("/refine", { cls: "warrior", slot: 0 });
+  assert.deepEqual([done.status, done.body.result, done.body.game.heroes[0].gear[0].plus, done.body.game.gold], [200, { success: true, plus: 1 }, 1, 1e6 - 5]);
+  assert.equal((await p.call("/refine", { cls: "mage", slot: 0 })).status, 400);
+  const sale = { kind: 0, tier: 0, plus: 2, count: 1 };
+  assert.equal((await p.call("/sell", sale)).status, 409);
+  assert.deepEqual((await p.call("/sell", { ...sale, confirm: true })).body.game.refined, []);
+  assert.equal((await p.call("/sell", { ...sale, plus: { $gt: 0 }, confirm: true })).status, 400);
+});
+
 test("a player goes from first item to a bigger group", async () => {
   const p = await player("warrior");
   await edit(p.userId, (s) => { s.heroes[0].level = 8; s.bag[0][2] = 1; s.record = 12; });

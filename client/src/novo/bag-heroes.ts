@@ -52,7 +52,7 @@ export function placeCards(root: HTMLElement, view: GameView): void {
 /** As peças em uso, só para ver. */
 const wornIcons = (hero: Hero): string => placesOf(hero.cls).map((place) => {
   const worn = hero.gear[slotAt(hero.cls, place)!];
-  return worn ? stillSlot(worn.kind, worn.tier) : emptySlot(hero.cls, place);
+  return worn ? stillSlot(worn.kind, worn.tier, undefined, worn.plus) : emptySlot(hero.cls, place);
 }).join("");
 
 function heroCard(view: GameView, cls: ClassId): string {

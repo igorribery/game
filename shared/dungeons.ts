@@ -69,12 +69,15 @@ export interface HuntTypeDef {
   maxTier: Tier;
   /** O ar enfraquece quem entra sem Elixir de Proteção. */
   heavyAir: boolean;
+  /** Multiplicam a chance de material e a de peça do capitão. */
+  materialBoost: number;
+  pieceBoost: number;
 }
 
 export const HUNT_TYPES: Readonly<Record<HuntType, HuntTypeDef>> = {
-  gold: { name: "Ouro", about: "Muito ouro, pouca XP e nenhuma peça rara.", xp: 0.4, gold: 3, maxTier: 1, heavyAir: false },
-  xp: { name: "XP", about: "Muita XP e pouco ouro. O ar é pesado: sem elixir, o time causa 20% menos dano.", xp: 1.8, gold: 0.2, maxTier: 6, heavyAir: true },
-  items: { name: "Itens", about: "XP normal, pouco ouro e peças de todas as raridades.", xp: 1, gold: 0.5, maxTier: 6, heavyAir: false },
+  gold: { name: "Ouro", about: "Muito ouro, pouca XP e nenhuma peça rara.", xp: 0.4, gold: 3, maxTier: 1, heavyAir: false, materialBoost: 1, pieceBoost: 1 },
+  xp: { name: "XP", about: "Muita XP e pouco ouro. O ar é pesado: sem elixir, o time causa 20% menos dano.", xp: 1.8, gold: 0.2, maxTier: 6, heavyAir: true, materialBoost: 1, pieceBoost: 1 },
+  items: { name: "Itens", about: "XP normal, pouco ouro e muito mais peças e materiais.", xp: 1, gold: 0.5, maxTier: 6, heavyAir: false, materialBoost: 1.5, pieceBoost: 2 },
 };
 
 export interface HuntDef {

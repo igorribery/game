@@ -23,12 +23,12 @@ export const ROLES: Readonly<Record<Role, RoleDef>> = {
   brute: { name: "Bruto", about: "Aguenta mais e bate mais forte em quem está na frente.", hp: 2.2, atk: 1.4, worth: 1.5 },
   shooter: { name: "Atirador", about: "Fica atrás e atira em quem está na retaguarda.", hp: 0.8, atk: 1, worth: 1 },
   caster: { name: "Conjurador", about: "Enquanto vive, a onda ataca o time inteiro em área.", hp: 1, atk: 1, worth: 1 },
-  captain: { name: "Capitão", about: "Espera sozinho no fim de cada andar.", hp: 6, atk: 4, worth: 6 },
+  captain: { name: "Chefe", about: "Espera sozinho no fim de cada andar.", hp: 6, atk: 4, worth: 6 },
   boss: { name: "Boss", about: "Espera no fim da masmorra, e só se abre com a chave dela.", hp: 18, atk: 5.5, worth: 0 },
 };
 
 export type Wave = readonly Role[];
-/** Luta do capitão em qualquer andar, para quem não quer saber quantas ondas ele tem. */
+/** Luta do chefe em qualquer andar, para quem não quer saber quantas ondas ele tem. */
 export const CAPTAIN_STAGE = 99;
 /** A luta do boss, que não faz parte de nenhum andar. */
 export const BOSS_STAGE = 100;
@@ -58,7 +58,7 @@ const seedOf = (floor: number, pattern: number): number => Math.imul(floor * 131
 
 const plans = new Map<number, readonly Wave[]>();
 
-/** As ondas do andar, sem o capitão. `pattern` muda de masmorra para masmorra; sem conjuradores, nada ataca em área. */
+/** As ondas do andar, sem o chefe. `pattern` muda de masmorra para masmorra; sem conjuradores, nada ataca em área. */
 export function wavesOf(floor: number, pattern = 0, casters = true, calm = floor <= CALM_FLOORS): readonly Wave[] {
   const key = ((floor * 64 + pattern) * 2 + Number(casters)) * 2 + Number(calm);
   let plan = plans.get(key);
@@ -88,7 +88,7 @@ function draw(floor: number, pattern: number, casters: boolean, calm: boolean): 
   return waves;
 }
 
-/** Quem luta na etapa `stage` do andar: uma onda ou, depois da última, o capitão. */
+/** Quem luta na etapa `stage` do andar: uma onda ou, depois da última, o chefe. */
 export const waveAt = (floor: number, stage: number, pattern?: number, casters?: boolean, calm?: boolean): Wave =>
   stage === BOSS_STAGE ? BOSS_FIGHT : wavesOf(floor, pattern, casters, calm)[stage] ?? CAPTAIN_FIGHT;
 export const worthOf = (wave: Wave): number => wave.reduce((sum, role) => sum + ROLES[role].worth, 0);

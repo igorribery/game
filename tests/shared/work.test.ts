@@ -28,14 +28,14 @@ const refusesUnchanged = (s: GameState, fn: () => void) => {
 
 test("the forge takes the price up front and delivers one piece at a time", () => {
   const s = rich();
-  order(s, { kind: 0, tier: 0, count: 8 });
-  assert.deepEqual([s.gold, s.materials.metal0], [1e6 - 160, 9968]);
+  order(s, { kind: 0, tier: 0, count: 23 });
+  assert.deepEqual([s.gold, s.materials.metal0], [1e6 - 460, 9908]);
   advance(s, PIECE - 1);
   assert.equal(s.bag[0][0], 0);
   advance(s, PIECE);
   assert.equal(s.bag[0][0], 1);
   advance(s, HOUR);
-  assert.deepEqual([s.bag[0][0], s.work.queues.forge], [8, []]);
+  assert.deepEqual([s.bag[0][0], s.work.queues.forge], [23, []]);
   assert.deepEqual(s.work.skills.forge, { level: 2, points: 2 });
 });
 
@@ -56,9 +56,9 @@ test("working away yields exactly the same as watching, and stops at twelve hour
 
 test("only making things raises the skill of that place", () => {
   const s = rich();
-  order(s, { kind: 0, tier: 0, count: 8 });
+  order(s, { kind: 0, tier: 0, count: 23 });
   const report = advance(s, HOUR);
-  assert.equal(workCost(1), 30);
+  assert.equal(workCost(1), 90);
   assert.deepEqual([s.work.skills.forge.level, report.work], [2, { forge: 1 }]);
   assert.equal(s.work.skills.alchemy.level, 1);
 });

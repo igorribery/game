@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { extractOf } from "../../shared/materials.js";
 import { test } from "node:test";
-import { advance, CHEST_AFTER_MS, dropOdds, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
+import { advance, captainPieceChance, CHEST_AFTER_MS, dropOdds, EXTRACT_CHANCE, materialChance, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
 import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
 import { foeOf, FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
@@ -310,11 +310,11 @@ test("common monsters drop the dungeon's materials and the extract of their elem
     kills += report.kills; bosses += report.bosses; golden += report.golden;
   }
   const rolls = kills + bosses * 5;
-  for (const id of ["leather0", "cloth0"] as const) near(s.materials[id] / rolls, 0.05, 0.05);
+  for (const id of ["leather0", "cloth0"] as const) near(s.materials[id] / rolls, materialChance(huntById("rats")), 0.05);
   const extracts = extractOf(foeOf(huntById("rats"), 10).element);
-  near(s.materials[extracts] / rolls, 0.01, 0.1);
+  near(s.materials[extracts] / rolls, EXTRACT_CHANCE, 0.1);
   assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.leather0 + s.materials.cloth0 + s.materials[extracts]);
-  assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * 0.05 + 5);
+  assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * captainPieceChance(huntById("rats")) * 2 + 5);
 });
 
 test("floors below the dungeon's last open one drop less", () => {

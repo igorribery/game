@@ -69,7 +69,7 @@ export const recipeOf = (order: Order): Recipe => ("potion" in order ? POTIONS[o
 export const workshopOf = (order: Order): Workshop => ("kind" in order ? "forge" : "alchemy");
 
 /** Pontos para sair deste nível. */
-export const workCost = (level: number): number => 30 * 1.1 ** (level - 1);
+export const workCost = (level: number): number => 90 * 1.1 ** (level - 1);
 /** Pontos somados à chance de fusão por um ferreiro experiente. */
 export const fusionBonus = (level: number): number => Math.min(FUSION_BONUS.max, Math.max(0, level - FUSION_BONUS.from) * FUSION_BONUS.perLevel);
 

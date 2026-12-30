@@ -197,7 +197,7 @@ test("the waves of the floor lead to a lone boss, and life carries over until it
   const lifeAt = (n: number) => t.of("draw").find((c) => c.at > t.of("wave")[n].at)!.args[2].lives.warrior;
   for (let n = 1; n <= WAVES; n++) assert.ok(lifeAt(n) < lifeAt(n - 1), `fight ${n}`);
   assert.equal(lifeAt(WAVES + 1), 1);
-  assert.ok(t.of("draw").some((c) => /Capitão Rato de Fogo/.test(c.args[2].boss?.name)));
+  assert.ok(t.of("draw").some((c) => /Chefe Rato de Fogo/.test(c.args[2].boss?.name)));
   assert.match(t.of("draw").at(-1)!.args[2].place, /Andar 9/);
 });
 

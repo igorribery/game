@@ -42,7 +42,7 @@ const materialRow = ({ materials }: Report): string => `<div class="row">${(Obje
 
 function dungeonSummary(report: Report): string {
   const levels = Object.entries(report.levels).map(([cls, gained]) => `<li>${CLASSES[cls as ClassId].name}: +${gained} ${gained === 1 ? "nível" : "níveis"}</li>`).join("");
-  return `<ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados, ${whole(report.bosses)} ${report.bosses === 1 ? "capitão" : "capitães"}</li>${bossLines(report).map((line) => `<li>${line}</li>`).join("")}${levels}</ul>
+  return `<ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados, ${whole(report.bosses)} ${report.bosses === 1 ? "chefe" : "chefes"}</li>${bossLines(report).map((line) => `<li>${line}</li>`).join("")}${levels}</ul>
     ${materialRow(report)}${pieceGrid(report.items) || "<p>Nenhuma peça pronta caiu desta vez.</p>"}`;
 }
 

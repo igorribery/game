@@ -231,13 +231,16 @@ const oldElixirGold = (grade: number): number => Math.round(350 * mob(grade * 10
 function fromVersion14(old: any): GameState {
   const alchemy = old.work.queues.alchemy.map((order: any) => ({ ...order, paidGold: oldElixirGold(order.grade) }));
   return {
-    ...old, version: STATE_VERSION, autoElixir: true, potions: {}, materials: { ...noMaterials(), ...old.materials },
+    ...old, version: 15, autoElixir: true, potions: {}, materials: { ...noMaterials(), ...old.materials },
     heroes: old.heroes.map((hero: any) => ({ ...hero, buffs: {}, autoPotions: false })),
     chest: old.chest && { ...old.chest, potions: 0 }, work: { ...old.work, queues: { ...old.work.queues, alchemy } },
   };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14 };
+/** Versão 15: não havia refino. */
+const fromVersion15 = (old: any): GameState => ({ ...old, version: STATE_VERSION, refined: [] });
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

@@ -2,6 +2,7 @@
 import { ELEMENTS, type Element } from "../../../shared/catalog.js";
 import { HUNT_TYPES, HUNTS, MONSTERS, type HuntDef, type HuntId, type HuntType } from "../../../shared/dungeons.js";
 import type { GameView } from "../../../shared/view.js";
+import { airNeed } from "./air-warning.js";
 import { backdrop } from "./foes.js";
 import { isOpen, isThere } from "./hunts.js";
 import { elementVariant, figure } from "./icons.js";
@@ -25,8 +26,9 @@ function cardLabel(hunt: HuntDef, open: boolean, here: boolean): string {
 function dungeonCard(hunt: HuntDef, view: GameView, selected: HuntId, filter: HuntType | null): string {
   const open = isOpen(hunt, view), here = isThere(hunt, view);
   const [monster, element] = hunt.wings[0] as [string, Element];
-  return `<button class="card${open ? "" : " locked"}${filter && filter !== hunt.type ? " gone" : ""}" data-key="view-${hunt.id}" data-do="view" data-id="${hunt.id}" aria-pressed="${hunt.id === selected}" aria-label="${cardLabel(hunt, open, here)}" style="${backdrop(hunt.id)}">
-    ${figure(monster, null, hunt.id === selected ? "idle" : "still", elementVariant(element))}<span class="what"><b>${hunt.name}</b><span class="kinds">${typeChip(hunt.type)}${here ? '<em class="here">Aqui</em>' : ""}</span><span>${hunt.wings.map(([, wing]) => elementIcon(wing)).join(" ")}</span></span></button>`;
+  const warning = airNeed(view, hunt);
+  return `<button class="card${open ? "" : " locked"}${filter && filter !== hunt.type ? " gone" : ""}" data-key="view-${hunt.id}" data-do="view" data-id="${hunt.id}" aria-pressed="${hunt.id === selected}" aria-label="${cardLabel(hunt, open, here)}${warning && `. ${warning}`}" style="${backdrop(hunt.id)}">
+    ${figure(monster, null, hunt.id === selected ? "idle" : "still", elementVariant(element))}<span class="what"><b>${hunt.name}</b><span class="kinds">${typeChip(hunt.type)}${here ? '<em class="here">Aqui</em>' : ""}</span><span>${hunt.wings.map(([, wing]) => elementIcon(wing)).join(" ")}</span></span>${warning && `<i class="air-mark" title="${warning}" aria-hidden="true">!</i>`}</button>`;
 }
 
 export const dungeonCards = (view: GameView, selected: HuntId, filter: HuntType | null): string => LEVELS.map((level) =>

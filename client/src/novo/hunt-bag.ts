@@ -14,9 +14,9 @@ const FRAME = `<header><div class="tabs" role="group" aria-label="Inventário" d
   <div class="in" data-part="content"></div>`;
 
 function pieces(view: GameView): string {
-  const stacks = stacksOf(view.bag, { cls: null, place: null });
+  const stacks = stacksOf(view.bag, { cls: null, place: null }, view.refined);
   return stacks.length
-    ? `<div class="grid fill" data-scroll="hunt-bag">${stacks.map(({ kind, tier, owned }) => stackSlot(kind, tier, owned, false, "pick")).join("")}</div>`
+    ? `<div class="grid fill" data-scroll="hunt-bag">${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, false, "pick", plus)).join("")}</div>`
     : '<p class="mut">Nenhuma peça guardada.</p>';
 }
 

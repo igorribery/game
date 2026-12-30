@@ -1,7 +1,7 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
-import { attackOf, CLASSES, healthOf, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
+import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
 import type { MaterialId } from "./materials.js";
-import { heroOf, nextRandom, RuleError, type GameState, type Hero, type Worn } from "./state.js";
+import { heroOf, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
 import { fusionBonus, salvage } from "./work.js";
 
@@ -16,43 +16,57 @@ function assertItem(kind: Kind, tier: Tier): void {
   if (!isIndex(kind, PIECES.length) || !isIndex(tier, TIERS.length)) throw new RuleError("item", "Peça desconhecida.");
 }
 
-function assertAvailable(state: GameState, kind: Kind, tier: Tier, count: number): void {
-  assertItem(kind, tier);
+const isSame = (a: Worn, b: Worn): boolean => a.kind === b.kind && a.tier === b.tier && (a.plus ?? 0) === (b.plus ?? 0);
+/** Quantas peças iguais a esta estão guardadas, com o mesmo refino. */
+export const ownedOf = ({ bag, refined }: Pick<GameState, "bag" | "refined">, piece: Worn): number =>
+  piece.plus ? refined.filter((one) => isSame(one, piece)).length : bag[piece.kind][piece.tier];
+
+function assertAvailable(state: GameState, piece: Worn, count: number): void {
+  assertItem(piece.kind, piece.tier);
   if (!Number.isInteger(count) || count < 1) throw new RuleError("count", "Escolha uma quantidade válida.");
-  if (state.bag[kind][tier] < count) throw new RuleError("count", "Você não tem tantas peças assim.");
+  if (ownedOf(state, piece) < count) throw new RuleError("count", "Você não tem tantas peças assim.");
 }
 
-export function sell(state: GameState, kind: Kind, tier: Tier, count: number): number {
-  assertAvailable(state, kind, tier, count);
+function store(state: GameState, { kind, tier, plus }: Worn): void {
+  if (plus) state.refined.push({ kind, tier, plus });
+  else state.bag[kind][tier]++;
+}
+function take(state: GameState, piece: Worn, count: number): void {
+  if (!piece.plus) state.bag[piece.kind][piece.tier] -= count;
+  else for (let i = 0; i < count; i++) state.refined.splice(state.refined.findIndex((one) => isSame(one, piece)), 1);
+}
+
+export function sell(state: GameState, kind: Kind, tier: Tier, count: number, plus = 0): number {
+  assertAvailable(state, { kind, tier, plus }, count);
   const gold = TIERS[tier].sell * count;
-  state.bag[kind][tier] -= count;
+  take(state, { kind, tier, plus }, count);
   state.gold += gold;
   return gold;
 }
 
-export function melt(state: GameState, kind: Kind, tier: Tier, count: number): number {
-  assertAvailable(state, kind, tier, count);
+export function melt(state: GameState, kind: Kind, tier: Tier, count: number, plus = 0): number {
+  assertAvailable(state, { kind, tier, plus }, count);
   const essence = TIERS[tier].melt * count;
-  state.bag[kind][tier] -= count;
+  take(state, { kind, tier, plus }, count);
   state.essence += essence;
   for (const [id, back] of Object.entries(salvage(kind, tier, count)) as [MaterialId, number][]) state.materials[id] += back;
   return essence;
 }
 
-function swapGear(state: GameState, hero: Hero, kind: Kind, tier: Tier): void {
+function swapGear(state: GameState, hero: Hero, { kind, tier, plus }: Worn): void {
   const { slot } = PIECES[kind];
   const worn = hero.gear[slot];
-  if (worn) state.bag[worn.kind][worn.tier]++;
-  state.bag[kind][tier]--;
-  hero.gear[slot] = { kind, tier };
+  if (worn) store(state, worn);
+  take(state, { kind, tier, plus }, 1);
+  hero.gear[slot] = plus ? { kind, tier, plus } : { kind, tier };
 }
 
-export function equip(state: GameState, cls: ClassId, kind: Kind, tier: Tier): void {
-  assertAvailable(state, kind, tier, 1);
+export function equip(state: GameState, cls: ClassId, kind: Kind, tier: Tier, plus = 0): void {
+  assertAvailable(state, { kind, tier, plus }, 1);
   const hero = heroOf(state, cls);
   if (PIECES[kind].cls !== cls) throw new RuleError("class", `${CLASSES[cls].name} não usa ${PIECES[kind].name}.`);
   if (hero.level < PIECES[kind].level) throw new RuleError("level", `${PIECES[kind].name} exige nível ${PIECES[kind].level}.`);
-  swapGear(state, hero, kind, tier);
+  swapGear(state, hero, { kind, tier, plus });
 }
 
 export function unequip(state: GameState, cls: ClassId, slot: Slot): void {
@@ -60,7 +74,7 @@ export function unequip(state: GameState, cls: ClassId, slot: Slot): void {
   const worn = slotsOf(cls).includes(slot) ? hero.gear[slot] : undefined;
   if (!worn) throw new RuleError("empty", "Não há peça nesse espaço.");
   delete hero.gear[slot];
-  state.bag[worn.kind][worn.tier]++;
+  store(state, worn);
 }
 
 /** Quanto os atributos de uma peça perfeita valem perto do dano ou da vida dela. */
@@ -68,12 +82,13 @@ const STATS_WORTH = 0.3;
 /** Quanto cada ponto de maestria vale em ataque, perto da maestria 70. */
 const MASTERY_WORTH = 9;
 /** Nota para comparar peças do mesmo espaço. */
-export const worthOf = ({ kind, tier }: Worn): number =>
-  (attackOf(kind, tier) + MASTERY_WORTH * masteryOf(kind, tier) + healthOf(kind, tier)) * (1 + STATS_WORTH * quality(tier));
+export const worthOf = (worn: Worn): number =>
+  (wornAttack(worn) + MASTERY_WORTH * masteryOf(worn.kind, worn.tier) + wornHealth(worn)) * (1 + STATS_WORTH * quality(worn.tier));
 
 /** A melhor peça guardada que o herói já pode usar no espaço. */
 function bestInBag(state: GameState, hero: Hero, slot: Slot): Worn | null {
-  let best: Worn | null = null;
+  let best = state.refined.filter(({ kind }) => PIECES[kind].slot === slot && PIECES[kind].level <= hero.level)
+    .reduce<Worn | null>((top, one) => (!top || worthOf(one) > worthOf(top) ? one : top), null);
   PIECES.forEach((piece, kind) => {
     if (piece.slot !== slot || piece.level > hero.level) return;
     const tier = state.bag[kind].findLastIndex((count) => count > 0) as Tier;
@@ -89,7 +104,7 @@ export function equipBest(state: GameState): void {
     for (const slot of slotsOf(hero.cls)) {
       const best = bestInBag(state, hero, slot);
       const worn = hero.gear[slot];
-      if (best && (!worn || worthOf(best) > worthOf(worn))) swapGear(state, hero, best.kind, best.tier);
+      if (best && (!worn || worthOf(best) > worthOf(worn))) swapGear(state, hero, best);
     }
   }
 }

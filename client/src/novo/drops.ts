@@ -22,10 +22,10 @@ function rarities(hunt: HuntDef, source: DropSource): string {
 /** A peça é sorteada entre todos os espaços dos heróis da conta, com a mesma chance. */
 export function dropsBody(hunt: HuntDef, floor: number, view: GameView, kind: Kind | "boss"): string {
   const rank = rankIn(hunt);
-  const chance = kind === "boss" ? "" : odds(pieceChance(kind, dropFalloff(hunt, floor, openFloor(view, hunt.id))));
+  const chance = kind === "boss" ? "" : odds(pieceChance(hunt, kind, dropFalloff(hunt, floor, openFloor(view, hunt.id))));
   const source = kind === "boss" ? "O boss solta 1 peça a cada vitória."
     : kind === "golden" ? `O dourado solta ${GOLDEN_PIECES} peças, sempre.`
-    : kind === "captain" ? `Chance do capitão soltar uma: <b>${chance}</b>.`
+    : kind === "captain" ? `Chance do chefe soltar uma: <b>${chance}</b>.`
     : `Só se o monstro vier dourado (<b>${chance}</b>): aí caem ${GOLDEN_PIECES} peças.`;
   const share = odds(1 / view.heroes.reduce((sum, { cls }) => sum + slotsOf(cls).length, 0));
   const heroes = view.heroes.map(({ cls }) => `<h3>${CLASSES[cls].name}</h3><ul class="drop-list">${slotsOf(cls).map((slot) => {

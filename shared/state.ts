@@ -7,10 +7,10 @@ import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
-import { effectsOf, statsOf } from "./stats.js";
+import { effectsOf, refined, wornStats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 15;
+export const STATE_VERSION = 16;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -54,10 +54,11 @@ export interface Training {
   points: number;
 }
 
-/** Peça vestida. */
+/** Peça vestida. `plus`: o refino dela, ausente em quem nunca foi refinada. */
 export interface Worn {
   kind: Kind;
   tier: Tier;
+  plus?: number;
 }
 
 export interface Hero {
@@ -176,6 +177,8 @@ export interface GameState {
   essence: number;
   /** Quantidade por [peça][raridade]. */
   bag: number[][];
+  /** Peças refinadas guardadas, uma por uma: não se misturam com as pilhas, e a fusão não as gasta. */
+  refined: Required<Worn>[];
   materials: Record<MaterialId, number>;
   /** Doses de elixir por grau. */
   elixirs: Record<number, number>;
@@ -274,6 +277,7 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     gold: 0,
     essence: 0,
     bag: emptyItems(),
+    refined: [],
     materials: noMaterials(),
     elixirs: {},
     autoElixir: true,
@@ -539,9 +543,12 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
 }
 
 const wornBy = (hero: Hero): Worn[] => Object.values(hero.gear).filter((worn) => worn !== undefined);
-const sumOf = (worn: readonly Worn[], part: (kind: Kind, tier: Tier) => number): number => worn.reduce((sum, { kind, tier }) => sum + part(kind, tier), 0);
+const sumOf = (worn: readonly Worn[], part: (worn: Worn) => number): number => worn.reduce((sum, one) => sum + part(one), 0);
+/** O ataque e a vida que a peça soma, com o refino. */
+export const wornAttack = ({ kind, tier, plus }: Worn): number => attackOf(kind, tier) * refined(plus);
+export const wornHealth = ({ kind, tier, plus }: Worn): number => healthOf(kind, tier) * refined(plus);
 /** Pontos que as peças somam a uma maestria treinada. Só as que atacam ganham. */
-export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? sumOf(wornBy(hero), masteryOf) : 0);
+export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? sumOf(wornBy(hero), ({ kind, tier }) => masteryOf(kind, tier)) : 0);
 
 /** O efeito da poção que o herói bebeu, para a luta. */
 function doseOf({ buffs }: Hero, use: "attack" | "guard"): { element: Element; part: number } | undefined {
@@ -555,11 +562,11 @@ export function toFighter(hero: Hero): Fighter {
     cls: hero.cls,
     level: hero.level,
     skills: Object.fromEntries((Object.entries(hero.skills) as [SkillId, Training][]).map(([id, { level }]) => [id, level + extraMastery(hero, id)])),
-    attack: sumOf(worn, attackOf),
-    health: sumOf(worn, healthOf),
+    attack: sumOf(worn, wornAttack),
+    health: sumOf(worn, wornHealth),
     abilities: hero.abilities,
     ...(hero.buffs.attack || hero.buffs.guard ? { potions: { attack: doseOf(hero, "attack"), guard: doseOf(hero, "guard") } } : {}),
-    stats: effectsOf(worn.map(({ kind, tier }) => statsOf(kind, tier))),
+    stats: effectsOf(worn.map(wornStats)),
   };
 }
 

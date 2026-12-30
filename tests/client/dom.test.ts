@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { bagTab, inventoryTab, resetBag, showHero } from "../../client/src/novo/bag.js";
 import { paint, paintParts } from "../../client/src/novo/dom.js";
-import { forgeTab, openForgeWith } from "../../client/src/novo/forge.js";
+import { forgeTab, openForgeWith, openRefine } from "../../client/src/novo/forge.js";
 import { gateTab, resetGate } from "../../client/src/novo/gate.js";
 import { orderHunt, pickFloor } from "../../client/src/novo/hunts.js";
 import { analyzer } from "../../client/src/novo/analyzer.js";
@@ -226,7 +226,7 @@ test("a locked group that fell shows where it returns to", () => {
   state.cleared = { rats: 8 };
   Object.assign(state.hunt, { floor: 8, home: 9, locked: true, wins: 3, need: 10, falls: 1 });
   assert.match(huntControls(toView(state)), /title="Travado no andar 9"/);
-  assert.match(huntFrame(toView(state)), /3 de 10 capitães para subir\. Caiu 1 de 3 vezes seguidas\. Aberto até o andar 9/);
+  assert.match(huntFrame(toView(state)), /3 de 10 chefes para subir\. Caiu 1 de 3 vezes seguidas\. Aberto até o andar 9/);
 });
 
 test("the dock has three places: the team and the free ones", () => {
@@ -305,11 +305,11 @@ test("a dungeon above the hero's level shows its monsters but cannot be entered"
   const state = newGame("warrior", 0, 1);
   await gateTab.handle("view", { id: "eternalPeak" }, storeOf(state));
   const closed = sheetOf(state);
-  assert.match(closed, /Exige um herói no nível <b>80<\/b>/);
+  assert.match(closed, /disabled>Exige nível 80<\/button>/);
   assert.match(closed, /data-label="Vida">[\d.]+</);
   assert.match(closed, /data-label="Defesa">40%/);
   assert.match(closed, /fechada, exige nível 80/);
-  assert.doesNotMatch(closed, /data-do="enter"/);
+  assert.match(closed, /data-do="enter" data-id="eternalPeak" disabled>/);
   await gateTab.handle("view", { id: "rats" }, storeOf(state));
   assert.match(sheetOf(state), /data-do="watch"/);
 });
@@ -330,7 +330,7 @@ test("picking a floor on the map shows the monsters of that floor", async () => 
   state.cleared = { rats: 1 };
   await gateTab.handle("floor", { floor: "2" }, storeOf(state));
   const html = sheetOf(state);
-  assert.match(html, /Andar 2 de 10: \d ondas e o capitão/);
+  assert.match(html, /Andar 2 de 10: \d ondas e o chefe/);
   assert.match(html, new RegExp(`data-label="Vida">${Math.floor(mob(powerOn(huntById("rats"), 2), 0.1).hp)}<`));
   assert.match(html, /data-do="enter"/);
   resetGate();
@@ -360,16 +360,16 @@ test("each wing shows every element", async () => {
 
 test("picking a creature shows its chances in percent, and a closed floor cannot be entered", async () => {
   const state = newGame("warrior", 0, 1);
-  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,083%</);
+  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,13%</);
   // Uma chave por masmorra, na cor da primeira ala: não muda no andar 7.
   const porao = /class="key-art" data-element="fisico"/;
   assert.match(sheetOf(state), porao);
   await gateTab.handle("creature", { kind: "captain" }, storeOf(state));
-  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,5%</);
-  assert.match(sheetOf(state), /<b>Trapo<\/b><small>26%</);
-  assert.match(sheetOf(state), /data-do="chest"[^>]*>.*<small>2,5%</);
+  assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,75%</);
+  assert.match(sheetOf(state), /<b>Trapo<\/b><small>62%</);
+  assert.match(sheetOf(state), /data-do="chest"[^>]*>.*<small>10%</);
   await gateTab.handle("floor", { floor: "7" }, storeOf(state));
-  assert.match(sheetOf(state), /O andar 7 está fechado/);
+  assert.doesNotMatch(sheetOf(state), /está fechado/);
   assert.match(sheetOf(state), porao);
   assert.match(sheetOf(state), /data-do="enter" data-id="rats" disabled/);
   resetGate();
@@ -380,7 +380,7 @@ test("the chest lists every piece of the account's heroes, with its chance", () 
   const html = dropsBody(huntById("rats"), 1, view, "captain");
   const slots = slotsOf("warrior").length;
   assert.equal(html.match(/<li data-item="\d+:0"><span class="ic"/g)!.length, slots);
-  assert.match(html, /capitão soltar uma: <b>2,5%/);
+  assert.match(html, /chefe soltar uma: <b>10%/);
   assert.match(html, /Comum<\/span><b>80%.*Incomum<\/span><b>18%.*Raro<\/span><b>1,6%.*Divino<\/span><b>0,004%/);
   assert.match(dropsBody(huntById("rats"), 10, view, "boss"), /1 peça a cada vitória.*Raro<\/span><b>80%.*Lendário<\/span><b>17%.*Mítico<\/span><b>2,8%.*Divino<\/span><b>0,2%/);
 });
@@ -388,9 +388,23 @@ test("the chest lists every piece of the account's heroes, with its chance", () 
 test("without elixir an XP dungeon warns, on the sheet and during the hunt", async () => {
   const state = newGame("warrior", 0, 1);
   await gateTab.handle("view", { id: "bugs" }, storeOf(state));
-  assert.match(sheetOf(state), /Sem elixir para o andar 1: 20% menos dano\. Faça o grau 1/);
+  assert.match(sheetOf(state), /class="air-mark"[^>]*aria-label="Ar pesado [^:]+: o time causa 20% menos dano\. Falta o Elixir de Proteção de grau \d/);
+  assert.match(sheetOf(state), /data-do="use-elixir" data-grade="\d+">Fazer na Alquimia/);
   state.elixirs[1] = 40;
-  assert.match(sheetOf(state), /Elixir de grau 1: <b>40<\/b> doses, cerca de/);
+  // Só os últimos andares ficam sem elixir: o cartão e o botão de entrar avisam assim mesmo.
+  assert.match(sheetOf(state), /<i class="air-mark" title="Ar pesado nos andares \d+ a 10:/);
+  assert.match(sheetOf(state), /class="go-wrap">.*data-key="air-enter"/s);
+  state.autoElixir = false;
+  assert.match(sheetOf(state), /data-do="auto-elixir" data-on="true">Usar elixir/);
+  state.autoElixir = true;
+  assert.match(sheetOf(state), /class="air-label ok"[^>]*><span class="flask"[^>]*><\/span>40 doses<\/button>/);
+  await gateTab.handle("floor", { floor: "7" }, storeOf(state));
+  assert.match(sheetOf(state), /class="air-label bad"[^>]*>Falta elixir grau \d/);
+  await gateTab.handle("floor", { floor: "1" }, storeOf(state));
+  // Com elixir para todos os andares, o cartão continua dizendo que a masmorra precisa dele.
+  state.elixirs[2] = 10;
+  assert.match(sheetOf(state), /data-id="bugs"[^]*?<i class="air-mark" title="Precisa do Elixir de Proteção de grau 1 a 2\./);
+  assert.doesNotMatch(sheetOf(state), /air-label bad|data-key="air-enter"/);
   state.hunt.id = "bugs";
   assert.match(huntFrame(toView(state)), /20% menos dano/);
   state.hunt.shielded = true;
@@ -418,6 +432,63 @@ test("the forge says what is missing and sends the chosen piece", async () => {
   openForgeWith(1, 5);
   forgeTab.render(root, storeOf(state));
   assert.match(fake.shown, new RegExp(`Escamas</span><b>1\\.000 / ${TIERS[5].fuseScales}<`));
+});
+
+test("the refine shows the next level, its price and its risk, and sends the worn piece", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  state.ruler = { look: "king", name: "Teste" };
+  const slot = slotAt("warrior", "weapon")!;
+  state.heroes[0].gear[slot] = { kind: piece("warrior", "weapon"), tier: 2, plus: 5 };
+  openRefine("warrior", "weapon");
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, /Espada Curta \+6/);
+  assert.doesNotMatch(fake.shown, /▲ 0</, "o ganho de 1% aparece");
+  assert.match(fake.shown, /45%<\/span> de chegar ao \+6/);
+  assert.match(fake.shown, /a peça desce para \+4\. Ela nunca se perde/);
+  assert.match(fake.shown, /data-do="refine" disabled/);
+  Object.assign(state, { gold: 1e6, essence: 1e6 });
+  forgeTab.render(root, storeOf(state));
+  assert.doesNotMatch(fake.shown, /data-do="refine" disabled/);
+  const sent: any[] = [];
+  const store = { view: toView(state), act: async (path: string, body: object) => { sent.push([path, body]); return null; } } as unknown as Store;
+  await forgeTab.handle("refine", {}, store);
+  assert.deepEqual(sent, [["/refine", { cls: "warrior", slot }]]);
+  state.heroes[0].gear[slot]!.plus = 7;
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, /chegou ao refino máximo/);
+  assert.doesNotMatch(fake.shown, /data-do="refine"/);
+});
+
+test("a stored refined piece has its own place in the bag, with its level", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  const kind = piece("warrior", "weapon");
+  state.bag[kind][2] = 3;
+  state.refined = [{ kind, tier: 2, plus: 4 }];
+  inventoryTab.render(root, storeOf(state));
+  assert.match(fake.shown, new RegExp(`data-item="${kind}:2:4"[^>]*data-plus="4"`, "s"));
+  await inventoryTab.handle("pick", { kind: String(kind), tier: "2", plus: "4" }, storeOf(state));
+  inventoryTab.render(root, storeOf(state));
+  assert.match(fake.shown, /Espada Curta \+4<\/b>.*Você tem 1\./s);
+  assert.doesNotMatch(fake.shown, /Levar à forja/);
+  resetBag();
+});
+
+test("Celestial is only shown as a goal of the fusion, which warns that failing loses the pieces", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  state.ruler = { look: "king", name: "Teste" };
+  await forgeTab.handle("mode", { mode: "make" }, storeOf(state));
+  await forgeTab.handle("tier", { tier: "6" }, storeOf(state));
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, /Peças <b[^>]*>Celestiais<\/b> não se fazem na forja/);
+  assert.doesNotMatch(fake.shown, /data-do="(make|fuse)"/);
+  await forgeTab.handle("to-fuse", {}, storeOf(state));
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, /class="alert"[^>]*>.*Se falhar, você perde as 5 peças.*<h3>Custo/s);
+  assert.match(fake.shown, /de virar Celestial/);
+  await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
 });
 
 test("the forge offers every item level and blocks those no hero can use", async () => {

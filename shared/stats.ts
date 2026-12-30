@@ -137,6 +137,13 @@ function countStats(kind: Kind, tier: Tier): Points {
   return Object.fromEntries(Object.entries(full).map(([id, most]) => [id, most * part]));
 }
 
+/** Cada nível de refino soma 1% ao ataque, à vida e aos pontos da peça. A maestria não muda. */
+const REFINE_BONUS = 0.01;
+export const refined = (plus = 0): number => 1 + plus * REFINE_BONUS;
+/** Os pontos da peça com o refino. */
+export const wornStats = ({ kind, tier, plus }: { kind: Kind; tier: Tier; plus?: number }): Readonly<Points> =>
+  plus ? Object.fromEntries(Object.entries(statsOf(kind, tier)).map(([id, points]) => [id, points * refined(plus)])) : statsOf(kind, tier);
+
 /** Pontos que valem metade do máximo. */
 const HALF_EFFECT_POINTS = 60;
 const effectOf = (id: StatId, points: number): number => (STAT_LIMITS[id] * points) / (points + HALF_EFFECT_POINTS);
