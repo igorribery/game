@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { kindOf, PIECES, slotsOf } from "../../shared/catalog.js";
-import { equip, equipBest, fuse, fuseChance, melt, sell, unequip } from "../../shared/items.js";
+import { kindOf, PIECES, rankOf, slotOf, slotsOf, type Rank, type Tier } from "../../shared/catalog.js";
+import { equip, equipBest, fuse, fuseChance, PITY_POINTS, melt, sell, unequip } from "../../shared/items.js";
 import { newGame, RuleError, unlockHero, toFighter, type GameState } from "../../shared/state.js";
 
 /** Peças do primeiro nível de item. */
@@ -104,10 +104,11 @@ test("a hero takes a piece off, fights weaker without it and puts it back", () =
   assert.deepEqual([s.heroes[0].gear[SWORD_SLOT], s.bag[SWORD][0]], [{ kind: SWORD, tier: 0 }, 0]);
 });
 
-test("five commons always become one uncommon for 40 gold", () => {
+test("five commons become one uncommon for 40 gold", () => {
   const s = start();
   s.bag[SWORD][0] = 5;
   s.gold = 40;
+  s.pity[rankOf(SWORD)][0] = 100; // garante o acerto
   assert.deepEqual(fuse(s, SWORD, 0, 0, false), { made: 1, failed: 0, spent: 40 });
   assert.deepEqual([s.bag[SWORD][0], s.bag[SWORD][1], s.gold], [0, 1, 0]);
 });
@@ -120,19 +121,19 @@ test("a failed fusion costs all five pieces and raises the next chance; success 
   let failures = 0;
   while (fuse(s, SWORD, 5, 0, false).failed) {
     failures++;
-    assert.equal(s.pity[5], failures * 10);
+    assert.equal(s.pity[rankOf(SWORD)][5], failures * PITY_POINTS);
     assert.equal(s.bag[SWORD][5], 200 - failures * 5);
     assert.equal(s.gold, 1e9 - failures * 220_000);
   }
-  assert.ok(failures > 0 && failures <= 8);
-  assert.equal(s.pity[5], 0);
+  assert.ok(failures > 0 && failures <= 25);
+  assert.equal(s.pity[rankOf(SWORD)][5], 0);
   assert.equal(s.bag[SWORD][6], 1);
 });
 
-test("an experienced smith fuses better, up to 10 points", () => {
+test("an experienced smith fuses better, up to a fifth of the chance", () => {
   const s = start();
-  const chanceAt = (level: number) => { s.work.skills.forge.level = level; return fuseChance(s, 5, 0); };
-  assert.deepEqual([30, 31, 50, 90].map(chanceAt), [20, 20.5, 30, 30]);
+  const chanceAt = (level: number) => { s.work.skills.forge.level = level; return fuseChance(s, SWORD, 5, 0); };
+  assert.deepEqual([30, 31, 50, 90].map(chanceAt), [2, 2.02, 2.4, 2.4]);
 });
 
 test("high fusions also spend scales", () => {
@@ -146,12 +147,12 @@ test("high fusions also spend scales", () => {
   assert.deepEqual([made + failed, s.materials.scale], [2, 8]);
 });
 
-test("essence raises the chance by 5 points per level, up to 100%", () => {
+test("essence raises the chance by a tenth of itself per level, up to 100%", () => {
   const s = start();
-  assert.equal(fuseChance(s, 2, 0), 75);
-  assert.equal(fuseChance(s, 2, 2), 85);
-  s.pity[2] = 20;
-  assert.equal(fuseChance(s, 2, 4), 100);
+  assert.equal(fuseChance(s, SWORD, 2, 0), 35);
+  assert.equal(fuseChance(s, SWORD, 2, 2), 42);
+  s.pity[rankOf(SWORD)][2] = 55;
+  assert.equal(fuseChance(s, SWORD, 2, 4), 95);
   s.bag[SWORD][2] = 5;
   s.gold = 650;
   s.essence = 18;
@@ -183,22 +184,39 @@ test("fusing everything stops when pieces or gold run out", () => {
   const s = start();
   s.bag[SWORD][0] = 11;
   s.gold = 1000;
-  assert.deepEqual(fuse(s, SWORD, 0, 0, true), { made: 2, failed: 0, spent: 80 });
-  assert.equal(s.bag[SWORD][0], 1);
+  const first = fuse(s, SWORD, 0, 0, true);
+  assert.deepEqual([first.made + first.failed, first.spent, s.bag[SWORD][0]], [2, 80, 1]);
   s.bag[SWORD][0] = 30;
   s.gold = 100;
-  assert.equal(fuse(s, SWORD, 0, 0, true).made, 2);
-  assert.equal(s.gold, 20);
+  const second = fuse(s, SWORD, 0, 0, true);
+  assert.deepEqual([second.made + second.failed, s.gold], [2, 20]);
 });
 
-test("uncommon fusion succeeds about 90% of the time", () => {
+test("uncommon fusion succeeds about 60% of the time", () => {
   const s = start();
   s.gold = 1e12;
   let made = 0;
   for (let i = 0; i < 20_000; i++) {
     s.bag[SWORD][1] = 5;
-    s.pity[1] = 0;
+    s.pity[rankOf(SWORD)][1] = 0;
     made += fuse(s, SWORD, 1, 0, false).made;
   }
-  assert.ok(made > 17_800 && made < 18_200, String(made));
+  assert.ok(made > 11_700 && made < 12_300, String(made));
+});
+
+test("failing with cheap pieces does not help the fusion of another item level", () => {
+  const s = start();
+  const high = kindOf(slotOf(SWORD), (rankOf(SWORD) + 3) as Rank);
+  s.pity[rankOf(SWORD)][3] = 50;
+  assert.deepEqual([fuseChance(s, SWORD, 3, 0), fuseChance(s, high, 3, 0)], [65, 15]);
+});
+
+test("the guarantee comes exactly after 5, 10, 15, 20, 20 and 25 misses", () => {
+  const s = start();
+  const misses = [0, 1, 2, 3, 4, 5].map((tier) => {
+    let count = 0;
+    while (fuseChance(s, SWORD, tier as Tier, 0) < 100) s.pity[rankOf(SWORD)][tier] = ++count * PITY_POINTS;
+    return count;
+  });
+  assert.deepEqual(misses, [5, 10, 15, 20, 20, 25]);
 });

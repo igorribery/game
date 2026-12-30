@@ -51,7 +51,7 @@ function about(hero: Hero, worn: Worn | undefined): string {
   const { kind, tier, plus = 0 } = worn;
   const full = plus >= MAX_PLUS;
   const next = full ? worn : { kind, tier, plus: plus + 1 };
-  return `${pieceHead(kind, tier, `<br><small class="mut">${full ? "No refino máximo" : `Como fica no +${plus + 1}`}</small>`, next.plus)}${compared(next, !full, worn, fine)}`;
+  return `${pieceHead(kind, tier, `<br><small class="mut">${full ? "No refino máximo" : `▲ é o que o +${plus + 1} soma`}</small>`, plus)}${compared(next, !full, worn, fine, worn)}`;
 }
 
 function missing(view: GameView, worn: Worn): string {
@@ -71,7 +71,7 @@ function panel(view: GameView, worn: Worn | undefined): string {
       <p><span class="chance">${whole(chance)}%</span> de chegar ao +${plus + 1}</p></div>
     <div class="tile"><h3>Custo</h3><ul class="cost">${goldTile(view.gold, gold)}${essence ? costTile(art("essence"), "Essência", view.essence, essence) : ""}</ul></div>
     <div class="tile"><div class="row"><button class="btn go" data-key="refine" data-do="refine" ${lacks ? "disabled" : ""}>${art("forge", true)}Refinar</button><span class="missing">${lacks}</span></div>
-      <small class="mut" title="Cada nível soma 1% ao ataque, à vida e aos atributos da peça. Trocar de peça não leva o refino junto.">${chance < 100 ? `${failNote(plus)} Ela nunca se perde.` : "Este nível não falha."}</small></div>`;
+      <small class="mut" title="Cada nível soma 1% ao ataque, à vida e aos atributos da peça. Trocar de peça não leva o refino junto.">${chance < 100 ? `${failNote(plus)} Ela nunca se perde.` : ""}</small></div>`;
 }
 
 export function refineParts(view: GameView): Record<string, string> {

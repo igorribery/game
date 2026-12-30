@@ -445,8 +445,21 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .plus-steps .on{background:#43351d;border-color:var(--pick);color:var(--title)}
 .plus-steps .safe{border-right-width:3px}
 .btn.fused-only:not(.go){border-style:dashed}
+/* Frases soltas dos painéis respiram: não encostam nos quadros nem nos botões. */
+:where(.in,.tile)>p{margin-block:6px;line-height:1.5}
 .alert{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;background:#3b2d0e;border:1px solid var(--gold);border-radius:var(--r2);color:var(--title);font-weight:700}
 .alert i{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1b1408;font:800 14px/1 var(--font)}
+/* fusão: a chance grande e, ao lado, o quadro da garantia */
+.odds{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.odds-box{display:grid;place-content:center;justify-items:center;gap:2px;min-width:104px;padding:8px 10px;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2);letter-spacing:.04em}
+.pity{flex:1;min-width:220px;display:grid;gap:7px;padding:9px 11px;background:var(--slot);border:1px solid var(--bronze);border-radius:var(--r2)}
+.pity header{display:flex;align-items:center;gap:8px}.pity h3{display:flex;align-items:center;gap:6px;letter-spacing:.05em;text-transform:uppercase}
+.pity h3 i{font-style:normal;font-size:18px;color:var(--gold)}.pity header small{color:var(--mut)}
+.pity output{margin-left:auto;padding:2px 9px;background:#0f1319;border:1px solid var(--line);border-radius:6px;font-weight:800;font-variant-numeric:tabular-nums}
+.pity-bar{display:flex;gap:2px;height:12px;padding:2px;background:#0f1319;border:1px solid var(--line);border-radius:6px}
+.pity-bar i{flex:1;border-radius:2px;background:var(--line)}.pity-bar .on{background:var(--gold)}
+.pity p{margin:0}
+.refine-gain{color:var(--title);font-weight:700}
 .chance{font:700 27px/1.1 var(--font);color:var(--title)}
 @keyframes pop{40%{transform:scale(1.18)}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}

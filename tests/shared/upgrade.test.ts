@@ -56,6 +56,7 @@ test("a game saved before the ruler keeps heroes, items and record, and restarts
   const saved: any = { ...structuredClone(rest), bag: oldBag(), version: 2, record: 26, gold: 900, chest, hunt: { id: "bugs", floor: 25, home: 26, locked: true, wins: 7, need: 10 } };
   saved.bag[2][3] = 4;
   saved.heroes[0].gear = { 2: 3, 4: 1, 5: 0 };
+  saved.heroes[0].level = 100; // as peças convertidas têm nível, e o herói precisa alcançá-lo
   const state = upgrade(structuredClone(saved));
   assert.deepEqual([state.version, state.ruler, state.activity, state.record, state.gold], [STATE_VERSION, null, "dungeon", 26, 900]);
   assert.deepEqual([oldGear(state.heroes[0]), state.bag[53][3], state.heroes[0].level], [{ 7: worn(53, 3), 8: worn(58, 1), 9: worn(63, 0) }, 4, saved.heroes[0].level]);
@@ -70,6 +71,7 @@ test("pieces that served many classes go to the heroes of the account, and none 
     { ...saved.heroes[0], gear: { 2: 3, 4: 1, 5: 0 } },
     { ...newGame("warrior", 0, 1).heroes[0], gear: { 0: 2, 3: 0, 4: 0, 5: 4 } },
   ];
+  for (const hero of saved.heroes) hero.level = 100;
   saved.bag[4][2] = 5; // elmos: divididos entre os dois
   saved.bag[2][1] = 3; // cajados: só o mago usa
   saved.bag[1][6] = 2; // arcos: ninguém usa ainda
@@ -87,6 +89,7 @@ test("pieces that served many classes go to the heroes of the account, and none 
 test("pieces without level get the lowest one that keeps their strength, and queue and chest follow", () => {
   const saved: any = { ...newGame("warrior", 0, 9), version: 4, bag: bagOf4() };
   saved.heroes[0].gear = { 0: 0, 1: 0, 2: 0, 3: 2 };
+  saved.heroes[0].level = 100;
   saved.hunt = { ...saved.hunt, vitals: undefined, wave: 3, life: 0.4, floor: 9, wins: 2, need: 3 };
   saved.record = 20;
   saved.work.queues.forge = [{ kind: 3, tier: 2, count: 2 }];

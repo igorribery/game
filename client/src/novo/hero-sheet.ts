@@ -13,7 +13,7 @@ import { wornSlot } from "./slots.js";
 import { bar, elementIcon, elementTag } from "./ui.js";
 
 export const heroXp = ({ xp, level }: Hero): string =>
-  `<div class="row apart"><small class="mut">XP</small><small>${whole(xp)} de ${whole(xpToNext(level))}</small></div>${bar(xp / xpToNext(level), "--xp")}`;
+  `<div class="row apart"><small><b>Nível ${level}</b> <span class="mut">· XP</span></small><small>${whole(xp)} de ${whole(xpToNext(level))}</small></div>${bar(xp / xpToNext(level), "--xp")}`;
 
 export const dollColumn = (hero: Hero, side: keyof typeof DOLL, chosen: Chosen | null): string => DOLL[side].map((place) => {
   const label = slotAt(hero.cls, place) === null ? "2 mãos" : placeName(hero.cls, place);

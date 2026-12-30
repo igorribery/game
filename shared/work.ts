@@ -19,7 +19,7 @@ const LOT_POINTS = 10;
 const LOT_SECONDS = 300;
 /** Quantos monstros comuns pagam uma dose, no último andar do grau. */
 const DOSE_IN_MOBS = 12;
-const FUSION_BONUS = { from: 30, perLevel: 0.5, max: 10 };
+const FUSION_BONUS = { from: 30, perLevel: 1, max: 20 };
 
 export interface Recipe {
   materials: Partial<Record<MaterialId, number>>;
@@ -43,8 +43,8 @@ export const PIECE_RECIPES: readonly TierRecipe[] = [
   { amounts: [6, 4], gold: 100, seconds: 120, level: 5, points: 10 },
   { amounts: [13, 10, 9], gold: 600, seconds: 480, level: 15, points: 32 },
   { amounts: [42, 32, 26, 20], gold: 4000, seconds: 2880, level: 30, points: 120 },
-  { amounts: [330, 260, 220, 180, 150], gold: 45_000, seconds: 25_200, level: 40, points: 1100 },
-  { amounts: [3300, 2600, 2200, 1900, 1600, 1400], gold: 600_000, seconds: 288_000, level: 55, points: 12_000 },
+  { amounts: [730, 570, 480, 400, 330], gold: 105_000, seconds: 57_600, level: 40, points: 2500 },
+  { amounts: [17_000, 13_500, 11_400, 9800, 8200, 7200], gold: 3_000_000, seconds: 1_555_200, level: 55, points: 65_000 },
 ];
 
 /** Os materiais são da faixa de nível da peça e da faixa logo antes. O nível também encarece o ouro. */
@@ -70,7 +70,7 @@ export const workshopOf = (order: Order): Workshop => ("kind" in order ? "forge"
 
 /** Pontos para sair deste nível. */
 export const workCost = (level: number): number => 90 * 1.1 ** (level - 1);
-/** Pontos somados à chance de fusão por um ferreiro experiente. */
+/** Quanto um ferreiro experiente aumenta a chance de fusão, em % da própria chance. */
 export const fusionBonus = (level: number): number => Math.min(FUSION_BONUS.max, Math.max(0, level - FUSION_BONUS.from) * FUSION_BONUS.perLevel);
 
 const isCount = (value: unknown, max: number): boolean => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;

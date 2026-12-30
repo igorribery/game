@@ -96,6 +96,18 @@ test("equipping the best prefers the refined one among equals, and it can be sol
   assert.deepEqual([s.refined, s.bag[SWORD][2]], [[], 1]);
 });
 
+test("pieces above the hero's level go back to the inventory, keeping the refine", () => {
+  const s = rich();
+  const high = kindOf(SWORD_SLOT, 3);
+  s.heroes[0].gear[SWORD_SLOT] = { kind: high, tier: 2, plus: 4 };
+  const next = upgrade({ ...s, version: 16 });
+  assert.deepEqual([next.heroes[0].gear[SWORD_SLOT], next.refined], [undefined, [{ kind: high, tier: 2, plus: 4 }]]);
+  s.heroes[0].gear[SWORD_SLOT] = { kind: high, tier: 2 };
+  assert.equal(upgrade({ ...s, version: 16 }).bag[high][2], s.bag[high][2] + 1);
+  s.heroes[0].level = 40;
+  assert.deepEqual(upgrade({ ...s, version: 16 }).heroes[0].gear[SWORD_SLOT], { kind: high, tier: 2 });
+});
+
 test("a game saved before the refine starts with none", () => {
   const { refined: _none, ...saved } = newGame("warrior", 0, 1);
   assert.deepEqual(upgrade({ ...saved, version: 15 }).refined, []);

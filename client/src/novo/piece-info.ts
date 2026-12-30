@@ -22,21 +22,28 @@ function change(gain: number, show: (value: number) => string): string {
 
 const statRow = (id: StatId, value: string, more: string): string =>
   `<li title="${STATS[id].about}"><span>${STATS[id].name}</span><b>${value} ${more}</b></li>`;
+/** Quanto do valor vem do refino, entre parênteses. Vazio em quem não foi refinada. */
+const fromRefine = (gain: number): string =>
+  gain > 0 ? `<span class="refine-gain" title="Parte do valor que vem do refino">(+${gain.toLocaleString("pt-BR", { maximumFractionDigits: 2 })})</span> ` : "";
+
 const listed = (stats: Stats | Points): StatId[] => STAT_IDS.filter((id) => stats[id]);
 
 /** Os valores fixos da peça e os pontos que ela dá. Com um herói, compara com o que ele usa no espaço. */
 export const pieceStats = (piece: Worn, rival?: Hero): string => compared(piece, rival !== undefined, rival?.gear[PIECES[piece.kind].slot]);
 
-/** Como `pieceStats`, mas contra outra peça. Sem `versus`, só os valores. `show`: como escrever os números. */
-export function compared(piece: Worn, versus: boolean, worn?: Worn, show = decimal): string {
-  const stats = wornStats(piece);
+/** Como `pieceStats`, mas contra outra peça. Sem `versus`, só os valores. `show`: como escrever os números.
+ *  `shown`: de quem são os valores escritos (o refino mostra a peça de agora e, na seta, o que o próximo nível soma). */
+export function compared(piece: Worn, versus: boolean, worn?: Worn, show = decimal, shown = piece): string {
+  const stats = wornStats(piece), written = wornStats(shown);
+  const plain: Worn = { kind: piece.kind, tier: piece.tier };
+  const base: Points = wornStats(plain);
   const now: Points = worn ? wornStats(worn) : {};
   const flat = FLAT.flatMap(({ name, about, of }) => {
     const value = of(piece), before = worn ? of(worn) : 0;
-    return value || (versus && before) ? [`<li title="${about}"><span>${name}</span><b>+${show(value)} ${versus ? change(value - before, show) : ""}</b></li>`] : [];
+    return value || (versus && before) ? [`<li title="${about}"><span>${name}</span><b>+${show(of(shown))} ${fromRefine(of(shown) - of(plain))}${versus ? change(value - before, show) : ""}</b></li>`] : [];
   });
   return `<ul class="stats">${flat.join("")}
-    ${listed(stats).map((id) => statRow(id, `+${show(stats[id]!)} <small>pts</small>`, versus ? change(stats[id]! - (now[id] ?? 0), show) : "")).join("")}</ul>`;
+    ${listed(stats).map((id) => statRow(id, `+${show(written[id]!)} <small>pts</small> ${fromRefine(written[id]! - (base[id] ?? 0))}`, versus ? change(stats[id]! - (now[id] ?? 0), show) : "")).join("")}</ul>`;
 }
 
 /** Nome, raridade por escrito e nível, ao lado do desenho. */

@@ -7,8 +7,12 @@ import { fusionBonus, salvage } from "./work.js";
 
 export const FUSE_PIECES = 5;
 export const MAX_BOOST = 4;
-const BOOST_POINTS = 5;
-const PITY_POINTS = 10;
+/** Cada passo de essência aumenta a chance em 10% dela mesma. */
+const BOOST_SHARE = 0.1;
+/** Pontos somados à próxima tentativa a cada falha. */
+export const PITY_POINTS = 5;
+/** As falhas não levam a chance além disto: a certeza só vem no erro da garantia. */
+const PITY_CAP = 95;
 
 const isIndex = (value: unknown, length: number): boolean => Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
 
@@ -111,8 +115,17 @@ export function equipBest(state: GameState): void {
 
 export const fuseCost = (kind: Kind, tier: Tier): number => TIERS[tier].fuseGold * LEVEL_GOLD[rankOf(kind)];
 export const boostCost = (tier: Tier, boost: number): number => 3 ** tier * boost;
-export const fuseChance = (state: Pick<GameState, "pity" | "work">, tier: Tier, boost: number): number =>
-  Math.min(100, TIERS[tier].fuse + state.pity[tier] + boost * BOOST_POINTS + fusionBonus(state.work.skills.forge.level));
+/** Pontos que a essência soma à chance. */
+export const boostPoints = (tier: Tier, boost: number): number => TIERS[tier].fuse * BOOST_SHARE * boost;
+/** chance = base × (1 + essência + forja) + falhas do mesmo nível e raridade (até 95%). Com os erros da garantia, 100%. Essência e forja são uma parte da própria base, para não passar por cima das raras. */
+export function fuseChance(state: Pick<GameState, "pity" | "work">, kind: Kind, tier: Tier, boost: number): number {
+  const smith = (TIERS[tier].fuse * fusionBonus(state.work.skills.forge.level)) / 100;
+  const own = TIERS[tier].fuse + boostPoints(tier, boost) + smith;
+  const pity = state.pity[rankOf(kind)][tier];
+  if (pity >= TIERS[tier].guarantee * PITY_POINTS) return 100;
+  const chance = Math.max(own, Math.min(PITY_CAP, own + pity));
+  return Math.min(100, Math.round(chance * 100) / 100);
+}
 
 export interface FuseResult {
   made: number;
@@ -131,13 +144,14 @@ function assertFusible(state: GameState, kind: Kind, tier: Tier, boost: number, 
 }
 
 function fuseOnce(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
-  const success = nextRandom(state) * 100 < fuseChance(state, tier, boost);
+  const success = nextRandom(state) * 100 < fuseChance(state, kind, tier, boost);
   state.gold -= fuseCost(kind, tier);
   state.materials.scale -= TIERS[tier].fuseScales;
   state.essence -= boostCost(tier, boost);
   state.bag[kind][tier] -= FUSE_PIECES; // dando certo ou não, as peças vão embora
   if (success) state.bag[kind][tier + 1]++;
-  state.pity[tier] = success ? 0 : state.pity[tier] + PITY_POINTS;
+  const pity = state.pity[rankOf(kind)];
+  pity[tier] = success ? 0 : pity[tier] + PITY_POINTS;
   return success;
 }
 

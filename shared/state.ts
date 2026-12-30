@@ -2,7 +2,7 @@
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
 import { bestSkill, byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
-import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
@@ -10,7 +10,7 @@ import { step } from "./rng.js";
 import { effectsOf, refined, wornStats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 16;
+export const STATE_VERSION = 18;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -189,8 +189,8 @@ export interface GameState {
   /** Armas de treino fechadas, por tamanho. */
   wands: Record<WandId, number[]>;
   work: Work;
-  /** Bônus de fusão por raridade de origem, em pontos. */
-  pity: number[];
+  /** Proteção por falha, em pontos: `pity[faixa de nível][raridade de origem]`. Separada por nível para uma falha barata não valer numa peça cara. */
+  pity: number[][];
   /** Fim da última luta completa ou do último trecho de treino, em ms. */
   clock: number;
   /** Último acerto de contas, em ms. */
@@ -284,7 +284,7 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     potions: {},
     wands: noWands(),
     work: newWork(now),
-    pity: TIERS.map(() => 0),
+    pity: ITEM_LEVELS.map(() => TIERS.map(() => 0)),
     clock: now,
     seenAt: now,
     chest: null,

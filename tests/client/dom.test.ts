@@ -389,7 +389,7 @@ test("without elixir an XP dungeon warns, on the sheet and during the hunt", asy
   const state = newGame("warrior", 0, 1);
   await gateTab.handle("view", { id: "bugs" }, storeOf(state));
   assert.match(sheetOf(state), /class="air-mark"[^>]*aria-label="Ar pesado [^:]+: o time causa 20% menos dano\. Falta o Elixir de Proteção de grau \d/);
-  assert.match(sheetOf(state), /data-do="use-elixir" data-grade="\d+">Fazer na Alquimia/);
+  assert.match(sheetOf(state), /data-do="use-elixir" data-grade="\d+">Criar na Alquimia/);
   state.elixirs[1] = 40;
   // Só os últimos andares ficam sem elixir: o cartão e o botão de entrar avisam assim mesmo.
   assert.match(sheetOf(state), /<i class="air-mark" title="Ar pesado nos andares \d+ a 10:/);
@@ -442,8 +442,9 @@ test("the refine shows the next level, its price and its risk, and sends the wor
   state.heroes[0].gear[slot] = { kind: piece("warrior", "weapon"), tier: 2, plus: 5 };
   openRefine("warrior", "weapon");
   forgeTab.render(root, storeOf(state));
-  assert.match(fake.shown, /Espada Curta \+6/);
+  assert.match(fake.shown, /<b>Espada Curta \+5<\/b>/, "a ficha mostra a peça como está");
   assert.doesNotMatch(fake.shown, /▲ 0</, "o ganho de 1% aparece");
+  assert.match(fake.shown, /class="refine-gain"[^>]*>\(\+[\d,]+\)/, "mostra o que veio do refino");
   assert.match(fake.shown, /45%<\/span> de chegar ao \+6/);
   assert.match(fake.shown, /a peça desce para \+4\. Ela nunca se perde/);
   assert.match(fake.shown, /data-do="refine" disabled/);
@@ -484,10 +485,15 @@ test("Celestial is only shown as a goal of the fusion, which warns that failing 
   forgeTab.render(root, storeOf(state));
   assert.match(fake.shown, /Peças <b[^>]*>Celestiais<\/b> não se fazem na forja/);
   assert.doesNotMatch(fake.shown, /data-do="(make|fuse)"/);
+  await forgeTab.handle("mode", { mode: "fuse" }, storeOf(state));
+  forgeTab.render(root, storeOf(state));
+  assert.doesNotMatch(fake.shown, /não se fazem na forja/, "na aba Fusão a frase é outra");
+  assert.match(fake.shown, /funda <b>5 peças iguais de raridade Divino<\/b>/);
   await forgeTab.handle("to-fuse", {}, storeOf(state));
   forgeTab.render(root, storeOf(state));
   assert.match(fake.shown, /class="alert"[^>]*>.*Se falhar, você perde as 5 peças.*<h3>Custo/s);
-  assert.match(fake.shown, /de virar Celestial/);
+  assert.match(fake.shown, /class="pity".*Garantia.*<output>0\/25<\/output>/s);
+  assert.match(fake.shown, /Mais 25 erros e vem <b[^>]*>CELESTIAL<\/b> garantido/);
   await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
 });
 

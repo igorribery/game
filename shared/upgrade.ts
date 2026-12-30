@@ -238,9 +238,31 @@ function fromVersion14(old: any): GameState {
 }
 
 /** Versão 15: não havia refino. */
-const fromVersion15 = (old: any): GameState => ({ ...old, version: STATE_VERSION, refined: [] });
+const fromVersion15 = (old: any): any => ({ ...old, version: 16, refined: [] });
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15 };
+/** Versão 16: conversões antigas deixaram heróis com peças acima do nível. Elas voltam para o inventário, com o refino. */
+function fromVersion16(old: any): GameState {
+  const bag = old.bag.map((tiers: number[]) => [...tiers]);
+  const refined = [...old.refined];
+  const heroes = old.heroes.map((hero: any) => {
+    const gear = { ...hero.gear };
+    for (const [slot, worn] of Object.entries<any>(gear)) {
+      if (PIECES[worn.kind].level <= hero.level) continue;
+      if (worn.plus) refined.push({ kind: worn.kind, tier: worn.tier, plus: worn.plus });
+      else bag[worn.kind][worn.tier]++;
+      delete gear[Number(slot)];
+    }
+    return { ...hero, gear };
+  });
+  return { ...old, version: 17, heroes, bag, refined };
+}
+
+/** Versão 17: a proteção da fusão era uma só para todos os níveis. O que havia passa a valer só no nível mais baixo. */
+const fromVersion17 = (old: any): GameState => ({
+  ...old, version: STATE_VERSION, pity: ITEM_LEVELS.map((_, rank) => old.pity.map((points: number) => (rank ? 0 : points))),
+});
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

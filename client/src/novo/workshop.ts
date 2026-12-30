@@ -152,7 +152,7 @@ export function recipeSheet(view: GameView, order: Order, label: string, frame =
     <p>Leva <b>${duration(recipe.seconds * count)}</b> e dá <b>${whole(recipe.points * count)}</b> pontos ${SHOPS[place].at}.</p>
     <div class="row"><label for="make-count">${label}</label><input id="make-count" class="count" data-key="make" type="number" inputmode="numeric" min="1" max="${MAX_COUNT}" value="${count}">
       <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>`)}
-    <div class="row"><button class="btn go" data-key="make-go" data-do="make" ${missing ? "disabled" : ""}>${art(place, true)}Fazer</button><span class="missing">${missing ?? ""}</span></div>`;
+    <div class="row"><button class="btn go" data-key="make-go" data-do="make" ${missing ? "disabled" : ""}>${art(place, true)}Criar</button><span class="missing">${missing ?? ""}</span></div>`;
 }
 
 /** Ações da fila e da receita. Devolve se cuidou da ação. */

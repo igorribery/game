@@ -4,7 +4,7 @@ import { advance } from "../../shared/advance.js";
 import { PIECES, placeOf, rankOf, TIERS } from "../../shared/catalog.js";
 import { familiesOf, FAMILIES, MATERIAL_IDS, MATERIALS } from "../../shared/materials.js";
 import { HUNTS, rankIn } from "../../shared/dungeons.js";
-import { fuseCost, melt, sell } from "../../shared/items.js";
+import { fuseCost, melt, PITY_POINTS, sell } from "../../shared/items.js";
 import { newGame, RuleError, startTraining, type GameState } from "../../shared/state.js";
 import { cancelOrder, elixirRecipe, goToWork, order, PIECE_RECIPES, pieceRecipe, salvage, workCost } from "../../shared/work.js";
 
@@ -174,9 +174,10 @@ test("each forge material says the two item levels that use it, and every one is
 test("making a mythic or a divine directly is never cheaper than fusing it from the rarity below", () => {
   for (const tier of [4, 5] as const) {
     let attempts = 0, reach = 1;
-    for (let pity = 0; reach > 1e-9; pity += 10) {
+    for (let pity = 0; reach > 1e-9; pity += PITY_POINTS) {
       attempts += reach;
-      reach *= 1 - Math.min(100, TIERS[tier - 1].fuse + pity) / 100;
+      const chance = pity >= TIERS[tier - 1].guarantee * PITY_POINTS ? 100 : Math.min(95, TIERS[tier - 1].fuse + pity);
+      reach *= 1 - chance / 100;
     }
     const below = PIECE_RECIPES[tier - 1], made = PIECE_RECIPES[tier];
     const units = (amounts: readonly number[]) => amounts.reduce((a, b) => a + b);
