@@ -81,8 +81,10 @@ força(masmorra, andar) = início da faixa + passo × (andar − 1)
 - **O time nunca vai sozinho.** É sempre uma ordem do jogador. Se ele fechar o jogo no meio, a luta
   termina com a mesma conta.
 - O boss luta só, contra o time de vida cheia. Depois, o time volta ao andar 10.
-- **Força:** a do andar 10, com `18×` a vida e `5,5×` o ataque de um monstro comum. É 3 vezes a vida
-  do capitão e quase 40% a mais de ataque.
+- **Força:** a do andar 10, com `10×` a vida e `4,2×` o ataque de um monstro comum. Mudou em
+  2026-12-30: era `18×` e `5,5×`, e no nível 80 o trio só vencia os bosses da faixa 35.
+- **XP e ouro:** os de 150 monstros do andar 10. Eram 300, mas com o boss mais fácil o nível subia
+  cedo demais. O trio chega ao nível 100 perto do dia 29.
 - **Elemento:** o da última ala, o mesmo dos andares 7 a 10.
 - Nas masmorras de XP o ar também pesa no boss, e o time bebe uma dose de elixir.
 - Dá para matar de novo, com outra chave.

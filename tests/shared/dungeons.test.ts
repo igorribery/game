@@ -3,22 +3,55 @@ import { test } from "node:test";
 import { ELEMENT_RULES, ELEMENTS, type Element } from "../../shared/catalog.js";
 import { extractOf, MATERIAL_IDS } from "../../shared/materials.js";
 import { defensesOf, weaknessOf } from "../../shared/defenses.js";
-import { foeOf, HUNTS, MONSTERS, powerOn, rankIn, wingAt, type MonsterId } from "../../shared/dungeons.js";
+import { foeOf, HUNTS, goldenName, monsterIn, MONSTERS, NATIVES, powerOn, rankIn, wingAt, wingsOf, type MonsterId } from "../../shared/dungeons.js";
 
-test("each level band has a gold, an XP and two item dungeons, with every element", () => {
+const elementsIn = (level: number): Set<Element> => new Set(HUNTS.filter((hunt) => hunt.level === level).flatMap((hunt) => hunt.wings.map(([, element]) => element)));
+
+test("a dungeon has one element, and nobody from outside joins its waves", () => {
+  for (const hunt of HUNTS) {
+    const own = hunt.wings.map(([monster]) => monster);
+    assert.equal(new Set(own).size, 3, hunt.name);
+    assert.equal(new Set(hunt.wings.map(([, element]) => element)).size, 1, hunt.name);
+    for (const foe of wingsOf(hunt)) {
+      if (NATIVES[foe.monster]) assert.equal(NATIVES[foe.monster], foe.element, foe.name);
+      assert.equal(foe.name, MONSTERS[foe.monster]);
+      for (const role of ["common", "small", "brute", "shooter", "caster", "captain", "boss"] as const) assert.ok(own.includes(monsterIn(foe, role)), `${foe.name}: ${role}`);
+    }
+  }
+});
+
+test("a species of its own takes the same damage in every wing, and its waves mix the three species", () => {
+  for (const hunt of HUNTS) {
+    const [first, ...others] = wingsOf(hunt).map(({ takes }) => takes);
+    for (const takes of others) assert.deepEqual(takes, first, hunt.name);
+    for (const foe of wingsOf(hunt)) assert.equal(new Set((["common", "small", "shooter"] as const).map((role) => monsterIn(foe, role))).size >= 2, true, foe.name);
+    const last = wingsOf(hunt)[2];
+    assert.equal(new Set((["common", "small", "shooter"] as const).map((role) => monsterIn(last, role))).size, 3, last.name);
+  }
+});
+
+test("every species lives in a single dungeon", () => {
+  for (const monster of Object.keys(MONSTERS) as MonsterId[]) assert.equal(HUNTS.filter((hunt) => hunt.wings.some(([one]) => one === monster)).length, 1, monster);
+});
+
+test("golden names follow the gender of the species", () => {
+  assert.deepEqual((["bat", "cobra", "livingStatue", "electricEel", "yeti", "thunderHarpy"] as const).map(goldenName), ["Morcego dourado", "Cobra dourada", "Estátua Viva dourada", "Enguia Elétrica dourada", "Yeti dourado", "Harpia do Trovão dourada"]);
+});
+
+test("each level band has a gold, an XP and two item dungeons, with every element there or in the next band down (up, for the first)", () => {
   const levels = [...new Set(HUNTS.map((hunt) => hunt.level))];
   assert.deepEqual(levels, [1, 8, 20, 35, 50, 65, 80, 120, 200]);
   for (const level of levels) {
     const band = HUNTS.filter((hunt) => hunt.level === level);
     assert.deepEqual(band.map((hunt) => hunt.type).sort(), ["gold", "items", "items", "xp"]);
-    assert.equal(new Set(band.flatMap((hunt) => hunt.wings.map(([, element]) => element))).size, Object.keys(ELEMENTS).length, `nível ${level}`);
+    const below = levels[levels.indexOf(level) - 1] ?? levels[1];
+    assert.equal(new Set([...elementsIn(level), ...elementsIn(below)]).size, Object.keys(ELEMENTS).length, `nível ${level}`);
   }
 });
 
-test("dungeons are unique, change element along the wings and use all materials", () => {
+test("dungeons are unique, have their own names and use all materials", () => {
   assert.equal(new Set(HUNTS.map((hunt) => hunt.id)).size, 36);
   assert.equal(new Set(HUNTS.map((hunt) => hunt.name)).size, 36);
-  for (const hunt of HUNTS) assert.equal(new Set(hunt.wings.map(([, element]) => element)).size, 2, hunt.name);
   // Os extratos vêm do elemento da ala.
   assert.deepEqual(new Set(HUNTS.flatMap((hunt) => [...hunt.materials, ...hunt.wings.map(([, element]) => extractOf(element))])), new Set(MATERIAL_IDS));
 });
@@ -30,7 +63,7 @@ test("opposite elements never share a dungeon", () => {
 });
 
 const ALL = Object.keys(ELEMENTS) as Element[];
-const FOES = (Object.keys(MONSTERS) as MonsterId[]).flatMap((monster) => ALL.map((element) => ({ monster, element, takes: defensesOf(monster, element) })));
+const FOES = (Object.keys(MONSTERS) as MonsterId[]).flatMap((monster) => (NATIVES[monster] ? [NATIVES[monster]] : ALL).map((element) => ({ monster, element, takes: defensesOf(monster, element) })));
 
 test("defenses go in steps of 5%, from 85% to 120%, and only light on darkness reaches 125%", () => {
   for (const { monster, element, takes } of FOES) for (const attack of ALL) {
@@ -70,7 +103,7 @@ test("the last wing always hits the back row, so no boss is easy", () => {
 test("the ten floors have three wings: 1 to 3, 4 to 6 and 7 to 10", () => {
   assert.deepEqual([1, 3, 4, 6, 7, 10].map(wingAt), [0, 0, 1, 1, 2, 2]);
   const hunt = HUNTS.find(({ id }) => id === "rats")!;
-  assert.deepEqual([1, 4, 7].map((floor) => foeOf(hunt, floor).name), ["Rato", "Besouro", "Rato de Fogo"]);
+  assert.deepEqual([1, 4, 7].map((floor) => foeOf(hunt, floor).name), ["Rato", "Barata Gigante", "Ladrão"]);
 });
 
 test("each level band has its own strength, and the next one starts below the previous floor 10", () => {

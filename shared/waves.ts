@@ -24,7 +24,7 @@ export const ROLES: Readonly<Record<Role, RoleDef>> = {
   shooter: { name: "Atirador", about: "Fica atrás e atira em quem está na retaguarda.", hp: 0.8, atk: 1, worth: 1 },
   caster: { name: "Conjurador", about: "Enquanto vive, a onda ataca o time inteiro em área.", hp: 1, atk: 1, worth: 1 },
   captain: { name: "Chefe", about: "Espera sozinho no fim de cada andar.", hp: 6, atk: 4, worth: 6 },
-  boss: { name: "Boss", about: "Espera no fim da masmorra, e só se abre com a chave dela.", hp: 18, atk: 5.5, worth: 0 },
+  boss: { name: "Boss", about: "Espera no fim da masmorra, e só se abre com a chave dela.", hp: 10, atk: 4.2, worth: 0 },
 };
 
 export type Wave = readonly Role[];

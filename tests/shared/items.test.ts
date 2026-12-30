@@ -220,3 +220,11 @@ test("the guarantee comes exactly after 5, 10, 15, 20, 20 and 25 misses", () => 
   });
   assert.deepEqual(misses, [5, 10, 15, 20, 20, 25]);
 });
+
+test("common fusion offers three essence steps: 8, 13 and 20 points", () => {
+  const s = start();
+  assert.deepEqual([0, 1, 2, 3].map((boost) => fuseChance(s, SWORD, 0, boost)), [80, 88, 93, 100]);
+  Object.assign(s, { gold: 1e6, essence: 100 });
+  s.bag[SWORD][0] = 5;
+  refusesUnchanged(s, () => fuse(s, SWORD, 0, 4, false));
+});

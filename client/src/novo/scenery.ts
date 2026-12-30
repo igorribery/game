@@ -21,7 +21,7 @@ const AIR: Readonly<Record<HuntId, Air>> = {
   frozenPass: ["#ffffff", 12],
   catacombs: ["#ccb0e0", 4],
   minotaurs: ["#c8d8f5", 4],
-  lostForge: ["#ff8a3c", -18],
+  lostForge: ["#ffe9a0", -12],
   arena: ["#fce8b4", 6],
   stormTower: ["#ffe45c", 16],
   sunkenHoard: ["#d8fff4", -14],
@@ -38,7 +38,7 @@ const AIR: Readonly<Record<HuntId, Air>> = {
   glassCathedral: ["#e8d8ff", 3],
   titanVault: ["#ffd070", -3],
   stormSea: ["#bfe4ff", 18],
-  frozenRoot: ["#ffffff", 11],
+  frozenRoot: ["#b48cff", -6],
   sunPalace: ["#ffe9a0", -4],
 };
 

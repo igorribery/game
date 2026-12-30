@@ -209,7 +209,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     const { ref } = mob, size = effectSize(ref), wait = delay * 0.45;
     const from = { x: mob.x - halfOf(ref) * 0.8, y: chestOf(mob) - 4 };
     magic.flare({ x: from.x, y: from.y + 34 }, TINTS[ref.element][1], 34 * size, 0.2, wait);
-    magic.mobShoot(from, hero, ref.element, ref.sprite.startsWith("skeleton"), Math.min(1.5, size), delay - wait, wait);
+    magic.mobShoot(from, hero, ref.element, /^(skeleton|boneArcher)/.test(ref.sprite), Math.min(1.5, size), delay - wait, wait);
   }
 
   const tremble = (power: number): void => {

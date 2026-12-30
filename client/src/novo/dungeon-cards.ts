@@ -25,10 +25,10 @@ function cardLabel(hunt: HuntDef, open: boolean, here: boolean): string {
 /** Fora do filtro o cartão some, mas guarda o lugar dele. */
 function dungeonCard(hunt: HuntDef, view: GameView, selected: HuntId, filter: HuntType | null): string {
   const open = isOpen(hunt, view), here = isThere(hunt, view);
-  const [monster, element] = hunt.wings[0] as [string, Element];
+  const [monster, element] = hunt.wings[0];
   const warning = airNeed(view, hunt);
   return `<button class="card${open ? "" : " locked"}${filter && filter !== hunt.type ? " gone" : ""}" data-key="view-${hunt.id}" data-do="view" data-id="${hunt.id}" aria-pressed="${hunt.id === selected}" aria-label="${cardLabel(hunt, open, here)}${warning && `. ${warning}`}" style="${backdrop(hunt.id)}">
-    ${figure(monster, null, hunt.id === selected ? "idle" : "still", elementVariant(element))}<span class="what"><b>${hunt.name}</b><span class="kinds">${typeChip(hunt.type)}${here ? '<em class="here">Aqui</em>' : ""}</span><span>${hunt.wings.map(([, wing]) => elementIcon(wing)).join(" ")}</span></span>${warning && `<i class="air-mark" title="${warning}" aria-hidden="true">!</i>`}</button>`;
+    ${figure(monster, null, hunt.id === selected ? "idle" : "still", elementVariant(monster, element))}<span class="what"><b>${hunt.name}</b><span class="kinds">${typeChip(hunt.type)}${here ? '<em class="here">Aqui</em>' : ""}</span><span>${hunt.wings.map(([, wing]) => elementIcon(wing)).join(" ")}</span></span>${warning && `<i class="air-mark" title="${warning}" aria-hidden="true">!</i>`}</button>`;
 }
 
 export const dungeonCards = (view: GameView, selected: HuntId, filter: HuntType | null): string => LEVELS.map((level) =>

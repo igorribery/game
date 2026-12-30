@@ -368,13 +368,13 @@ test("the boss sheet shows what it asks and what it pays, and the order needs a 
   resetGate();
 });
 
-test("each wing shows every element", async () => {
+test("each dungeon shows every element", async () => {
   const state = newGame("warrior", 0, 1);
   const first = sheetOf(state);
   assert.equal(first.match(/<li class="(weak|resist|immune|plain)"/g)!.length, 7);
   assert.match(first, /class="resist"[^>]*><img[^>]*><span>Físico<\/span><b>95%/);
   assert.match(first, /class="weak"[^>]*><img[^>]*><span>Raio<\/span><b>115%/);
-  await gateTab.handle("floor", { floor: "7" }, storeOf(state));
+  await gateTab.handle("view", { id: "emberNest" }, storeOf(state));
   assert.match(sheetOf(state), /class="immune"[^>]*><img[^>]*><span>Fogo<\/span><b>0%/);
   resetGate();
 });

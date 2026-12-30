@@ -2,7 +2,7 @@
 import { ABILITIES, type ChoiceId } from "../../../shared/abilities.js";
 import { PASSIVES } from "../../../shared/passives.js";
 import { WAND_IDS, type Element, type WandId } from "../../../shared/catalog.js";
-import type { MonsterId } from "../../../shared/dungeons.js";
+import { NATIVES, type MonsterId } from "../../../shared/dungeons.js";
 import { fileOf, IDLE_FRAMES, menuFileOf, SHEET, sheetOf } from "./sheets.js";
 
 /** Ordem do desenho public/assets/novo/icones.png, gerado por prototipo/tools/icons_cut.py. */
@@ -63,6 +63,6 @@ export function figure(name: string, zoom: number | null, motion: Motion = "idle
   return `<span class="figure ${motion}" aria-hidden="true" style="${style};${zoom === null ? "" : `--u:${zoom}px;`}background-image:url(/assets/novo/${file})"></span>`;
 }
 
-/** Final do nome do desenho de um monstro com este elemento. O físico é a cor original. */
-export const elementVariant = (element: Element): string => (element === "fisico" ? "" : `-${element}`);
-export const spriteOf = ({ monster, element }: { monster: MonsterId; element: Element }): string => monster + elementVariant(element);
+/** Final do nome do desenho de um monstro com este elemento. O físico é a cor original, e a espécie de um elemento só já nasce na cor dela. */
+export const elementVariant = (monster: MonsterId, element: Element): string => (element === "fisico" || NATIVES[monster] ? "" : `-${element}`);
+export const spriteOf = ({ monster, element }: { monster: MonsterId; element: Element }): string => monster + elementVariant(monster, element);

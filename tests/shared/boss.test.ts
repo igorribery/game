@@ -68,6 +68,7 @@ test("a beaten boss pays XP, gold, essence and one rare or better piece, and the
 test("a lost boss keeps the key spent", () => {
   const s = ready(1, 1);
   s.heroes.forEach((h) => Object.values(h.skills).forEach((skill) => { skill.level = 10; }));
+  setTeam(s, ["warrior"], 0); // sozinho, no nível 1
   challengeBoss(s, "rats", 0);
   const before = fightOut(s);
   assert.deepEqual([s.essence, s.slain.rats, s.keys.rats, s.kills], [before.essence, undefined, undefined, before.kills]);

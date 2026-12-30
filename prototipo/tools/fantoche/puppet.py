@@ -63,6 +63,16 @@ def reach(hip, foot, l1, l2, bend):
     return math.degrees(first), math.degrees(math.atan2(end[1] - knee[1], end[0] - knee[0])), knee
 
 
+def inked(part):
+    """O retângulo pintado da parte, com 1 ponto de folga, e a imagem recortada nele."""
+    if getattr(part, "crop", (None,))[0] is not part.image:
+        x, y, w, h = cv2.boundingRect((part.image[..., 3] > 0).astype(np.uint8))
+        x0, y0 = max(0, x - 1), max(0, y - 1)
+        cut = part.image[y0:y + h + 1, x0:x + w + 1]
+        part.crop = (part.image, (x0, y0, cut.shape[1], cut.shape[0]), np.ascontiguousarray(cut))
+    return part.crop[1:]
+
+
 def draw(layers, width, height, origin, zoom, tilt=(0, None), ss=3):
     """layers: (parte, matriz). `origin` é o ponto do desenho que cai no canto de cima do quadro."""
     k = zoom * ss
@@ -75,8 +85,17 @@ def draw(layers, width, height, origin, zoom, tilt=(0, None), ss=3):
         view = view @ np.array([[c, -s, px - c * px + s * py], [s, c, py - s * px - c * py], [0, 0, 1]])
     for part, m in sorted(layers, key=lambda x: x[0].z):
         full = view @ np.vstack([m, [0, 0, 1]])
-        pic = cv2.warpAffine(part.image, full[:2], (out.shape[1], out.shape[0]), flags=cv2.INTER_LINEAR)
-        out = pic + out * (1 - pic[..., 3:] / 255)
+        (x0, y0, w, h), image = inked(part)
+        ends = full[:2] @ np.array([[x0, x0 + w, x0, x0 + w], [y0, y0, y0 + h, y0 + h], [1, 1, 1, 1]], float)
+        low = np.maximum(0, np.floor(ends.min(1)).astype(int) - 2)
+        high = np.minimum((out.shape[1], out.shape[0]), np.ceil(ends.max(1)).astype(int) + 2)
+        if (high <= low).any():
+            continue
+        # só o pedaço pintado, no pedaço da folha onde ele cai
+        local = np.hstack([full[:2, :2], (full[:2, 2] + full[:2, :2] @ (x0, y0) - low)[:, None]])
+        pic = cv2.warpAffine(image, local, tuple(int(v) for v in high - low), flags=cv2.INTER_LINEAR)
+        spot = out[low[1]:high[1], low[0]:high[0]]
+        spot[:] = pic + spot * (1 - pic[..., 3:] / 255)
     small = cv2.resize(out, (width, height), interpolation=cv2.INTER_AREA)
     a = small[..., 3:] / 255
     rgb = np.where(a > .01, small[..., :3] / np.maximum(a, .01), 0)

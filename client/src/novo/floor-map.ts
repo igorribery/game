@@ -55,14 +55,14 @@ function lair({ view, hunt, chosen, cleared }: MapState, sheet: boolean): string
   const note = sheet ? [missing, keys ? keyCount(keys) : ""].filter(Boolean).join(" · ") : missing || `Gasta 1 chave (tem ${keys})`;
   const look = `lair${view.slain[hunt.id] ? " done" : ""}${chosen === "boss" ? " now" : ""}${missing && !fighting ? " shut" : ""}`;
   const foe = foeOf(hunt, FLOORS);
-  return `<button class="${look}" ${place(WIDE.stops[FLOORS], TALL.stops[FLOORS])} data-key="step-boss" data-do="boss" data-id="${hunt.id}" ${sheet ? `aria-pressed="${chosen === "boss"}"` : missing ? "disabled" : ""}><b>${label}</b><small>${note}</small>${figure(monsterIn(foe, "boss"), null, "still", elementVariant(foe.element))}${fighting ? pin(view) : ""}</button>`;
+  return `<button class="${look}" ${place(WIDE.stops[FLOORS], TALL.stops[FLOORS])} data-key="step-boss" data-do="boss" data-id="${hunt.id}" ${sheet ? `aria-pressed="${chosen === "boss"}"` : missing ? "disabled" : ""}><b>${label}</b><small>${note}</small>${figure(monsterIn(foe, "boss"), null, "still", elementVariant(monsterIn(foe, "boss"), foe.element))}${fighting ? pin(view) : ""}</button>`;
 }
 
 /** O monstro de cada ala, parado em cima do trecho dele. */
 const dens = (hunt: HuntDef): string => WING_STARTS.map((first, wing) => {
   const foe = wingFoe(hunt, wing);
   const last = (WING_STARTS[wing + 1] ?? FLOORS + 1) - 1;
-  return `<span class="den" ${place(WIDE.dens[wing], TALL.dens[wing])} title="${foe.name}: andares ${first} a ${last}">${figure(foe.monster, null, "still", elementVariant(foe.element))}</span>`;
+  return `<span class="den" ${place(WIDE.dens[wing], TALL.dens[wing])} title="${foe.name}: andares ${first} a ${last}">${figure(foe.monster, null, "still", elementVariant(foe.monster, foe.element))}</span>`;
 }).join("");
 
 /** `sheet`: o mapa da ficha só escolhe o que ver; o da Caçada manda o grupo. */

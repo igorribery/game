@@ -5,8 +5,10 @@ import { quality } from "./stats.js";
 import { fusionBonus } from "./work.js";
 
 export const FUSE_PIECES = 5;
-export const MAX_BOOST = 4;
-/** Cada passo de essência aumenta a chance em 10% dela mesma. */
+const MAX_BOOST = 4;
+/** A Comum já parte de 80%: os passos dela são fixos e o último fecha os 100%. */
+const COMMON_BOOST: readonly number[] = [0, 8, 13, 20];
+/** Nas outras raridades, cada passo de essência aumenta a chance em 10% dela mesma. */
 const BOOST_SHARE = 0.1;
 /** Pontos somados à próxima tentativa a cada falha. */
 export const PITY_POINTS = 5;
@@ -113,8 +115,10 @@ export function equipBest(state: GameState): void {
 
 export const fuseCost = (kind: Kind, tier: Tier): number => TIERS[tier].fuseGold * LEVEL_GOLD[rankOf(kind)];
 export const boostCost = (tier: Tier, boost: number): number => 3 ** tier * boost;
+/** Passos de essência que a raridade oferece. */
+export const maxBoost = (tier: Tier): number => (tier === 0 ? COMMON_BOOST.length - 1 : MAX_BOOST);
 /** Pontos que a essência soma à chance. */
-export const boostPoints = (tier: Tier, boost: number): number => TIERS[tier].fuse * BOOST_SHARE * boost;
+export const boostPoints = (tier: Tier, boost: number): number => (tier === 0 ? COMMON_BOOST[boost] : TIERS[tier].fuse * BOOST_SHARE * boost);
 /** chance = base × (1 + essência + forja) + falhas do mesmo nível e raridade (até 95%). Com os erros da garantia, 100%. Essência e forja são uma parte da própria base, para não passar por cima das raras. */
 export function fuseChance(state: Pick<GameState, "pity" | "work">, kind: Kind, tier: Tier, boost: number): number {
   const smith = (TIERS[tier].fuse * fusionBonus(state.work.skills.forge.level)) / 100;
@@ -134,7 +138,7 @@ export interface FuseResult {
 function assertFusible(state: GameState, kind: Kind, tier: Tier, boost: number, all: boolean): void {
   assertItem(kind, tier);
   if (TIERS[tier].fuse === 0) throw new RuleError("fuse", "Celestial é a raridade máxima.");
-  if (!isIndex(boost, MAX_BOOST + 1)) throw new RuleError("boost", "Reforço de essência inválido.");
+  if (!isIndex(boost, maxBoost(tier) + 1)) throw new RuleError("boost", "Reforço de essência inválido.");
   if (state.bag[kind][tier] < FUSE_PIECES) throw new RuleError("count", `Junte ${FUSE_PIECES} peças iguais para fundir.`);
   if (state.gold < fuseCost(kind, tier)) throw new RuleError("gold", "Falta ouro para esta fusão.");
   if (state.materials.scale < TIERS[tier].fuseScales) throw new RuleError("scale", `Esta fusão gasta ${TIERS[tier].fuseScales} escamas.`);

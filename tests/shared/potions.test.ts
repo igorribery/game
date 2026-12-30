@@ -6,7 +6,7 @@ import { forceOf, NEUTRAL } from "../../shared/balance.js";
 import { ELEMENTS, type ClassId, type Element } from "../../shared/catalog.js";
 import { foeOf, HUNTS, huntById } from "../../shared/dungeons.js";
 import { extractOf } from "../../shared/materials.js";
-import { elementsOf, POTION_IDS, POTION_SECONDS, POTIONS, xpBoost, type PotionId } from "../../shared/potions.js";
+import { elementsOf, POTION_IDS, POTION_SECONDS, POTION_SIZES, POTIONS, xpBoost, type PotionId } from "../../shared/potions.js";
 import { drinkPotion, fighters, heroOf, newGame, RuleError, setAutoElixir, setAutoPotions, setHunt, startTraining, toFighter, type GameState } from "../../shared/state.js";
 import { DAMAGE_BONUS_LIMIT } from "../../shared/stats.js";
 import { cancelOrder, order } from "../../shared/work.js";
@@ -33,9 +33,11 @@ test("there are three sizes of attack and defense for every element, plus the XP
   assert.equal(new Set(POTION_IDS.map((id) => POTIONS[id].name)).size, POTION_IDS.length);
 });
 
-test("every item level has a dungeon that drops the extract of each element", () => {
-  for (const level of new Set(HUNTS.map((hunt) => hunt.level))) {
-    const found = new Set(HUNTS.filter((hunt) => hunt.level === level).flatMap((hunt) => hunt.wings.map(([, element]) => extractOf(element))));
+test("the extract of each element drops in the level band or in the one below, from the first potion on", () => {
+  const levels = [...new Set(HUNTS.map((hunt) => hunt.level))];
+  for (const [i, level] of levels.entries()) {
+    if (levels[i + 1] <= POTION_SIZES[0].level) continue; // antes disso ninguém faz poção
+    const found = new Set(HUNTS.filter((hunt) => hunt.level === level || hunt.level === levels[i - 1]).flatMap((hunt) => hunt.wings.map(([, element]) => extractOf(element))));
     assert.equal(found.size, Object.keys(ELEMENTS).length, `nível ${level}`);
   }
 });

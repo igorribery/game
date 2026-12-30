@@ -3,7 +3,7 @@ import { BOSS_WORTH, captainPieceChance, dropFalloff, EXTRACT_CHANCE, GOLDEN_GOL
 import { matchup, mob } from "../../../shared/balance.js";
 import { ELEMENTS, ITEM_LEVELS, type Element } from "../../../shared/catalog.js";
 import { LIGHT_ON_DARK } from "../../../shared/defenses.js";
-import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, nameOf, powerOn, rankIn, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
+import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, MONSTERS, powerOn, rankIn, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
 import { extractOf, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { openFloor, payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -35,9 +35,9 @@ function creatureOf(foe: WingFoe, kind: Kind): Creature {
   const monster = monsterIn(foe, role);
   return {
     kind, role,
-    title: golden ? goldenName(monster) : nameOf(monster, foe.element),
+    title: golden ? goldenName(monster) : MONSTERS[monster],
     label: golden ? "Dourado" : ROLES[role].name,
-    drawing: (move) => figure(monster, null, move, golden ? "-dourado" : elementVariant(foe.element)),
+    drawing: (move) => figure(monster, null, move, golden ? "-dourado" : elementVariant(monster, foe.element)),
   };
 }
 

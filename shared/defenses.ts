@@ -22,20 +22,64 @@ const BY_ELEMENT: Readonly<Record<Element, Defenses>> = {
   trevas: { fisico: 95, fogo: 105, gelo: 90, raio: 100, terra: 90, luz: LIGHT_ON_DARK, trevas: 0 },
 };
 
+/** Uma por masmorra refeita: as três espécies dela levam o mesmo dano, porque a luta usa a proteção da ala. */
+const GLACIER: Partial<Defenses> = { raio: 5, luz: 5, trevas: -5 };
+const ROOTS: Partial<Defenses> = { fogo: 5, gelo: 5, terra: -5 };
+const BURROW: Partial<Defenses> = { fisico: -5, fogo: 5, gelo: 5 };
+const CELLAR: Partial<Defenses> = { fisico: 5, fogo: 5, terra: -5 };
+const CRYPT: Partial<Defenses> = { fogo: 5, terra: 5 };
+const SEWER: Partial<Defenses> = { fisico: 5, fogo: 5, luz: -5 };
+const NEST: Partial<Defenses> = { raio: 5, terra: 5, trevas: -5 };
+const OSSUARY: Partial<Defenses> = { fisico: -5, luz: 5, gelo: -5, trevas: -5 };
+const MINE: Partial<Defenses> = { fisico: -5, gelo: 5 };
+const SWAMP: Partial<Defenses> = { fisico: 5, fogo: 5, gelo: 5, trevas: -5 };
+const CAVE: Partial<Defenses> = { fisico: 5, fogo: 5, gelo: -5 };
+const CHAPEL: Partial<Defenses> = { fisico: -5, terra: 5, gelo: -5 };
+const QUARRY: Partial<Defenses> = { fisico: -5, fogo: -5, trevas: 5 };
+const CAMP: Partial<Defenses> = { raio: 5, terra: -5, luz: 5 };
+const PASS: Partial<Defenses> = { fisico: -5, terra: 5, trevas: 5 };
+const CATACOMBS: Partial<Defenses> = { fisico: 5, fogo: -5, raio: 5 };
+const MAZE: Partial<Defenses> = { fisico: -5, gelo: 5, terra: 5, luz: -5 };
+const FORGE: Partial<Defenses> = { fisico: -5, raio: 5, trevas: -5 };
+const ARENA: Partial<Defenses> = { fisico: -5, raio: 5, terra: -5, trevas: 5 };
+const TOWER: Partial<Defenses> = { fisico: -5, fogo: 5, gelo: 5 };
+const HOARD: Partial<Defenses> = { fisico: -5, raio: 5, trevas: 5 };
+const RAVINE: Partial<Defenses> = { fisico: -5, raio: -5, trevas: 5 };
+const LAIR: Partial<Defenses> = { fisico: -5, fogo: -5, gelo: 5, terra: -5 };
+const SHRINE: Partial<Defenses> = { fisico: -5, fogo: -5, gelo: 5 };
+const VAULT: Partial<Defenses> = { fisico: -5, fogo: 5, gelo: -5 };
+const ABYSS: Partial<Defenses> = { fogo: -10, gelo: 5, luz: 5, trevas: -5 };
+const PEAK: Partial<Defenses> = { raio: -5, gelo: -5, terra: 5 };
+const THRONE: Partial<Defenses> = { fisico: -5, luz: 5, trevas: -5 };
+const CITY: Partial<Defenses> = { fisico: -5, fogo: -5, gelo: 5 };
+const CRATER: Partial<Defenses> = { fisico: -5, terra: -5, luz: -5, trevas: 5 };
+const TEMPLE: Partial<Defenses> = { fogo: 5, raio: 5, gelo: -5, terra: -5 };
+const CATHEDRAL: Partial<Defenses> = { fisico: 5, gelo: -5, raio: -5 };
+const TITANS: Partial<Defenses> = { fisico: -5, trevas: 5, luz: -5, fogo: -5 };
+const SEA: Partial<Defenses> = { fisico: -10, terra: -10, trevas: -5 };
+const GROVE: Partial<Defenses> = { fisico: -5, fogo: 5, terra: -5 };
+const PALACE: Partial<Defenses> = { fisico: -5, fogo: -5, raio: 5 };
+
 /** O que a espécie soma à base, em pontos de %. */
 const BY_MONSTER: Readonly<Record<MonsterId, Partial<Defenses>>> = {
-  rat: { fisico: 5, fogo: 5, terra: -5 },
-  bug: { fisico: -5, fogo: 5, gelo: 5 },
-  rotworm: { fogo: 5, gelo: 5, terra: -5 },
-  skeleton: { fisico: -5, luz: 5, gelo: -5, trevas: -5 },
-  troll: { fisico: 5, fogo: 5, gelo: -5 },
-  orc: { raio: 5, terra: -5, luz: 5 },
-  cyclops: { fisico: -5, raio: 5, terra: -5, trevas: 5 },
-  minotaur: { fisico: -5, gelo: 5, terra: 5, luz: -5 },
-  dragon: { fisico: -5, fogo: -5, gelo: 5, terra: -5 },
-  demon: { fogo: -10, gelo: 5, luz: 5, trevas: -5 },
-  hydra: { fogo: 5, raio: 5, gelo: -5, terra: -5 },
-  titan: { fisico: -5, trevas: 5, luz: -5, fogo: -5 },
+  rat: CELLAR, bug: BURROW, rotworm: ROOTS, skeleton: OSSUARY, troll: CAVE, orc: CAMP,
+  centipede: ROOTS, giantMole: ROOTS, firefly: BURROW, lunaMoth: BURROW, cockroach: CELLAR, thief: CELLAR,
+  zombie: CRYPT, bat: CRYPT, wraith: CRYPT, sparkToad: SEWER, electricSlime: SEWER, electricEel: SEWER,
+  fireAnt: NEST, emberWasp: NEST, salamander: NEST, boneHound: OSSUARY, boneArcher: OSSUARY, blindCrawler: MINE,
+  cursedMiner: MINE, shadowSpider: MINE, cobra: SWAMP, crocodile: SWAMP, swampWitch: SWAMP, caveBear: CAVE,
+  spearTroll: CAVE, acolyte: CHAPEL, wisp: CHAPEL, livingStatue: CHAPEL, thunderRam: QUARRY, thunderHarpy: QUARRY,
+  quartzGolem: QUARRY, hellhound: CAMP, orcShaman: CAMP, iceBarbarian: PASS, yeti: PASS, mammoth: PASS,
+  ghoul: CATACOMBS, necromancer: CATACOMBS, vampire: CATACOMBS, wolf: GLACIER, lynx: GLACIER, iceSpirit: GLACIER,
+  minotaur: MAZE, cyclops: ARENA, dragon: LAIR, demon: ABYSS, hydra: TEMPLE, titan: TITANS,
+  carnivorousPlant: MAZE, gorgon: MAZE, forgeDwarf: FORGE, lightElemental: FORGE, goldenGolem: FORGE, lion: ARENA,
+  gladiator: ARENA, griffin: TOWER, gargoyle: TOWER, stormMage: TOWER, drownedPirate: HOARD, triton: HOARD,
+  abyssCrab: HOARD, drake: RAVINE, magmaScorpion: RAVINE, ifrit: RAVINE, wyvern: LAIR, basilisk: LAIR,
+  fallenAngel: SHRINE, nightmare: SHRINE, corruptPaladin: SHRINE, deathKnight: VAULT, livingArmor: VAULT, royalMummy: VAULT,
+  beholder: ABYSS, soulDevourer: ABYSS, solarEagle: PEAK, cloudGiant: PEAK, goldenDragon: PEAK, lightningGuard: THRONE,
+  chimera: THRONE, royalSorcerer: THRONE, giantScarab: CITY, sandGolem: CITY, sphinx: CITY, phoenix: CRATER,
+  ashLord: CRATER, magmaDragon: CRATER, nagaWarrior: TEMPLE, ancientTurtle: TEMPLE, crystalKnight: CATHEDRAL, stainedGolem: CATHEDRAL,
+  glassSeraph: CATHEDRAL, bronzeColossus: TITANS, behemoth: TITANS, stormElemental: SEA, kraken: SEA, leviathan: SEA,
+  wendigo: GROVE, darkEnt: GROVE, shadowWorm: GROVE, sunLion: PALACE, sunHerald: PALACE, sunGuardian: PALACE,
 };
 
 const LIST = Object.keys(BY_ELEMENT) as Element[];

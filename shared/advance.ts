@@ -22,7 +22,7 @@ export const EXTRACT_CHANCE = 0.02;
 export const KEY_CHANCE = 1 / 800;
 /** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
 /** O boss paga XP e ouro como este tanto de monstros comuns do andar 10. */
-export const BOSS_WORTH = 300;
+export const BOSS_WORTH = 150;
 export const BOSS_PIECE_CHANCE = 0.05;
 /** Peças prontas de cada monstro dourado. */
 export const GOLDEN_PIECES = 2;

@@ -1,6 +1,6 @@
 // Forja: fazer peças com material das masmorras, fundir cinco iguais em uma da raridade seguinte, ou refinar a que está em uso.
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, PIECES, placeName, placeOf, rankOf, slotAt, TIERS, type ClassId, type Kind, type Place, type Rank, type Tier } from "../../../shared/catalog.js";
-import { boostCost, boostPoints, FUSE_PIECES, fuseChance, fuseCost, MAX_BOOST, PITY_POINTS, type FuseResult } from "../../../shared/items.js";
+import { boostCost, boostPoints, FUSE_PIECES, fuseChance, fuseCost, maxBoost, PITY_POINTS, type FuseResult } from "../../../shared/items.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { PIECE_RECIPES } from "../../../shared/work.js";
@@ -135,7 +135,7 @@ function missingToFuse(view: GameView, kind: Kind): string {
   return view.essence < boostCost(tier, boost) ? "Falta essência para este reforço." : "";
 }
 
-const boostRow = (): string => Array.from({ length: MAX_BOOST + 1 }, (_, i) =>
+const boostRow = (): string => Array.from({ length: maxBoost(tier) + 1 }, (_, i) =>
   toggle(i === boost, i ? `+${decimal(boostPoints(tier, i))}% (${whole(boostCost(tier, i))})` : "sem", `boost-${i}`, "boost", `data-boost="${i}"`)).join("");
 
 /** Quadro da proteção: cada erro enche um trecho da barra, e com ela cheia o próximo acerto é certo. */
