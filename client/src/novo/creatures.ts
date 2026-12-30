@@ -1,10 +1,10 @@
 // Criaturas do andar na ficha das Masmorras: os cartões, os números, os elementos e o que o bicho escolhido solta.
-import { BOSS_PIECE_CHANCE, BOSS_WORTH, dropFalloff, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, MATERIAL_CHANCE } from "../../../shared/advance.js";
+import { BOSS_PIECE_CHANCE, BOSS_WORTH, dropFalloff, EXTRACT_CHANCE, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, MATERIAL_CHANCE } from "../../../shared/advance.js";
 import { matchup, mob } from "../../../shared/balance.js";
 import { ELEMENTS, ITEM_LEVELS, type Element } from "../../../shared/catalog.js";
 import { LIGHT_ON_DARK } from "../../../shared/defenses.js";
 import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, nameOf, powerOn, rankIn, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
-import { MATERIALS } from "../../../shared/materials.js";
+import { extractOf, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { openFloor, payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { ROLES, type Role } from "../../../shared/waves.js";
@@ -89,10 +89,11 @@ function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view:
   const { worth } = ROLES[role], captain = role === "captain", golden = kind === "golden";
   const gold = mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * worth * (golden ? GOLDEN_GOLD : 1) * payOf(view);
   // O capitão sorteia cada material várias vezes: a chance mostrada é a de cair ao menos um.
-  const material = captain ? 1 - (1 - MATERIAL_CHANCE * left) ** worth : MATERIAL_CHANCE * worth * left;
+  const atLeastOne = (chance: number): number => (captain ? 1 - (1 - chance * left) ** worth : chance * worth * left);
+  const materials: [MaterialId, number][] = [...hunt.materials.map((id): [MaterialId, number] => [id, MATERIAL_CHANCE]), [extractOf(foeOf(hunt, floor).element), EXTRACT_CHANCE]];
   const items = [
     drop("Ouro de cada abate.", art("gold"), "Ouro", decimal(gold)),
-    ...hunt.materials.map((id) => `<li data-material="${id}"${captain ? ` data-goes="O capitão sorteia ${worth} vezes."` : ""}>${inside(materialIcon(id), MATERIALS[id].name, odds(material))}</li>`),
+    ...materials.map(([id, chance]) => `<li data-material="${id}"${captain ? ` data-goes="O capitão sorteia ${worth} vezes."` : ""}>${inside(materialIcon(id), MATERIALS[id].name, odds(atLeastOne(chance)))}</li>`),
     drop("Abre o boss desta masmorra. Uma por tentativa.", keyIcon(wingFoe(hunt, 0).element), "Chave do boss", odds(KEY_CHANCE * worth * left)),
     chest(hunt, odds(pieceChance(kind, left))),
   ];

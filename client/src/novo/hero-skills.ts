@@ -1,6 +1,6 @@
 // Maestrias do herói: nível, o que elas valem, foco do treino e arma de treino.
 import { ABILITIES } from "../../../shared/abilities.js";
-import { mendingAt, passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard } from "../../../shared/balance.js";
+import { mendingAt, passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard, throughResistance } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type SkillId, type WandId } from "../../../shared/catalog.js";
 import { extraMastery, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
@@ -38,7 +38,7 @@ function blessingWorth(level: number, skill: number): string {
 
 /** O que a maestria vale agora, ou o dano base de agora e do próximo nível: antes do ataque das peças e da fraqueza do monstro. */
 function worth({ level }: Hero, id: SkillId, skill: number): string {
-  if (id === "resistance") return `Segura <b>${percent(Math.min(ELEMENTAL_LIMIT, 1 - throughGuard(skill)))}</b>, máx. ${percent(ELEMENTAL_LIMIT)} com as peças.`;
+  if (id === "resistance") return `Segura <b>${percent(Math.min(ELEMENTAL_LIMIT, 1 - throughResistance(skill)))}</b>, máx. ${percent(ELEMENTAL_LIMIT)} com as peças.`;
   if (id === "defense") return `Segura <b>${percent(1 - throughGuard(skill))}</b>.`;
   if (id === "penetration") return `Ignora <b>${percent(penetrationAt(level, skill))}</b>.`;
   if (id === "lifesteal") return `Com a passiva, devolve <b>${percent(passiveAt("vampiricTouch", level, skill).drain!)}</b> da vida por segundo.`;

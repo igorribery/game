@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attackOf, CLASS_IDS, damageShare, isTwoHanded, ITEM_LEVELS, kindOf, lifeShare, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, slotsOf } from "../../shared/catalog.js";
-import { effectsOf, isElemental, STAT_IDS, STAT_LIMITS, statsOf, type StatId } from "../../shared/stats.js";
+import { attackOf, CLASS_IDS, damageShare, ELEMENTS, isTwoHanded, ITEM_LEVELS, kindOf, lifeShare, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, slotsOf } from "../../shared/catalog.js";
+import { effectsOf, guardedBy, isElemental, STAT_IDS, STAT_LIMITS, statsOf, type StatId } from "../../shared/stats.js";
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 const named = (name: string) => PIECES.findIndex((piece) => piece.name === name);
@@ -43,25 +43,48 @@ test("a rare Arco do Falcão has the numbers of the design", () => {
   near(statsOf(bow, 2).crit!, 17 * 0.42);
 });
 
-test("rarity improves every percentage, and the level of the item does not touch them", () => {
+test("rarity improves every percentage, and the level of the item only changes which element it guards", () => {
   for (const cls of CLASS_IDS) for (const slot of slotsOf(cls)) for (const tier of [0, 1, 2, 3, 4, 5] as const) {
     const weak = statsOf(kindOf(slot, 2), tier), strong = statsOf(kindOf(slot, 2), (tier + 1) as 1);
     for (const id of Object.keys(weak) as StatId[]) assert.ok(strong[id]! > weak[id]!, id);
-    for (const rank of [0, 3, 6] as const) assert.deepEqual(statsOf(kindOf(slot, rank), tier), weak);
+    const amounts = (rank: 0 | 2 | 3 | 6) => Object.entries(statsOf(kindOf(slot, rank), tier)).map(([id, value]) => [id in ELEMENTS ? "element" : id, value]);
+    for (const rank of [0, 3, 6] as const) assert.deepEqual(amounts(rank), amounts(2));
   }
 });
 
 test("a perfect set leaves room for potions, buildings and skills", () => {
-  const most: Partial<Record<StatId, number>> = { attackSpeed: 0.4, cooldown: 0.2, cast: 0.25, crit: 0.12, critDamage: 0.2, pierce: 0.255, armor: 0.351, all: 0.141, speed: 0.3 };
+  const most: Partial<Record<StatId, number>> = { attackSpeed: 0.4, cooldown: 0.2, cast: 0.25, crit: 0.12, critDamage: 0.2, pierce: 0.255, armor: 0.351, all: 0.1, speed: 0.3 };
   for (const cls of CLASS_IDS) for (const [id, limit] of Object.entries(most) as [StatId, number][]) assert.ok((fullSet(cls)[id] ?? 0) <= limit + 1e-9, `${cls} ${id}`);
 });
 
-test("elemental defense is rare: two pieces per hero, and always less of it than armor", () => {
+test("armor, legs and the warrior's shield guard one element each, and only the charm guards all six", () => {
   for (const cls of CLASS_IDS) {
-    const giving = slotsOf(cls).filter((slot) => Object.keys(statsOf(kindOf(slot, 6), 6)).some((id) => isElemental(id as StatId)));
-    assert.equal(giving.length, 2, cls);
+    const giving = (test: (id: string) => boolean) => slotsOf(cls).filter((slot) => Object.keys(statsOf(kindOf(slot, 6), 6)).some(test)).map(placeOf).sort();
+    assert.deepEqual(giving((id) => id in ELEMENTS), cls === "warrior" ? ["armor", "legs", "off"] : ["armor", "legs"], cls);
+    assert.deepEqual(giving((id) => id === "all"), ["charm"], cls);
     const { armor, all } = fullSet(cls);
     assert.ok(all! >= 0.08 && armor! >= 0.18 && all! < armor!, cls);
+  }
+});
+
+test("the element of a piece turns with its level: six levels in a row guard the six elements", () => {
+  const armor = slotAt("warrior", "armor")!;
+  assert.deepEqual([1, 2, 3].map((rank) => guardedBy(kindOf(armor, rank as 1))), ["gelo", "terra", "fogo"]);
+  for (const cls of CLASS_IDS) for (const slot of slotsOf(cls).filter((slot) => guardedBy(kindOf(slot, 0)))) {
+    assert.equal(new Set(([0, 1, 2, 3, 4, 5] as const).map((rank) => guardedBy(kindOf(slot, rank)))).size, 6, cls);
+  }
+  // No mesmo nível, cada peça guarda um elemento diferente.
+  ITEM_LEVELS.forEach((_, rank) => {
+    const elements = slotsOf("warrior").map((slot) => guardedBy(kindOf(slot, rank as 0))).filter((element) => element !== null);
+    assert.equal(new Set(elements).size, 3, `nível ${ITEM_LEVELS[rank]}`);
+  });
+});
+
+test("dressing for one element guards much more against it than the newest set does", () => {
+  const armorFor = (cls: "warrior" | "mage", place: "armor" | "legs", rank: 1 | 4) => statsOf(kindOf(slotAt(cls, place)!, rank), 3);
+  for (const cls of ["warrior", "mage"] as const) {
+    const { gelo } = effectsOf([armorFor(cls, "armor", 1), armorFor(cls, "legs", 4)]);
+    assert.ok(gelo! >= 0.15, `${cls} ${gelo}`);
   }
 });
 

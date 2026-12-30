@@ -136,6 +136,23 @@ Pedido do Igor: defesa elemental rara também nos itens, um teto em % para que n
 - **Teto de 70%:** `defesa elemental = mínimo(70%, 1 − (1 − peças) ÷ (1 + maestria² ÷ 7.000))`. O protetor do elemento, as auras e a Muralha Viva (imune por 5 s a cada 40 s) ficam fora da conta.
 - **Efeito medido, média dos 35 trios:** nas masmorras de elemento, de 0,2 a 1 andar a menos; nas físicas, de 0 a 0,3 a mais. O dano do Arqueiro sobe de 2% a 7%, e ele continua perto da média.
 
+### Mudança de 29/12: defesa contra um elemento muda com o nível da peça
+
+Pedido do Igor: o Guerreiro segurava 37% de tudo já no nível 28. Escolha dele: no estilo do Tibia, cada nível de peça protege de um elemento. **Vale no lugar de "Só duas peças" e da conta da maestria acima.**
+
+- **Maestria:** `defesa elemental = mínimo(70%, 1 − (1 − peças) ÷ (1 + maestria² ÷ 20.000))` (era 7.000). Com 60 de maestria segura 15% (era 34%); com 100, 33% (era 59%).
+- **Peças, pontos no Celestial:** armadura 24, escudo do Guerreiro 20 e calças 16, cada uma contra um elemento. O acessório segue contra os seis. As outras peças não dão defesa elemental.
+- **Elemento por nível do item**, igual para os 7 heróis:
+
+| Nível | 1 | 10 | 25 | 40 | 55 | 70 | 100 | 150 | 250 |
+|---|---|---|---|---|---|---|---|---|---|
+| Armadura | trevas | gelo | terra | fogo | raio | luz | trevas | gelo | terra |
+| Calças | fogo | raio | luz | trevas | gelo | terra | fogo | raio | luz |
+| Escudo | gelo | terra | fogo | raio | luz | trevas | gelo | terra | fogo |
+
+- **Medido, trios com Guerreiro:** nas masmorras de elemento, até 0,9 andar a menos de 10.
+- **Ritmo:** o trio chega ao nível 100 em 31,5 dias (era 30,8). O Igor escolheu deixar mais lento, e o limite do teste passou para 32,5.
+
 ### Mudança de 27/12: a peça dá pontos
 
 Pedido do Igor: sempre ter o que ganhar em níveis e itens acima de 100, sem ninguém travar no limite. Situação: construído e testado, publicado em 27/12/2026.

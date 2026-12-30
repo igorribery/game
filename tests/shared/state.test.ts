@@ -16,7 +16,7 @@ const commons = (cls: "warrior" | "mage") => Object.fromEntries(slotsOf(cls).map
 test("a new game starts with one common-geared hero on floor 1", () => {
   const s = start();
   assert.equal(s.heroes.length, 1);
-  assert.deepEqual(s.heroes[0], { cls: "warrior", level: 1, xp: 0, skills: { attack: { level: 10, points: 0 }, defense: { level: 10, points: 0 }, resistance: { level: 10, points: 0 } }, focus: null, wand: null, charges: {}, gear: commons("warrior"), abilities: ["whirl", "ironAura"] });
+  assert.deepEqual(s.heroes[0], { cls: "warrior", level: 1, xp: 0, skills: { attack: { level: 10, points: 0 }, defense: { level: 10, points: 0 }, resistance: { level: 10, points: 0 } }, focus: null, wand: null, charges: {}, gear: commons("warrior"), abilities: ["whirl", "ironAura"], buffs: {}, autoPotions: false });
   assert.deepEqual(s.team, ["warrior"]);
   assert.deepEqual(s.hunt, { id: "rats", floor: 1, home: 1, locked: false, wave: 0, vitals: [], wins: 0, need: 1, falls: 0, shielded: false, challenge: false });
   assert.equal(s.record, 1);

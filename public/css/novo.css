@@ -109,6 +109,8 @@ button.slot:hover:not(:disabled){translate:0 -2px;filter:brightness(1.18)}
 .fill>.grid{flex:1;min-height:0;overflow-y:auto}
 .tabs{display:flex;flex-wrap:wrap;gap:4px}
 .stats{display:grid;gap:0 16px;align-content:start}
+.sheet-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px 22px;align-content:start}
+.sheet-stats h3{margin-bottom:4px}
 .stats li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #ffffff14;padding:3px 0}
 .stats b{text-align:right;font-variant-numeric:tabular-nums}.stats small{font-weight:400}
 .tier{color:var(--c);font-weight:700}
@@ -163,7 +165,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 @keyframes fill-run{to{background-position:48.55px 0,0 0}}
 
 /* inventário */
-.bag{--tray:118px;grid-template:"cast stored" minmax(0,1fr) "cast chosen" fit-content(56%)/minmax(0,1.85fr) minmax(0,1fr)}
+.bag{--tray:118px;grid-template:"cast stored" fit-content(55%) "cast chosen" minmax(0,1fr)/minmax(0,1.85fr) minmax(0,1fr)}
 .bag>.cast{grid-area:cast}.bag>.stored{grid-area:stored}.bag>.chosen{grid-area:chosen}
 .inventory{grid-template:"stored chosen" minmax(0,1fr)/minmax(0,1.85fr) minmax(0,1fr)}
 .inventory>.stored{grid-area:stored}.inventory>.chosen{grid-area:chosen}
@@ -424,6 +426,25 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 @keyframes pop{40%{transform:scale(1.18)}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .queue{display:grid;gap:6px}
+.flask{display:inline-block;flex:none;width:36px;height:36px;background:url(/assets/novo/pocoes.png) calc(var(--x)*100%/6) calc(var(--y)*100%/8)/700% 900% no-repeat;image-rendering:pixelated}
+.brew .flask{width:44px;height:44px}
+.spots{display:flex;justify-content:center;width:100%}.spot{flex:1 1 0;min-width:0;display:grid;justify-items:center;line-height:1.15;text-shadow:0 1px 2px #000,0 0 4px #000}.spot i{position:absolute;z-index:-1;top:0;bottom:0;left:calc(var(--i)*100%/var(--n));width:calc(100%/var(--n));background-position:center 70%;background-size:cover}.spot i::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(9,12,20,.25),rgba(9,12,20,.72))}.spot em{font-style:normal;font-weight:700;font-size:14px;color:#fff}.spot small{font-size:12.5px;color:#dfe5f2}
+/* cartão de elixir: o cenário cobre o cartão todo, atrás do frasco e do texto */
+.brew:has(.spot){isolation:isolate;overflow:hidden}.brew:has(.spot)>b,.brew:has(.spot)>small{text-shadow:0 1px 2px #000,0 0 4px #000}.brew:has(.spot)>small{color:#dfe5f2}.brew:has(.spot)[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--pick)}
+/* ficha do elixir: o cenário vai do topo até depois do botão Fazer */
+.scene-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:10px;padding:12px}.in.in:has(>.scene-sheet){padding:0 0 12px}.scene-sheet~.row{padding-inline:12px;margin-top:10px;gap:12px}.scene-sheet~.row .btn{height:40px;padding-inline:22px;font-size:16px}.scene-sheet~.row .missing{font-size:15px}.scene-sheet .spot em{font-size:19px}.scene-sheet .spot small{font-size:15px}.scene-sheet>*{text-shadow:0 1px 2px #000,0 0 4px #000}.scene-sheet .spot i::after{background:linear-gradient(rgba(9,12,20,.55),rgba(9,12,20,.8))}.scene-sheet .mut{color:#dfe5f2}
+.brew-rows .lv small{font-size:9.5px;letter-spacing:-.2px}.brew.locked .spot i{filter:saturate(.45) brightness(.7)}
+.slot .flask{width:calc(var(--s) - 14px);height:calc(var(--s) - 14px)}.mob-loot .flask{width:32px;height:32px}.cost li .flask{width:28px;height:28px}.item-card .piece-head .flask{width:44px;height:44px}.chest .flask,.tally-loot .flask{width:24px;height:24px}
+.brews{grid-template-rows:auto minmax(0,1fr)}.brew-top{grid-column:1/-1}.brew-top>.in{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;overflow:visible}.brew-top h2{margin:0;color:var(--title)}.brew-top .tile.skill{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}.brew-top .tile .row{gap:10px}.brew-top .tile b{font-size:20px;color:var(--title)}.brew-top .progress b{font-size:inherit}
+.brew-rows{flex:1 1 0;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:8px}
+.brew-rows>div{display:grid;grid-template-columns:44px repeat(max(4,var(--n)),minmax(0,1fr));gap:6px}.brew-rows .lv{border-radius:var(--r2)}
+.brew{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-height:96px;padding:6px 4px;line-height:1.15;text-align:center;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2);transition:background-color .18s,border-color .18s}
+.brew:hover{border-color:var(--bronze)}.brew:focus-visible{outline-offset:-2px}.brew[aria-pressed=true]{border-color:var(--pick);background:#43351d}
+.brew b{color:var(--title);font-size:14px}.brew span:not(.tag){font-size:12px}.brew small{font-size:12px;color:var(--mut)}
+.brew.locked .flask{filter:saturate(.6) brightness(.72)}.brew.locked b,.brew.locked span{color:var(--mut)}
+.brew-head{display:flex;gap:12px;align-items:center}.brew-head .flask{width:56px;height:56px}
+.takers{display:flex;flex-wrap:wrap;gap:6px}.takers .btn{display:flex;align-items:center;gap:8px;text-align:left;line-height:1.2}.takers img{width:30px;height:30px;border-radius:var(--r2)}.takers span{display:grid}
+.dock .m>.buffs{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px}.buffs ul{display:flex;gap:4px}.buffs li{display:flex;align-items:center;gap:3px;padding:1px 5px 1px 2px;border:1px solid var(--pick);border-radius:var(--r2);font-size:12px;white-space:nowrap}.buffs .flask{width:20px;height:20px}.buffs .none{border:1px dashed var(--line);color:var(--mut)}.buffs .none .flask{filter:grayscale(1);opacity:.45}
 .work>.in{overflow:hidden}.work .queue{flex:1 1 0;min-height:0;align-content:start;overflow-y:auto}
 .queue li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;background:var(--slot);border:1px solid var(--line);line-height:1.25}
 .queue .slot{--s:44px;--ic:40px}.queue small{display:block}.queue .bar{height:12px;margin-top:3px}
@@ -532,6 +553,8 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .sign{min-height:30px;font-size:14px}.sign .art{width:22px;height:22px}
 }
 @media(max-width:1250px){
+  .brew .flask{width:30px;height:30px}.brew{min-height:0}.brew .spot em{font-size:11px;letter-spacing:-.3px}.brew .spot small{font-size:10.5px}.scene-sheet .spot em{font-size:16px}.scene-sheet .spot small{font-size:13px}.brew-rows .lv small{font-size:8.5px;letter-spacing:-.2px}
+  .brew-rows>div{grid-template-columns:38px repeat(max(4,var(--n)),minmax(0,1fr));gap:3px}.brew{padding-inline:1px}.brew b{font-size:12.5px;letter-spacing:-.2px}.dock .m>.buffs{gap:3px}.buffs ul{gap:2px}.buffs li{padding-right:3px;gap:1px;font-size:11.5px}.buffs .flask{width:16px;height:16px}
   .top nav button{padding:0 5px}
   .hero-card .what b{font-size:12px;letter-spacing:-.3px}
   .classes button{letter-spacing:-.3px}.classes button{padding-inline:0}.stored>header{flex-wrap:wrap}.mats.materials{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -568,6 +591,8 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .box>header .row{flex-wrap:wrap}
   .in,.stored>.in,.work>.in,.grades .in{overflow:visible;padding:10px;gap:10px}
   .fill>.grid,.mats,.grade-list,.trainers{contain:none;overflow:visible;max-height:none}
+  .brew-rows{flex:none;overflow:visible}.brew-rows>div{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.brew-rows .lv{grid-column:1/-1;display:block;padding:5px 8px;text-align:left}
+  .brew-top>.in{grid-template-columns:minmax(0,1fr)}
   dialog .box{overflow:hidden}dialog .in{overflow-y:auto}
   .middle{margin:24px auto}
 

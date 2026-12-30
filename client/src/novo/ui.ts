@@ -1,8 +1,8 @@
 // Peças de tela usadas por todas as telas: ícones, barras, avisos, confirmação e envio de ações.
 import { CONFIRM_TIER, ELEMENTS, ITEM_LEVELS, TIERS, type ClassId, type Element, type Tier } from "../../../shared/catalog.js";
-import { MATERIAL_IDS, type MaterialId } from "../../../shared/materials.js";
+import { extractElement, MATERIAL_IDS, type MaterialId } from "../../../shared/materials.js";
 import { byId, focusFirst } from "./dom.js";
-import { art } from "./icons.js";
+import { art, dropIcon } from "./icons.js";
 import { popIn } from "./transitions.js";
 import type { Store } from "./store.js";
 
@@ -27,8 +27,11 @@ export interface Tab {
 export const screenTitle = (text: string, label = text): string => `<h2 data-key="title" tabindex="-1" aria-label="${label}">${text}</h2>`;
 export const TITLE = '[data-key="title"]';
 
-/** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/materials_art.py: uma linha por família e uma coluna por faixa. */
-export const materialIcon = (id: MaterialId): string => `<span class="mat" style="--x:${MATERIAL_IDS.indexOf(id) % ITEM_LEVELS.length};--y:${Math.floor(MATERIAL_IDS.indexOf(id) / ITEM_LEVELS.length)}" aria-hidden="true"></span>`;
+/** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/materials_art.py: uma linha por família e uma coluna por faixa. O extrato é desenhado aqui mesmo. */
+export function materialIcon(id: MaterialId): string {
+  const element = extractElement(id), index = MATERIAL_IDS.indexOf(id);
+  return element ? dropIcon(element) : `<span class="mat" style="--x:${index % ITEM_LEVELS.length};--y:${Math.floor(index / ITEM_LEVELS.length)}" aria-hidden="true"></span>`;
+}
 export const elementIcon = (element: Element): string => `<img class="el" src="/assets/novo/elementos/${element}.png" alt="">`;
 /** Ícone e nome do elemento. */
 export const elementTag = (element: Element): string => `<span class="element">${elementIcon(element)} ${ELEMENTS[element].name}</span>`;

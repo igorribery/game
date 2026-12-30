@@ -1,12 +1,14 @@
 // O que a Forja e a Alquimia têm em comum: a skill do rei, a fila, a receita e o tempo correndo.
 import { PIECES } from "../../../shared/catalog.js";
-import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
-import { HUNTS } from "../../../shared/dungeons.js";
+import { extractElement, MATERIALS, type MaterialId } from "../../../shared/materials.js";
+import { HUNTS, type HuntDef } from "../../../shared/dungeons.js";
+import { POTIONS } from "../../../shared/potions.js";
 import { bestLevel, type Order, type Workshop } from "../../../shared/state.js";
 import { LOT_DOSES, MAX_COUNT, MAX_ORDERS, missingFor, recipeOf, workCost, workshopOf } from "../../../shared/work.js";
 import type { GameView } from "../../../shared/view.js";
 import { duration, whole } from "./format.js";
-import { art } from "./icons.js";
+import { art, flask } from "./icons.js";
+import { potionIcon } from "./potion-info.js";
 import type { Store } from "./store.js";
 import { itemName, stillSlot } from "./slots.js";
 import { bar, materialIcon, say, send } from "./ui.js";
@@ -16,10 +18,11 @@ export const SHOPS: Readonly<Record<Workshop, { name: string; at: string; to: st
   alchemy: { name: "Alquimia", at: "na alquimia", to: "para a alquimia" },
 };
 
-export const orderName = (order: Order): string => ("grade" in order ? `Elixir de Proteção, grau ${order.grade}` : itemName(order.kind, order.tier));
-const orderIcon = (order: Order): string => ("grade" in order ? `<span class="slot" data-elixir="${order.grade}">${art("alchemy")}</span>` : stillSlot(order.kind, order.tier));
-/** Ex.: "3 peças" ou "20 doses". */
-const amountOf = (order: Order): string => ("grade" in order ? `${whole(order.count * LOT_DOSES)} doses` : `${whole(order.count)} ${order.count === 1 ? "peça" : "peças"}`);
+export const orderName = (order: Order): string => ("potion" in order ? POTIONS[order.potion].name : "grade" in order ? `Elixir de Proteção, grau ${order.grade}` : itemName(order.kind, order.tier));
+const orderIcon = (order: Order): string => ("potion" in order ? `<span class="slot" data-potion="${order.potion}">${potionIcon(order.potion)}</span>`
+  : "grade" in order ? `<span class="slot" data-elixir="${order.grade}">${flask(null, "elixir", order.grade)}</span>` : stillSlot(order.kind, order.tier));
+/** Ex.: "3 peças", "20 doses" ou "2 poções". */
+const amountOf = (order: Order): string => ("potion" in order ? `${whole(order.count)} ${order.count === 1 ? "poção" : "poções"}` : "grade" in order ? `${whole(order.count * LOT_DOSES)} doses` : `${whole(order.count)} ${order.count === 1 ? "peça" : "peças"}`);
 
 const rulerTitle = (view: GameView): string => (view.ruler!.look === "queen" ? "A rainha" : "O rei");
 /** O lugar onde há trabalho sendo feito agora. */
@@ -63,7 +66,7 @@ export function workLine(view: GameView): string {
 // ---------- quadros ----------
 function queueRow(order: Order, index: number, place: Workshop, running: boolean): string {
   const { seconds } = recipeOf(order);
-  const what = "grade" in order ? `data-grade="${order.grade}"` : `data-kind="${order.kind}" data-tier="${order.tier}"`;
+  const what = "potion" in order ? `data-id="${order.potion}"` : "grade" in order ? `data-grade="${order.grade}"` : `data-kind="${order.kind}" data-tier="${order.tier}"`;
   const time = running && index === 0 ? `<small>Próxima em <b data-clock></b></small>${bar(0, "--gold", "data-progress")}` : `<small class="mut">${duration(seconds * order.count)}</small>`;
   return `<li class="${running && index === 0 ? "running" : ""}">${orderIcon(order)}<div><b>${orderName(order)}</b><small class="mut">${amountOf(order)}</small>${time}</div>
     <button class="btn sm" data-key="cancel-${index}" data-do="cancel" data-place="${place}" data-index="${index}" ${what} aria-label="Cancelar ${orderName(order)}">Cancelar</button></li>`;
@@ -78,24 +81,37 @@ function placeNote(view: GameView, place: Workshop): string {
 
 export const boardTitle = (view: GameView, place: Workshop): string => `${SHOPS[place].name}, nível ${view.work.skills[place].level}`;
 
-/** A skill do lugar, onde o rei está e a fila. */
-export function workBoard(view: GameView, place: Workshop): string {
-  const queue = view.work.queues[place];
+/** O nível do rei naquele lugar e quanto falta para o próximo. */
+export function skillBar(view: GameView, place: Workshop): string {
   const { level, points } = view.work.skills[place];
   const need = workCost(level);
   const busy = busyAt(view);
-  return `<div class="tile ${busy === place ? "running" : ""}"><div class="row apart"><h3 title="Só sobe fazendo itens aqui">Habilidade ${view.ruler!.look === "queen" ? "da rainha" : "do rei"}</h3><b>${level}</b></div>
-      <div class="progress">${bar(points / need, "--skill")}<small><b>${Math.floor((100 * points) / need)}%</b> · ${whole(points)} de ${whole(need)}</small></div></div>
-    <div class="row apart"><h3>Fila</h3><small>${queue.length} de ${MAX_ORDERS}</small></div><p>${placeNote(view, place)}</p>
+  return `<div class="tile skill ${busy === place ? "running" : ""}"><div class="row apart"><h3 title="Só sobe fazendo itens aqui">Habilidade ${view.ruler!.look === "queen" ? "da rainha" : "do rei"}</h3><b>${level}</b></div>
+      <div class="progress">${bar(points / need, "--skill")}<small><b>${Math.floor((100 * points) / need)}%</b> · ${whole(points)} de ${whole(need)}</small></div></div>`;
+}
+
+/** A skill do lugar, onde o rei está e a fila. */
+export const workBoard = (view: GameView, place: Workshop): string => skillBar(view, place) + queueBoard(view, place);
+
+export function queueBoard(view: GameView, place: Workshop): string {
+  const queue = view.work.queues[place];
+  const busy = busyAt(view);
+  return `<div class="row apart"><h3>Fila</h3><small>${queue.length} de ${MAX_ORDERS}</small></div><p>${placeNote(view, place)}</p>
     ${busy && busy !== place && queue.length ? `<button class="btn go wide" data-key="work-here" data-do="work" data-place="${place}">Trabalhar aqui agora</button>` : ""}
     ${queue.length ? `<ul class="queue" data-scroll="queue">${queue.map((order, i) => queueRow(order, i, place, busy === place)).join("")}</ul>` : '<p class="mut" title="O material e o ouro saem quando você manda fazer">Nada na fila.</p>'}`;
 }
 
+/** O extrato cai onde há monstros do elemento. Os outros, onde a masmorra diz. */
+function gives(hunt: HuntDef, id: MaterialId): boolean {
+  const element = extractElement(id);
+  return element ? hunt.wings.some(([, one]) => one === element) : hunt.materials.includes(id);
+}
+
 /** Masmorras abertas que soltam o material. */
 export function sourcesOf(view: GameView, id: MaterialId): string {
-  const open = HUNTS.filter((hunt) => hunt.materials.includes(id) && hunt.level <= bestLevel(view));
+  const open = HUNTS.filter((hunt) => gives(hunt, id) && hunt.level <= bestLevel(view));
   if (open.length) return `Cai em: ${open.map((hunt) => hunt.name).join(", ")}.`;
-  const next = HUNTS.find((hunt) => hunt.materials.includes(id))!;
+  const next = HUNTS.find((hunt) => gives(hunt, id))!;
   return `Cai em ${next.name}, a partir do nível ${next.level}.`;
 }
 
@@ -111,7 +127,7 @@ function mostOf(view: GameView, order: Order): number {
 
 /** Nível que o item exige e nenhum herói tem ainda. */
 function tooHigh(view: GameView, order: Order): string | null {
-  const level = "grade" in order ? 1 : PIECES[order.kind].level;
+  const level = "kind" in order ? PIECES[order.kind].level : 1;
   return level > bestLevel(view) ? `Precisa de um herói no nível ${level}.` : null;
 }
 
@@ -124,17 +140,18 @@ export function costTile(icon: string, name: string, have: number, need: number,
 export const goldTile = (have: number, need: number): string => costTile(art("gold"), "Ouro", have, need, "", whole(need));
 
 /** Custo, onde o material cai, tempo e o botão de fazer. */
-export function recipeSheet(view: GameView, order: Order, label: string): string {
+export function recipeSheet(view: GameView, order: Order, label: string, frame = (body: string): string => body): string {
   const recipe = recipeOf(order);
   const place = workshopOf(order);
   const { level } = view.work.skills[place];
-  const missing = tooHigh(view, order) ?? (level < recipe.level ? `Precisa de nível ${recipe.level} ${SHOPS[place].at}. Você tem ${level}.` : missingFor(view, recipe, count));
-  const most = mostOf(view, order);
+  const closed = "potion" in order ? POTIONS[order.potion].closed : undefined;
+  const missing = closed ?? tooHigh(view, order) ?? (level < recipe.level ? `Precisa de nível ${recipe.level} ${SHOPS[place].at}. Você está no nível ${level}.` : missingFor(view, recipe, count));
+  const most = closed ? 0 : mostOf(view, order);
   const materials = Object.entries(recipe.materials) as [MaterialId, number][];
-  return `<ul class="cost">${materials.map(([id, need]) => costTile(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, `data-material="${id}"`)).join("")}${goldTile(view.gold, recipe.gold * count)}</ul>
+  return `${frame(`<ul class="cost">${materials.map(([id, need]) => costTile(materialIcon(id), MATERIALS[id].name, view.materials[id], need * count, `data-material="${id}"`)).join("")}${goldTile(view.gold, recipe.gold * count)}</ul>
     <p>Leva <b>${duration(recipe.seconds * count)}</b> e dá <b>${whole(recipe.points * count)}</b> pontos ${SHOPS[place].at}.</p>
     <div class="row"><label for="make-count">${label}</label><input id="make-count" class="count" data-key="make" type="number" inputmode="numeric" min="1" max="${MAX_COUNT}" value="${count}">
-      <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>
+      <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>`)}
     <div class="row"><button class="btn go" data-key="make-go" data-do="make" ${missing ? "disabled" : ""}>${art(place, true)}Fazer</button><span class="missing">${missing ?? ""}</span></div>`;
 }
 
@@ -150,8 +167,8 @@ export async function handleWork(action: string, data: DOMStringMap, order: Orde
       count = 1;
     }
   } else if (action === "cancel") {
-    const { place, index, kind, tier, grade } = data;
-    const target = place === "forge" ? { kind: Number(kind), tier: Number(tier) } : { grade: Number(grade) };
+    const { place, index, kind, tier, grade, id } = data;
+    const target = place === "forge" ? { kind: Number(kind), tier: Number(tier) } : id ? { potion: id } : { grade: Number(grade) };
     if (await send(store, "/cancel", { place, index: Number(index), ...target })) say("Pedido cancelado. O material e o ouro do que faltava voltaram.", "good");
   } else if (action === "work") {
     const place = data.place as Workshop;

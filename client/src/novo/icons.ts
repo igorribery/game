@@ -26,6 +26,19 @@ export const keyIcon = (element: Element): string => {
   return `<svg class="key-art" data-element="${element}" viewBox="0 0 32 32" fill="none" stroke-linecap="round" aria-hidden="true">${ring("#10131a", 7.5)}${shaft("#10131a", 7.5)}${ring(KEY_COLORS[element], 4)}${shaft(KEY_COLORS[element], 4)}<path d="M5.6 9.4a4.6 4.6 0 0 1 3-3" stroke="#fff" stroke-width="1.4" opacity=".75"/></svg>`;
 };
 
+/** Ordem das colunas de public/assets/novo/pocoes.png, gerado por prototipo/tools/potions_art.py. */
+const FLASK_COLUMNS: readonly Element[] = ["fisico", "fogo", "gelo", "raio", "terra", "luz", "trevas"];
+
+/** Frasco de poção: a cor e o símbolo são do elemento, o formato é o uso e o metal é o tamanho. O número romano é o tamanho da poção ou o grau do elixir. */
+export const flask = (element: Element | null, use: "attack" | "guard" | "xp" | "elixir", size: number): string => {
+  const grade = size - 1;
+  const [x, y] = use === "elixir" ? [grade % FLASK_COLUMNS.length, 7 + Math.floor(grade / FLASK_COLUMNS.length)] : use === "xp" ? [1, 6] : [element ? FLASK_COLUMNS.indexOf(element) : 0, (use === "guard" ? 3 : 0) + size];
+  return `<span class="flask" style="--x:${x};--y:${y}" aria-hidden="true"></span>`;
+};
+/** Gota do elemento, com brilho. */
+export const dropIcon = (element: Element): string =>
+  `<svg class="flask" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 7 9 11 9 16.500a9 9 0 0 1-18 0C7 14 11 10 16 3z" fill="${KEY_COLORS[element]}" stroke="#10131a" stroke-width="1.8" stroke-linejoin="round"/><path d="M11.500 20a4.800 4.800 0 0 0 3.500 4.600" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/></svg>`;
+
 /** Ordem do desenho public/assets/novo/habilidades.png, com as passivas no fim, gerado por prototipo/tools/ability_icons.py. */
 const ABILITY_ORDER: readonly string[] = [...Object.keys(ABILITIES), ...Object.keys(PASSIVES)];
 /** Ícone de uma habilidade ou de uma passiva. */

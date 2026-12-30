@@ -9,7 +9,7 @@ import { paint, paintParts } from "./dom.js";
 import { absentNumbers, callButton, dollBody, dollColumn, heroNumbers, heroXp, teamButtons } from "./hero-sheet.js";
 import { masteryList } from "./hero-skills.js";
 import { figure } from "./icons.js";
-import { statSheet } from "./piece-info.js";
+import { statSheet } from "./hero-stats.js";
 import { placesOf } from "./pieces.js";
 import { emptySlot, stillSlot } from "./slots.js";
 import { toggle } from "./ui.js";
@@ -77,7 +77,7 @@ const pageFrame = (cls: ClassId, shown: Page): string => `<div class="page ${sho
 function pageBody(view: GameView, cls: ClassId, hero: Hero | undefined, shown: Page): string {
   if (!hero || shown === "abilities") return abilityList(cls, hero, isInDungeon(view, cls));
   if (shown === "masteries") return masteryList(view, hero);
-  return `<ul class="stats">${statSheet(hero)}</ul>`;
+  return `<div class="sheet-stats">${statSheet(hero)}</div>`;
 }
 
 /** Quem ainda não chegou só mostra as habilidades que vai ter. */

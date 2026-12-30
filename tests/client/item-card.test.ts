@@ -46,7 +46,7 @@ test("an elixir card shows the floors it covers and the doses", () => {
   const card = cardFor(game, { elixir: "3" })!;
 
   assert.match(card, /grau 3/);
-  assert.match(card, /andar 30/);
+  assert.match(card, /Serve em: \S+/);
   assert.match(card, /<b>20<\/b> doses/);
 });
 

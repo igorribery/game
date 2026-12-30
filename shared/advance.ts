@@ -3,9 +3,11 @@ import { BOSS_STAGE, ROLES, worthOf } from "./waves.js";
 import { earlyXp, forceOf, mob, skillCost, xpShare, xpToNext } from "./balance.js";
 import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
 import { fight } from "./combat.js";
-import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, rankIn, type HuntDef } from "./dungeons.js";
+import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, rankIn, type HuntDef, wingAt } from "./dungeons.js";
 import { step } from "./rng.js";
-import { drinkElixir, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, trainedSkills, trainingRate, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { extractOf, type MaterialId } from "./materials.js";
+import { xpBoost } from "./potions.js";
+import { drinkAll, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, trainedSkills, trainingRate, wearPotions, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -14,6 +16,8 @@ export const CHEST_AFTER_MS = 5 * 60_000;
 const LUCK_SPREAD = 0.05;
 /** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
 export const MATERIAL_CHANCE = 0.05;
+/** Chance do extrato do elemento da ala: cai em toda masmorra, cinco vezes mais raro que o material dela. */
+export const EXTRACT_CHANCE = 0.01;
 /** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 3 horas. */
 export const KEY_CHANCE = 1 / 1200;
 /** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
@@ -29,7 +33,7 @@ const TRAINING_STEP_SECONDS = 10;
 
 export const newReport = (floor: number): Report => ({
   seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
-  materials: {}, made: emptyItems(), elixirs: 0, wands: {}, work: {}, capped: false,
+  materials: {}, made: emptyItems(), elixirs: 0, potions: 0, wands: {}, work: {}, capped: false,
 });
 
 /** Uma contagem de antes do dano por herói recomeça, para o total não sair menor que o tempo dela. */
@@ -95,10 +99,11 @@ function playFight(state: GameState, end: number, report: Report): boolean {
   if (!result.win) report.losses++;
   else if (hunt.challenge) slayBoss(state, def, report);
   else collectRewards(state, report);
+  wearPotions(state, result.seconds);
   state.hunt = nextHunt(hunt, result.win, result.vitals);
   if (state.hunt.wave === 0) {
     advanceWork(state, finishedAt, report); // só conta o elixir que ficou pronto antes do andar
-    drinkElixir(state);
+    drinkAll(state);
   }
   return true;
 }
@@ -121,7 +126,7 @@ function grantXp(state: GameState, xp: number, report: Report): void {
   const share = xp * xpShare(state.team.length);
   for (const hero of state.heroes) {
     if (!state.team.includes(hero.cls)) continue;
-    const gained = share * earlyXp(hero.level);
+    const gained = share * earlyXp(hero.level) * xpBoost(hero.buffs);
     tallyOf(state).xp += gained / state.team.length;
     hero.xp += gained;
     while (hero.xp >= xpToNext(hero.level)) {
@@ -237,14 +242,18 @@ function falloff(state: GameState): number {
 /** Parte das chances de queda que sobra no andar, para o último aberto. A ficha da masmorra mostra a mesma conta. */
 export const dropFalloff = (hunt: HuntDef, floor: number, open: number): number => Math.min(1, DROP_FALLOFF ** (powerOn(hunt, floor) - powerOn(hunt, open)));
 
-function dropMaterial(state: GameState, { materials }: HuntDef, report: Report, worth = 1): void {
-  for (const id of materials) {
-    if (nextRandom(state) >= MATERIAL_CHANCE * worth * falloff(state)) continue;
+function dropMaterial(state: GameState, hunt: HuntDef, report: Report, worth = 1): void {
+  const left = worth * falloff(state);
+  const roll = (id: MaterialId, chance: number): void => {
+    if (nextRandom(state) >= chance * left) return;
     state.materials[id]++;
     report.materials[id] = (report.materials[id] ?? 0) + 1;
     const { materials: dropped } = tallyOf(state);
     dropped[id] = (dropped[id] ?? 0) + 1;
-  }
+  };
+  for (const id of hunt.materials) roll(id, MATERIAL_CHANCE);
+  const [, element] = hunt.wings[wingAt(state.hunt.floor)];
+  roll(extractOf(element), EXTRACT_CHANCE);
 }
 
 function dropItem(state: GameState, hunt: HuntDef, report: Report, source: DropSource = "hunt"): void {
@@ -316,6 +325,7 @@ export function mergeReports(a: Report | null, b: Report): Report {
     materials: addCounts(a.materials, b.materials),
     made: addItems(a.made, b.made),
     elixirs: a.elixirs + b.elixirs,
+    potions: a.potions + b.potions,
     wands: addCounts(a.wands, b.wands),
     work: addCounts(a.work, b.work),
     capped: a.capped || b.capped,

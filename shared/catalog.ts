@@ -57,14 +57,14 @@ export const ELEMENTS: Readonly<Record<Element, { name: string; color: string }>
 };
 
 /** Os dois lados que nunca dividem a mesma masmorra, e que herói protege o grupo dos golpes do elemento. As defesas ficam em defenses.ts. */
-export const ELEMENT_RULES: Readonly<Record<Element, { opposite: Element | null; guardian: ClassId }>> = {
-  fisico: { opposite: null, guardian: "warrior" },
-  fogo: { opposite: "gelo", guardian: "mage" },
-  gelo: { opposite: "fogo", guardian: "archer" },
-  raio: { opposite: "terra", guardian: "arbalist" },
-  terra: { opposite: "raio", guardian: "druid" },
-  luz: { opposite: "trevas", guardian: "priest" },
-  trevas: { opposite: "luz", guardian: "warlock" },
+export const ELEMENT_RULES: Readonly<Record<Element, { opposite: Element | null; guardians: readonly ClassId[] }>> = {
+  fisico: { opposite: null, guardians: ["warrior"] },
+  fogo: { opposite: "gelo", guardians: ["mage"] },
+  gelo: { opposite: "fogo", guardians: [] },
+  raio: { opposite: "terra", guardians: ["arbalist"] },
+  terra: { opposite: "raio", guardians: ["druid"] },
+  luz: { opposite: "trevas", guardians: ["priest", "archer"] },
+  trevas: { opposite: "luz", guardians: ["warlock"] },
 };
 
 /** Maestria: o que o herói treina. As habilidades (abilities.ts) usam a força dela. */

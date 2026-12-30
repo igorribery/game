@@ -1,4 +1,6 @@
 // Analisador da caçada: quanto ela rende por hora e o que caiu desde a entrada na masmorra.
+import { xpBoost } from "../../../shared/potions.js";
+import type { Hero } from "../../../shared/state.js";
 import { earlyXp, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
@@ -21,16 +23,18 @@ function dropped({ tally }: GameView): string {
 
 /**
  * Dano, XP/h e tempo até o próximo nível de cada herói. O analisador guarda a média do time; a parte de cada um
- * é a média vezes o bônus de XP do nível dele (só há bônus antes do nível 16) sobre o bônus médio.
+ * é a média vezes o bônus de XP dele (o do nível, antes do 16, e o da poção) sobre o bônus médio.
  */
+const ownXp = ({ level, buffs }: Hero): number => earlyXp(level) * xpBoost(buffs);
 function perHero(view: GameView): string {
   const team = teamOf(view);
-  const boost = team.reduce((sum, { level }) => sum + earlyXp(level), 0) / team.length;
+  const boost = team.reduce((sum, hero) => sum + ownXp(hero), 0) / team.length;
   const seconds = view.tally?.seconds ?? 0;
   const damageOf = (cls: (typeof team)[number]["cls"]): number => view.tally?.damage?.[cls] ?? 0;
   const total = team.reduce((sum, { cls }) => sum + damageOf(cls), 0);
-  const rows = team.map(({ cls, level, xp }) => {
-    const rate = seconds ? ((view.tally!.xp / seconds) * earlyXp(level)) / boost : 0;
+  const rows = team.map((hero) => {
+    const { cls, level, xp } = hero;
+    const rate = seconds ? ((view.tally!.xp / seconds) * ownXp(hero)) / boost : 0;
     const left = xpToNext(level) - xp;
     const eta = rate ? duration(Math.ceil(left / rate)) : "—";
     const share = total ? Math.round((damageOf(cls) * 100) / total) : 0;

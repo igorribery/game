@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ELEMENT_RULES, ELEMENTS, type Element } from "../../shared/catalog.js";
-import { MATERIAL_IDS } from "../../shared/materials.js";
+import { extractOf, MATERIAL_IDS } from "../../shared/materials.js";
 import { defensesOf, weaknessOf } from "../../shared/defenses.js";
 import { foeOf, HUNTS, MONSTERS, powerOn, rankIn, wingAt, type MonsterId } from "../../shared/dungeons.js";
 
@@ -19,7 +19,8 @@ test("dungeons are unique, change element along the wings and use all materials"
   assert.equal(new Set(HUNTS.map((hunt) => hunt.id)).size, 36);
   assert.equal(new Set(HUNTS.map((hunt) => hunt.name)).size, 36);
   for (const hunt of HUNTS) assert.equal(new Set(hunt.wings.map(([, element]) => element)).size, 2, hunt.name);
-  assert.deepEqual(new Set(HUNTS.flatMap((hunt) => hunt.materials)), new Set(MATERIAL_IDS));
+  // Os extratos vêm do elemento da ala.
+  assert.deepEqual(new Set(HUNTS.flatMap((hunt) => [...hunt.materials, ...hunt.wings.map(([, element]) => extractOf(element))])), new Set(MATERIAL_IDS));
 });
 
 test("opposite elements never share a dungeon", () => {

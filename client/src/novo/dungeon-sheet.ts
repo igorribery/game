@@ -1,4 +1,5 @@
 // Ficha de uma masmorra: o que ela paga, as alas, os monstros do andar e a entrada.
+import { AIR_LOSS } from "./potion-info.js";
 import { forceOf } from "../../../shared/balance.js";
 import { ELEMENTS } from "../../../shared/catalog.js";
 import { clearFloor } from "../../../shared/combat.js";
@@ -57,7 +58,7 @@ export function airNote(hunt: HuntDef, view: GameView, floor: number): string {
   if (!hasHeavyAir(hunt)) return "";
   const needed = powerOn(hunt, floor);
   const grade = elixirFor(view.elixirs, needed);
-  if (grade === null) return `<p class="need">Sem elixir para o andar ${floor}: metade do dano. Faça o grau ${Math.ceil(needed / FLOORS_PER_GRADE)} na Alquimia.</p>`;
+  if (grade === null) return `<p class="need">Sem elixir para o andar ${floor}: ${AIR_LOSS}. Faça o grau ${Math.ceil(needed / FLOORS_PER_GRADE)} na Alquimia.</p>`;
   const perHour = 3600 / clearFloor(forceOf(fighters(view), foeOf(hunt, floor)), floor).seconds;
   return `<p class="need fine">Elixir de grau ${grade}: <b>${whole(view.elixirs[grade])}</b> doses, cerca de <b>${whole(perHour)}</b> por hora.</p>`;
 }

@@ -1,6 +1,6 @@
 // Ordens da caçada: ir a um andar, travar, entrar, sair e enfrentar o boss.
-import { FLOORS, HUNT_TYPES, huntById, reachOf, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
-import { bestLevel, fighters, openFloor } from "../../../shared/state.js";
+import { FLOORS, HUNT_TYPES, huntById, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
+import { bestLevel, openFloor } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import type { Store } from "./store.js";
 import { say, send } from "./ui.js";
@@ -13,18 +13,6 @@ let picked: Choice | null = null;
 export const pickedChoice = (): Choice | null => picked;
 export function pickFloor(choice: Choice | null): void {
   picked = choice;
-}
-
-let reaches = new Map<HuntId, number>();
-/** O time para o qual as contas guardadas valem. */
-let measured = "";
-/** Último andar que o time vence na masmorra, com elixir quando o ar é pesado. A conta é longa: vale até o time mudar. */
-export function reachIn(view: GameView, hunt: HuntDef): number {
-  const team = fighters(view);
-  const now = JSON.stringify(team);
-  if (now !== measured) [reaches, measured] = [new Map(), now];
-  if (!reaches.has(hunt.id)) reaches.set(hunt.id, reachOf(team, hunt));
-  return reaches.get(hunt.id)!;
 }
 
 /** Quem já caça em um lugar pode continuar nele, mesmo que a exigência tenha mudado. */

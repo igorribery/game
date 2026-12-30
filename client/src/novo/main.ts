@@ -245,6 +245,8 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   else if (action === "widen") toggleWide();
   else if (action === "hunt-tab") showHuntTab(data.tab!);
   else if (action === "tally") await send(store, "/tally", {});
+  else if (action === "auto-potions") await send(store, "/auto", { cls: data.cls, on: data.on === "true" });
+  else if (action === "auto-elixir") await send(store, "/elixir", { on: data.on === "true" });
   else if (action === "move") {
     const { team } = store.view!;
     await swapPlaces(data.cls as ClassId, team[team.indexOf(data.cls as ClassId) + Number(data.step)]);

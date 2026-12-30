@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
-import { challengeBoss, crown, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
+import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { cancelOrder, goToWork, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -29,8 +29,12 @@ const actions: Record<string, Action> = {
   unequip: (state, { cls, slot }) => unequip(state, cls, slot),
   // Só os campos conhecidos entram na fila, que fica gravada no save.
   forge: (state, { kind, tier, count }) => order(state, { kind, tier, count }),
-  brew: (state, { grade, count }) => order(state, { grade, count }),
-  cancel: (state, { place, index, kind, tier, grade }) => cancelOrder(state, place, index, place === "forge" ? { kind, tier, count: 1 } : { grade, count: 1 }),
+  brew: (state, { grade, potion, count }) => order(state, potion === undefined ? { grade, count } : { potion, count }),
+  drink: (state, { cls, potion }) => drinkPotion(state, cls, potion),
+  auto: (state, { cls, on }) => setAutoPotions(state, cls, on),
+  elixir: (state, { on }) => setAutoElixir(state, on),
+  cancel: (state, { place, index, kind, tier, grade, potion }) =>
+    cancelOrder(state, place, index, place === "forge" ? { kind, tier, count: 1 } : potion === undefined ? { grade, count: 1 } : { potion, count: 1 }),
   work: (state, { place }) => goToWork(state, place),
   buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
   wand: (state, { cls, skill }) => setWand(state, cls, skill),

@@ -1,15 +1,16 @@
 // Estado do jogo de uma conta, com criação, liberação de heróis, grupo e hunt.
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
-import { byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
-import { attackOf, CLASSES, CLASS_IDS, GUARD_SKILLS, healthOf, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { bestSkill, byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
+import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
-import { FLOORS, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
+import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
 import { effectsOf, statsOf } from "./stats.js";
+import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 13;
+export const STATE_VERSION = 15;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -73,12 +74,19 @@ export interface Hero {
   gear: Partial<Record<Slot, Worn>>;
   /** As habilidades que ele leva para a luta, e a passiva se ele a escolheu. A primeira é usada antes, se as duas estiverem prontas. */
   abilities: ChoiceId[];
+  /** Poções em efeito. O tempo só corre na masmorra. */
+  buffs: Buffs;
+  /** Bebe sozinho a poção que serve ao andar, quando a dele acaba. */
+  autoPotions: boolean;
+  /** Quando bebeu a última Poção de XP, em ms. */
+  xpPotionAt?: number;
 }
 
 /** Onde o rei trabalha: um lugar por vez. */
 export type Workshop = "forge" | "alchemy";
-/** Pedido na fila: peças, ou lotes de elixir de um grau. */
-export type Order = { kind: Kind; tier: Tier; count: number } | { grade: number; count: number };
+/** Pedido na fila: peças, lotes de elixir de um grau, ou poções.
+ * `paid` e `paidGold`: o que cada unidade custou, quando foi pedida com uma receita antiga. É o que o cancelamento devolve. */
+export type Order = ({ kind: Kind; tier: Tier } | { grade: number } | { potion: PotionId }) & { count: number; paid?: Partial<Record<MaterialId, number>>; paidGold?: number };
 
 export interface Work {
   place: Workshop;
@@ -117,6 +125,8 @@ export interface Report {
   made: number[][];
   /** Doses de elixir que o rei terminou. */
   elixirs: number;
+  /** Poções que o rei terminou. */
+  potions: number;
   /** Cargas de varinha gastas por herói. */
   wands: Partial<Record<ClassId, number>>;
   /** Níveis que o rei ganhou em cada lugar. */
@@ -169,6 +179,10 @@ export interface GameState {
   materials: Record<MaterialId, number>;
   /** Doses de elixir por grau. */
   elixirs: Record<number, number>;
+  /** O time bebe o elixir sozinho nas masmorras de ar pesado. */
+  autoElixir: boolean;
+  /** Poções guardadas. */
+  potions: Partial<Record<PotionId, number>>;
   /** Armas de treino fechadas, por tamanho. */
   wands: Record<WandId, number[]>;
   work: Work;
@@ -205,7 +219,7 @@ export const noWands = (): GameState["wands"] => Object.fromEntries(WAND_IDS.map
 function newHero(cls: ClassId, level: number, skill: number): Hero {
   const gear: Hero["gear"] = Object.fromEntries(slotsOf(cls).map((slot) => [slot, { kind: kindOf(slot, 0), tier: 0 }]));
   const skills = Object.fromEntries(CLASSES[cls].skills.map((id) => [id, { level: skill, points: 0 }]));
-  return { cls, level, xp: 0, skills, focus: null, wand: null, charges: {}, gear, abilities: [...startingAbilities(cls)] };
+  return { cls, level, xp: 0, skills, focus: null, wand: null, charges: {}, gear, abilities: [...startingAbilities(cls)], buffs: {}, autoPotions: false };
 }
 
 function assertClass(cls: ClassId): void {
@@ -262,6 +276,8 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     bag: emptyItems(),
     materials: noMaterials(),
     elixirs: {},
+    autoElixir: true,
+    potions: {},
     wands: noWands(),
     work: newWork(now),
     pity: TIERS.map(() => 0),
@@ -338,11 +354,81 @@ export function elixirFor(elixirs: GameState["elixirs"], power: number): number 
 /** Nas masmorras de ar pesado, o grupo bebe uma dose ao começar o andar, se tiver. */
 export function drinkElixir(state: GameState): void {
   const { hunt, elixirs } = state;
-  if (hunt.shielded || state.activity !== "dungeon" || !HUNT_TYPES[huntById(hunt.id).type].heavyAir) return;
+  if (!state.autoElixir || hunt.shielded || state.activity !== "dungeon" || !HUNT_TYPES[huntById(hunt.id).type].heavyAir) return;
   const grade = elixirFor(elixirs, powerOn(huntById(hunt.id), hunt.floor));
   if (grade === null) return;
   if (--elixirs[grade] === 0) delete elixirs[grade];
   hunt.shielded = true;
+}
+
+/** Tira uma do estoque e troca a que estava em efeito naquele uso. */
+function takePotion(state: GameState, hero: Hero, id: PotionId): void {
+  if (--state.potions[id]! === 0) delete state.potions[id];
+  const { use } = POTIONS[id];
+  hero.buffs[use] = { id, left: POTION_SECONDS };
+  if (use === "xp") hero.xpPotionAt = state.clock;
+}
+
+const xpPotionReady = (hero: Hero, now: number): boolean => hero.xpPotionAt === undefined || now - hero.xpPotionAt >= XP_POTION_WAIT_MS;
+
+/** O herói bebe agora, por ordem do jogador. */
+export function drinkPotion(state: GameState, cls: ClassId, id: PotionId): void {
+  const hero = heroOf(state, cls);
+  if (!isPotion(id)) throw new RuleError("potion", "Poção desconhecida.");
+  if (!state.potions[id]) throw new RuleError("potion", "Você não tem essa poção.");
+  const { use, element, name } = POTIONS[id];
+  if (!suits(id, cls)) throw new RuleError("potion", `${CLASSES[cls].name} não usa golpes de ${ELEMENTS[element!].name}.`);
+  if (hero.buffs[use]?.id === id) throw new RuleError("potion", `${CLASSES[cls].name} já está com a ${name}.`);
+  if (use === "xp" && !xpPotionReady(hero, state.clock)) throw new RuleError("potion", "Cada herói bebe uma Poção de XP por dia.");
+  takePotion(state, hero, id);
+}
+
+/** No começo do andar, quem está no automático repõe o que acabou: o elemento que ele mais usa ali, o elemento do monstro e a XP. */
+export function refillPotions(state: GameState): void {
+  if (state.activity !== "dungeon") return;
+  const thirsty = state.team.map((cls) => heroOf(state, cls)).filter(({ autoPotions }) => autoPotions);
+  if (!thirsty.length || !Object.keys(state.potions).length) return;
+  const foe = foeOf(huntById(state.hunt.id), state.hunt.floor);
+  for (const hero of thirsty) {
+    const wanted: Record<(typeof POTION_USES)[number], () => PotionId | null> = {
+      attack: () => strongest(state.potions, "attack", SKILLS[bestSkill(toFighter(hero), foe)].element!),
+      guard: () => strongest(state.potions, "guard", foe.element),
+      xp: () => (state.potions.xp && xpPotionReady(hero, state.clock) ? "xp" : null),
+    };
+    for (const use of POTION_USES) {
+      const id = hero.buffs[use] ? null : wanted[use]();
+      if (id) takePotion(state, hero, id);
+    }
+  }
+}
+
+/** Gasta o tempo de caçada das poções do time. */
+export function wearPotions(state: GameState, seconds: number): void {
+  for (const cls of state.team) {
+    const { buffs } = heroOf(state, cls);
+    for (const use of POTION_USES) {
+      const buff = buffs[use];
+      if (buff && (buff.left -= seconds) <= 0) delete buffs[use];
+    }
+  }
+}
+
+/** Liga ou desliga o automático do herói. Ligado na masmorra, ele já bebe. */
+export function setAutoPotions(state: GameState, cls: ClassId, on: boolean): void {
+  heroOf(state, cls).autoPotions = on === true;
+  refillPotions(state);
+}
+
+/** Liga ou desliga o elixir automático do time. */
+export function setAutoElixir(state: GameState, on: boolean): void {
+  state.autoElixir = on === true;
+  drinkElixir(state);
+}
+
+/** O que o time bebe ao começar um andar. */
+export function drinkAll(state: GameState): void {
+  drinkElixir(state);
+  refillPotions(state);
 }
 
 /** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. Um boss em andamento é abandonado. */
@@ -350,7 +436,7 @@ function restartFloor(state: GameState, now: number): void {
   state.clock = now;
   delete state.tally; // o analisador conta só a sessão: o mesmo time, sem sair da masmorra
   state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
-  drinkElixir(state);
+  drinkAll(state);
 }
 
 /** O que vem depois de uma luta. Não altera a caçada recebida. */
@@ -431,7 +517,7 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, floor, locked === true), shielded: samePlace && last.shielded };
   state.clock = now;
-  drinkElixir(state);
+  drinkAll(state);
 }
 
 /** Enfrenta o boss: pede o andar 10 vencido e gasta uma chave, vença ou não. */
@@ -449,13 +535,19 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
   state.clock = now;
-  drinkElixir(state);
+  drinkAll(state);
 }
 
 const wornBy = (hero: Hero): Worn[] => Object.values(hero.gear).filter((worn) => worn !== undefined);
 const sumOf = (worn: readonly Worn[], part: (kind: Kind, tier: Tier) => number): number => worn.reduce((sum, { kind, tier }) => sum + part(kind, tier), 0);
 /** Pontos que as peças somam a uma maestria treinada. Só as que atacam ganham. */
 export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? sumOf(wornBy(hero), masteryOf) : 0);
+
+/** O efeito da poção que o herói bebeu, para a luta. */
+function doseOf({ buffs }: Hero, use: "attack" | "guard"): { element: Element; part: number } | undefined {
+  const buff = buffs[use];
+  return buff && { element: POTIONS[buff.id].element!, part: POTIONS[buff.id].part };
+}
 
 export function toFighter(hero: Hero): Fighter {
   const worn = wornBy(hero);
@@ -466,6 +558,7 @@ export function toFighter(hero: Hero): Fighter {
     attack: sumOf(worn, attackOf),
     health: sumOf(worn, healthOf),
     abilities: hero.abilities,
+    ...(hero.buffs.attack || hero.buffs.guard ? { potions: { attack: doseOf(hero, "attack"), guard: doseOf(hero, "guard") } } : {}),
     stats: effectsOf(worn.map(({ kind, tier }) => statsOf(kind, tier))),
   };
 }

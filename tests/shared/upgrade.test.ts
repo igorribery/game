@@ -5,6 +5,7 @@ import { advance } from "../../shared/advance.js";
 import { attackOf, CLASS_IDS, healthOf, ITEM_LEVELS, PIECES, placeOf, slotAt, slotsOf, TIERS, type ClassId } from "../../shared/catalog.js";
 import { newGame, noMaterials, STATE_VERSION, toFighter, type GameState, type Hero } from "../../shared/state.js";
 import { upgrade } from "../../shared/upgrade.js";
+import { cancelOrder, order, pieceRecipe } from "../../shared/work.js";
 
 /** Mochila como as versões 1 a 3 gravavam: 6 tipos de peça, sem classe. */
 const oldBag = () => Array.from({ length: 6 }, () => TIERS.map(() => 0));
@@ -35,7 +36,7 @@ test("a game saved before the vocations keeps everything it had", () => {
   const state = upgrade(saved);
   assert.equal(state.version, STATE_VERSION);
   assert.deepEqual(state.team, ["archer", "mage"]);
-  assert.deepEqual({ ...state.heroes[0], gear: oldGear(state.heroes[0]) }, { cls: "mage", level: 30, xp: 12, skills: { fire: { level: 41, points: 7 }, lightning: { level: 41, points: 7 } }, focus: null, wand: null, charges: {}, gear: { 7: worn(51, 1), 8: worn(56, 0), 9: worn(63, 0) }, abilities: ["meteor", "thunderbolt"] });
+  assert.deepEqual({ ...state.heroes[0], gear: oldGear(state.heroes[0]) }, { cls: "mage", level: 30, xp: 12, skills: { fire: { level: 41, points: 7 }, lightning: { level: 41, points: 7 } }, focus: null, wand: null, charges: {}, gear: { 7: worn(51, 1), 8: worn(56, 0), 9: worn(63, 0) }, abilities: ["meteor", "thunderbolt"], buffs: {}, autoPotions: false });
   assert.deepEqual(state.heroes[1].skills, { bow: { level: 33, points: 0 }, holy: { level: 33, points: 0 } });
   assert.deepEqual(state.chest!.levels, { archer: 2, mage: 1 });
   assert.deepEqual([state.record, state.gold], [26, 900]);
@@ -240,4 +241,49 @@ test("an account with endless floors starts each open dungeon on the equivalent 
   // Porão: força 16,3 no andar 10, tudo vencido. Faixa 8: 13 + 2,2 × 9 = 32,8, também. Faixa 20: 32 a 40 são 4 andares.
   assert.deepEqual([state.cleared.rats, state.cleared.ossuary, state.cleared.trolls, state.cleared.orcs], [10, 10, 3, undefined]);
   assert.deepEqual([state.hunt.floor, state.hunt.home, state.hunt.wave, state.hunt.vitals, state.hunt.challenge], [10, 2, 0, [], false]);
+});
+
+/** Espada Lendária de nível 100: antes pedia material até das masmorras de nível 1. */
+function queuedBeforeTheNewRecipes(): GameState {
+  const kind = PIECES.findIndex((piece) => piece.name === "Juramento do Rei");
+  const game = newGame("warrior", 0, 9);
+  game.work.queues.forge = [{ kind, tier: 3, count: 2 }];
+  return upgrade({ ...structuredClone(game), version: 13 });
+}
+
+test("canceling an order queued before the recipes changed gives back what was paid", () => {
+  const state = queuedBeforeTheNewRecipes();
+  const [{ kind }] = state.work.queues.forge as { kind: number }[];
+  cancelOrder(state, "forge", 0, { kind, tier: 3, count: 1 });
+  assert.equal(state.version, STATE_VERSION);
+  assert.deepEqual(state.materials, { ...noMaterials(), metal6: 84, leather4: 64, bone2: 52, gem0: 40 });
+});
+
+test("a new order never joins one paid with the old recipes", () => {
+  const state = queuedBeforeTheNewRecipes();
+  const [{ kind }] = state.work.queues.forge as { kind: number }[];
+  state.heroes[0].level = 100;
+  state.work.skills.forge.level = 30;
+  state.gold = 1e6;
+  for (const id of Object.keys(pieceRecipe(kind, 3).materials) as (keyof GameState["materials"])[]) state.materials[id] = 100;
+  const stock = { ...state.materials };
+  order(state, { kind, tier: 3, count: 1 });
+  assert.deepEqual(state.work.queues.forge.map(({ count }) => count), [2, 1]);
+  cancelOrder(state, "forge", 1, { kind, tier: 3, count: 1 });
+  assert.deepEqual(state.materials, stock);
+});
+
+
+test("an account without potions gets them empty, and the elixir lots in the queue give back what they cost", () => {
+  const game: any = newGame("warrior", 0, 9);
+  game.gold = 100;
+  game.work.queues.alchemy = [{ grade: 5, count: 2 }];
+  for (const id of Object.keys(game.materials)) if (id.startsWith("extract_")) delete game.materials[id];
+  for (const key of ["potions", "autoElixir"]) delete game[key];
+  for (const key of ["buffs", "autoPotions"]) delete game.heroes[0][key];
+  const state = upgrade({ ...structuredClone(game), version: 14 });
+  assert.deepEqual([state.version, state.potions, state.autoElixir, state.materials], [STATE_VERSION, {}, true, noMaterials()]);
+  assert.deepEqual([state.heroes[0].buffs, state.heroes[0].autoPotions], [{}, false]);
+  cancelOrder(state, "alchemy", 0, { grade: 5, count: 1 });
+  assert.equal(state.gold, 100 + 2 * 2392);
 });

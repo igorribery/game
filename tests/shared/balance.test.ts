@@ -114,9 +114,8 @@ test("damage bonuses add up instead of multiplying", () => {
 
 test("only the warrior has guard skills: defense for blows, resistance for elements", () => {
   const skilled = (defense: number, resistance: number) => [{ ...fighter("warrior"), skills: { attack: 60, defense, resistance } }];
-  const passed = 1 / (1 + 60 ** 2 / 7000);
-  near(strikerOf(skilled(60, 10), "warrior").taken, passed);
-  near(strikerOf(skilled(10, 60), "warrior", foe(null, null, "fogo")).taken, passed * GUARD.without);
+  near(strikerOf(skilled(60, 10), "warrior").taken, 1 / (1 + 60 ** 2 / 7000));
+  near(strikerOf(skilled(10, 60), "warrior", foe(null, null, "fogo")).taken, GUARD.without / (1 + 60 ** 2 / 20_000));
   assert.equal(strikerOf([fighter("warrior"), fighter("mage")], "mage").taken, 1);
   for (const cls of CLASS_IDS) assert.equal(CLASSES[cls].skills.some((id) => GUARD_SKILLS.includes(id)), cls === "warrior");
 });
@@ -192,9 +191,25 @@ test("armor holds physical blows and resistance holds elements", () => {
 test("mastery and pieces together hold at most 70% of an elemental blow", () => {
   const warrior = (resistance: number, all: number): Fighter => ({ ...fighter("warrior"), skills: { attack: 60, defense: 60, resistance }, stats: { all, fogo: all } });
   const taken = (f: Fighter) => strikerOf([f], "warrior", foe(null, null, "fogo")).taken / GUARD.without;
-  near(taken(warrior(60, 0.1)), (1 - 0.1) / (1 + 60 ** 2 / 7000));
-  for (const [skill, all] of [[1e9, 0], [120, 0.2], [0, 0.95], [1e9, 0.95]]) near(taken(warrior(skill, all)), 0.3);
+  near(taken(warrior(60, 0.1)), (1 - 0.1) / (1 + 60 ** 2 / 20_000));
+  for (const [skill, all] of [[1e9, 0], [120, 0.5], [0, 0.95], [1e9, 0.95]]) near(taken(warrior(skill, all)), 0.3);
   near(elementalDefense(warrior(1e9, 0.95), "fogo"), 0.7);
+});
+
+/** Guerreiro com as peças deste nível e raridade e tudo treinado igual. */
+const dressed = (level: number, skill: number, rank: 2 | 6, tier: 2 | 6): Fighter => ({
+  ...fighter("warrior"), level, skills: { attack: skill, defense: skill, resistance: skill }, stats: effectsOf(slotsOf("warrior").map((slot) => statsOf(kindOf(slot, rank), tier))),
+});
+const SIX = ["fogo", "gelo", "raio", "terra", "luz", "trevas"] as const;
+
+test("a low level warrior holds little of each element, and not the same of all of them", () => {
+  const held = SIX.map((element) => elementalDefense(dressed(28, 60, 2, 2), element));
+  assert.ok(Math.max(...held) <= 0.3 && Math.min(...held) >= 0.15, held.join());
+  assert.ok(Math.max(...held) - Math.min(...held) >= 0.05, held.join());
+});
+
+test("even a perfect warrior of level 100 stays under the 70% limit", () => {
+  for (const element of SIX) assert.ok(elementalDefense(dressed(100, 100, 6, 6), element) < 0.6, element);
 });
 
 test("support never passes its limit, whatever the skill", () => {
@@ -204,16 +219,20 @@ test("support never passes its limit, whatever the skill", () => {
 
 test("whoever guards against an element protects the whole group", () => {
   for (const element of Object.keys(ELEMENTS) as Element[]) {
-    const { guardian } = ELEMENT_RULES[element];
-    const others = (["priest", "mage"] as ClassId[]).filter((cls) => cls !== guardian);
-    near(strikerOf([fighter("mage")], "mage", foe(null, null, element)).taken, guardian === "mage" ? GUARD.with : GUARD.without);
-    for (const { taken } of forceOf([fighter(guardian), fighter(others[0])], foe(null, null, element)).strikers) assert.ok(taken < 0.75, element);
+    const { guardians } = ELEMENT_RULES[element];
+    near(strikerOf([fighter("mage")], "mage", foe(null, null, element)).taken, guardians.includes("mage") ? GUARD.with : GUARD.without);
+    for (const guardian of guardians) {
+      const other: ClassId = guardian === "priest" ? "mage" : "priest";
+      for (const { taken } of forceOf([fighter(guardian), fighter(other)], foe(null, null, element)).strikers) assert.ok(taken < 0.75, element);
+    }
   }
 });
 
-test("the seven elements ask for the seven heroes", () => {
+test("every hero guards one element: light has the priest and the archer, and ice has nobody", () => {
   const rules = Object.values(ELEMENT_RULES);
-  assert.deepEqual(new Set(rules.map((rule) => rule.guardian)), new Set(CLASS_IDS));
+  assert.deepEqual(rules.flatMap((rule) => rule.guardians).sort(), [...CLASS_IDS].sort());
+  assert.deepEqual(ELEMENT_RULES.luz.guardians, ["priest", "archer"]);
+  assert.deepEqual(ELEMENT_RULES.gelo.guardians, []);
   const used = new Set(Object.values(SKILLS).flatMap(({ element }) => element ?? []));
   for (const element of Object.keys(ELEMENTS) as Element[]) assert.ok(used.has(weaknessOf(defensesOf("minotaur", element))), element);
 });
@@ -228,12 +247,12 @@ test("no group is the best against more than three elements", () => {
   assert.ok(Math.max(...wins.values()) <= 3, JSON.stringify([...wins]));
 });
 
-test("heavy air halves the damage and nothing else", () => {
+test("heavy air takes 20% of the damage and nothing else", () => {
   const team = [fighter("warrior"), fighter("mage")];
   forceOf(team, NEUTRAL, true).strikers.forEach((weak, i) => {
     const free = forceOf(team).strikers[i];
-    near(weak.hit, free.hit / 2);
-    near(weak.powers[0].hit, free.powers[0].hit / 2);
+    near(weak.hit, free.hit * 0.8);
+    near(weak.powers[0].hit, free.powers[0].hit * 0.8);
     assert.deepEqual([weak.taken, weak.maxLife], [free.taken, free.maxLife]);
   });
 });

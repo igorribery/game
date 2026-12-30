@@ -15,7 +15,7 @@ export const ROLES: Record<ClassId, string> = {
 };
 
 /** Elemento de que a vocação protege o time. */
-export const guards = (cls: ClassId): Element => (Object.keys(ELEMENTS) as Element[]).find((element) => ELEMENT_RULES[element].guardian === cls)!;
+export const guards = (cls: ClassId): Element => (Object.keys(ELEMENTS) as Element[]).find((element) => ELEMENT_RULES[element].guardians.includes(cls))!;
 
 export const heroIn = ({ heroes }: Pick<GameView, "heroes">, cls: ClassId): Hero | undefined => heroes.find((hero) => hero.cls === cls);
 

@@ -250,7 +250,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   /** Encena a dose bebida no começo do andar. Quem gasta o estoque é o servidor. */
   const drinks = ({ id, floor, shielded }: Hunt): boolean =>
-    shielded || (HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, powerOn(huntById(id), floor)) !== null);
+    shielded || (view!.autoElixir && HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, powerOn(huntById(id), floor)) !== null);
 
   /** Mantém a encenação perto do servidor: uma luta de diferença é normal, mais que isso realinha. */
   function follow(server: Hunt): void {

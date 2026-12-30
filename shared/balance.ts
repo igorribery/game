@@ -3,7 +3,7 @@ import { CLASSES, ELEMENT_RULES, FRONT_ORDER, MAX_TEAM, SKILLS, type ClassId, ty
 import { ABILITIES, isPassive, startingAbilities, type AbilityDef, type AbilityId, type Loadout } from "./abilities.js";
 import { PASSIVES, type PassiveDef, type PassiveId } from "./passives.js";
 import { CALM_FLOORS, ROLES, waveAt, type Role } from "./waves.js";
-import { DAMAGE_BONUS_LIMIT, ELEMENTAL_LIMIT, guardAgainst, STAT_LIMITS, type ResistId, type Stats } from "./stats.js";
+import { ARMOR_LIMIT, DAMAGE_BONUS_LIMIT, ELEMENTAL_LIMIT, guardAgainst, STAT_LIMITS, type ResistId, type Stats } from "./stats.js";
 
 /** Caminhada até a próxima luta de quem tem passo 1 e nenhuma Velocidade. */
 export const REST_SECONDS = 3;
@@ -39,14 +39,17 @@ export interface Fighter {
   stats?: Stats;
   /** Habilidades e passiva escolhidas. Sem elas, valem as duas com que o herói chega. */
   abilities?: Loadout;
+  /** Poções que ele bebeu: o dano a mais em um elemento e o golpe a menos de outro. */
+  potions?: { attack?: Dose; guard?: Dose };
 }
+interface Dose { element: Element; part: number }
 
 /** Monstro sem elemento, para comparar formações. */
 export const NEUTRAL: Foe = { attack: null, takes: {}, defense: 0, area: 0 };
 /** Golpe recebido, conforme o grupo tenha ou não quem protege do elemento. */
 export const GUARD = { without: 1.5, with: 0.7 };
 /** Dano de quem respira o ar pesado sem elixir. */
-export const HEAVY_AIR = 0.5;
+export const HEAVY_AIR = 0.8;
 /** Cura contínua do Sacerdote por segundo, em relação à força de cura dele. */
 const MENDING_PER_SECOND = 0.035;
 /** Tetos de cada cura, em parte da vida de quem a recebe: maestria alta não deixa o time imortal. */
@@ -57,8 +60,9 @@ const PENETRATION_LIMIT = 0.5;
 const BASE_DAMAGE = 27;
 const SKILL_WEIGHT = 1 / 16;
 const LEVEL_WEIGHT = 15;
-/** Quanto maior, menos a Defesa e a Defesa Elemental seguram. */
+/** Quanto maior, menos a maestria segura. A Defesa Elemental vale contra os seis elementos de uma vez, então segura menos: quem escolhe o elemento é a peça. */
 const GUARD_SCALE = 7000;
+const ELEMENTAL_SCALE = 20_000;
 export const CRIT = { chance: 0.05, bonus: 0.5 };
 /** O dano base já conta com o crítico que todos têm. */
 const BASE_CRIT = 1 + CRIT.chance * CRIT.bonus;
@@ -84,14 +88,18 @@ const throughDefense = (f: Fighter, foe: Foe): number =>
 export const powerAt = (level: number, skill: number): number => BASE_DAMAGE + LEVEL_WEIGHT * Math.sqrt(level) + skill ** 2 * SKILL_WEIGHT;
 /** Força do golpe com o ataque das peças. Tudo soma, nada multiplica. */
 const forceIn = (f: Fighter, id: SkillId): number => (powerAt(f.level, skillOf(f, id)) + f.attack) * CLASSES[f.cls].damage;
-/** Parte do golpe que passa pela Defesa ou pela Defesa Elemental. Nunca chega a zero. */
+/** Parte do golpe que passa pela maestria de Defesa e pela de Defesa Elemental. Nunca chega a zero. */
 export const throughGuard = (skill: number): number => 1 / (1 + skill ** 2 / GUARD_SCALE);
+export const throughResistance = (skill: number): number => 1 / (1 + skill ** 2 / ELEMENTAL_SCALE);
 
-/** Parte do golpe físico que passa pela Defesa e pela armadura. */
-const throughArmor = (f: Fighter, attack: Element | null): number => throughGuard(skillOf(f, "defense")) * (1 - guardAgainst(f.stats ?? {}, attack));
-/** Parte do golpe do elemento que a maestria e as peças seguram juntas. */
+/** Parte do golpe que a poção de defesa segura. Ela soma com as peças e obedece ao mesmo teto. */
+const wardOf = ({ potions }: Fighter, attack: Element): number => (potions?.guard?.element === attack ? potions.guard.part : 0);
+const dressed = (f: Fighter, attack: Element, limit: number): number => Math.min(limit, 1 - (1 - guardAgainst(f.stats ?? {}, attack)) * (1 - wardOf(f, attack)));
+/** Parte do golpe físico que passa pela Defesa, pela armadura e pela poção. */
+const throughArmor = (f: Fighter, attack: Element | null): number => throughGuard(skillOf(f, "defense")) * (1 - (attack ? dressed(f, attack, ARMOR_LIMIT) : guardAgainst(f.stats ?? {}, attack)));
+/** Parte do golpe do elemento que a maestria, as peças e a poção seguram juntas. */
 export const elementalDefense = (f: Fighter, attack: ResistId): number =>
-  Math.min(ELEMENTAL_LIMIT, 1 - throughGuard(skillOf(f, "resistance")) * (1 - guardAgainst(f.stats ?? {}, attack)));
+  Math.min(ELEMENTAL_LIMIT, 1 - throughResistance(skillOf(f, "resistance")) * (1 - guardAgainst(f.stats ?? {}, attack)) * (1 - wardOf(f, attack)));
 
 /** Dano por segundo que a maestria vale, a base de golpes e habilidades. */
 const baseDamage = (f: Fighter, id: SkillId, foe: Foe): number => {
@@ -258,7 +266,7 @@ export interface Force {
 }
 
 const guardOf = (attack: Element | null, has: (cls: ClassId) => boolean): number =>
-  attack === null ? 1 : has(ELEMENT_RULES[attack].guardian) ? GUARD.with : GUARD.without;
+  attack === null ? 1 : ELEMENT_RULES[attack].guardians.some(has) ? GUARD.with : GUARD.without;
 
 /** Parte da vida por segundo que o Toque Vampírico devolve ao mais ferido, com as peças. */
 const healingOf = (f: Fighter): number => (passiveOf(f).drain ?? 0) * (1 + statOf(f, "drain"));
@@ -277,7 +285,11 @@ export function groupPassives(team: readonly Fighter[]): { bonus: number; taken:
 export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened = false): Force {
   const has = (cls: ClassId) => team.some((f) => f.cls === cls);
   const { bonus, taken } = groupPassives(team);
-  const boost = (1 + bonus) * (weakened ? HEAVY_AIR : 1);
+  /** A poção é de um herói e de um elemento, e soma com o que o time dá. */
+  const boostOf = ({ potions }: Fighter, id: SkillId): number => {
+    const own = potions?.attack && potions.attack.element === SKILLS[id].element ? potions.attack.part : 0;
+    return (1 + Math.min(DAMAGE_BONUS_LIMIT, bonus + own)) * (weakened ? HEAVY_AIR : 1);
+  };
   const shared = guardOf(foe.attack, has) * taken;
   const { attack } = foe;
   const strikers = team.map((f): Striker => {
@@ -285,10 +297,13 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
     const rhythm = rhythmOf(f, skill, foe);
     const stride = (1 - statOf(f, "speed")) / CLASSES[f.cls].pace;
     return {
-      ...rhythm, hit: rhythm.hit * boost,
+      ...rhythm, hit: rhythm.hit * boostOf(f, skill),
       stride, walk: REST_SECONDS * stride,
       cls: f.cls, skill, passive: passiveOf(f), maxLife: life(f), healing: healingOf(f), mending: MENDING_PER_SECOND * healPower(f) * (1 + statOf(f, "heal")), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
-      powers: powersOf(f, foe).map((power) => ({ ...power, hit: power.hit * boost, splash: power.splash * boost, burn: power.burn * boost, burnSplash: power.burnSplash * boost })),
+      powers: powersOf(f, foe).map((power) => {
+        const boost = boostOf(f, power.def.skill);
+        return { ...power, hit: power.hit * boost, splash: power.splash * boost, burn: power.burn * boost, burnSplash: power.burnSplash * boost };
+      }),
       taken: shared * (attack === null || attack === "fisico" ? throughArmor(f, attack) : 1 - elementalDefense(f, attack)),
     };
   });

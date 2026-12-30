@@ -13,6 +13,7 @@ import { heroCard, showHeroes, writeText } from "./hunt-heroes.js";
 import { floorMap } from "./floor-map.js";
 import { hasHeavyAir } from "./hunts.js";
 import { art } from "./icons.js";
+import { AIR_LOSS } from "./potion-info.js";
 import { dungeonNumbers, livesOf, stageName, teamOf, trainingList } from "./live.js";
 import type { Store } from "./store.js";
 import { toggle } from "./ui.js";
@@ -36,7 +37,7 @@ export function huntFrame(view: GameView): string {
   const def = huntById(hunt.id);
   const noAir = hasHeavyAir(def) && !hunt.shielded;
   return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)} Aberto até o andar ${openFloor(view, hunt.id)}.</small>
-    ${noAir ? `<p class="need">Sem elixir para o andar ${hunt.floor}: metade do dano</p>` : ""}`;
+    ${noAir ? `<p class="need">Sem elixir para o andar ${hunt.floor}: ${AIR_LOSS}</p>` : ""}`;
 }
 
 /** A visão com o andar da luta encenada, para o mapa e o texto do quadro andarem junto com a cena. */
@@ -54,10 +55,11 @@ export function huntControls(view: GameView): string {
   if (activity === "training") return size + button("return", `${art("dungeon", true)}Entrar: ${huntById(hunt.id).name}`, "go") + button("change", "Escolher outra masmorra");
   const locked = `Travado no andar ${hunt.home}`;
   const off = hunt.challenge ? "disabled" : "";
+  const air = hasHeavyAir(huntById(hunt.id)) ? toggle(view.autoElixir, `Elixir: ${view.autoElixir ? "auto" : "desligado"}`, "auto-elixir", "auto-elixir", `data-on="${!view.autoElixir}"`, 'title="Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar"') : "";
   // O mapa vem depois dos botões: toma uma linha inteira, embaixo deles.
   return `${size}
     ${hunt.locked ? button("lock", "Travado", "go", `aria-pressed="true" title="${locked}" aria-label="${locked}" ${off}`) : button("lock", "Travar", "", `aria-pressed="false" title="Ficar neste andar" ${off}`)}
-    ${button("change", "Trocar de masmorra")}${button("train", "Sair", "", 'title="Sair da masmorra"')}
+    ${button("change", "Trocar de masmorra")}${button("train", "Sair", "", 'title="Sair da masmorra"')}${air}
     ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor)}`;
 }
 

@@ -73,7 +73,7 @@ export interface HuntTypeDef {
 
 export const HUNT_TYPES: Readonly<Record<HuntType, HuntTypeDef>> = {
   gold: { name: "Ouro", about: "Muito ouro, pouca XP e nenhuma peça rara.", xp: 0.4, gold: 3, maxTier: 1, heavyAir: false },
-  xp: { name: "XP", about: "Muita XP e pouco ouro. O ar é pesado: sem elixir, o time causa metade do dano.", xp: 1.8, gold: 0.2, maxTier: 6, heavyAir: true },
+  xp: { name: "XP", about: "Muita XP e pouco ouro. O ar é pesado: sem elixir, o time causa 20% menos dano.", xp: 1.8, gold: 0.2, maxTier: 6, heavyAir: true },
   items: { name: "Itens", about: "XP normal, pouco ouro e peças de todas as raridades.", xp: 1, gold: 0.5, maxTier: 6, heavyAir: false },
 };
 

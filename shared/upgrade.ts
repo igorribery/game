@@ -1,9 +1,9 @@
 // Traz jogos gravados em versões antigas para o formato atual.
-import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, rankOf, slotAt, slotOf, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { startingAbilities } from "./abilities.js";
-import { STARTING_SKILL } from "./balance.js";
+import { mob, STARTING_SKILL } from "./balance.js";
 import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
-import { materialOf, type Family, type MaterialId } from "./materials.js";
+import { familiesOf, materialOf, type Family, type MaterialId } from "./materials.js";
 import { bestLevel, emptyItems, newHunt, openFloor, newWork, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
 
 /** Até a versão 4 havia uma peça por espaço, sem nível, com estes multiplicadores por raridade. */
@@ -202,10 +202,42 @@ function fromVersion11(old: any): GameState {
 /** Versão 12: os itens iam até o nível 100. As pilhas crescem no fim, e os materiais novos começam em zero. */
 function fromVersion12(old: any): GameState {
   const chest = old.chest && { ...old.chest, items: padded(old.chest.items), made: padded(old.chest.made) };
-  return { ...old, version: STATE_VERSION, bag: padded(old.bag), materials: { ...noMaterials(), ...old.materials }, chest };
+  return { ...old, version: 13, bag: padded(old.bag), materials: { ...noMaterials(), ...old.materials }, chest };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12 };
+/** O que cada raridade pedia até a versão 13, do material principal ao último. */
+const OLD_AMOUNTS = [[4], [6, 4], [13, 10, 9], [42, 32, 26, 20], [330, 260, 220, 180, 150], [3300, 2600, 2200, 1900, 1600, 1400]];
+
+/** A receita antiga: o principal era da faixa da peça, e os outros se espalhavam por todas as faixas de baixo. */
+function oldRecipe(kind: Kind, tier: Tier): Partial<Record<MaterialId, number>> {
+  const { cls, slot } = PIECES[kind];
+  const place = placeOf(slot);
+  const amounts = OLD_AMOUNTS[tier], others = amounts.length - 1;
+  const spread = (((PLACE_IDS.indexOf(place) * 3 + CLASS_IDS.indexOf(cls)) % PLACE_IDS.length) + 0.5) / PLACE_IDS.length;
+  const families = familiesOf(cls, place);
+  return Object.fromEntries(amounts.map((need, i) => [materialOf(families[i], (i ? Math.floor((rankOf(kind) * (others - i + spread)) / others) : rankOf(kind)) as Rank), need]));
+}
+
+/** Versão 13: a receita mudou. Os pedidos na fila guardam o que pagaram, ou cancelar daria material que nunca saiu do estoque. */
+function fromVersion13(old: any): GameState {
+  const forge = old.work.queues.forge.map((order: any) => ({ ...order, paid: oldRecipe(order.kind, order.tier) }));
+  return { ...old, version: 14, work: { ...old.work, queues: { ...old.work.queues, forge } } };
+}
+
+/** Uma dose de elixir valia o ouro de 35 monstros, até a versão 14. */
+const oldElixirGold = (grade: number): number => Math.round(350 * mob(grade * 10).gold);
+
+/** Versão 14: sem poções nem extratos, e o elixir custava o triplo. Os lotes na fila guardam o que pagaram. */
+function fromVersion14(old: any): GameState {
+  const alchemy = old.work.queues.alchemy.map((order: any) => ({ ...order, paidGold: oldElixirGold(order.grade) }));
+  return {
+    ...old, version: STATE_VERSION, autoElixir: true, potions: {}, materials: { ...noMaterials(), ...old.materials },
+    heroes: old.heroes.map((hero: any) => ({ ...hero, buffs: {}, autoPotions: false })),
+    chest: old.chest && { ...old.chest, potions: 0 }, work: { ...old.work, queues: { ...old.work.queues, alchemy } },
+  };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

@@ -1,15 +1,11 @@
 // O que uma peça dá: força, atributos e a diferença para a que está em uso.
-import { rhythmOf } from "../../../shared/balance.js";
-import { attackOf, CLASSES, healthOf, masteryOf, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
-import { toFighter, type Hero, type Worn } from "../../../shared/state.js";
-import { effectsOf, STAT_IDS, STAT_LIMITS, STATS, statsOf, type Points, type StatId, type Stats } from "../../../shared/stats.js";
-import { decimal, percent } from "./format.js";
+import { attackOf, healthOf, masteryOf, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
+import { type Hero } from "../../../shared/state.js";
+import { STAT_IDS, STATS, statsOf, type Points, type StatId, type Stats } from "../../../shared/stats.js";
+import { decimal } from "./format.js";
 import { stillSlot } from "./slots.js";
 import { tierName } from "./ui.js";
 
-/** Atributos que encurtam um tempo: quanto maior, menor a espera. */
-const SHORTENS: readonly StatId[] = ["cooldown", "cast"];
-const signOf = (id: StatId): string => (SHORTENS.includes(id) ? "−" : "+");
 
 /** Os valores fixos da peça, que somam ao herói. */
 const FLAT: readonly { name: string; about: string; of(kind: Kind, tier: Tier): number }[] = [
@@ -44,15 +40,3 @@ export function pieceStats(kind: Kind, tier: Tier, rival?: Hero): string {
 /** Nome, raridade por escrito e nível, ao lado do desenho. */
 export const pieceHead = (kind: Kind, tier: Tier, more = ""): string =>
   `<div class="piece-head">${stillSlot(kind, tier)}<div><b>${PIECES[kind].name}</b><br>${tierName(tier)} · nível ${PIECES[kind].level}${more}</div></div>`;
-
-const wornPieces = (hero: Hero): Worn[] => Object.values(hero.gear).filter((worn) => worn !== undefined);
-
-/** O máximo vale para todas as fontes juntas: peças, poções, prédios e maestrias. */
-const limitOf = (id: StatId): string => `<small class="mut" title="O máximo. Quanto mais pontos, mais perto dele">/ ${percent(STAT_LIMITS[id])}</small>`;
-const strikesOf = (hero: Hero): string => `<li><span>Golpes por segundo</span><b>${decimal(1 / rhythmOf(toFighter(hero), CLASSES[hero.cls].skills[0]).every)}</b></li>`;
-
-/** O ritmo dos golpes e quanto valem os pontos de todas as peças do herói, com o máximo de cada atributo. */
-export function statSheet(hero: Hero): string {
-  const stats = effectsOf(wornPieces(hero).map(({ kind, tier }) => statsOf(kind, tier)));
-  return strikesOf(hero) + listed(stats).map((id) => statRow(id, signOf(id) + percent(stats[id]!), limitOf(id))).join("");
-}

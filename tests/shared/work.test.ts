@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance } from "../../shared/advance.js";
-import { ITEM_LEVELS, PIECES, placeOf, rankOf, TIERS } from "../../shared/catalog.js";
+import { PIECES, placeOf, rankOf, TIERS } from "../../shared/catalog.js";
 import { familiesOf, FAMILIES, MATERIAL_IDS, MATERIALS } from "../../shared/materials.js";
 import { HUNTS, rankIn } from "../../shared/dungeons.js";
 import { fuseCost, melt, sell } from "../../shared/items.js";
@@ -124,7 +124,7 @@ test("a higher item level costs more gold, the main material of its band, and ne
 
 test("the elixir gets dearer with the floors and changes material at grade 9", () => {
   assert.deepEqual([elixirRecipe(1).level, elixirRecipe(2).level, elixirRecipe(8).level], [1, 3, 15]);
-  assert.equal(elixirRecipe(1).gold, Math.round(350 * 1.04 ** 9));
+  assert.equal(elixirRecipe(1).gold, Math.round(120 * 1.04 ** 9));
   assert.deepEqual([elixirRecipe(8).materials, elixirRecipe(9).materials], [{ slime: 5 }, { horn: 5 }]);
 });
 
@@ -145,20 +145,16 @@ test("making a piece to sell or melt always loses, and so does fusing it", () =>
 const bandOf = (id: string): number => Number(id.at(-1));
 const wantedBy = (kind: number, tier: number) => Object.keys(pieceRecipe(kind, tier as 0).materials) as (keyof GameState["materials"])[];
 
-test("each rarity asks for one more material: the main one of the item's band, the rest from lower bands", () => {
+test("each rarity asks for one more material, only of the item's band and of the one just before", () => {
   PIECES.forEach((piece, kind) => {
     const families = familiesOf(piece.cls, placeOf(piece.slot));
     assert.deepEqual([...families].sort(), [...FAMILIES].sort(), piece.name);
+    const own = rankOf(kind), before = Math.max(0, own - 1);
     PIECE_RECIPES.forEach((_, tier) => {
       const ids = wantedBy(kind, tier);
-      const [own, ...lower] = ids.map(bandOf);
       assert.equal(ids.length, tier + 1, piece.name);
-      assert.equal(own, rankOf(kind), piece.name);
-      assert.ok(lower.every((band, i) => band <= (lower[i - 1] ?? own) && (own === 0 || band < own)), `${piece.name} ${ids}`);
-      // De Raro em diante, sempre há material da metade de baixo.
-      if (tier >= 2) assert.ok(lower.at(-1)! <= own / 2, `${piece.name} ${ids}`);
+      assert.deepEqual(ids.map(bandOf), ids.map((_, i) => (i % 2 ? before : own)), `${piece.name} ${ids}`);
       for (const id of ids) {
-        assert.ok(MATERIALS[id].use.startsWith(`Peças de nível ${ITEM_LEVELS[bandOf(id)]}`), id);
         const sources = HUNTS.filter((hunt) => hunt.materials.includes(id));
         assert.ok(sources.length > 0 && sources.every((hunt) => rankIn(hunt) === bandOf(id) && hunt.level <= Math.max(1, piece.level)), id);
       }
@@ -167,18 +163,12 @@ test("each rarity asks for one more material: the main one of the item's band, t
   assert.ok(!wantedBy(0, 2).includes("cloth0"), "espada rara não leva tecido");
 });
 
-test("level 250 pieces keep every lower dungeon useful, and no band is left behind", () => {
-  const top = PIECES.map((_, kind) => kind).filter((kind) => PIECES[kind].level === ITEM_LEVELS.at(-1));
-  const wanted = new Map<string, number>();
-  for (const kind of top) for (const [id, need] of Object.entries(pieceRecipe(kind, 3).materials)) wanted.set(id, (wanted.get(id) ?? 0) + need!);
-  // Com nove faixas, quatro materiais por peça não cobrem todas as famílias de cada uma: as Míticas completam.
-  const mythic = new Set(top.flatMap((kind) => wantedBy(kind, 4) as string[]));
-  for (const id of MATERIAL_IDS.filter((id) => /\d$/.test(id) && bandOf(id) < ITEM_LEVELS.length - 1)) assert.ok(wanted.has(id) || mythic.has(id), id);
-  const total = [...wanted.values()].reduce((a, b) => a + b);
-  ITEM_LEVELS.forEach((level, band) => {
-    const share = [...wanted].filter(([id]) => bandOf(id) === band).reduce((sum, [, need]) => sum + need, 0) / total;
-    assert.ok(share >= 0.05, `nível ${level}: ${share}`);
-  });
+test("each forge material says the two item levels that use it, and every one is used up to legendary", () => {
+  assert.equal(MATERIALS.metal0.use, "Peças de nível 1 e 10");
+  assert.equal(MATERIALS.gem3.use, "Peças de nível 40 e 55");
+  assert.equal(MATERIALS.bone8.use, "Peças de nível 250");
+  const used = new Set(PIECES.flatMap((_, kind) => [0, 1, 2, 3].flatMap((tier) => wantedBy(kind, tier) as string[])));
+  assert.deepEqual(MATERIAL_IDS.filter((id) => /\d$/.test(id) && !used.has(id)), []);
 });
 
 test("making a mythic or a divine directly is never cheaper than fusing it from the rarity below", () => {

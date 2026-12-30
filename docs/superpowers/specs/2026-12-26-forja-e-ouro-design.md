@@ -95,14 +95,16 @@ Quem quer nível alterna ouro e XP e fica sem ouro guardado. Quem quer peças va
 
 > **Mudou em 28/12/2026:** as fraquezas, as resistências e as alas abaixo foram trocadas pelas de `2026-12-28-defesas-dos-monstros-design.md`.
 
+> **Mudou em 29/12/2026:** o Arqueiro passou a proteger de Luz, junto com o Sacerdote, e ninguém protege de Gelo.
+
 | Monstro de | Protege o time | Fraco contra | Segura |
 |---|---|---|---|
 | Físico | Guerreiro | Raio | Físico (×0,6) |
 | Fogo | Mago | Gelo | Fogo (imune) |
-| Gelo | Arqueiro | Fogo | Gelo (imune) |
+| Gelo | ninguém | Fogo | Gelo (imune) |
 | Raio | Besteiro | Terra | Raio (imune) |
 | Terra | Druida | Raio | Terra (imune) |
-| Luz | Sacerdote | Trevas | Luz (imune) |
+| Luz | Sacerdote e Arqueiro | Trevas | Luz (imune) |
 | Trevas | Mago das Trevas | Luz | Trevas (imune) |
 
 - **Golpe recebido:** ×1,5 sem o protetor no time, ×0,7 com ele.
@@ -264,3 +266,15 @@ Pedido do Igor. **Vale no lugar das seções 6 e 8** no que discordar. Os nomes 
 | Divina | 3.300 + 2.600 + 2.200 + 1.900 + 1.600 + 1.400 | 600.000 | 80 h | 55 |
 
 O ouro cresce com o nível do item, como antes: ×1, 1,5, 2,5, 4, 6, 8 e 12.
+
+## 16. Receita com a faixa da peça e a anterior (29/12/2026)
+
+Pedido do Igor: quem está no nível 100 não deve voltar à masmorra de nível 1. **Vale no lugar da "Mistura de faixas" da seção 15.**
+
+- **Duas faixas por peça:** o 1º, o 3º e o 5º materiais são da faixa da peça; o 2º, o 4º e o 6º, da faixa logo antes. A Comum leva só o primeiro, e as peças de nível 1 usam só a faixa 1.
+- **Exemplo:** o Juramento do Rei (Lendária, nível 100) pede 42 Aço do Abismo e 26 Chifre de Demônio (nível 80), e 32 Couro de Dragão e 20 Rubi (nível 65).
+- **Quantidades, ouro, tempo e nível de forja** não mudaram. Os 54 materiais de forja seguem com uso até a Lendária.
+- **Masmorras baixas:** quem está no topo não precisa mais delas. Elas servem a quem está subindo ou equipando um herói mais fraco.
+- **Pedidos já na fila** guardam o que pagaram (versão 14 do jogo), e cancelar devolve exatamente isso. Desmontar uma peça devolve um quarto da receita nova.
+- **Ouro parado:** 22 horas de renda nos dias 19 a 25 (era 17) e 15 na semana seguinte (era 18), dentro da meta de 24. É o que o jogador junta para uma Mítica. O teste agora mede a semana, porque um dia só ia de 0 a 40 horas.
+- **Medido na troca:** o trio chega ao nível 100 em cerca de 30,4 dias (era 31,5), com a primeira Rara e a primeira Lendária no mesmo tempo de antes.

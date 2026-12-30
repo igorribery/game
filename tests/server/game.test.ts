@@ -253,3 +253,16 @@ test("the boss order needs a key, and a second click spends no other", async () 
   assert.equal(second.status, 400);
   assert.equal((await p.game()).keys.rats, 1);
 });
+
+test("the player brews a potion, gives it to one hero and turns the automatic switches", async () => {
+  const p = await player("warrior");
+  await edit(p.userId, (s) => { s.gold = 1000; s.work.skills.alchemy.level = 10; s.materials.extract_fisico = 2; s.materials.slime = 2; s.potions = { attack_fisico_0: 2 }; });
+  const brewed = (await p.call("/brew", { potion: "attack_fisico_0", count: 2 })).body.game;
+  assert.deepEqual([brewed.gold >= 600 && brewed.gold < 1000, brewed.work.queues.alchemy], [true, [{ potion: "attack_fisico_0", count: 2 }]]);
+  assert.deepEqual((await p.call("/cancel", { place: "alchemy", index: 0, potion: "attack_fisico_0" })).body.game.work.queues.alchemy, []);
+  assert.equal((await p.call("/drink", { cls: "warrior", potion: "attack_fisico_0" })).body.game.heroes[0].buffs.attack.id, "attack_fisico_0");
+  assert.equal((await p.call("/drink", { cls: "warrior", potion: "toString" })).status, 400);
+  assert.equal((await p.call("/drink", { cls: "mage", potion: "attack_fisico_0" })).status, 400);
+  assert.equal((await p.call("/auto", { cls: "warrior", on: true })).body.game.heroes[0].autoPotions, true);
+  assert.equal((await p.call("/elixir", { on: false })).body.game.autoElixir, false);
+});

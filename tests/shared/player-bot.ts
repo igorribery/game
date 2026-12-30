@@ -2,10 +2,11 @@
 import { advance } from "../../shared/advance.js";
 import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
 import type { MaterialId } from "../../shared/materials.js";
-import { FLOORS, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
+import { FLOORS, foeOf, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
 import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
 import { bestLevel, challengeBoss, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
+import { elementsOf, POTION_SIZES, POTIONS, type PotionId, type PotionSize } from "../../shared/potions.js";
 import { elixirRecipe, FLOORS_PER_GRADE, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
 const HALF_HOUR = 30 * 60_000;
@@ -167,6 +168,7 @@ function manage(state: GameState, classes: ClassId[]): void {
   fuseAll(state);
   equipBest(state);
   brew(state);
+  brewPotions(state);
   forge(state);
 }
 
@@ -196,6 +198,21 @@ function brew(state: GameState): void {
   // Um grau que ainda não alcança o andar só serve para treinar a alquimia.
   if (queued || (known === grade && (state.elixirs[known] ?? 0) >= DOSES_PER_SESSION)) return;
   if (!missingFor(state, elixirRecipe(known), 1)) order(state, { grade: known, count: 1 });
+}
+
+/** Uma poção de ataque e uma de defesa guardadas para cada herói, do maior tamanho que o rei sabe fazer. */
+function brewPotions(state: GameState): void {
+  const { level } = state.work.skills.alchemy;
+  const size = POTION_SIZES.findLastIndex((one) => one.level <= level) as PotionSize;
+  if (size < 0 || state.work.queues.alchemy.length) return;
+  const foe = foeOf(huntById(state.hunt.id), state.hunt.floor);
+  for (const hero of state.heroes) {
+    hero.autoPotions = true;
+    const wanted: PotionId[] = [`attack_${elementsOf(hero.cls)[0]}_${size}`, `guard_${foe.element}_${size}`];
+    for (const potion of wanted) {
+      if (!state.potions[potion] && state.gold > 2 * bestRecipe(state).gold && !missingFor(state, POTIONS[potion], 1)) order(state, { potion, count: 1 });
+    }
+  }
 }
 
 /** Faz a melhor peça que o rei consegue para o espaço mais fraco. Se nada melhora, repete a melhor: treina a forja e junta peças para fundir. */

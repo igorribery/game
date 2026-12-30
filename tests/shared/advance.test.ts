@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { extractOf } from "../../shared/materials.js";
 import { test } from "node:test";
 import { advance, CHEST_AFTER_MS, dropOdds, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
 import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
-import { FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
+import { foeOf, FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
 import { ROLES, worthOf } from "../../shared/waves.js";
 import { fighters, newGame, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero, type Training } from "../../shared/state.js";
 
@@ -246,7 +247,7 @@ test("without elixir the air of XP dungeons weakens the group, and one dose last
   const dry = start({}), protectedTeam = start({ 4: 1000, 5: 5 });
   assert.equal(protectedTeam.elixirs[4], 999);
   const slow = advance(dry, HOUR), fast = advance(protectedTeam, HOUR);
-  assert.ok(fast.kills > slow.kills * 1.2);
+  assert.ok(fast.kills > slow.kills * 1.08);
   assert.equal(1000 - protectedTeam.elixirs[4], fast.bosses + fast.losses + 1);
   assert.equal(protectedTeam.elixirs[5], 5, "usa sempre o menor grau que serve");
   setHunt(protectedTeam, "swamp", 5, true, HOUR);
@@ -300,7 +301,7 @@ test("a gold dungeon never gives a rare piece, not even from its boss", () => {
   assert.deepEqual(dropOdds(gold, "boss"), [0, 100]);
 });
 
-test("common monsters drop the dungeon's materials and only captains and golden ones drop pieces", () => {
+test("common monsters drop the dungeon's materials and the extract of their element, and only captains and golden ones drop pieces", () => {
   const s = squad(["warrior", "archer", "mage"], 300, 10);
   setHunt(s, "rats", 10, true, 0);
   let kills = 0, bosses = 0, golden = 0;
@@ -310,7 +311,9 @@ test("common monsters drop the dungeon's materials and only captains and golden 
   }
   const rolls = kills + bosses * 5;
   for (const id of ["leather0", "cloth0"] as const) near(s.materials[id] / rolls, 0.05, 0.05);
-  assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.leather0 + s.materials.cloth0);
+  const extracts = extractOf(foeOf(huntById("rats"), 10).element);
+  near(s.materials[extracts] / rolls, 0.01, 0.1);
+  assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.leather0 + s.materials.cloth0 + s.materials[extracts]);
   assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * 0.05 + 5);
 });
 

@@ -1,21 +1,17 @@
-// O time de três: quem entra, quem sai, quem chega ao reino e até onde o time vence.
-import { xpShare } from "../../../shared/balance.js";
+// O time de três: quem entra, quem sai, e quem chega ao reino.
 import { CLASSES, MAX_TEAM, type ClassId } from "../../../shared/catalog.js";
-import { huntById } from "../../../shared/dungeons.js";
 import { payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { percent } from "./format.js";
-import { reachIn } from "./hunts.js";
 import type { Store } from "./store.js";
 import { askSwap } from "./swap.js";
 import { say, send } from "./ui.js";
 
-/** Vale para o time e a masmorra de agora. */
+/** Quantos estão no time e o que a vaga vazia custa. */
 export function teamNote(view: GameView): string {
   const pay = payOf(view);
   const cut = pay < 1 ? `<span class="need">Vaga vazia: só <b>${percent(pay)}</b> do ouro e da XP</span>` : "";
-  const best = reachIn(view, huntById(view.hunt.id));
-  return `<span><b>${view.team.length} de ${MAX_TEAM}</b> no time</span><span>${best ? `Vence até o andar <b>${best}</b>` : "Ainda não vence aqui"}</span><span>Cada um recebe <b>${Math.round(xpShare(view.team.length) * pay * 100)}%</b> da XP</span>${cut}`;
+  return `<span><b>${view.team.length} de ${MAX_TEAM}</b> no time</span>${cut}`;
 }
 
 export async function changeTeam(store: Store, cls: ClassId): Promise<void> {

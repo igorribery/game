@@ -1,10 +1,12 @@
 // Materiais das masmorras: seis famílias, uma faixa por nível de item, e o que cada peça leva.
-import { CLASS_IDS, ITEM_LEVELS, PLACE_IDS, type ClassId, type Place, type Rank } from "./catalog.js";
+import { ELEMENTS, ITEM_LEVELS, type ClassId, type Element, type Place, type Rank } from "./catalog.js";
 
 export type Family = "metal" | "wood" | "leather" | "cloth" | "bone" | "gem";
-/** Família e faixa, na ordem de ITEM_LEVELS. Ex.: "metal1" é o metal das masmorras de nível 8, e entra em peças de nível 10 em diante. */
+/** Família e faixa, na ordem de ITEM_LEVELS. Ex.: "metal1" é o metal das masmorras de nível 8, e entra em peças de nível 10 e 25. */
 export type ForgeMaterial = `${Family}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
-export type MaterialId = ForgeMaterial | "slime" | "horn" | "scale";
+/** Solto pelos monstros do elemento, em qualquer masmorra. */
+export type Extract = `extract_${Element}`;
+export type MaterialId = ForgeMaterial | "slime" | "horn" | "scale" | Extract;
 
 /** Nome do material em cada faixa. A ordem das famílias é a das linhas do desenho. */
 const NAMES: Readonly<Record<Family, readonly string[]>> = {
@@ -18,11 +20,20 @@ const NAMES: Readonly<Record<Family, readonly string[]>> = {
 export const FAMILIES = Object.keys(NAMES) as Family[];
 export const materialOf = (family: Family, rank: Rank): ForgeMaterial => `${family}${rank}` as ForgeMaterial;
 
+/** Níveis de item que pedem o material da faixa: o dela e o seguinte. */
+const usedBy = (rank: number): string => `Peças de nível ${ITEM_LEVELS.slice(rank, rank + 2).join(" e ")}`;
+
+const ALL_ELEMENTS = Object.keys(ELEMENTS) as Element[];
+export const extractOf = (element: Element): Extract => `extract_${element}`;
+/** O elemento do extrato, ou nulo nos outros materiais. */
+export const extractElement = (id: MaterialId): Element | null => ALL_ELEMENTS.find((element) => id === extractOf(element)) ?? null;
+
 export const MATERIALS = {
-  ...Object.fromEntries(FAMILIES.flatMap((family) => NAMES[family].map((name, rank) => [materialOf(family, rank), { name, use: `Peças de nível ${ITEM_LEVELS[rank]}${rank < ITEM_LEVELS.length - 1 ? " em diante" : ""}` }]))),
-  slime: { name: "Muco", use: "Elixir até o grau 8" },
-  horn: { name: "Pó de chifre", use: "Elixir do grau 9 em diante" },
+  ...Object.fromEntries(FAMILIES.flatMap((family) => NAMES[family].map((name, rank) => [materialOf(family, rank), { name, use: usedBy(rank) }]))),
+  slime: { name: "Muco", use: "Elixir até o grau 8, poções Menores e Médias" },
+  horn: { name: "Pó de chifre", use: "Elixir do grau 9 em diante, poções Fortes" },
   scale: { name: "Escama", use: "Fundir de Lendário para cima" },
+  ...Object.fromEntries(ALL_ELEMENTS.map((element) => [extractOf(element), { name: `Extrato de ${ELEMENTS[element].name}`, use: `Poções de ${ELEMENTS[element].name}` }])),
 } as Readonly<Record<MaterialId, { name: string; use: string }>>;
 export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];
 
@@ -59,14 +70,10 @@ const CRAFT: Readonly<Record<ClassId, Readonly<Partial<Record<Place, string>>>>>
 };
 export const familiesOf = (cls: ClassId, place: Place): Family[] => (CRAFT[cls][place]?.split(" ") ?? []) as Family[];
 
-/** Posição de cada peça dentro das faixas de baixo, de 0 a 1. Peças vizinhas pedem faixas diferentes, e nenhuma masmorra fica sem uso. */
-const spreadOf = (cls: ClassId, place: Place): number => (((PLACE_IDS.indexOf(place) * 3 + CLASS_IDS.indexOf(cls)) % PLACE_IDS.length) + 0.5) / PLACE_IDS.length;
-
 /**
- * O que a peça leva quando pede `count` materiais. O principal é da faixa dela.
- * Os outros dividem por igual as faixas de baixo, da mais alta à mais baixa: peça forte também precisa das masmorras fracas.
+ * O que a peça leva quando pede `count` materiais. O 1º, o 3º e o 5º são da faixa dela, e os outros da faixa logo antes.
+ * Assim ninguém no topo precisa voltar às masmorras do começo, que servem a quem está subindo.
  */
 export function materialsOf(cls: ClassId, place: Place, rank: Rank, count: number): ForgeMaterial[] {
-  const others = count - 1;
-  return familiesOf(cls, place).slice(0, count).map((family, i) => materialOf(family, i ? Math.floor((rank * (others - i + spreadOf(cls, place))) / others) : rank));
+  return familiesOf(cls, place).slice(0, count).map((family, i) => materialOf(family, (i % 2 ? Math.max(0, rank - 1) : rank) as Rank));
 }

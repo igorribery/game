@@ -18,8 +18,9 @@ const wandLines = ({ wands }: Report): string[] => Object.entries(wands).filter(
   `${CLASSES[cls as ClassId].name}: ${whole(used)} cargas de treino gastas`);
 
 /** O que o rei fez, menos as peças. */
-export const workLines = ({ elixirs, work }: Report): string[] => [
+export const workLines = ({ elixirs, potions, work }: Report): string[] => [
   ...(elixirs ? [`<b>${whole(elixirs)}</b> doses de elixir prontas`] : []),
+  ...(potions ? [`<b>${whole(potions)}</b> ${potions === 1 ? "poção pronta" : "poções prontas"}`] : []),
   ...Object.entries(work).map(([place, levels]) => `${place as Workshop === "forge" ? "Forja" : "Alquimia"}: +${levels} ${levels === 1 ? "nível" : "níveis"}`),
 ];
 

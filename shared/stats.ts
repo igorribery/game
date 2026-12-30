@@ -1,5 +1,5 @@
 // Atributos das peças: o que cada espaço dá, quanto cresce com a raridade, e os tetos.
-import { ELEMENTS, slotOf, TIERS, type Element, type Kind, type Tier } from "./catalog.js";
+import { ELEMENTS, placeOf, rankOf, slotOf, SLOTS, TIERS, type Element, type Kind, type Place, type Tier } from "./catalog.js";
 
 export type ResistId = Exclude<Element, "fisico">;
 export type StatId = "attackSpeed" | "cooldown" | "cast" | "crit" | "critDamage" | "pierce" | "heal" | "drain" | "armor" | "all" | ResistId | "speed";
@@ -31,7 +31,7 @@ export const STAT_IDS = Object.keys(STATS) as StatId[];
 
 /** Máximo de cada atributo, com todas as fontes juntas: nada chega a 100%.
  * Peças, poções e prédios dão pontos, e `effectsOf` chega perto do máximo aos poucos: sempre há o que ganhar. */
-const ARMOR_LIMIT = 0.6;
+export const ARMOR_LIMIT = 0.6;
 /** Vale também para a maestria Defesa Elemental somada às peças. */
 export const ELEMENTAL_LIMIT = 0.7;
 export const STAT_LIMITS: Readonly<Record<StatId, number>> = {
@@ -43,30 +43,30 @@ export const isElemental = (id: StatId): boolean => id === "all" || id in ELEMEN
 export const DAMAGE_BONUS_LIMIT = 0.5;
 
 /** Pontos que cada espaço dá no Celestial, de qualquer nível, na ordem de SLOTS.
- * Defesa elemental é rara: só duas peças de cada vocação a dão, a do peito (no Guerreiro, o escudo) e o acessório. */
+ * Contra os seis elementos, só o acessório. A defesa contra um elemento vem de `ELEMENT_GUARDS`. */
 const SLOT_STATS: readonly Points[] = [
   { attackSpeed: 12, pierce: 11 },
-  { armor: 29, all: 6 },
+  { armor: 29 },
   { crit: 8, armor: 12 },
   { armor: 22 },
   { cast: 20, heal: 12 },
   { cooldown: 7, armor: 4 },
-  { armor: 10, luz: 13 },
+  { armor: 10 },
   { cast: 26, crit: 15 },
   { cooldown: 12, armor: 4 },
-  { armor: 10, fogo: 13 },
+  { armor: 10 },
   { cooldown: 12, cast: 16 },
   { cooldown: 12, armor: 4 },
-  { armor: 10, terra: 13 },
+  { armor: 10 },
   { cooldown: 9, drain: 14 },
   { cooldown: 13, cast: 12, armor: 4 },
-  { armor: 10, trevas: 13 },
+  { armor: 10 },
   { attackSpeed: 36, crit: 17 },
   { attackSpeed: 8, crit: 10, armor: 6, speed: 15 },
-  { attackSpeed: 10, armor: 14, gelo: 13 },
+  { attackSpeed: 10, armor: 14 },
   { pierce: 21, critDamage: 24 },
   { crit: 15, armor: 6, speed: 15 },
-  { pierce: 9, armor: 14, raio: 13 },
+  { pierce: 9, armor: 14 },
   { armor: 14 },
   { armor: 7, speed: 30 },
   { pierce: 9, crit: 14 },
@@ -101,6 +101,24 @@ const SLOT_STATS: readonly Points[] = [
   { critDamage: 16, all: 8 },
 ];
 
+/** Elemento que a armadura guarda, do primeiro nível de item em diante. Depois do sexto, recomeça.
+ * Na ordem das masmorras: a armadura de cada nível serve contra uma masmorra da mesma faixa. */
+const GUARD_CYCLE: readonly ResistId[] = ["trevas", "gelo", "terra", "fogo", "raio", "luz"];
+/** Pontos contra o elemento da peça, no Celestial, e quantos passos ela está à frente da armadura: no mesmo nível, cada peça guarda um. */
+const ELEMENT_GUARDS: Readonly<Partial<Record<Place, { points: number; ahead: number }>>> = {
+  armor: { points: 24, ahead: 0 }, off: { points: 20, ahead: 1 }, legs: { points: 16, ahead: 3 },
+};
+/** A mão de fora só guarda no Guerreiro: a dos outros é um orbe de dano. */
+const elementGuard = (kind: Kind) => {
+  const place = placeOf(slotOf(kind));
+  return place === "off" && SLOTS[slotOf(kind)].cls !== "warrior" ? undefined : ELEMENT_GUARDS[place];
+};
+/** O elemento contra o qual a peça protege. Muda com o nível do item, para valer a pena trocar de peça conforme a masmorra. */
+export function guardedBy(kind: Kind): ResistId | null {
+  const guard = elementGuard(kind);
+  return guard ? GUARD_CYCLE[(rankOf(kind) + guard.ahead) % GUARD_CYCLE.length] : null;
+}
+
 /** Parte do máximo que a peça dá, por raridade. O nível do item não entra: ele já vale no ataque e na vida, que são fixos.
  * Assim a porcentagem não dispara quando houver itens de nível 200, 500 ou 1000. */
 const QUALITY = [0.2, 0.3, 0.42, 0.56, 0.7, 0.85, 1];
@@ -114,7 +132,9 @@ export function statsOf(kind: Kind, tier: Tier): Readonly<Points> {
 const KNOWN_STATS: Readonly<Points>[] = [];
 function countStats(kind: Kind, tier: Tier): Points {
   const part = quality(tier);
-  return Object.fromEntries(Object.entries(SLOT_STATS[slotOf(kind)]).map(([id, most]) => [id, most * part]));
+  const element = guardedBy(kind);
+  const full: Points = { ...SLOT_STATS[slotOf(kind)], ...(element && { [element]: elementGuard(kind)!.points }) };
+  return Object.fromEntries(Object.entries(full).map(([id, most]) => [id, most * part]));
 }
 
 /** Pontos que valem metade do máximo. */
