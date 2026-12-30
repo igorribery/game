@@ -219,6 +219,16 @@ def scale(d):
     d.polygon([(11, 5), (14, 7), (11, 12), (8, 8)], "#ffb078"); d.line([(11, 12), (11, 18)], "#a83420")
 
 
+def heart(d):
+    """Coração Elemental: um cristal em forma de coração com as cores dos elementos."""
+    d.polygon([(12, 21), (3, 12), (3, 7), (6, 4), (9, 4), (12, 7), (15, 4), (18, 4), (21, 7), (21, 12)], "#8a1c40")
+    d.polygon([(12, 19), (5, 12), (5, 8), (7, 6), (9, 6), (12, 9), (15, 6), (17, 6), (19, 8), (19, 12)], "#d83a68")
+    d.polygon([(5, 8), (7, 6), (9, 6), (12, 9), (9, 12)], "#ff9a2b")
+    d.polygon([(12, 9), (15, 6), (17, 6), (19, 8), (15, 12)], "#8fe9ff")
+    d.polygon([(9, 12), (12, 9), (15, 12), (12, 16)], "#ffe45c")
+    d.line([(7, 7), (9, 7)], "#fff0d8")
+
+
 def icon(draw_it) -> Image.Image:
     cell = Image.new("RGBA", (SIZE, SIZE))
     draw_it(ImageDraw.Draw(cell))
@@ -231,7 +241,7 @@ def icon(draw_it) -> Image.Image:
 
 if __name__ == "__main__":
     rows = [[lambda d, f=f, t=text, k=k: f(d, ["#" + c for c in t.split()], k) for k, text in enumerate(RAMPS[f.__name__].split("|"))] for f in (metal, wood, leather, cloth, bone, gem)]
-    rows.append([slime, horn, scale])
+    rows.append([slime, horn, scale, heart])
     atlas = Image.new("RGBA", (SIZE * ZOOM * RANKS, SIZE * ZOOM * len(rows)))
     for y, row in enumerate(rows):
         for x, draw_it in enumerate(row):

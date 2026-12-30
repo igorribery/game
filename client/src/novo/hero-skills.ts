@@ -2,6 +2,7 @@
 import { ABILITIES } from "../../../shared/abilities.js";
 import { mendingAt, passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard, throughResistance } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type SkillId, type WandId } from "../../../shared/catalog.js";
+import { bonusOf } from "../../../shared/buildings.js";
 import { extraMastery, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
 import type { GameView } from "../../../shared/view.js";
@@ -53,14 +54,14 @@ function levelTag(hero: Hero, id: SkillId): string {
   return `${hero.skills[id]!.level}${extra ? ` <span class="up" title="Das peças">+${extra}</span>` : ""}`;
 }
 
-/** Pontos por minuto na vila, contando a arma de treino com cargas. */
-const rateOf = (hero: Hero, id: SkillId, charges: number): number =>
-  trainingRate(hero, id) + (hero.wand === wandOf(id) && charges > 0 ? WAND_POINTS_PER_MINUTE : 0);
+/** Pontos por minuto na vila, contando a arma de treino com cargas e o Centro de Treinamento. */
+const rateOf = (view: GameView, hero: Hero, id: SkillId, charges: number): number =>
+  (trainingRate(hero, id) + (hero.wand === wandOf(id) && charges > 0 ? WAND_POINTS_PER_MINUTE : 0)) * (1 + bonusOf(view, "training"));
 
 /** Tempo até o próximo nível, no ritmo de agora. */
 function pace(view: GameView, hero: Hero, id: SkillId, charges: number): string {
   const { level, points } = hero.skills[id]!;
-  const rate = rateOf(hero, id, charges);
+  const rate = rateOf(view, hero, id, charges);
   if (isInDungeon(view, hero.cls)) return "Espera o herói voltar à vila";
   return rate ? `Próximo nível em ${duration(((skillCost(level) - points) / rate) * 60)}` : "Parada: o foco está em outra";
 }
@@ -97,7 +98,7 @@ function skillName(hero: Hero, id: SkillId): string {
 function trainingRow(view: GameView, hero: Hero, id: SkillId): string {
   const { level, points } = hero.skills[id]!;
   const charges = chargesOf(view, hero, wandOf(id));
-  const rate = rateOf(hero, id, charges);
+  const rate = rateOf(view, hero, id, charges);
   const part = points / skillCost(level);
   const left = rate ? duration(((skillCost(level) - points) / rate) * 60) : "parada";
   return `<li class="${rate ? "on" : "idle"}"><div class="row apart">${skillName(hero, id)}<span class="row">${focusButton(hero, id)}${wandSlot(hero, id, charges)}</span></div>

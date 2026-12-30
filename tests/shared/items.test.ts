@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { kindOf, PIECES, rankOf, slotOf, slotsOf, type Rank, type Tier } from "../../shared/catalog.js";
 import { equip, equipBest, fuse, fuseChance, PITY_POINTS, melt, sell, unequip } from "../../shared/items.js";
-import { newGame, RuleError, unlockHero, toFighter, type GameState } from "../../shared/state.js";
+import { RuleError, unlockHero, toFighter, type GameState } from "../../shared/state.js";
+import { newGame } from "./plain.js";
 
 /** Peças do primeiro nível de item. */
 const [SWORD, , HELMET, ARMOR] = slotsOf("warrior").map((slot) => kindOf(slot, 0));

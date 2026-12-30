@@ -5,7 +5,7 @@ import { CLASS_IDS, TIERS, type ClassId } from "../../../shared/catalog.js";
 import type { HeroEffect, MobEffect } from "../../../shared/combat.js";
 import type { HuntId } from "../../../shared/dungeons.js";
 import type { BattleScene, Drop, Hud, Lives, SceneMob } from "./battle.js";
-import { short } from "./format.js";
+import { short, fightStats } from "./format.js";
 import type { Role } from "../../../shared/waves.js";
 import { biteLeap, frontOf, isRanged, placeQueue, swordStep } from "./formation.js";
 import { clamp01, easeInOutSine, easeInQuad, easeOutBack, easeOutCubic, easeOutElastic } from "./easing.js";
@@ -147,7 +147,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   /** Quem é desenhado neste quadro, de trás para a frente. */
   const figures: Actor[] = [];
   let line: HeroActor[] = [];
-  let stats = { at: -9, left: "", right: "" };
+  let stats = { at: -9, texts: [] as string[] };
   let motes: Mote[] = [];
   let damageLog: { at: number; amount: number }[] = [];
   let killLog: number[] = [];
@@ -640,28 +640,30 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   }
 
   /** Refaz as contas do canto só de tempos em tempos: os números param de tremer e o quadro fica leve. */
-  function countStats(): void {
+  function countStats(weakened: boolean): void {
     if (now - stats.at < STATS_EVERY) return;
     damageLog = damageLog.filter((d) => now - d.at < 5);
     killLog = killLog.filter((at) => now - at < 30);
     const perSecond = damageLog.reduce((sum, d) => sum + d.amount, 0) / Math.min(5, Math.max(1, now));
     const perMinute = (killLog.length * 60) / Math.min(30, Math.max(5, now));
-    stats = { at: now, left: `Dano/s ${short(perSecond)}`, right: `${Math.round(perMinute)} abates/min` };
+    stats = { at: now, texts: fightStats(perSecond, perMinute, weakened) };
   }
 
-  function drawStats({ place: where, stage, waves, boss }: Hud): void {
+  function drawStats({ place: where, stage, waves, boss, weakened }: Hud): void {
     if (frames === null) {
       painter.box(12, 12, Math.max(painter.textWidth(where, 28), 118) + 28, 58, "#b98a4a");
       painter.text(where, 26, 38, 28, "#ffe9c0", "left", 3);
       if (stage <= waves) drawStages(stage, waves, 33, 56); // o boss não tem ondas
     }
     if (boss && boss.mob.hp > 0) drawBossBar(boss); // caiu, a barra some junto
-    countStats();
-    const { left, right } = stats;
-    const leftWidth = painter.textWidth(left, 24), y = VIEW_HEIGHT * SCALE - 46;
-    painter.box(12, y, leftWidth + painter.textWidth(right, 24) + 46, 34, "#3a2f48");
-    painter.text(left, 26, y + 25, 24, "#ffc23d", "left", 3);
-    painter.text(right, 44 + leftWidth, y + 25, 24, "#cfd8e8", "left", 3);
+    countStats(weakened);
+    const widths = stats.texts.map((text) => painter.textWidth(text, 24)), y = VIEW_HEIGHT * SCALE - 46;
+    painter.box(12, y, widths.reduce((sum, width) => sum + width + 18, 10), 34, "#3a2f48");
+    let x = 26;
+    stats.texts.forEach((text, i) => {
+      painter.text(text, x, y + 25, 24, ["#ffc23d", "#cfd8e8", "#ff7a6a"][i], "left", 3);
+      x += widths[i] + 18;
+    });
   }
 
   /** Nome do ataque em área, perto dos monstros, enquanto ele é preparado. */

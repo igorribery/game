@@ -17,7 +17,7 @@ O foco é:
 - **O menos pay to win possível.** Na dúvida, a opção que não vende vantagem.
 - **Economia totalmente liberal.** Quem define preço e troca são os jogadores, não o jogo.
 - **A economia tem que girar, e muito.** Toda mecânica nova deve dizer o que ela coloca na economia e o que ela tira.
-- **O rei/rainha é a representação do jogador:** não tem nível e não luta. Trabalha em um lugar do reino por vez, e a skill daquele lugar só sobe fazendo itens.
+- **O rei/rainha é a representação do jogador:** não tem nível e não luta. A forja é na hora e a alquimia leva minutos; a skill de cada lugar só sobe fazendo itens.
 
 ## Regras de Desenvolvimento
 - Sempre priorize código limpo, legível e bem organizado.

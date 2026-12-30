@@ -10,14 +10,18 @@ const PATHS: Readonly<Record<Screen, string>> = {
   inventory: "/inventario",
   forge: "/forja",
   alchemy: "/alquimia",
-  temple: "/templo",
+  temple: "/construcoes",
+  bosses: "/chefes",
   shop: "/loja",
 };
+
+/** Endereços que mudaram de nome e continuam valendo. */
+const OLD_PATHS: Readonly<Record<string, Screen>> = { "/templo": "temple" };
 
 export const pathOf = (screen: Screen): string => PATHS[screen];
 
 /** Endereço desconhecido abre a vila. */
 export function screenAt(path: string): Screen {
   const clean = path.replace(/\/+$/, "") || "/";
-  return (Object.keys(PATHS) as Screen[]).find((screen) => PATHS[screen] === clean) ?? "village";
+  return (Object.keys(PATHS) as Screen[]).find((screen) => PATHS[screen] === clean) ?? OLD_PATHS[clean] ?? "village";
 }

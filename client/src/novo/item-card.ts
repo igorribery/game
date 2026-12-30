@@ -1,4 +1,6 @@
 // A janelinha que abre com o mouse em cima de um item: peça, material, elixir ou arma de treino.
+import type { BossId, Difficulty } from "../../../shared/bosses.js";
+import { bossChestCard } from "./boss-chest.js";
 import { CLASSES, PIECES, SKILLS, TIERS, type Kind, type Tier, type WandId } from "../../../shared/catalog.js";
 import { ownedOf } from "../../../shared/items.js";
 import type { GameView } from "../../../shared/view.js";
@@ -12,7 +14,7 @@ import { tierName, tags } from "./ui.js";
 import { supplySheet } from "./supply-sheet.js";
 
 /** Os elementos que abrem uma janelinha. */
-export const CARD_TARGETS = "[data-item],[data-material],[data-elixir],[data-potion],[data-wand]";
+export const CARD_TARGETS = "[data-item],[data-material],[data-elixir],[data-potion],[data-wand],[data-chest]";
 
 const head = (icon: string, name: string, about: string): string =>
   `<div class="piece-head">${icon}<div><b>${name}</b><br><small>${about}</small></div></div>`;
@@ -37,7 +39,11 @@ function wandCard(view: GameView, id: WandId, size: number): string {
 
 /** O conteúdo da janelinha para os atributos `data-*` do elemento. Nulo se ele não é um item. */
 export function cardFor(view: GameView, data: DOMStringMap): string | null {
-  const { item, material, elixir, potion, wand, goes } = data;
+  const { item, material, elixir, potion, wand, goes, chest } = data;
+  if (chest) {
+    const [boss, difficulty] = chest.split(":");
+    return bossChestCard(view, boss as BossId, difficulty as Difficulty);
+  }
   if (item) {
     const [kind, tier, plus] = item.split(":").map(Number);
     return pieceCard(view, kind as Kind, tier as Tier, plus);

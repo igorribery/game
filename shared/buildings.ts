@@ -1,0 +1,102 @@
+// Prédios da vila: o que cada um melhora, quanto custa evoluir e a evolução.
+import { ITEM_LEVELS, type Rank } from "./catalog.js";
+import { materialOf, type Family } from "./materials.js";
+import { bestLevel, RuleError, type GameState } from "./state.js";
+
+export const BUILDING_IDS = ["gate", "temple", "forge", "training", "alchemy", "depot"] as const;
+export type BuildingId = (typeof BUILDING_IDS)[number];
+/** Nível de cada prédio, de 1 a 10. */
+export type Buildings = Record<BuildingId, number>;
+export const MAX_BUILDING = 10;
+/** Deste nível em diante a obra custa 500 mil de ouro ou mais, e o jogo pede para confirmar. */
+export const CONFIRM_BUILDING = 7;
+/** Níveis em que o desenho muda. */
+const PHASE_LEVELS = [5, 8] as const;
+
+/** O que cada nível soma, em centésimos, e a família de material que o prédio pede. */
+const BUILDINGS: Readonly<Record<BuildingId, { percent: number; family: Family }>> = {
+  gate: { percent: 1, family: "bone" }, // XP, material, extrato e peça do capitão
+  temple: { percent: 1, family: "cloth" }, // abates que invocam os chefes
+  forge: { percent: 1, family: "metal" }, // chance de fusão
+  training: { percent: 2, family: "leather" }, // pontos de maestria
+  alchemy: { percent: 2, family: "gem" }, // chance de sair uma unidade a mais
+  depot: { percent: 2, family: "wood" }, // essência ao desmontar
+};
+
+/** Do nível 2 ao 10. Cada um usa uma faixa de material e o herói do nível dela. */
+const STEPS: readonly { gold: number; material: number; essence: number }[] = [
+  { gold: 1000, material: 50, essence: 0 },
+  { gold: 4000, material: 100, essence: 0 },
+  { gold: 12_000, material: 200, essence: 0 },
+  { gold: 30_000, material: 300, essence: 100 },
+  { gold: 80_000, material: 400, essence: 0 },
+  { gold: 180_000, material: 600, essence: 0 },
+  { gold: 500_000, material: 1000, essence: 500 },
+  { gold: 1_500_000, material: 1500, essence: 0 },
+  { gold: 5_000_000, material: 2500, essence: 3000 },
+];
+
+export interface BuildCost {
+  /** Nível exigido do herói mais forte da conta. */
+  level: number;
+  gold: number;
+  family: Family;
+  /** Faixa mais baixa de material que serve. */
+  rank: Rank;
+  material: number;
+  essence: number;
+}
+
+/** Como cada família aparece no aviso do que falta. */
+export const FAMILY_NAMES: Readonly<Record<Family, string>> = { metal: "Metal", wood: "Madeira", leather: "Couro", cloth: "Tecido", bone: "Osso", gem: "Gema" };
+
+export const newBuildings = (): Buildings => Object.fromEntries(BUILDING_IDS.map((id) => [id, 1])) as Buildings;
+/** Desenho do prédio: o pequeno, o médio ou o grande. */
+export const phaseOf = (level: number): 0 | 1 | 2 => PHASE_LEVELS.filter((from) => level >= from).length as 0 | 1 | 2;
+/** Bônus do prédio, em parte de 1. O primeiro nível já conta. */
+export const bonusAt = (id: BuildingId, level: number): number => (BUILDINGS[id].percent * level) / 100;
+export const bonusOf = ({ buildings }: Pick<GameState, "buildings">, id: BuildingId): number => bonusAt(id, buildings[id]);
+
+/** O que custa sair deste nível. Nulo no último. */
+export function buildCost(id: BuildingId, level: number): BuildCost | null {
+  const step = STEPS[level - 1];
+  return step ? { level: ITEM_LEVELS[level - 1], gold: step.gold, family: BUILDINGS[id].family, rank: (level - 1) as Rank, material: step.material, essence: step.essence } : null;
+}
+
+/** Os materiais que servem: o da faixa pedida e os das faixas acima, nessa ordem. */
+export const materialsFor = ({ family, rank }: BuildCost) => ITEM_LEVELS.slice(rank).map((_, i) => materialOf(family, (rank + i) as Rank));
+export const stockFor = (materials: GameState["materials"], cost: BuildCost): number => materialsFor(cost).reduce((sum, id) => sum + materials[id], 0);
+
+type Payer = Pick<GameState, "buildings" | "heroes" | "gold" | "essence" | "materials">;
+
+/** O que falta para evoluir. Nulo: pode, ou já está no máximo. */
+export function missingToBuild(state: Payer, id: BuildingId): string | null {
+  const cost = buildCost(id, state.buildings[id]);
+  if (!cost) return null;
+  if (bestLevel(state) < cost.level) return `Precisa de um herói no nível ${cost.level}.`;
+  if (state.gold < cost.gold) return "Falta ouro.";
+  if (stockFor(state.materials, cost) < cost.material) return `Falta ${FAMILY_NAMES[cost.family].toLowerCase()}.`;
+  return state.essence < cost.essence ? "Falta essência." : null;
+}
+
+/** Sobe um nível. `from`: o nível que o jogador via, para um clique repetido não pagar o seguinte. */
+export function build(state: GameState, id: BuildingId, from: number): void {
+  if (!BUILDING_IDS.includes(id)) throw new RuleError("building", "Prédio desconhecido.");
+  if (state.buildings[id] !== from) throw new RuleError("building", "Esse prédio já mudou de nível.");
+  const cost = buildCost(id, from);
+  if (!cost) throw new RuleError("building", "Esse prédio já está no nível máximo.");
+  const missing = missingToBuild(state, id);
+  if (missing) throw new RuleError("cost", missing);
+  state.gold -= cost.gold;
+  state.essence -= cost.essence;
+  let left = cost.material;
+  for (const material of materialsFor(cost)) {
+    const used = Math.min(left, state.materials[material]);
+    state.materials[material] -= used;
+    left -= used;
+  }
+  state.buildings[id]++;
+}
+
+/** Guarda frações em centésimos: somar aos poucos não pode virar 10,99999. */
+export const cents = (value: number): number => Math.round(value * 100) / 100;

@@ -2,7 +2,7 @@
 import type { PlaceId } from "./village.js";
 
 /** Telas com nome e painel: os prédios da vila, mais o Inventário e a Loja, que só ficam no menu. O Depósito abre a tela Heróis. */
-export type RoomId = PlaceId | "inventory" | "shop";
+export type RoomId = PlaceId | "inventory" | "shop" | "bosses";
 /** Tela aberta: a vila, a luta ou um prédio. */
 export type Screen = "village" | "battle" | RoomId;
 

@@ -52,7 +52,7 @@ test("a new account has no game until it picks a class, once", async () => {
   assert.equal((await p.call("/start", { cls: "mage", look: "king", name: "Teste" })).status, 400);
   const game = await p.game();
   assert.equal(game.nextUnlock, 1);
-  assert.equal("seed" in game || "requests" in game, false);
+  assert.equal("seed" in game || "brewSeed" in game || "requests" in game, false);
 });
 
 test("time passes on the server and only once", async () => {
@@ -121,8 +121,7 @@ test("no request creates gold, items or levels", async () => {
     ["/forge", { grade: 1, count: 1 }],
     ["/brew", { grade: 1, count: -1 }],
     ["/brew", { grade: "1", count: 1 }],
-    ["/cancel", { place: "forge", index: 0, kind: 49, tier: 0 }],
-    ["/work", { place: "market" }],
+    ["/cancel", { index: 0, grade: 1 }],
     ...[-1, 0, 1.5, "1", null, 1e9].map((count): [string, object] => ["/buy", { skill: "fire", size: 0, count }]),
     ["/buy", { skill: "fire", size: 3, count: 1 }],
     ["/buy", { skill: "fire", size: "length", count: 1 }],
@@ -231,14 +230,13 @@ test("a failed save undoes the whole action", async () => {
   assert.deepEqual(await p.game(), before);
 });
 
-test("coming back after twelve hours is quick and brings a chest", async () => {
+test("coming back after a year is quick and brings a chest", async () => {
   const p = await player();
-  now += 13 * HOUR;
+  now += 365 * 24 * HOUR;
   const start = performance.now();
   const game = await p.game();
   assert.ok(performance.now() - start < 1000);
-  assert.equal(game.chest.capped, true);
-  assert.equal(game.chest.seconds, 12 * 3600);
+  assert.deepEqual([game.chest.rested, game.activity, game.chest.trainingSeconds], [true, "training", 24 * 3600]);
   assert.ok(game.chest.kills > 0);
   assert.equal((await p.call("/chest", {})).body.game.chest, null);
 });
@@ -247,11 +245,8 @@ test("a new player forges and wears a first piece", async () => {
   const p = await player("warrior");
   await edit(p.userId, (s) => { s.gold = 60; s.materials.metal0 = 4; });
   assert.equal((await p.call("/unequip", { cls: "warrior", slot: 0 })).body.game.bag[0][0], 1);
-  const { game: working } = (await p.call("/forge", { kind: 0, tier: 0, count: 1, seconds: 0 })).body;
-  assert.deepEqual([working.materials.metal0, working.work.queues.forge], [0, [{ kind: 0, tier: 0, count: 1 }]]);
-  now += 121_000;
-  const done = await p.game();
-  assert.deepEqual([done.bag[0][0], done.work.queues.forge], [2, []]);
+  const { game: done } = (await p.call("/forge", { kind: 0, tier: 0, count: 1 })).body;
+  assert.deepEqual([done.materials.metal0, done.bag[0][0], done.work.skills.forge.points], [0, 2, 4]);
   assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
 });
 
@@ -270,11 +265,26 @@ test("the player brews a potion, gives it to one hero and turns the automatic sw
   const p = await player("warrior");
   await edit(p.userId, (s) => { s.gold = 1000; s.work.skills.alchemy.level = 10; s.materials.extract_fisico = 2; s.materials.slime = 2; s.potions = { attack_fisico_0: 2 }; });
   const brewed = (await p.call("/brew", { potion: "attack_fisico_0", count: 2 })).body.game;
-  assert.deepEqual([brewed.gold >= 600 && brewed.gold < 1000, brewed.work.queues.alchemy], [true, [{ potion: "attack_fisico_0", count: 2 }]]);
-  assert.deepEqual((await p.call("/cancel", { place: "alchemy", index: 0, potion: "attack_fisico_0" })).body.game.work.queues.alchemy, []);
+  assert.deepEqual([brewed.gold >= 600 && brewed.gold < 1000, brewed.work.queue], [true, [{ potion: "attack_fisico_0", count: 2 }]]);
+  assert.deepEqual((await p.call("/cancel", { index: 0, potion: "attack_fisico_0" })).body.game.work.queue, []);
   assert.equal((await p.call("/drink", { cls: "warrior", potion: "attack_fisico_0" })).body.game.heroes[0].buffs.attack.id, "attack_fisico_0");
   assert.equal((await p.call("/drink", { cls: "warrior", potion: "toString" })).status, 400);
   assert.equal((await p.call("/drink", { cls: "mage", potion: "attack_fisico_0" })).status, 400);
   assert.equal((await p.call("/auto", { cls: "warrior", on: true })).body.game.heroes[0].autoPotions, true);
   assert.equal((await p.call("/elixir", { on: false })).body.game.autoElixir, false);
+});
+
+test("a building goes up once per request, and the dear ones ask to confirm", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.gold = 1e7; s.essence = 1e4; s.heroes[0].level = 250; s.buildings.depot = 7; for (const id of Object.keys(s.materials)) s.materials[id] = 9000; });
+  const body = { requestId: "build-forge-1", id: "forge", from: 1 };
+  await p.call("/build", body);
+  const { game } = (await p.call("/build", body)).body;
+  assert.equal(game.buildings.forge, 2);
+  assert.equal((await p.call("/build", { id: "forge", from: 1 })).status, 400);
+  const asked = await p.call("/build", { id: "depot", from: 7 });
+  assert.deepEqual([asked.status, asked.body.details.code], [409, "confirm"]);
+  assert.equal((await p.game()).buildings.depot, 7);
+  assert.equal((await p.call("/build", { id: "depot", from: 7, confirm: true })).body.game.buildings.depot, 8);
+  assert.equal((await p.call("/build", { id: "castle", from: 1 })).status, 400);
 });

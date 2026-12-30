@@ -10,7 +10,7 @@ import { busyAt, workLine } from "./workshop.js";
 export function renderGroup(root: HTMLElement, view: GameView): void {
   const { look, name } = view.ruler!;
   const place = busyAt(view);
-  paint(root, `<button data-key="group-ruler" data-do="open" data-screen="${place ?? view.work.place}">${portrait(look)}<span><b>${name}</b><small class="mut">${workLine(view)}</small>${place ? bar(0, "--gold", "data-progress") : ""}</span></button>
+  paint(root, `<button data-key="group-ruler" data-do="open" data-screen="${place ?? "forge"}">${portrait(look)}<span><b>${name}</b><small class="mut">${workLine(view)}</small>${place ? bar(0, "--gold", "data-progress") : ""}</span></button>
     <h3>Seu time</h3>${teamOf(view).map(({ cls, level, xp }) => `<button data-key="group-${cls}" data-do="open" data-screen="depot" data-cls="${cls}">${portrait(cls)}
       <span><b>${CLASSES[cls].name}</b><small class="mut">Nível ${level}</small>${bar(xp / xpToNext(level), "--xp")}</span></button>`).join("")}`);
 }

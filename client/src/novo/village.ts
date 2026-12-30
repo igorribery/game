@@ -1,8 +1,11 @@
 // Regras de andar pela vila: caminho, obstáculos e chegada aos prédios. Sem tela.
-import { MAP, OVALS, PLACE_SPOTS, SOLIDS, type Oval } from "./village-data.js";
+import { MAP, OVALS, PLACE_SPOTS, SOLIDS, type Box, type Oval } from "./village-data.js";
 
 export type PlaceId = keyof typeof PLACE_SPOTS;
 export const PLACE_IDS = Object.keys(PLACE_SPOTS) as PlaceId[];
+/** Desenho de cada prédio: o pequeno, o médio ou o grande. */
+export type Phases = Readonly<Record<PlaceId, 0 | 1 | 2>>;
+export const samePhases = (a: Phases, b: Phases): boolean => PLACE_IDS.every((id) => a[id] === b[id]);
 
 const SPEED = 210;
 const LONGEST_STEP = 0.1;
@@ -30,30 +33,24 @@ export interface Village {
   tick(seconds: number): PlaceId | null;
   /** Prédio que dá para abrir daqui. */
   near(): PlaceId | null;
+  /** Um prédio mudou de tamanho. Quem ficou dentro dele, ou preso em um vão, sai pela porta. */
+  setPhases(phases: Phases): void;
 }
 
 export const doorOf = (place: PlaceId): Point => ({ x: PLACE_SPOTS[place].door[0], y: PLACE_SPOTS[place].door[1] });
 
-const solids = SOLIDS.map(([left, top, right, bottom]) => ({ left: left - BODY.x, right: right + BODY.x, top, bottom: bottom + BODY.y }));
+interface Solid { left: number; right: number; top: number; bottom: number }
+const solidOf = ([left, top, right, bottom]: Box): Solid => ({ left: left - BODY.x, right: right + BODY.x, top, bottom: bottom + BODY.y });
+const COMMON = SOLIDS.map(solidOf);
 
 /** Posição medida em raios da água: dentro dela, a distância ao centro é menor que 1. */
 const inOval = ({ x, y }: Point, oval: Oval): Point => ({ x: (x - oval[0]) / (oval[2] + BODY.x), y: (y - oval[1]) / (oval[3] + BODY.y) });
 
-export function isFree(x: number, y: number): boolean {
-  if (x < EDGE.left || x > EDGE.right || y < EDGE.top || y > EDGE.bottom) return false;
-  for (const oval of OVALS) {
-    const spot = inOval({ x, y }, oval);
-    if (Math.hypot(spot.x, spot.y) < 1 - TOUCH) return false;
-  }
-  return !solids.some((s) => x > s.left + TOUCH && x < s.right - TOUCH && y > s.top + TOUCH && y < s.bottom - TOUCH);
-}
-
 const centerOf = (cell: number): Point => ({ x: (cell % COLUMNS) * CELL + CELL / 2, y: Math.floor(cell / COLUMNS) * CELL + CELL / 2 });
-const freeCells = Array.from({ length: COLUMNS * ROWS }, (_, cell) => isFree(centerOf(cell).x, centerOf(cell).y));
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** O trecho reto entra no retângulo? Encostar na borda não conta. */
-function crosses(a: Point, b: Point, s: (typeof solids)[number]): boolean {
+function crosses(a: Point, b: Point, s: Solid): boolean {
   let enter = 0;
   let leave = 1;
   for (const [start, change, low, high] of [[a.x, b.x - a.x, s.left, s.right], [a.y, b.y - a.y, s.top, s.bottom]]) {
@@ -78,75 +75,110 @@ function crossesOval(a: Point, b: Point, oval: Oval): boolean {
   return Math.hypot(from.x + change.x * part, from.y + change.y * part) < 1;
 }
 
-const clearLine = (a: Point, b: Point): boolean =>
-  isFree(a.x, a.y) && isFree(b.x, b.y) && !OVALS.some((oval) => crossesOval(a, b, oval)) && !solids.some((s) => crosses(a, b, s));
-
-const linked = new Map<number, number[]>();
-/** Células vizinhas aonde dá para ir em linha reta. Calculadas uma vez. */
-function neighborsOf(cell: number): number[] {
-  let cells = linked.get(cell);
-  if (!cells) {
-    cells = NEIGHBORS.map(([dx, dy]) => cell + dx + dy * COLUMNS).filter((next) => freeCells[next] && clearLine(centerOf(cell), centerOf(next)));
-    linked.set(cell, cells);
-  }
-  return cells;
+/** O chão livre da vila com os prédios em certas fases, e os caminhos por ele. */
+export interface Ground {
+  isFree(x: number, y: number): boolean;
+  findPath(from: Point, to: Point): Point[];
+  /** Dá para andar de um ponto ao outro? */
+  reaches(from: Point, to: Point): boolean;
+  /** O próprio ponto, ou o livre mais próximo. */
+  freeNear(point: Point): Point;
 }
 
-/** Célula livre mais próxima, de preferência uma que se alcança em linha reta. */
-function nearestCell(point: Point): number {
-  const nearest = (accepts: (center: Point) => boolean): number => {
-    let best = -1;
-    let bestAway = Infinity;
-    freeCells.forEach((free, cell) => {
-      const center = centerOf(cell);
-      const away = distance(point, center);
-      if (free && away < bestAway && accepts(center)) [best, bestAway] = [cell, away];
-    });
-    return best;
-  };
-  const straight = nearest((center) => clearLine(point, center));
-  return straight >= 0 ? straight : nearest(() => true);
-}
+export function groundOf(phases: Phases): Ground {
+  const solids = [...COMMON, ...PLACE_IDS.flatMap((id) => PLACE_SPOTS[id].phases[phases[id]].solids.map(solidOf))];
 
-/** Busca em largura na grade, com os cantos cortados depois. */
-function findPath(from: Point, to: Point): Point[] {
-  const goal = isFree(to.x, to.y) ? to : centerOf(nearestCell(to));
-  if (clearLine(from, goal)) return [goal];
-  const start = nearestCell(from);
-  const end = nearestCell(goal);
-  const cameFrom = new Map<number, number>([[start, start]]);
-  const queue = [start];
-  for (let i = 0; i < queue.length && !cameFrom.has(end); i++) {
-    const cell = queue[i];
-    for (const next of neighborsOf(cell)) {
-      if (cameFrom.has(next)) continue;
-      cameFrom.set(next, cell);
-      queue.push(next);
+  function isFree(x: number, y: number): boolean {
+    if (x < EDGE.left || x > EDGE.right || y < EDGE.top || y > EDGE.bottom) return false;
+    for (const oval of OVALS) {
+      const spot = inOval({ x, y }, oval);
+      if (Math.hypot(spot.x, spot.y) < 1 - TOUCH) return false;
     }
+    return !solids.some((s) => x > s.left + TOUCH && x < s.right - TOUCH && y > s.top + TOUCH && y < s.bottom - TOUCH);
   }
-  if (!cameFrom.has(end)) return [];
-  const cells = [goal];
-  for (let cell = end; cell !== start; cell = cameFrom.get(cell)!) cells.unshift(centerOf(cell));
-  cells.unshift(centerOf(start));
-  return straighten(from, cells);
-}
 
-function straighten(from: Point, points: Point[]): Point[] {
-  const path: Point[] = [];
-  let here = from;
-  for (let i = 0; i < points.length; ) {
-    let last = i;
-    for (let j = points.length - 1; j > i; j--) if (clearLine(here, points[j])) { last = j; break; }
-    here = points[last];
-    path.push(here);
-    i = last + 1;
+  const freeCells = Array.from({ length: COLUMNS * ROWS }, (_, cell) => isFree(centerOf(cell).x, centerOf(cell).y));
+
+  const clearLine = (a: Point, b: Point): boolean =>
+    isFree(a.x, a.y) && isFree(b.x, b.y) && !OVALS.some((oval) => crossesOval(a, b, oval)) && !solids.some((s) => crosses(a, b, s));
+
+  const linked = new Map<number, number[]>();
+  /** Células vizinhas aonde dá para ir em linha reta. Calculadas uma vez. */
+  function neighborsOf(cell: number): number[] {
+    let cells = linked.get(cell);
+    if (!cells) {
+      cells = NEIGHBORS.map(([dx, dy]) => cell + dx + dy * COLUMNS).filter((next) => freeCells[next] && clearLine(centerOf(cell), centerOf(next)));
+      linked.set(cell, cells);
+    }
+    return cells;
   }
-  return path;
+
+  /** Célula livre mais próxima, de preferência uma que se alcança em linha reta. */
+  function nearestCell(point: Point): number {
+    const nearest = (accepts: (center: Point) => boolean): number => {
+      let best = -1;
+      let bestAway = Infinity;
+      freeCells.forEach((free, cell) => {
+        const center = centerOf(cell);
+        const away = distance(point, center);
+        if (free && away < bestAway && accepts(center)) [best, bestAway] = [cell, away];
+      });
+      return best;
+    };
+    const straight = nearest((center) => clearLine(point, center));
+    return straight >= 0 ? straight : nearest(() => true);
+  }
+
+  const freeNear = (point: Point): Point => (isFree(point.x, point.y) ? point : centerOf(nearestCell(point)));
+
+  /** Busca em largura na grade, com os cantos cortados depois. */
+  function findPath(from: Point, to: Point): Point[] {
+    const goal = freeNear(to);
+    if (clearLine(from, goal)) return [goal];
+    const start = nearestCell(from);
+    const end = nearestCell(goal);
+    const cameFrom = new Map<number, number>([[start, start]]);
+    const queue = [start];
+    for (let i = 0; i < queue.length && !cameFrom.has(end); i++) {
+      const cell = queue[i];
+      for (const next of neighborsOf(cell)) {
+        if (cameFrom.has(next)) continue;
+        cameFrom.set(next, cell);
+        queue.push(next);
+      }
+    }
+    if (!cameFrom.has(end)) return [];
+    const cells = [goal];
+    for (let cell = end; cell !== start; cell = cameFrom.get(cell)!) cells.unshift(centerOf(cell));
+    cells.unshift(centerOf(start));
+    return straighten(from, cells);
+  }
+
+  function straighten(from: Point, points: Point[]): Point[] {
+    const path: Point[] = [];
+    let here = from;
+    for (let i = 0; i < points.length; ) {
+      let last = i;
+      for (let j = points.length - 1; j > i; j--) if (clearLine(here, points[j])) { last = j; break; }
+      here = points[last];
+      path.push(here);
+      i = last + 1;
+    }
+    return path;
+  }
+
+  function reaches(from: Point, to: Point): boolean {
+    const [first] = findPath(from, to);
+    return first !== undefined && clearLine(from, first);
+  }
+
+  return { isFree, findPath, reaches, freeNear };
 }
 
 /** O rei começa na porta de onde trabalha, ou no meio da vila. */
-export function createVillage(workplace: PlaceId | null = null): Village {
-  const start = workplace ? doorOf(workplace) : { x: MAP.start[0], y: MAP.start[1] };
+export function createVillage(workplace: PlaceId | null, phases: Phases): Village {
+  let ground = groundOf(phases);
+  const start = workplace ? ground.freeNear(doorOf(workplace)) : { x: MAP.start[0], y: MAP.start[1] };
   const walker: Walker = { ...start, facing: 1, moving: false };
   let direction = { x: 0, y: 0 };
   let path: Point[] = [];
@@ -160,9 +192,9 @@ export function createVillage(workplace: PlaceId | null = null): Village {
   function moveBySteering(reach: number): void {
     const { x, y } = walker;
     const nextX = x + direction.x * reach;
-    if (isFree(nextX, y)) walker.x = nextX;
+    if (ground.isFree(nextX, y)) walker.x = nextX;
     const nextY = y + direction.y * reach;
-    if (isFree(walker.x, nextY)) walker.y = nextY;
+    if (ground.isFree(walker.x, nextY)) walker.y = nextY;
     face(direction.x);
     walker.moving = walker.x !== x || walker.y !== y;
   }
@@ -182,7 +214,7 @@ export function createVillage(workplace: PlaceId | null = null): Village {
 
   function walkTo(x: number, y: number): void {
     goal = null;
-    path = findPath(walker, { x, y });
+    path = ground.findPath(walker, { x, y });
   }
 
   return {
@@ -212,6 +244,17 @@ export function createVillage(workplace: PlaceId | null = null): Village {
     },
     near() {
       return PLACE_IDS.find((id) => distance(walker, doorOf(id)) < NEAR) ?? null;
+    },
+    setPhases(next) {
+      if (samePhases(phases, next)) return;
+      const grown = PLACE_IDS.filter((id) => phases[id] !== next[id]);
+      phases = next;
+      ground = groundOf(next);
+      path = [];
+      goal = null;
+      const [nearest] = grown.map(doorOf).sort((a, b) => distance(walker, a) - distance(walker, b));
+      if (ground.reaches(walker, nearest)) return;
+      Object.assign(walker, ground.freeNear(nearest), { moving: false });
     },
   };
 }

@@ -6,7 +6,9 @@ import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
 import { foeOf, FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
 import { ROLES, worthOf } from "../../shared/waves.js";
-import { fighters, newGame, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero, type Training } from "../../shared/state.js";
+import { fighters, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero, type Training } from "../../shared/state.js";
+import { SECONDS_PER_CHARGE } from "../../shared/wands.js";
+import { newGame } from "./plain.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 
@@ -258,14 +260,84 @@ test("without elixir the air of XP dungeons weakens the group, and one dose last
   assert.deepEqual(protectedTeam.elixirs, stock, "sair e voltar não gasta outra dose");
 });
 
-test("absence stops paying after 12 hours", () => {
-  const a = newGame("mage", 0, 5), b = newGame("mage", 0, 5);
-  assert.equal(advance(a, 12 * HOUR).capped, false);
-  const report = advance(b, 13 * HOUR);
-  assert.equal(report.capped, true);
-  assert.equal(report.seconds, 12 * 3600);
-  assert.deepEqual([b.kills, b.gold, b.heroes, b.bag], [a.kills, a.gold, a.heroes, a.bag]);
-  assert.equal(b.clock, 13 * HOUR);
+/** Conta com uma varinha em uso e carga para tantas horas de treino. */
+function withCharges(hours: number): GameState {
+  const s = newGame("mage", 0, 5);
+  unlockHero(Object.assign(s, { record: 1000, gold: 1e9 }), "warrior");
+  s.heroes[0].charges.fire = (hours * 3600) / SECONDS_PER_CHARGE;
+  s.heroes[0].wand = "fire";
+  return s;
+}
+const DAY = 24 * HOUR;
+/** O que o tempo mudou, sem o baú nem o relógio. */
+const gains = ({ kills, gold, bag, heroes }: GameState) => structuredClone({ kills, gold, bag, heroes });
+
+test("away, the team stays 12 hours in the dungeon and then leaves alone to train", () => {
+  const short = newGame("mage", 0, 5), long = newGame("mage", 0, 5);
+  assert.equal(advance(short, 12 * HOUR).rested, false);
+  assert.equal(short.activity, "dungeon");
+  const report = advance(long, 20 * HOUR);
+  assert.deepEqual([report.rested, long.activity, report.seconds], [true, "training", 20 * 3600]);
+  assert.ok(long.kills - short.kills <= 10 && long.kills >= short.kills, "só termina a luta que tinha começado");
+  assert.ok(Math.abs(report.trainingSeconds - 8 * 3600) < 600, String(report.trainingSeconds));
+  assert.ok(long.heroes[0].skills.fire!.level > short.heroes[0].skills.fire!.level);
+});
+
+test("normal training away ends after 24 hours, from the dungeon or not", () => {
+  const [days, exact] = [newGame("mage", 0, 5), newGame("mage", 0, 5)];
+  const report = advance(days, 60 * HOUR);
+  assert.equal(report.trainingSeconds, 24 * 3600);
+  advance(exact, 37 * HOUR); // 12 de masmorra, a luta que faltava e 24 de treino
+  assert.deepEqual(gains(days), gains(exact));
+  assert.equal(days.clock, 60 * HOUR);
+  const trained = newGame("mage", 0, 5);
+  startTraining(trained, 0);
+  const only = advance(trained, 60 * HOUR);
+  assert.deepEqual([only.trainingSeconds, only.seconds, only.rested], [24 * 3600, 24 * 3600, false]);
+});
+
+test("a hero with training charges goes on alone, for up to 7 days", () => {
+  const training = (hours: number, away: number) => {
+    const s = withCharges(hours);
+    startTraining(s, 0);
+    return { s, report: advance(s, away) };
+  };
+  const day = training(72, DAY), three = training(72, 10 * DAY), week = training(30 * 24, 10 * DAY);
+  assert.deepEqual([three.report.trainingSeconds, week.report.trainingSeconds], [3 * 24 * 3600, 7 * 24 * 3600]);
+  assert.deepEqual(three.s.heroes[1], day.s.heroes[1], "sem varinha, o outro herói parou em 24 horas");
+  assert.ok(three.s.heroes[0].skills.fire!.level > day.s.heroes[0].skills.fire!.level);
+  assert.equal(three.s.heroes[0].wand, null);
+  assert.equal(week.s.heroes[0].wand, "fire");
+  assert.ok(Math.abs(week.s.heroes[0].charges.fire! - (23 * 24 * 3600) / SECONDS_PER_CHARGE) < 1e-3, "o que sobrou fica guardado");
+});
+
+test("a hero outside the team was already training: the 24 hours count from closing", () => {
+  const after = (hours: number) => {
+    const s = newGame("mage", 0, 3);
+    unlockHero(s, "warrior");
+    setTeam(s, ["mage"], 0);
+    advance(s, hours * HOUR);
+    return s.heroes.map(({ skills }) => JSON.stringify(skills));
+  };
+  const [mage, warrior] = after(25), [mageLater, warriorLater] = after(30);
+  assert.equal(warriorLater, warrior, "o do banco parou em 24 h");
+  assert.notEqual(mageLater, mage, "o time treina até 36 h");
+});
+
+test("opening the game starts every deadline again", () => {
+  const s = newGame("mage", 0, 5);
+  advance(s, 11 * HOUR);
+  assert.equal(advance(s, 22 * HOUR).rested, false);
+  startTraining(s, 22 * HOUR);
+  advance(s, 45 * HOUR);
+  assert.equal(advance(s, 68 * HOUR).trainingSeconds, 23 * 3600);
+});
+
+test("a chest keeps telling that the team left the dungeon", () => {
+  const s = newGame("mage", 0, 5);
+  advance(s, 13 * HOUR);
+  advance(s, 14 * HOUR);
+  assert.equal(s.chest!.rested, true);
 });
 
 test("a clock that goes backwards changes nothing and play resumes", () => {

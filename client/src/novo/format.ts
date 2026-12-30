@@ -25,3 +25,7 @@ export const percent = (part: number): string => `${decimal(part * 100)}%`;
 export const decimal = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 /** Chance de queda, de 0 a 1, com dois algarismos. Ex.: 26% e 0,029%. */
 export const odds = (part: number): string => `${(part * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 })}%`;
+
+/** O quadro do canto da luta. `weakened`: ar pesado sem a dose, o time causa menos dano. */
+export const fightStats = (perSecond: number, perMinute: number, weakened: boolean): string[] =>
+  [`Dano/min ${short(perSecond * 60)}`, `${Math.round(perMinute)} abates/min`, ...(weakened ? ["−20% sem elixir"] : [])];

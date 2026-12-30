@@ -12,6 +12,8 @@ python publicar.py SAIDA ../../..
 
 Depois, `npm run build:client`. `SAIDA` é uma pasta que já existe.
 
+`vila` leva uns 3 minutos: desenha o mapa sem os seis prédios e depois a vila inteira em cada fase. De cada uma saem os recortes `predio-<lugar>-<0 a 2>.png`, com a sombra e fundo transparente, que o jogo põe por cima do mapa. As `inteira-<1 a 3>.png` servem só para conferir. O último número de cada prédio em `raise` (`village.go`) é quantas formas ele conta, seja qual for a fase: ele sorteia as folhas das árvores. Mudar esse número muda as árvores.
+
 `go run . prova ARQUIVO.png 22 54` desenha só os itens dessa faixa da lista `pieces`, um em cada raridade, para conferir em segundos. As formas ficam em `items.go` (as 22 primeiras), `items_legs.go`, `items_boots.go` e `items_trinkets.go`. A ordem de `pieces` é a de `SLOTS`, em `shared/catalog.ts`.
 
 ## Luta

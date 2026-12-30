@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAP, OVALS, PLACE_SPOTS } from "../../client/src/novo/village-data.js";
-import { createVillage, isFree, PLACE_IDS, type PlaceId, type Village } from "../../client/src/novo/village.js";
+import { createVillage as openVillage, groundOf, PLACE_IDS, type Phases, type PlaceId, type Village } from "../../client/src/novo/village.js";
 
 const TICK = 1 / 60;
+const all = (phase: 0 | 1 | 2): Phases => Object.fromEntries(PLACE_IDS.map((id) => [id, phase])) as Record<PlaceId, 0 | 1 | 2>;
+const SIZES = ([0, 1, 2] as const).map(all);
+const LARGE = SIZES[2];
+const { isFree } = groundOf(LARGE);
+const createVillage = (): Village => openVillage(null, LARGE);
 
-function run(village: Village, seconds: number): PlaceId | null {
+function run(village: Village, seconds: number, free = isFree): PlaceId | null {
   for (let time = 0; time < seconds; time += TICK) {
     const place = village.tick(TICK);
-    assert.ok(isFree(village.walker.x, village.walker.y), `parou dentro de algo em ${village.walker.x}, ${village.walker.y}`);
+    assert.ok(free(village.walker.x, village.walker.y), `parou dentro de algo em ${village.walker.x}, ${village.walker.y}`);
     if (place) return place;
   }
   return null;
@@ -52,18 +57,59 @@ test("ninguém atravessa prédio, lago nem a borda da vila", () => {
   }
   for (const [x, y] of OVALS) assert.equal(isFree(x, y), false);
   for (const id of PLACE_IDS) {
-    const [left, top, right, bottom] = PLACE_SPOTS[id].area;
+    const [left, top, right, bottom] = PLACE_SPOTS[id].phases[2].area;
     assert.equal(isFree((left + right) / 2, (top + bottom) / 2 - 10), false, id);
   }
 });
 
-test("de qualquer prédio se chega andando a qualquer outro", () => {
-  for (const from of PLACE_IDS) for (const to of PLACE_IDS) {
-    const village = createVillage();
-    village.goTo(from);
-    assert.equal(run(village, 20), from);
-    village.goTo(to);
-    assert.equal(run(village, 20), to, `${from} até ${to}`);
+test("em qualquer fase, de qualquer prédio se chega andando a qualquer outro", () => {
+  for (const phases of SIZES) {
+    const { isFree: free } = groundOf(phases);
+    for (const id of PLACE_IDS) {
+      const atWork = openVillage(id, phases);
+      assert.ok(free(atWork.walker.x, atWork.walker.y), `porta de ${id} na fase ${phases[id]}`);
+      assert.equal(atWork.near(), id);
+    }
+    const village = openVillage(null, phases);
+    for (const from of PLACE_IDS) for (const to of PLACE_IDS) {
+      village.goTo(from);
+      assert.equal(run(village, 20, free), from);
+      village.goTo(to);
+      assert.equal(run(village, 20, free), to, `${from} até ${to}`);
+    }
+  }
+});
+
+test("o prédio que cresce em cima do boneco leva ele até a porta", () => {
+  const small = groundOf(SIZES[0]);
+  let moved = 0;
+  for (const id of PLACE_IDS) {
+    const [left, top, right, bottom] = PLACE_SPOTS[id].phases[2].area;
+    for (let x = left; x < right; x += 6) for (let y = top; y < bottom; y += 6) {
+      if (!small.isFree(x, y) || isFree(x, y)) continue;
+      const village = openVillage(null, SIZES[0]);
+      Object.assign(village.walker, { x, y });
+      village.setPhases({ ...SIZES[0], [id]: 2 });
+      if (groundOf({ ...SIZES[0], [id]: 2 }).isFree(x, y)) continue;
+      assert.equal(village.near(), id);
+      assert.ok(groundOf({ ...SIZES[0], [id]: 2 }).isFree(village.walker.x, village.walker.y), id);
+      moved++;
+      y = bottom, x = right; // um ponto por prédio basta
+    }
+  }
+  assert.ok(moved > 0);
+});
+
+test("o rei não fica preso em um vão quando o prédio chega à fase grande", () => {
+  const medium = groundOf(SIZES[1]);
+  for (const [cx, cy] of [[150, 294], [1334, 384]]) for (let x = cx - 6; x <= cx + 6; x += 3) for (let y = cy - 6; y <= cy + 6; y += 3) {
+    if (!medium.isFree(x, y)) continue;
+    const village = openVillage(null, SIZES[1]);
+    Object.assign(village.walker, { x, y });
+    village.setPhases(LARGE);
+    village.walkTo(...MAP.start);
+    run(village, 20);
+    assert.ok(Math.hypot(village.walker.x - MAP.start[0], village.walker.y - MAP.start[1]) < 20, `preso em ${x}, ${y}`);
   }
 });
 

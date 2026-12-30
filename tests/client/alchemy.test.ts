@@ -1,3 +1,4 @@
+import { stockList } from "../../client/src/novo/bag-stock.js";
 // A tela de Alquimia e as poções na Caçada.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -38,10 +39,10 @@ test("a potion above the alchemy level looks off, but opens and shows what it do
   assert.match(html, /Precisa de nível 45 na alquimia/);
 });
 
-test("the XP potion is shown closed, with the reason", async () => {
+test("the XP potion asks for the Elemental Heart of the bosses", async () => {
   const html = await screen(kingdom(), "xp");
   assert.match(html, /\+50% de XP/);
-  assert.match(html, /aba Chefes/);
+  assert.match(html, /Coração Elemental/);
   assert.match(html, /data-do="make" disabled/);
 });
 
@@ -67,7 +68,11 @@ test("the elixir switch appears only where the air is heavy", () => {
   const state = kingdom();
   assert.doesNotMatch(huntControls(toView(state)), /auto-elixir/);
   state.hunt.id = "bugs";
-  assert.match(huntControls(toView(state)), /Elixir: auto/);
+  assert.match(huntControls(toView(state)), /data-key="auto-elixir"/);
+  // Cada ordem do mapa tem o seu ícone: o elixir mostra o frasco e a troca, a masmorra.
+  assert.match(huntControls(toView(state)), /data-key="auto-elixir"[^>]*><span class="flask"/);
+  assert.match(huntControls(toView(state)), /data-key="change"[^>]*><span class="art"/);
+  for (const key of ["widen", "lock", "train"]) assert.match(huntControls(toView(state)), new RegExp(`data-key="${key}"[^>]*><svg class="order"`), key);
 });
 
 test("the potion window tells the effect and the duration, without repeating the stock", () => {
@@ -90,4 +95,44 @@ test("each elixir grade shows the dungeons and floors where it works", async () 
   const html = await screen(kingdom(), "elixir");
   assert.match(html, /data-key="grade-1".*?class="spot"><i style="--i:0;--n:\d;background-image:url\([^)]+\)".*?<small>andares 1 a \d+<\/small>/);
   resetGrade();
+});
+
+test("the elixir button tells the doses left and the damage lost without it", () => {
+  const state = kingdom();
+  state.hunt.id = "bugs";
+  const text = () => /data-key="auto-elixir"[^>]*>(.*?)<\/button>/s.exec(huntControls(toView(state)))![1].replace(/<[^>]+>/g, "");
+  assert.equal(text(), "Sem elixir · −20%");
+  state.elixirs[10] = 34;
+  state.hunt.shielded = true;
+  assert.equal(text(), "Elixir: 34 doses");
+  state.autoElixir = false;
+  assert.equal(text(), "Elixir: desligado"); // a dose já bebida vale até o fim do andar
+  state.hunt.shielded = false;
+  assert.equal(text(), "Desligado · −20%");
+});
+
+test("the potion tab marks in green the elixir being drunk", () => {
+  const state = kingdom();
+  state.elixirs[10] = 5;
+  state.elixirs[20] = 5;
+  const inUse = () => [...stockList(toView(state), "elixirs", "x").matchAll(/<button class="slot in-use"[^>]*data-grade="(\d+)"/g)].map(([, grade]) => grade);
+  state.activity = "dungeon";
+  assert.deepEqual(inUse(), []); // o ar daqui não é pesado
+  state.hunt.id = "bugs";
+  assert.deepEqual(inUse(), ["10"]);
+  state.autoElixir = false;
+  assert.deepEqual(inUse(), []);
+});
+
+test("with no dose to drink, the elixir button cannot be switched", () => {
+  const state = kingdom();
+  state.hunt.id = "bugs";
+  const button = () => /<button[^>]*data-key="auto-elixir"[^>]*>(.*?)<\/button>/s.exec(huntControls(toView(state)))!;
+  for (const auto of [true, false]) {
+    state.autoElixir = auto;
+    assert.match(button()[0], /^<button[^>]* disabled[ >]/);
+    assert.equal(button()[1].replace(/<[^>]+>/g, ""), "Sem elixir · −20%");
+  }
+  state.elixirs[10] = 1;
+  assert.doesNotMatch(button()[0], /^<button[^>]* disabled[ >]/);
 });

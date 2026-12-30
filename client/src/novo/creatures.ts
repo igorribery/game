@@ -1,5 +1,6 @@
 // Criaturas do andar na ficha das Masmorras: os cartões, os números, os elementos e o que o bicho escolhido solta.
-import { BOSS_WORTH, captainPieceChance, dropFalloff, EXTRACT_CHANCE, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, materialChance } from "../../../shared/advance.js";
+import { bonusOf } from "../../../shared/buildings.js";
+import { BOSS_WORTH, captainPieceChance, dropFalloff, extractChance, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, materialChance } from "../../../shared/advance.js";
 import { matchup, mob } from "../../../shared/balance.js";
 import { ELEMENTS, ITEM_LEVELS, type Element } from "../../../shared/catalog.js";
 import { LIGHT_ON_DARK } from "../../../shared/defenses.js";
@@ -55,7 +56,7 @@ const stat = (icon: IconId | "xp", label: string, value: string): string => `<di
 function statBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view: GameView): string {
   const { hp, atk, xp } = mob(powerOn(hunt, floor), hunt.defense);
   const { hp: life, atk: power, worth } = ROLES[role];
-  const earned = stat("xp", "XP", decimal(xp * HUNT_TYPES[hunt.type].xp * (kind === "boss" ? BOSS_WORTH : worth) * payOf(view)));
+  const earned = stat("xp", "XP", decimal(xp * HUNT_TYPES[hunt.type].xp * (kind === "boss" ? BOSS_WORTH : worth) * payOf(view) * (1 + bonusOf(view, "gate"))));
   return `<dl class="mob-stats">${stat("life", "Vida", whole(hp * life))}${stat("attack", "Ataque", `${decimal(atk * power)}/s`)}${stat("defense", "Defesa", `${Math.round(hunt.defense * 100)}%`)}${earned}</dl>`;
 }
 
@@ -78,9 +79,9 @@ const chest = (hunt: HuntDef, chance: string): string =>
   `<li><button data-key="loot-chest" data-do="chest" title="Peças prontas. Clique para ver quais caem e com que raridade.">${inside(art("chest"), `Peça de nível ${ITEM_LEVELS[rankIn(hunt)]}`, chance)}</button></li>`;
 
 /** Chance de o bicho soltar peça pronta. O dourado sempre solta. */
-export function pieceChance(hunt: HuntDef, kind: Kind, left: number): number {
+export function pieceChance(hunt: HuntDef, kind: Kind, left: number, view: GameView): number {
   if (kind === "golden") return 1;
-  return kind === "captain" ? captainPieceChance(hunt) * left : GOLDEN_RATE * ROLES[kind].worth;
+  return kind === "captain" ? captainPieceChance(hunt, bonusOf(view, "gate")) * left : GOLDEN_RATE * ROLES[kind].worth;
 }
 
 function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view: GameView): string {
@@ -90,12 +91,13 @@ function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view:
   const gold = mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * worth * (golden ? GOLDEN_GOLD : 1) * payOf(view);
   // O chefe sorteia cada material várias vezes: a chance mostrada é a de cair ao menos um.
   const atLeastOne = (chance: number): number => (captain ? 1 - (1 - chance * left) ** worth : chance * worth * left);
-  const materials: [MaterialId, number][] = [...hunt.materials.map((id): [MaterialId, number] => [id, materialChance(hunt)]), [extractOf(foeOf(hunt, floor).element), EXTRACT_CHANCE]];
+  const bonus = bonusOf(view, "gate");
+  const materials: [MaterialId, number][] = [...hunt.materials.map((id): [MaterialId, number] => [id, materialChance(hunt, bonus)]), [extractOf(foeOf(hunt, floor).element), extractChance(bonus)]];
   const items = [
     drop("Ouro de cada abate.", art("gold"), "Ouro", decimal(gold)),
     ...materials.map(([id, chance]) => `<li data-material="${id}"${captain ? ` data-goes="O chefe sorteia ${worth} vezes."` : ""}>${inside(materialIcon(id), MATERIALS[id].name, odds(atLeastOne(chance)))}</li>`),
     drop("Abre o boss desta masmorra. Uma por tentativa.", keyIcon(wingFoe(hunt, 0).element), "Chave do boss", odds(KEY_CHANCE * worth * left)),
-    chest(hunt, odds(pieceChance(hunt, kind, left))),
+    chest(hunt, odds(pieceChance(hunt, kind, left, view))),
   ];
   return `<h3>Loot possível</h3><ul class="mob-loot">${items.join("")}</ul>`;
 }

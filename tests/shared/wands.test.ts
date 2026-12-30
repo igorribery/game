@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { advance } from "../../shared/advance.js";
 import { skillCost } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, WAND_IDS } from "../../shared/catalog.js";
-import { newGame, RuleError, setHunt, setTeam, startTraining, trainingRate, unlockHero, type GameState, type Training } from "../../shared/state.js";
+import { RuleError, setHunt, setTeam, startTraining, trainingRate, unlockHero, type GameState, type Training } from "../../shared/state.js";
+import { newGame } from "./plain.js";
 import { buyWand, chargesOf, setWand, trainedBy, WAND_POINTS_PER_MINUTE, WAND_SIZES, wandName, wandPrice } from "../../shared/wands.js";
 
 const HOUR = 3_600_000;

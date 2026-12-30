@@ -30,7 +30,7 @@ function viewOf(team: ClassId[], level: number, floor: number, id = "rats" as co
 }
 
 function reportWith(change: (r: Report) => void): Report {
-  const report: Report = { seconds: 15, kills: 3, gold: 3, losses: 0, golden: 0, floorFrom: 1, floorTo: 1, bosses: 0, keys: {}, slain: 0, essence: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(), materials: {}, made: emptyItems(), elixirs: 0, potions: 0, wands: {}, work: {}, capped: false };
+  const report: Report = { seconds: 15, kills: 3, gold: 3, losses: 0, golden: 0, floorFrom: 1, floorTo: 1, bosses: 0, keys: {}, slain: 0, essence: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(), materials: {}, elixirs: 0, potions: 0, wands: {}, work: {}, rested: false };
   change(report);
   return report;
 }

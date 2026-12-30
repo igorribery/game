@@ -387,7 +387,7 @@ test("picking a creature shows its chances in percent, and a closed floor cannot
   assert.match(sheetOf(state), porao);
   await gateTab.handle("creature", { kind: "captain" }, storeOf(state));
   assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,75%</);
-  assert.match(sheetOf(state), /<b>Trapo<\/b><small>62%</);
+  assert.match(sheetOf(state), /<b>Trapo<\/b><small>63%</);
   assert.match(sheetOf(state), /data-do="chest"[^>]*>.*<small>10%</);
   await gateTab.handle("floor", { floor: "7" }, storeOf(state));
   assert.doesNotMatch(sheetOf(state), /está fechado/);
@@ -419,6 +419,8 @@ test("without elixir an XP dungeon warns, on the sheet and during the hunt", asy
   assert.match(sheetOf(state), /data-do="auto-elixir" data-on="true">Usar elixir/);
   state.autoElixir = true;
   assert.match(sheetOf(state), /class="air-label ok"[^>]*><span class="flask"[^>]*><\/span>40 doses<\/button>/);
+  // O balão dá a média dos andares da aba marcada, não de um andar só.
+  assert.match(sheetOf(state), /Nos andares 1 a 3 o time gasta em média cerca de [\d.]+ doses por hora\./);
   await gateTab.handle("floor", { floor: "7" }, storeOf(state));
   assert.match(sheetOf(state), /class="air-label bad"[^>]*>Falta elixir grau \d/);
   await gateTab.handle("floor", { floor: "1" }, storeOf(state));
@@ -543,8 +545,7 @@ test("every screen draws a full account without holes, and no two controls share
   for (const id of WAND_IDS) state.wands[id][1] = 3;
   for (let kind = 0; kind < PIECES.length; kind += 5) state.bag[kind][kind % 7] = 4;
   for (const hero of state.heroes) for (const place of ["weapon", "helmet", "legs", "ring"] as const) hero.gear[slotAt(hero.cls, place)!] = { kind: piece(hero.cls, place, 1), tier: 3 };
-  state.work.queues.forge = Array.from({ length: 10 }, (_, i) => ({ kind: i * 9, tier: 1 as const, count: 2 }));
-  state.work.queues.alchemy = [{ grade: 1, count: 2 }];
+  state.work.queue = Array.from({ length: 10 }, (_, i) => ({ grade: i + 1, count: 2 }));
   const screens: [string, string][] = [["hunt", huntFrame(toView(state)) + huntControls(toView(state)) + huntDock(toView(state))]];
   const draw = (name: string, tab: (typeof PLACES)["gate"]["tab"]): void => {
     const { fake, root } = newRoot();

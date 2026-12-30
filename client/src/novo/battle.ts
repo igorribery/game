@@ -4,9 +4,10 @@ import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
 import { foesAt, forceOf, matchup, REST_SECONDS, type FoeUnit, type Striker } from "../../../shared/balance.js";
 import { fight, type CombatEvent, type FightResult, type HeroEffect, type MobEffect } from "../../../shared/combat.js";
 import { SKILLS, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
-import { areaName, floorWaves, foeOf, HUNT_TYPES, huntById, monsterIn, powerOn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
+import { areaName, floorWaves, HUNT_TYPES, huntById, monsterIn, powerOn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
 import { elixirFor, fighters, nextHunt, type Hunt, type Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
+import { DIFFICULTIES, foeNow } from "../../../shared/bosses.js";
 import { BOSS_STAGE, isChief, ROLES, type Role } from "../../../shared/waves.js";
 import { spriteOf } from "./icons.js";
 
@@ -62,6 +63,8 @@ export interface Hud {
   /** Andar em que o mapa marca o time e o andar mais alto cujo capitão já caiu na cena. */
   pin: number;
   beaten: number;
+  /** Ar pesado sem a dose do elixir: o time causa menos dano. */
+  weakened: boolean;
 }
 
 /** O que os painéis mostram além da cena: segundos que faltam para cada habilidade levada, na ordem dos lugares. */
@@ -173,7 +176,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const { floor, wave, vitals } = hunt;
     pin = floor;
     const def = huntById(hunt.id);
-    const foe = foeOf(def, floor);
+    const foe = foeNow(hunt);
     const force = forceOf(fighters(view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
     const events: CombatEvent[] = [];
     result = fight(force, floor, stageNow(), { luck: 1 + (random() * 2 - 1) * LUCK_SPREAD, roll: random, vitals, on: (event) => events.push(event) });
@@ -186,7 +189,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     startedAt = now;
     endsAt = now + seconds;
     march = (MARCH_SECONDS * result.rest) / REST_SECONDS;
-    place = `${def.name} · ${hunt.challenge ? "Boss" : `Andar ${floor}`}`;
+    place = hunt.summon ? `${foe.name} · ${DIFFICULTIES[hunt.summon.difficulty].name}` : `${def.name} · ${hunt.challenge ? "Boss" : `Andar ${floor}`}`;
     boss = mobs[0].boss ? { name: `${ROLES[mobs[0].role].name} ${foe.name}`, mob: mobs[0] } : null;
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
     // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
@@ -219,7 +222,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     return dt - held + back;
   }
 
-  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss, pin, beaten });
+  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss, pin, beaten, weakened: HUNT_TYPES[huntById(hunt.id).type].heavyAir && !hunt.shielded });
 
   const waits = (): Shown["waits"] =>
     Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, times.map((at) => Math.max(0, at - now))]));
@@ -249,8 +252,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   }
 
   /** Encena a dose bebida no começo do andar. Quem gasta o estoque é o servidor. */
-  const drinks = ({ id, floor, shielded }: Hunt): boolean =>
-    shielded || (view!.autoElixir && HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, powerOn(huntById(id), floor)) !== null);
+  const drinks = ({ id, floor, shielded, summon }: Hunt): boolean =>
+    !summon && (shielded || (view!.autoElixir && HUNT_TYPES[huntById(id).type].heavyAir && elixirFor(view!.elixirs, powerOn(huntById(id), floor)) !== null));
 
   /** Mantém a encenação perto do servidor: uma luta de diferença é normal, mais que isso realinha. */
   function follow(server: Hunt): void {

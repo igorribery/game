@@ -26,8 +26,12 @@ type town struct {
 	s      *Scene
 	groups []group
 	doors  map[string]V
+	// Luzes e fumaça: as de cada prédio, na ordem de montagem, e as do resto da vila.
+	marks  [buildingCount][]Mark
 	se, ce float64
 }
+
+const buildingCount = 6
 
 func (t *town) screen(p V) (float64, float64) { return p.X, p.Y*t.se - p.Z*t.ce }
 
@@ -51,8 +55,8 @@ type path struct {
 	pts []V
 }
 
-var paths = []path{}
-var dirt = [][4]float64{} // centro, raios, em pontos do mapa
+var paths []path
+var dirt [][4]float64 // centro, raios, em pontos do mapa
 var lake = [][3]float64{{770, 938, 118}, {890, 926, 92}, {662, 952, 84}, {990, 952, 70}}
 
 const plazaX, plazaY, plazaR = 850.0, 622.0, 176.0
@@ -207,26 +211,35 @@ func (t *town) floor(o, d V) (float64, Surf, *Mat, bool) {
 }
 
 // ---------- montagem ----------
-func (t *town) building(name string, build func(Pen, int), lv int, x, y, turn, scale float64, door V) {
+// building reserva o grupo e a porta do prédio. Com lv 0 o lugar fica vazio: é o chão que o jogo pinta por baixo.
+func (t *town) building(name string, build func(Pen, int), lv int, x, y, turn float64, door V, seeds int) {
 	p := t.put(name, x, y, true, 0, 0).Rz(turn)
-	build(p, lv)
-	_ = scale
+	first := len(marks)
+	from := len(t.s.Prims) + t.s.Skip
+	if lv > 0 {
+		build(p, lv)
+	}
+	// As folhas e as pedras de depois mudam com a ordem das formas: cada prédio conta sempre as mesmas `seeds`, em qualquer fase.
+	t.s.Skip = from + seeds - len(t.s.Prims)
+	t.marks[len(t.groups)-1] = append([]Mark{}, marks[first:]...)
+	marks = marks[:first]
 	t.doors[name] = p.F.P(door)
 }
 
-func village(out string) {
-	marks = nil
+// raise monta a vila com todos os prédios na fase lv, de 1 a 3, ou sem nenhum. O chão, as trilhas e as plantas não mudam.
+func raise(lv int) *town {
+	marks, paths, dirt = nil, nil, nil
 	s := newScene()
 	t := &town{s: s, doors: map[string]V{}}
 	t.se, t.ce = math.Sincos(rad(cameraEl))
 	s.Ground = t.floor
 
-	t.building("gate", Gate, 3, 1010, 168, 0, 1, V{0, 52, 0})
-	t.building("temple", Temple, 3, 560, 420, -24, 1, V{0, 142, 0})
-	t.building("forge", Forge, 2, 196, 408, -20, 1, V{-26, 104, 0})
-	t.building("training", Training, 2, 1370, 400, 14, 1, V{0, 104, 0})
-	t.building("alchemy", Alchemy, 3, 1306, 756, 20, 1, V{0, 104, 0})
-	t.building("depot", Depot, 2, 306, 772, -24, 1, V{0, 104, 0})
+	t.building("gate", Gate, lv, 1010, 168, 0, V{0, 52, 0}, 109)
+	t.building("temple", Temple, lv, 560, 420, -24, V{0, 142, 0}, 102)
+	t.building("forge", Forge, lv, 196, 408, -20, V{-26, 104, 0}, 93)
+	t.building("training", Training, lv, 1370, 400, 14, V{0, 104, 0}, 146)
+	t.building("alchemy", Alchemy, lv, 1306, 756, 20, V{0, 104, 0}, 79)
+	t.building("depot", Depot, lv, 306, 772, -24, V{0, 104, 0}, 114)
 
 	at := func(n string) [2]float64 { x, y := t.screen(t.doors[n]); return [2]float64{x, y} }
 	trail(27, at("gate"), [2]float64{1004, 300}, [2]float64{950, 420}, [2]float64{880, 540})
@@ -377,66 +390,177 @@ func village(out string) {
 		}
 	}
 	s.Build()
-	fmt.Println("formas:", len(s.Prims))
-	px := s.Render(Shot{W: mapW, H: mapH, El: cameraEl, SS: 3, Scale: 1, AO: 30, AOAmt: .8})
-	Ink(px, mapW, mapH, 7, .78)
-	save(px, mapW, mapH, out+"/mapa.png")
-	t.export(px, out)
+	return t
 }
 
-// export grava frente.png, só com o que cobre o boneco, e as posições que o jogo usa.
-func (t *town) export(px []Pixel, out string) {
-	front := make([]Pixel, len(px))
-	seen := make([]box, len(t.groups)+1)
-	for i := range seen {
-		seen[i] = box{1e9, 1e9, -1, -1}
+func (t *town) render() []Pixel {
+	px := t.s.Render(Shot{W: mapW, H: mapH, El: cameraEl, SS: 3, Scale: 1, AO: 30, AOAmt: .8})
+	Ink(px, mapW, mapH, 7, .78)
+	return px
+}
+
+// phase é um prédio em uma das três fases.
+type phase struct {
+	area, cut box // o prédio, e o recorte do desenho, que leva também a sombra
+	solids    []box
+	marks     []Mark
+}
+
+func village(out string) {
+	empty := raise(0)
+	rest := marks
+	ground := empty.render()
+	save(ground, mapW, mapH, out+"/mapa.png")
+	var phases [buildingCount][3]phase
+	for lv := 1; lv <= 3; lv++ {
+		t := raise(lv)
+		px := t.render()
+		save(px, mapW, mapH, fmt.Sprintf("%s/inteira-%d.png", out, lv)) // só para conferir
+		for i, p := range t.cutOut(px, ground, func(i int) string { return fmt.Sprintf("%s/predio-%s-%d.png", out, t.groups[i].name, lv-1) }) {
+			phases[i][lv-1] = p
+		}
 	}
-	const cols, rows = mapW / cell, mapH / cell
-	busy := make([]int, cols*rows)
+	marks = rest
+	empty.export(ground, phases, out)
+}
+
+const (
+	shadowReach = 150 // até onde vai a sombra de um prédio, em pontos do mapa
+	leastChange = .012
+	fullChange  = .035
+)
+
+// cutOut separa cada prédio do chão: o que mudou em relação ao mapa vazio, prédio e sombra, vira desenho com transparência.
+func (t *town) cutOut(px, ground []Pixel, file func(int) string) [buildingCount]phase {
+	var out [buildingCount]phase
+	for i := range out {
+		out[i].area, out[i].cut = nothing, nothing
+		out[i].marks = t.marks[i]
+	}
 	for i, p := range px {
-		if p.Grp == 0 {
+		if g := int(p.Grp) - 1; g >= 0 && g < buildingCount {
+			out[g].area.grow(i%mapW, i/mapW)
+		}
+	}
+	owner := make([]int8, len(px))
+	alpha := make([]float64, len(px))
+	far := 0
+	for i, p := range px {
+		x, y := float64(i%mapW), float64(i/mapW)
+		g, near := int(p.Grp)-1, 0.0
+		if g < 0 || g >= buildingCount {
+			d := p.Col.Sub(ground[i].Col)
+			alpha[i] = smooth(leastChange, fullChange, math.Max(math.Abs(d.X), math.Max(math.Abs(d.Y), math.Abs(d.Z))))
+			if alpha[i] == 0 {
+				continue
+			}
+			near = 1e9
+			for k := range out {
+				if away := out[k].area.away(x, y); away < near {
+					g, near = k, away
+				}
+			}
+		} else {
+			alpha[i] = 1
+		}
+		if near > shadowReach {
+			far++
 			continue
 		}
-		x, y := i%mapW, i/mapW
-		g := t.groups[p.Grp-1]
-		b := &seen[p.Grp]
-		b.x0, b.y0 = math.Min(b.x0, float64(x)), math.Min(b.y0, float64(y))
-		b.x1, b.y1 = math.Max(b.x1, float64(x+1)), math.Max(b.y1, float64(y+1))
-		if g.solid {
-			if x/cell < cols && y/cell < rows {
-				busy[y/cell*cols+x/cell]++
+		owner[i] = int8(g + 1)
+		out[g].cut.grow(i%mapW, i/mapW)
+	}
+	for g := range out {
+		c := out[g].cut
+		w, h := int(c.x1-c.x0), int(c.y1-c.y0)
+		img := make([]Pixel, w*h)
+		inside := make([]bool, len(px))
+		for i, p := range px {
+			inside[i] = int(p.Grp) == g+1
+			if int(owner[i]) != g+1 {
+				continue
 			}
-		} else if g.foot != nil {
-			front[i] = p
+			a := alpha[i]
+			img[(i/mapW-int(c.y0))*w+i%mapW-int(c.x0)] = Pixel{Col: p.Col.Mul(a / p.A), A: a}
+		}
+		save(img, w, h, file(g))
+		out[g].solids = strips(inside)
+	}
+	fmt.Println("pontos mudados longe dos prédios:", far)
+	return out
+}
+
+var nothing = box{1e9, 1e9, -1, -1}
+
+func (b *box) grow(x, y int) {
+	b.x0, b.y0 = math.Min(b.x0, float64(x)), math.Min(b.y0, float64(y))
+	b.x1, b.y1 = math.Max(b.x1, float64(x+1)), math.Max(b.y1, float64(y+1))
+}
+
+// away é a distância de um ponto até o retângulo.
+func (b box) away(x, y float64) float64 {
+	return math.Hypot(math.Max(0, math.Max(b.x0-x, x-b.x1)), math.Max(0, math.Max(b.y0-y, y-b.y1)))
+}
+
+// strips junta o chão ocupado em faixas, de quadrado em quadrado.
+func strips(inside []bool) []box {
+	const cols, rows = mapW / cell, mapH / cell
+	busy := make([]int, cols*rows)
+	for i, on := range inside {
+		if x, y := i%mapW/cell, i/mapW/cell; on && x < cols && y < rows {
+			busy[y*cols+x]++
 		}
 	}
-	save(front, mapW, mapH, out+"/frente.png")
-	var solids, covers []box
-	for y := 0; y < rows; y++ { // junta os quadrados ocupados em faixas
+	const enough = cell * cell / 3
+	var solids []box
+	for y := 0; y < rows; y++ {
 		for x := 0; x < cols; x++ {
-			if busy[y*cols+x] < cell*cell/3 {
+			if busy[y*cols+x] < enough {
 				continue
 			}
 			w := x
-			for w < cols && busy[y*cols+w] >= cell*cell/3 {
+			for w < cols && busy[y*cols+w] >= enough {
 				w++
 			}
 			b := box{float64(x * cell), float64(y * cell), float64(w * cell), float64(y*cell + cell)}
-			if n := len(solids); n > 0 {
-				for k := n - 1; k >= 0 && k > n-40; k-- {
-					if solids[k].x0 == b.x0 && solids[k].x1 == b.x1 && solids[k].y1 == b.y0 {
-						solids[k].y1 = b.y1
-						b.x0 = -1
-						break
-					}
+			joined := false
+			for k := len(solids) - 1; k >= 0 && k > len(solids)-41 && !joined; k-- {
+				if joined = solids[k].x0 == b.x0 && solids[k].x1 == b.x1 && solids[k].y1 == b.y0; joined {
+					solids[k].y1 = b.y1
 				}
 			}
-			if b.x0 >= 0 {
+			if !joined {
 				solids = append(solids, b)
 			}
 			x = w
 		}
 	}
+	return solids
+}
+
+// export grava frente.png, só com o que cobre o boneco, e as posições que o jogo usa.
+func (t *town) export(px []Pixel, phases [buildingCount][3]phase, out string) {
+	front := make([]Pixel, len(px))
+	inside := make([]bool, len(px))
+	seen := make([]box, len(t.groups)+1)
+	for i := range seen {
+		seen[i] = nothing
+	}
+	for i, p := range px {
+		if p.Grp == 0 {
+			continue
+		}
+		g := t.groups[p.Grp-1]
+		seen[p.Grp].grow(i%mapW, i/mapW)
+		if g.solid {
+			inside[i] = true
+		} else if g.foot != nil {
+			front[i] = p
+		}
+	}
+	save(front, mapW, mapH, out+"/frente.png")
+	solids := strips(inside)
+	var covers []box
 	for i, g := range t.groups {
 		if g.solid || g.foot == nil || seen[i+1].x1 < 0 {
 			continue
@@ -449,45 +573,72 @@ func (t *town) export(px []Pixel, out string) {
 		covers = append(covers, box{b.x0, b.y0, b.x1, b.y1})
 	}
 	sort.Slice(covers, func(i, j int) bool { return covers[i].y1 < covers[j].y1 })
+
 	var w strings.Builder
-	list := func(name, about string, boxes []box) {
-		fmt.Fprintf(&w, "/** %s */\nexport const %s: readonly Box[] = [", about, name)
-		for i, b := range boxes {
-			if i%8 == 0 {
-				w.WriteString("\n ")
+	boxes := func(list []box) string {
+		var b strings.Builder
+		for i, one := range list {
+			if i > 0 {
+				b.WriteString(", ")
 			}
-			fmt.Fprintf(&w, " [%.0f, %.0f, %.0f, %.0f],", b.x0, b.y0, b.x1, b.y1)
+			fmt.Fprintf(&b, "[%.0f, %.0f, %.0f, %.0f]", one.x0, one.y0, one.x1, one.y1)
 		}
-		w.WriteString("\n];\n")
+		return b.String()
+	}
+	lights := func(list []Mark, kind string) string {
+		var parts []string
+		for _, m := range list {
+			if m.Kind == kind {
+				x, y := t.screen(m.P)
+				parts = append(parts, fmt.Sprintf("[%.0f, %.0f, %.0f, %q]", x, y, m.R, m.Color))
+			}
+		}
+		return strings.Join(parts, ", ")
+	}
+	smoke := func(list []Mark) string {
+		var parts []string
+		for _, m := range list {
+			if m.Kind == "smoke" {
+				x, y := t.screen(m.P)
+				parts = append(parts, fmt.Sprintf("[%.0f, %.0f]", x, y))
+			}
+		}
+		return strings.Join(parts, ", ")
 	}
 	w.WriteString("// Posições da vila, em pontos de public/assets/novo/vila/mapa.jpg. Gerado por prototipo/tools/arte3d; não editar à mão.\nimport type { Box, Light } from \"./village-data.js\";\n\n")
-	w.WriteString("/** Porta de cada prédio e a parte do desenho que pode ser tocada. */\nexport const SPOTS = {\n")
-	for i, g := range t.groups[:6] {
+	w.WriteString(`/** Um prédio em uma fase: a parte que pode ser tocada, o canto e a largura do desenho dele no mapa, o chão que ocupa, as luzes e a fumaça. */
+export interface PhaseSpot {
+  area: Box;
+  at: readonly [x: number, y: number];
+  width: number;
+  solids: readonly Box[];
+  lights: readonly Light[];
+  nightLights: readonly Light[];
+  smoke: readonly (readonly [x: number, y: number])[];
+}
+/** Porta de cada prédio, que não muda de lugar, e as três fases. */
+interface Spot { door: readonly [x: number, y: number]; phases: readonly [PhaseSpot, PhaseSpot, PhaseSpot] }
+
+export const SPOTS: Readonly<Record<"gate" | "temple" | "forge" | "training" | "alchemy" | "depot", Spot>> = {
+`)
+	for i := range phases {
+		g := t.groups[i]
 		x, y := t.screen(t.doors[g.name])
-		b := seen[i+1]
-		fmt.Fprintf(&w, "  %s: { door: [%.0f, %.0f], area: [%.0f, %.0f, %.0f, %.0f] },\n", g.name, x, y, b.x0, b.y0, b.x1, b.y1)
-	}
-	w.WriteString("} as const;\n")
-	list("SOLIDS", "Chão ocupado.", solids)
-	list("COVERS", "Partes de frente.png que cobrem quem passa por trás, da mais distante para a mais próxima.", covers)
-	for _, k := range [][3]string{{"light", "LIGHTS", "Luzes acesas o dia todo: forja, fogo, fonte e cristais."}, {"night", "NIGHT_LIGHTS", "Luzes que acendem à noite."}} {
-		fmt.Fprintf(&w, "/** %s */\nexport const %s: readonly Light[] = [", k[2], k[1])
-		for _, m := range marks {
-			if m.Kind == k[0] {
-				x, y := t.screen(m.P)
-				fmt.Fprintf(&w, "\n  [%.0f, %.0f, %.0f, %q],", x, y, m.R, m.Color)
-			}
+		fmt.Fprintf(&w, "  %s: { door: [%.0f, %.0f], phases: [\n", g.name, x, y)
+		for _, p := range phases[i] {
+			fmt.Fprintf(&w, "    {\n      area: %s, at: [%.0f, %.0f], width: %.0f,\n      solids: [%s],\n      lights: [%s],\n      nightLights: [%s],\n      smoke: [%s],\n    },\n",
+				boxes([]box{p.area}), p.cut.x0, p.cut.y0, p.cut.x1-p.cut.x0, boxes(p.solids), lights(p.marks, "light"), lights(p.marks, "night"), smoke(p.marks))
 		}
-		w.WriteString("\n];\n")
+		w.WriteString("  ] },\n")
 	}
-	w.WriteString("export const SMOKE = [")
-	for _, m := range marks {
-		if m.Kind == "smoke" {
-			x, y := t.screen(m.P)
-			fmt.Fprintf(&w, "[%.0f, %.0f], ", x, y)
-		}
+	w.WriteString("};\n")
+	list := func(name, about, kind, body string) {
+		fmt.Fprintf(&w, "/** %s */\nexport const %s: readonly %s[] = [%s];\n", about, name, kind, body)
 	}
-	w.WriteString("] as const;\n")
+	list("SOLIDS", "Chão ocupado, fora os prédios.", "Box", boxes(solids))
+	list("COVERS", "Partes de frente.png que cobrem quem passa por trás, da mais distante para a mais próxima.", "Box", boxes(covers))
+	list("LIGHTS", "Luzes acesas o dia todo, fora as dos prédios.", "Light", lights(marks, "light"))
+	list("NIGHT_LIGHTS", "Luzes que acendem à noite, fora as dos prédios.", "Light", lights(marks, "night"))
 	if err := os.WriteFile(out+"/village-layout.ts", []byte(w.String()), 0o644); err != nil {
 		panic(err)
 	}

@@ -157,7 +157,7 @@ export const alchemyTab: Tab = {
       rows: "grade" in choice ? elixirRows(view, choice.grade) : potionRows(view, POTIONS[choice.potion].use, choice.potion),
       title: "grade" in choice ? `Elixir de Proteção, grau ${choice.grade}` : POTIONS[choice.potion].name,
       recipe: "grade" in choice ? elixirSheet(view, choice.grade) : potionSheet(view, choice.potion),
-      board: queueBoard(view, "alchemy"),
+      board: queueBoard(view),
     });
   },
   async handle(action, data, store) {

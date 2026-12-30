@@ -6,11 +6,11 @@ import { familiesOf, FAMILIES, MATERIAL_IDS, MATERIALS } from "../../shared/mate
 import { HUNTS, rankIn } from "../../shared/dungeons.js";
 import { fuseCost, melt, PITY_POINTS, sell } from "../../shared/items.js";
 import { newGame, RuleError, startTraining, type GameState } from "../../shared/state.js";
-import { cancelOrder, elixirRecipe, goToWork, order, PIECE_RECIPES, pieceRecipe, workCost } from "../../shared/work.js";
+import { cancelOrder, elixirRecipe, forge, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
-/** Tempo de uma peça Comum. */
-const PIECE = PIECE_RECIPES[0].seconds * 1000;
+/** Tempo de um lote de elixir. */
+const LOT = elixirRecipe(1).seconds * 1000;
 
 /** Conta com o time treinando: só o rei muda o estoque. */
 function rich(): GameState {
@@ -26,98 +26,65 @@ const refusesUnchanged = (s: GameState, fn: () => void) => {
   assert.deepEqual(s, before);
 };
 
-test("the forge takes the price up front and delivers one piece at a time", () => {
+test("the forge delivers at once, for the price and the points of each piece", () => {
   const s = rich();
-  order(s, { kind: 0, tier: 0, count: 23 });
-  assert.deepEqual([s.gold, s.materials.metal0], [1e6 - 460, 9908]);
-  advance(s, PIECE - 1);
-  assert.equal(s.bag[0][0], 0);
-  advance(s, PIECE);
-  assert.equal(s.bag[0][0], 1);
-  advance(s, HOUR);
-  assert.deepEqual([s.bag[0][0], s.work.queues.forge], [23, []]);
-  assert.deepEqual(s.work.skills.forge, { level: 2, points: 2 });
+  forge(s, { kind: 0, tier: 0, count: 23 });
+  assert.deepEqual([s.gold, s.materials.metal0, s.bag[0][0]], [1e6 - 460, 9908, 23]);
+  assert.deepEqual([s.work.skills.forge, s.work.skills.alchemy.level], [{ level: 2, points: 2 }, 1]);
+  s.materials.metal0 = 4 * 999;
+  forge(s, { kind: 0, tier: 0, count: 999 });
+  assert.deepEqual([s.materials.metal0, s.bag[0][0]], [0, 1022]);
+  assert.ok(s.work.skills.forge.level > 10, "um pedido grande sobe vários níveis");
 });
 
-test("working away yields exactly the same as watching, and stops at twelve hours", () => {
+test("brewing away yields exactly the same as watching, until the queue ends", () => {
   const games = [rich(), rich()];
-  for (const s of games) {
-    order(s, { kind: 0, tier: 0, count: 7 });
-    order(s, { grade: 1, count: 9 });
-    for (let i = 0; i < 2; i++) order(s, { kind: 21, tier: 0, count: 999 });
-  }
+  for (const s of games) order(s, { grade: 1, count: 900 });
   advance(games[0], 5 * HOUR);
   for (let t = 13_000; t < 5 * HOUR; t += 13_000) advance(games[1], t);
   advance(games[1], 5 * HOUR);
   assert.deepEqual({ ...games[1], chest: null }, { ...games[0], chest: null });
-  const report = advance(games[0], 5 * HOUR + 50 * HOUR);
-  assert.equal(report.made[21][0], (12 * HOUR) / PIECE);
-});
-
-test("only making things raises the skill of that place", () => {
-  const s = rich();
-  order(s, { kind: 0, tier: 0, count: 23 });
-  const report = advance(s, HOUR);
-  assert.equal(workCost(1), 90);
-  assert.deepEqual([s.work.skills.forge.level, report.work], [2, { forge: 1 }]);
-  assert.equal(s.work.skills.alchemy.level, 1);
-});
-
-test("the ruler works in one place at a time, and the other queue waits", () => {
-  const s = rich();
-  order(s, { kind: 0, tier: 0, count: 2 });
-  order(s, { grade: 1, count: 1 });
-  advance(s, PIECE / 2);
-  goToWork(s, "alchemy");
-  advance(s, PIECE / 2 + 5 * MINUTE);
-  assert.deepEqual([s.elixirs[1], s.bag[0][0]], [10, 0]);
-  advance(s, PIECE + 5 * MINUTE);
-  assert.deepEqual([s.work.place, s.bag[0][0]], ["forge", 1], "volta à forja e termina o que estava no meio");
-});
-
-test("an idle ruler goes to the new order at once", () => {
-  const s = rich();
-  goToWork(s, "alchemy");
-  order(s, { kind: 0, tier: 0, count: 1 });
-  assert.equal(s.work.place, "forge");
-  order(s, { grade: 1, count: 1 });
-  assert.equal(s.work.place, "forge");
+  assert.equal(games[0].work.queue[0].count, 900 - (5 * HOUR) / LOT);
+  const report = advance(games[0], 100 * HOUR);
+  assert.deepEqual([games[0].work.queue, games[0].elixirs[1] >= 9000, report.work.alchemy! > 0], [[], true, true]);
 });
 
 test("canceling gives back exactly what was not made", () => {
-  const s = rich();
-  order(s, { kind: 0, tier: 0, count: 5 });
-  advance(s, PIECE * 1.5);
-  cancelOrder(s, "forge", 0, { kind: 0, tier: 0, count: 1 });
-  assert.deepEqual([s.gold, s.materials.metal0, s.work.elapsed.forge], [1e6 - 20, 9996, 0]);
-  refusesUnchanged(s, () => cancelOrder(s, "forge", 0, { kind: 0, tier: 0, count: 1 }));
-  order(s, { kind: 7, tier: 0, count: 1 });
-  refusesUnchanged(s, () => cancelOrder(s, "forge", 0, { kind: 0, tier: 0, count: 1 }));
-  refusesUnchanged(s, () => cancelOrder(s, "__proto__" as never, 0, { grade: 1, count: 1 }));
+  const s = rich(), { gold, materials } = elixirRecipe(1);
+  s.buildings.alchemy = 0;
+  order(s, { grade: 1, count: 5 });
+  advance(s, LOT * 1.5);
+  cancelOrder(s, 0, { grade: 1, count: 1 });
+  assert.deepEqual([s.gold, s.materials.slime, s.work.elapsed, s.elixirs[1]], [1e6 - gold, 10_000 - materials.slime!, 0, 10]);
+  refusesUnchanged(s, () => cancelOrder(s, 0, { grade: 1, count: 1 }));
+  order(s, { grade: 1, count: 1 });
+  refusesUnchanged(s, () => cancelOrder(s, 0, { grade: 2, count: 1 }));
+  refusesUnchanged(s, () => cancelOrder(s, "__proto__" as never, { grade: 1, count: 1 }));
 });
 
-test("orders refuse what the ruler cannot make and change nothing", () => {
+test("the ruler refuses what cannot be made and changes nothing", () => {
   const s = rich();
-  const bad = [
-    { kind: 0, tier: 1, count: 1 }, { kind: 0, tier: 6, count: 1 }, { kind: PIECES.length, tier: 0, count: 1 }, { kind: "0", tier: 0, count: 1 },
-    { kind: 0, tier: 0, count: 0 }, { kind: 0, tier: 0, count: -5 }, { kind: 0, tier: 0, count: 1.5 }, { kind: 0, tier: 0, count: 1e9 }, { kind: 0, tier: 0 },
-    { grade: 2, count: 1 }, { grade: 0, count: 1 }, { grade: 1.5, count: 1 }, { grade: undefined, count: 1 }, { grade: 1, count: NaN },
+  const pieces = [
+    { kind: 0, tier: 1, count: 1 }, { kind: 0, tier: 6, count: 1 }, { kind: PIECES.length, tier: 0, count: 1 }, { kind: "0", tier: 0, count: 1 }, { kind: "__proto__", tier: 0, count: 1 },
+    { kind: 0, tier: 0, count: 0 }, { kind: 0, tier: 0, count: -5 }, { kind: 0, tier: 0, count: 1.5 }, { kind: 0, tier: 0, count: 1000 }, { kind: 0, tier: 0 }, { grade: 1, count: 1 },
   ];
-  for (const wanted of bad) refusesUnchanged(s, () => order(s, wanted as never));
+  for (const wanted of pieces) refusesUnchanged(s, () => forge(s, wanted as never));
+  const brews = [{ grade: 2, count: 1 }, { grade: 0, count: 1 }, { grade: 1.5, count: 1 }, { grade: undefined, count: 1 }, { grade: 1, count: NaN }, { kind: 0, tier: 0, count: 1 }];
+  for (const wanted of brews) refusesUnchanged(s, () => order(s, wanted as never));
   s.materials.metal0 = 3;
-  refusesUnchanged(s, () => order(s, { kind: 0, tier: 0, count: 1 }));
+  refusesUnchanged(s, () => forge(s, { kind: 0, tier: 0, count: 1 }));
   s.materials.metal0 = 4;
   s.gold = 19;
-  refusesUnchanged(s, () => order(s, { kind: 0, tier: 0, count: 1 }));
+  refusesUnchanged(s, () => forge(s, { kind: 0, tier: 0, count: 1 }));
 });
 
 test("a higher item level costs more gold, the main material of its band, and needs a hero of that level", () => {
   const s = rich();
   const level10 = 1;
   s.heroes[0].level = 9;
-  refusesUnchanged(s, () => order(s, { kind: level10, tier: 0, count: 1 }));
+  refusesUnchanged(s, () => forge(s, { kind: level10, tier: 0, count: 1 }));
   s.heroes[0].level = 10;
-  order(s, { kind: level10, tier: 0, count: 1 });
+  forge(s, { kind: level10, tier: 0, count: 1 });
   assert.deepEqual([s.gold, s.materials.metal0, s.materials.metal1], [1e6 - 30, 10_000, 9996]);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((rank) => pieceRecipe(rank, 0).gold), [20, 30, 50, 80, 120, 160, 240]);
 });
@@ -182,6 +149,5 @@ test("making a mythic or a divine directly is never cheaper than fusing it from 
     const units = (amounts: readonly number[]) => amounts.reduce((a, b) => a + b);
     assert.ok(made.gold >= attempts * (5 * below.gold + TIERS[tier - 1].fuseGold), `ouro ${tier}`);
     assert.ok(units(made.amounts) >= attempts * 5 * units(below.amounts), `material ${tier}`);
-    assert.ok(made.seconds >= attempts * 5 * below.seconds, `tempo ${tier}`);
   }
 });

@@ -30,7 +30,7 @@ import { setupTips } from "./tips.js";
 import { enterScreen, popIn } from "./transitions.js";
 import { openDialog, say, send, TITLE, type After } from "./ui.js";
 import { createVillage } from "./village.js";
-import { createVillageScreen, type VillageScreen } from "./village-screen.js";
+import { createVillageScreen, phasesOf, type VillageScreen } from "./village-screen.js";
 import { busyAt, resetCount, tickWork } from "./workshop.js";
 
 const store = createStore(
@@ -64,7 +64,7 @@ function pageOf(status: Status): string {
 // ---------- telas ----------
 function renderVillage(): void {
   const view = store.view!;
-  village ??= createVillageScreen(createVillage(busyAt(view)), calm, openScreen);
+  village ??= createVillageScreen(createVillage(busyAt(view), phasesOf(view)), calm, openScreen);
   village.show(view, isSaving());
   renderGroup(byId("group"), view);
   renderLive(view);

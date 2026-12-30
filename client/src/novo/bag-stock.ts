@@ -1,7 +1,9 @@
 // As abas do inventário: peças, materiais, poções e armas de treino. Valem em Heróis, Inventário e Caçada.
 import { ITEM_LEVELS, WAND_IDS } from "../../../shared/catalog.js";
+import { HUNT_TYPES, huntById, powerOn } from "../../../shared/dungeons.js";
 import { extractElement, MATERIAL_IDS, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { POTION_IDS, POTIONS } from "../../../shared/potions.js";
+import { elixirFor } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { WAND_SIZES, wandName } from "../../../shared/wands.js";
 import { usedIn } from "./elixir-info.js";
@@ -15,9 +17,9 @@ export type Shelf = keyof typeof SHELVES;
 export type BagTabId = "items" | Shelf;
 
 /** Um espaço como o das peças: o desenho, o nível no canto de cima e a quantidade no de baixo. O nome fica no aviso do mouse. */
-const useSlot = (target: string, key: string, icon: string, name: string, use: string, goes: string, level: string, count: number, picked?: string | null): string =>
+const useSlot = (target: string, key: string, icon: string, name: string, use: string, goes: string, level: string, count: number, picked?: string | null, inUse = false): string =>
   // Com painel ao lado o clique escolhe; sem ele, leva direto e a janelinha avisa para onde.
-  `<button class="slot" ${target} data-key="${key}" ${picked === undefined ? `data-goes="${goes}"` : `aria-pressed="${key === picked}"`} aria-label="${name}: ${whole(count)}. ${use}.${picked === undefined ? ` ${goes}` : ""}">${icon}${level && `<b class="l">${level}</b>`}<b class="n">${whole(count)}</b></button>`;
+  `<button class="slot${inUse ? " in-use" : ""}" ${target} data-key="${key}" ${picked === undefined ? `data-goes="${goes}"` : `aria-pressed="${key === picked}"`} aria-label="${name}: ${whole(count)}.${inUse ? " Em uso." : ""} ${use}.${picked === undefined ? ` ${goes}` : ""}">${icon}${level && `<b class="l">${level}</b>`}<b class="n">${whole(count)}</b></button>`;
 
 export const placeFor = (id: MaterialId): string => (id === "slime" || id === "horn" || extractElement(id) ? "Abre a Alquimia" : id === "scale" ? "Abre a Fusão" : "Abre a Forja");
 /** Muco, pó de chifre, escama e extratos não têm nível de item. */
@@ -31,9 +33,15 @@ const materialSlots = (view: GameView, picked?: string | null): string =>
 const potionSlots = ({ potions }: GameView, picked?: string | null): string => POTION_IDS.filter((id) => potions[id]).map((id) =>
   useSlot(`data-do="use-potion" data-potion="${id}"`, `use-potion-${id}`, potionIcon(id), POTIONS[id].name, effectOf(id), "Abre a Alquimia", "", potions[id]!, picked)).join("");
 
+/** O grau que o time bebe no andar em que está. Nenhum fora do ar pesado ou com o elixir desligado. */
+function gradeInUse({ activity, autoElixir, elixirs, hunt }: GameView): number | null {
+  const def = huntById(hunt.id);
+  return activity === "dungeon" && autoElixir && !hunt.summon && HUNT_TYPES[def.type].heavyAir ? elixirFor(elixirs, powerOn(def, hunt.floor)) : null;
+}
+
 const elixirSlots = (view: GameView, picked?: string | null): string => Object.entries(view.elixirs).filter(([, doses]) => doses).map(([grade, doses]) =>
   useSlot(`data-do="use-elixir" data-grade="${grade}" data-elixir="${grade}"`, `use-elixir-${grade}`, flask(null, "elixir", Number(grade)), `Elixir de grau ${grade}, serve em ${usedIn(view, Number(grade))}`,
-    "Bebido sozinho nas masmorras de XP", "Abre a Alquimia", `G${grade}`, doses, picked)).join("");
+    "Bebido sozinho nas masmorras de XP", "Abre a Alquimia", `G${grade}`, doses, picked, Number(grade) === gradeInUse(view))).join("");
 
 const wandRows = ({ wands }: GameView): string => WAND_IDS.flatMap((id) => wands[id].map((owned, size) => (owned
   ? `<li class="stock-item" data-wand="${id}:${size}">${wandIcon(id, size)}<span>${wandName(id, size)}<small class="use">${whole(WAND_SIZES[size].charges)} cargas</small></span><em>${whole(owned)}</em></li>` : ""))).join("");

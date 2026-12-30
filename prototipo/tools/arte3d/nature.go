@@ -35,7 +35,7 @@ func (p Pen) Clump(r float64, n int, leaf, core *Mat) {
 		p.S.Prims[len(p.S.Prims)-1].ID = id
 	}
 }
-func (s *Scene) Grp1() int { return len(s.Prims) % 9973 }
+func (s *Scene) Grp1() int { return (len(s.Prims) + s.Skip) % 9973 }
 
 func (p Pen) Oak(size float64, leaf, core *Mat) {
 	h := size * .62

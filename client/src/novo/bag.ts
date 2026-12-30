@@ -112,7 +112,7 @@ async function handleStack(action: string, { kind, tier, plus = 0 }: Worn, store
   else if (action === "sell") {
     if (await sendItem(store, "/sell", tier, `Vender ${what} por ${goldFor(tier, amount)}?`, { kind, count: amount, plus })) return finish(`Vendeu ${what}.`, stackKey("pick", kind, tier, plus));
   } else if (action === "melt") {
-    if (await sendItem(store, "/melt", tier, `Desmontar ${what} em ${meltYield(tier, amount)}?`, { kind, count: amount, plus })) return finish(`Desmontou ${what}.`, stackKey("pick", kind, tier, plus));
+    if (await sendItem(store, "/melt", tier, `Desmontar ${what} em ${meltYield(store.view!, tier, amount)}?`, { kind, count: amount, plus })) return finish(`Desmontou ${what}.`, stackKey("pick", kind, tier, plus));
   }
 }
 function finish(text: string, key: string): After {
@@ -232,7 +232,7 @@ export const bagTab: Tab = {
       // Só os rótulos mudam: redesenhar tudo tiraria o cursor do lugar.
       const amount = clampCount(count, ownedOf(store.view!, chosen));
       byId("sell").textContent = sellLabel(chosen.tier, amount);
-      byId("melt").textContent = meltLabel(chosen.tier, amount);
+      byId("melt").textContent = meltLabel(store.view!, chosen.tier, amount);
       return false;
     }
     return true;

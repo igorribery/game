@@ -1,7 +1,7 @@
 // Peça escolhida na tela Heróis: ficha, equipar, forja, vender e desmontar.
 import { CLASSES, PIECES, placeName, slotAt, TIERS, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
-import { ownedOf } from "../../../shared/items.js";
+import { meltEssence, ownedOf } from "../../../shared/items.js";
 import type { Worn } from "../../../shared/state.js";
 import { heroIn } from "./classes.js";
 import { whole } from "./format.js";
@@ -16,9 +16,9 @@ export type Chosen = { kind: Kind; tier: Tier; plus?: number } | { cls: ClassId;
 /** Quantidade pedida, dentro do que há na pilha. */
 export const clampCount = (count: number, owned: number): number => Math.max(1, Math.min(owned, Math.floor(count) || 1));
 export const goldFor = (tier: Tier, amount: number): string => `${whole(TIERS[tier].sell * amount)} de ouro`;
-export const meltYield = (tier: Tier, amount: number): string => `${whole(TIERS[tier].melt * amount)} de essência`;
+export const meltYield = (view: GameView, tier: Tier, amount: number): string => `${whole(meltEssence(view, tier, amount))} de essência`;
 export const sellLabel = (tier: Tier, amount: number): string => `Vender por ${goldFor(tier, amount)}`;
-export const meltLabel = (tier: Tier, amount: number): string => `Desmontar por ${meltYield(tier, amount)}`;
+export const meltLabel = (view: GameView, tier: Tier, amount: number): string => `Desmontar por ${meltYield(view, tier, amount)}`;
 
 function storedPiece(view: GameView, { kind, tier, plus = 0 }: Worn, count: number): string {
   const { cls } = PIECES[kind];
@@ -30,7 +30,7 @@ function storedPiece(view: GameView, { kind, tier, plus = 0 }: Worn, count: numb
     <div class="row"><label for="count">Quantidade</label>${stepper("count", "count", amount, owned)}
       <button class="btn sm" data-key="all" data-do="all">Todas</button></div>
     <button class="btn wide" data-key="sell" data-do="sell">${art("gold", true)}<span id="sell">${sellLabel(tier, amount)}</span></button>
-    <button class="btn wide" data-key="melt" data-do="melt">${art("essence", true)}<span id="melt">${meltLabel(tier, amount)}</span></button>`;
+    <button class="btn wide" data-key="melt" data-do="melt">${art("essence", true)}<span id="melt">${meltLabel(view, tier, amount)}</span></button>`;
 }
 
 function wornPiece(view: GameView, cls: ClassId, place: Place): string {

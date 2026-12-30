@@ -1,6 +1,6 @@
 // Quanto do golpe de cada elemento entra em cada monstro, no estilo do Tibia: o elemento dele dá a base e a espécie ajusta.
 import type { Element } from "./catalog.js";
-import type { MonsterId } from "./dungeons.js";
+import type { BossId, MonsterId } from "./dungeons.js";
 
 /** 1 é o golpe inteiro, 0 é imune. */
 export type Defenses = Readonly<Record<Element, number>>;
@@ -61,7 +61,7 @@ const GROVE: Partial<Defenses> = { fisico: -5, fogo: 5, terra: -5 };
 const PALACE: Partial<Defenses> = { fisico: -5, fogo: -5, raio: 5 };
 
 /** O que a espécie soma à base, em pontos de %. */
-const BY_MONSTER: Readonly<Record<MonsterId, Partial<Defenses>>> = {
+const BY_MONSTER: Readonly<Record<Exclude<MonsterId, BossId>, Partial<Defenses>>> = {
   rat: CELLAR, bug: BURROW, rotworm: ROOTS, skeleton: OSSUARY, troll: CAVE, orc: CAMP,
   centipede: ROOTS, giantMole: ROOTS, firefly: BURROW, lunaMoth: BURROW, cockroach: CELLAR, thief: CELLAR,
   zombie: CRYPT, bat: CRYPT, wraith: CRYPT, sparkToad: SEWER, electricSlime: SEWER, electricEel: SEWER,
@@ -85,7 +85,7 @@ const BY_MONSTER: Readonly<Record<MonsterId, Partial<Defenses>>> = {
 const LIST = Object.keys(BY_ELEMENT) as Element[];
 
 export function defensesOf(monster: MonsterId, element: Element): Defenses {
-  const base = BY_ELEMENT[element], shift = BY_MONSTER[monster];
+  const base = BY_ELEMENT[element], shift = BY_MONSTER[monster as Exclude<MonsterId, BossId>] ?? {}; // os chefes têm a tabela deles em bosses.ts
   const part = (attack: Element): number => {
     // A imunidade e a Luz contra as Trevas são iguais em todas as espécies.
     if (base[attack] === 0 || base[attack] === LIGHT_ON_DARK) return base[attack] / 100;

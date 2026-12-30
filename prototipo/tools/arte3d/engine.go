@@ -55,6 +55,7 @@ type Mat struct {
 }
 
 type Scene struct {
+	Skip   int // soma à semente das formas seguintes, que vem da ordem delas
 	Prims  []Prim
 	ID     int32
 	Grp    int32
@@ -98,7 +99,7 @@ func (s *Scene) add(p Prim, lo, hi V) {
 	}
 	p.ID, p.Grp = s.ID, s.Grp
 	if p.Seed == 0 {
-		p.Seed = len(s.Prims) + 1
+		p.Seed = len(s.Prims) + s.Skip + 1
 	}
 	s.Prims = append(s.Prims, p)
 }

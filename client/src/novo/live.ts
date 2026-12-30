@@ -1,6 +1,7 @@
 // O que o grupo está fazendo agora: o quadro no canto da vila e os números que substituem a animação.
 import { skillCost } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type ClassId } from "../../../shared/catalog.js";
+import { foeNow } from "../../../shared/bosses.js";
 import { huntById, stagesOn } from "../../../shared/dungeons.js";
 import { trainedSkills, type Hero, type Hunt } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -51,7 +52,7 @@ export function trainingList(view: GameView, zoom: number): string {
 export function renderLive(view: GameView): void {
   const training = view.activity === "training";
   const { name } = huntById(view.hunt.id);
-  const title = training ? "Treinando" : `${name}, ${view.hunt.challenge ? "boss" : `andar ${view.hunt.floor}`}`;
+  const title = training ? "Treinando" : view.hunt.summon ? `Chefe: ${foeNow(view.hunt).name}` : `${name}, ${view.hunt.challenge ? "boss" : `andar ${view.hunt.floor}`}`;
   byId("live").classList.toggle("folded", folded);
   paint(byId("live-head"), `<h2>${title}</h2>
     <button class="btn sm" data-key="fold" data-do="fold" aria-expanded="${!folded}">${folded ? "Abrir" : "Recolher"}</button>`);

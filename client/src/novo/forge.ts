@@ -16,7 +16,7 @@ import { pickRefine, refineAction, refineParts, REFINE_FRAME, resetRefine } from
 import { itemIcon, itemName, stackSlot, stillSlot } from "./slots.js";
 import type { Store } from "./store.js";
 import { materialIcon, portrait, say, screenTitle, sendItem, toggle, type Tab, tags } from "./ui.js";
-import { boardTitle, costTile, goldTile, handleWork, recipeSheet, resetCount, typeCount, workBoard } from "./workshop.js";
+import { boardTitle, costTile, goldTile, handleWork, recipeSheet, resetCount, skillBar, typeCount } from "./workshop.js";
 
 let mode: "make" | "fuse" | "refine" = "make";
 /** Nulo: ainda na peça sugerida, a primeira do time. */
@@ -190,7 +190,7 @@ export const forgeTab: Tab = {
     const kind = kindNow(view), shown = tierNow();
     const modeButton = (id: typeof mode, label: string) => toggle(mode === id, label, `mode-${id}`, "mode", `data-mode="${id}"`);
     const modes = modeButton("make", "Criar") + modeButton("fuse", "Fusão") + modeButton("refine", "Refinar");
-    const board = { "board-title": boardTitle(view, "forge"), board: workBoard(view, "forge") };
+    const board = { "board-title": boardTitle(view, "forge"), board: skillBar(view, "forge") };
     if (mode === "refine") return paintParts(root, REFINE_FRAME, { modes, ...refineParts(view), ...board });
     paintParts(root, FRAME, {
       modes,

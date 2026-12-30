@@ -63,8 +63,8 @@ const elementPotion = (use: ElementUse, element: Element, size: PotionSize): Pot
 
 const ALL: readonly PotionDef[] = [
   ...(["attack", "guard"] as const).flatMap((use) => POTION_SIZES.flatMap((_, size) => (Object.keys(ELEMENTS) as Element[]).map((element) => elementPotion(use, element, size as PotionSize)))),
-  // O ingrediente dela só virá dos chefes da aba Chefes, que ainda não abriu.
-  { id: "xp", use: "xp", name: "Poção de XP", element: null, size: null, part: XP_POTION.bonus, level: XP_POTION.level, gold: XP_POTION.gold, materials: {}, seconds: XP_POTION.seconds, points: XP_POTION.points, closed: "Falta o ingrediente raro que virá da aba Chefes, ainda fechada." },
+  // O ingrediente dela só vem dos chefes da aba Chefes.
+  { id: "xp", use: "xp", name: "Poção de XP", element: null, size: null, part: XP_POTION.bonus, level: XP_POTION.level, gold: XP_POTION.gold, materials: { heart: 1 }, seconds: XP_POTION.seconds, points: XP_POTION.points },
 ];
 export const POTIONS = Object.fromEntries(ALL.map((potion) => [potion.id, potion])) as Readonly<Record<PotionId, PotionDef>>;
 export const POTION_IDS = ALL.map(({ id }) => id);
@@ -86,5 +86,5 @@ export const suits = (id: PotionId, cls: ClassId): boolean => POTIONS[id].use !=
 export const strongest = (stock: Partial<Record<PotionId, number>>, use: ElementUse, element: Element): PotionId | null =>
   ([2, 1, 0] as const).map((size): PotionId => `${use}_${element}_${size}`).find((id) => (stock[id] ?? 0) > 0) ?? null;
 
-/** Quanto a XP do herói rende com o que ele bebeu. */
-export const xpBoost = (buffs: Buffs): number => 1 + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);
+/** Quanto a XP do herói rende com o que ele bebeu e com o prédio das Masmorras. Os dois somam, sem multiplicar. */
+export const xpBoost = (buffs: Buffs, building = 0): number => 1 + building + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);

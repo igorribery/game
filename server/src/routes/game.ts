@@ -2,9 +2,10 @@ import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
 import { refine } from "../../../shared/refine.js";
-import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type GameState } from "../../../shared/state.js";
+import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, summonBoss, unlockHero, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
-import { cancelOrder, goToWork, order } from "../../../shared/work.js";
+import { build, CONFIRM_BUILDING } from "../../../shared/buildings.js";
+import { cancelOrder, forge, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
 import { readGame, startGame, withGame } from "../services/gameService.js";
 import { asyncHandler, HttpError } from "../utils/errors.js";
@@ -25,24 +26,27 @@ const actions: Record<string, Action> = {
   ability: (state, { cls, slot, ability }) => setAbility(state, cls, slot, ability),
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
   boss: (state, { id }, now) => challengeBoss(state, id, now),
+  summon: (state, { boss, difficulty }, now) => summonBoss(state, boss, difficulty, now),
   train: (state, _body, now) => startTraining(state, now),
   equip: (state, { best, cls, kind, tier, plus }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier, plus)),
   unequip: (state, { cls, slot }) => unequip(state, cls, slot),
+  forge: (state, { kind, tier, count }) => forge(state, { kind, tier, count }),
   // Só os campos conhecidos entram na fila, que fica gravada no save.
-  forge: (state, { kind, tier, count }) => order(state, { kind, tier, count }),
   brew: (state, { grade, potion, count }) => order(state, potion === undefined ? { grade, count } : { potion, count }),
   drink: (state, { cls, potion }) => drinkPotion(state, cls, potion),
   auto: (state, { cls, on }) => setAutoPotions(state, cls, on),
   elixir: (state, { on }) => setAutoElixir(state, on),
-  cancel: (state, { place, index, kind, tier, grade, potion }) =>
-    cancelOrder(state, place, index, place === "forge" ? { kind, tier, count: 1 } : potion === undefined ? { grade, count: 1 } : { potion, count: 1 }),
-  work: (state, { place }) => goToWork(state, place),
+  cancel: (state, { index, grade, potion }) => cancelOrder(state, index, potion === undefined ? { grade, count: 1 } : { potion, count: 1 }),
   buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
   wand: (state, { cls, skill }) => setWand(state, cls, skill),
   sell: confirmed((state, { kind, tier, count, plus }) => sell(state, kind, tier, count, plus)),
   melt: confirmed((state, { kind, tier, count, plus }) => melt(state, kind, tier, count, plus)),
   fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
   refine: (state, { cls, slot }) => refine(state, cls, slot),
+  build: (state, { id, from, confirm }) => {
+    if (from >= CONFIRM_BUILDING && confirm !== true) throw new HttpError(409, "Esta obra é cara. Confirme para continuar.", { code: "confirm" });
+    build(state, id, from);
+  },
   chest: (state) => {
     state.chest = null;
   },

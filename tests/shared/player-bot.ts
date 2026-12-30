@@ -1,5 +1,6 @@
 // Jogador simulado, para medir o ritmo e o ouro com o motor real.
 import { advance } from "../../shared/advance.js";
+import { build, buildCost, BUILDING_IDS, materialsFor, missingToBuild, type BuildCost, type BuildingId } from "../../shared/buildings.js";
 import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
 import type { MaterialId } from "../../shared/materials.js";
 import { FLOORS, foeOf, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
@@ -8,7 +9,7 @@ import { MAX_PLUS, refine, refineCost } from "../../shared/refine.js";
 import { bestLevel, challengeBoss, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
 import { elementsOf, POTION_SIZES, POTIONS, type PotionId, type PotionSize } from "../../shared/potions.js";
-import { elixirRecipe, FLOORS_PER_GRADE, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
+import { elixirRecipe, FLOORS_PER_GRADE, forge, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
 const HALF_HOUR = 30 * 60_000;
 const DAY = 24 * 3_600_000;
@@ -83,7 +84,7 @@ function trainFor(state: GameState, time: number, now: number): number {
 
 /** Deixa uma sessão de treino coberta para cada herói, enquanto sobrar ouro, e treina a skill mais baixa. */
 function buyWands(state: GameState, time: number): void {
-  const reserve = 2 * bestRecipe(state).gold + 2 * elixirNow(state).gold;
+  const reserve = goldReserve(state);
   const share = (state.gold - reserve) / state.heroes.length;
   const session = time / 1000 / SECONDS_PER_CHARGE;
   for (const hero of state.heroes) {
@@ -136,7 +137,7 @@ function missingMaterials(state: GameState): MaterialId[] {
 
 /** Ouro sobrando e forja parada: falta material, e só indo buscar ele o jogo anda. */
 const starved = (state: GameState): boolean =>
-  bestLevel(state) >= BEGINNER_LEVEL && !state.work.queues.forge.length && state.gold >= bestRecipe(state).gold;
+  bestLevel(state) >= BEGINNER_LEVEL && state.gold >= bestRecipe(state).gold;
 
 /** Entre as masmorras abertas do tipo, vai onde o time chega mais longe, de preferência atrás de um material que falta.
  * Com a forja parada, vai atrás do que mais falta, mesmo que ele more em outro tipo ou em uma faixa baixa. */
@@ -170,9 +171,12 @@ function manage(state: GameState, classes: ClassId[], refining: boolean): void {
   equipBest(state);
   fuseAll(state);
   equipBest(state);
-  brew(state);
-  brewPotions(state);
-  forge(state);
+  buildAll(state);
+  holdingMaterials(state, () => {
+    brew(state);
+    brewPotions(state);
+    forgeAll(state);
+  });
   if (refining) refineSpare(state);
 }
 
@@ -197,19 +201,52 @@ function improves(state: GameState, kind: Kind, tier: Tier): boolean {
 
 function brew(state: GameState): void {
   const grade = Math.ceil(state.record / FLOORS_PER_GRADE);
-  const queued = state.work.queues.alchemy.reduce((sum, { count }) => sum + count * LOT_DOSES, 0);
+  const queued = state.work.queue.reduce((sum, { count }) => sum + count * LOT_DOSES, 0);
   const known = Math.min(grade, Math.floor((state.work.skills.alchemy.level + 1) / 2));
   // Um grau que ainda não alcança o andar só serve para treinar a alquimia.
   if (queued || (known === grade && (state.elixirs[known] ?? 0) >= DOSES_PER_SESSION)) return;
   if (!missingFor(state, elixirRecipe(known), 1)) order(state, { grade: known, count: 1 });
 }
 
-/** Refina primeiro o passo mais barato, só com o ouro que sobra depois da reserva da forja e do elixir. */
+/** A obra seguinte de cada prédio que o herói mais forte já libera. */
+const openWorks = (state: GameState): { id: BuildingId; cost: BuildCost }[] =>
+  BUILDING_IDS.map((id) => ({ id, cost: buildCost(id, state.buildings[id])! })).filter(({ cost }) => cost && cost.level <= bestLevel(state));
+
+/** Evolui o prédio mais barato que puder pagar, com o ouro que sobra da reserva da forja. */
+function buildAll(state: GameState): void {
+  for (;;) {
+    const reserve = goldReserve(state);
+    const [next] = openWorks(state).filter(({ id, cost }) => state.gold - reserve >= cost.gold && !missingToBuild(state, id)).sort((a, b) => a.cost.gold - b.cost.gold);
+    if (!next) return;
+    build(state, next.id, state.buildings[next.id]);
+  }
+}
+
+/** Deixa de lado o material das próximas obras enquanto o rei trabalha. */
+function holdingMaterials(state: GameState, work: () => void): void {
+  const held: [MaterialId, number][] = [];
+  for (const { cost } of openWorks(state)) {
+    let left = cost.material;
+    for (const id of materialsFor(cost)) {
+      const kept = Math.min(left, state.materials[id]);
+      state.materials[id] -= kept;
+      left -= kept;
+      held.push([id, kept]);
+    }
+  }
+  work();
+  for (const [id, kept] of held) state.materials[id] += kept;
+}
+
+const goldReserve = (state: GameState): number => 2 * bestRecipe(state).gold + 2 * elixirNow(state).gold;
+
+/** Refina primeiro o passo mais barato, só com o ouro que sobra depois da reserva da forja e do elixir, e sem gastar a essência da próxima obra. */
 function refineSpare(state: GameState): void {
-  const reserve = 2 * bestRecipe(state).gold + 2 * elixirNow(state).gold;
+  const reserve = goldReserve(state);
+  const saved = Math.max(0, ...openWorks(state).map(({ cost }) => cost.essence));
   for (;;) {
     const steps = state.heroes.flatMap(({ cls, gear }) => slotsOf(cls).flatMap((slot) => (gear[slot] && (gear[slot]!.plus ?? 0) < MAX_PLUS ? [{ cls, slot, ...refineCost(gear[slot]!) }] : [])))
-      .filter(({ gold, essence }) => state.gold - reserve >= gold && state.essence >= essence).sort((a, b) => a.gold - b.gold);
+      .filter(({ gold, essence }) => state.gold - reserve >= gold && state.essence - saved >= essence).sort((a, b) => a.gold - b.gold);
     if (!steps.length) return;
     refine(state, steps[0].cls, steps[0].slot);
   }
@@ -219,7 +256,7 @@ function refineSpare(state: GameState): void {
 function brewPotions(state: GameState): void {
   const { level } = state.work.skills.alchemy;
   const size = POTION_SIZES.findLastIndex((one) => one.level <= level) as PotionSize;
-  if (size < 0 || state.work.queues.alchemy.length) return;
+  if (size < 0 || state.work.queue.length) return;
   const foe = foeOf(huntById(state.hunt.id), state.hunt.floor);
   for (const hero of state.heroes) {
     hero.autoPotions = true;
@@ -231,13 +268,20 @@ function brewPotions(state: GameState): void {
 }
 
 /** Faz a melhor peça que o rei consegue para o espaço mais fraco. Se nada melhora, repete a melhor: treina a forja e junta peças para fundir. */
-function forge(state: GameState): void {
-  if (state.work.queues.forge.length) return;
+function forgeOne(state: GameState): boolean {
   const top = bestTier(state);
   for (let tier = top; tier >= 0; tier--) {
     const options = wishes(state, tier as Tier).filter(({ kind }) => !missingFor(state, pieceRecipe(kind, tier as Tier), 1));
-    if (options.length && (options[0].gain > 1 || tier === top)) return order(state, { kind: options[0].kind, tier: tier as Tier, count: 1 });
+    if (options.length && (options[0].gain > 1 || tier === top)) {
+      forge(state, { kind: options[0].kind, tier: tier as Tier, count: 1 });
+      return true;
+    }
   }
+  return false;
+}
+/** A forja entrega na hora: trabalha até acabar o material da visita. */
+function forgeAll(state: GameState): void {
+  for (let i = 0; i < 200 && forgeOne(state); i++);
 }
 const usableRank = (level: number): number => ITEM_LEVELS.findLastIndex((needed) => needed <= level);
 

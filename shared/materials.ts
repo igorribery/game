@@ -6,7 +6,7 @@ export type Family = "metal" | "wood" | "leather" | "cloth" | "bone" | "gem";
 export type ForgeMaterial = `${Family}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 /** Solto pelos monstros do elemento, em qualquer masmorra. */
 export type Extract = `extract_${Element}`;
-export type MaterialId = ForgeMaterial | "slime" | "horn" | "scale" | Extract;
+export type MaterialId = ForgeMaterial | "slime" | "horn" | "scale" | "heart" | Extract;
 
 /** Nome do material em cada faixa. A ordem das famílias é a das linhas do desenho. */
 const NAMES: Readonly<Record<Family, readonly string[]>> = {
@@ -33,6 +33,7 @@ export const MATERIALS = {
   slime: { name: "Muco", use: "Elixir até o grau 8, poções Menores e Médias" },
   horn: { name: "Pó de chifre", use: "Elixir do grau 9 em diante, poções Fortes" },
   scale: { name: "Escama", use: "Fundir de Lendário para cima" },
+  heart: { name: "Coração Elemental", use: "Poção de XP. Só os chefes da aba Chefes soltam" },
   ...Object.fromEntries(ALL_ELEMENTS.map((element) => [extractOf(element), { name: `Extrato de ${ELEMENTS[element].name}`, use: `Poções de ${ELEMENTS[element].name}` }])),
 } as Readonly<Record<MaterialId, { name: string; use: string }>>;
 export const MATERIAL_IDS = Object.keys(MATERIALS) as MaterialId[];

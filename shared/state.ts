@@ -7,10 +7,12 @@ import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
+import { newBuildings, type Buildings } from "./buildings.js";
+import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, type Difficulty } from "./bosses.js";
 import { effectsOf, refined, wornStats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 18;
+export const STATE_VERSION = 23;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -46,6 +48,8 @@ export interface Hunt {
   shielded: boolean;
   /** O grupo está enfrentando o boss: uma luta só, com a chave já gasta. */
   challenge: boolean;
+  /** Boss da aba Chefes em luta, e a caçada para a qual o grupo volta. `training`: ele treinava, e volta ao treino. */
+  summon?: { boss: BossId; difficulty: Difficulty; back: Hunt; training?: boolean };
 }
 
 export interface Training {
@@ -83,17 +87,19 @@ export interface Hero {
   xpPotionAt?: number;
 }
 
-/** Onde o rei trabalha: um lugar por vez. */
+/** Lugares com uma skill do rei. */
 export type Workshop = "forge" | "alchemy";
-/** Pedido na fila: peças, lotes de elixir de um grau, ou poções.
- * `paid` e `paidGold`: o que cada unidade custou, quando foi pedida com uma receita antiga. É o que o cancelamento devolve. */
-export type Order = ({ kind: Kind; tier: Tier } | { grade: number } | { potion: PotionId }) & { count: number; paid?: Partial<Record<MaterialId, number>>; paidGold?: number };
+/** Pedido na fila da Alquimia: lotes de elixir de um grau, ou poções.
+ * `paidGold`: o ouro que cada unidade custou, quando foi pedida com uma receita antiga. É o que o cancelamento devolve. */
+export type Order = ({ grade: number } | { potion: PotionId }) & { count: number; paidGold?: number };
+/** Peças para a Forja fazer na hora. */
+export interface PieceOrder { kind: Kind; tier: Tier; count: number }
 
 export interface Work {
-  place: Workshop;
-  queues: Record<Workshop, Order[]>;
+  /** Fila da Alquimia. A Forja entrega na hora. */
+  queue: Order[];
   /** Tempo já gasto na unidade que está sendo feita, em ms. */
-  elapsed: Record<Workshop, number>;
+  elapsed: number;
   skills: Record<Workshop, Training>;
   /** Até quando o trabalho já foi contado, em ms. */
   clock: number;
@@ -122,18 +128,18 @@ export interface Report {
   /** Peças que caíram prontas, por [peça][raridade]. */
   items: number[][];
   materials: Partial<Record<MaterialId, number>>;
-  /** Peças que o rei terminou, por [peça][raridade]. */
-  made: number[][];
   /** Doses de elixir que o rei terminou. */
   elixirs: number;
   /** Poções que o rei terminou. */
   potions: number;
   /** Cargas de varinha gastas por herói. */
   wands: Partial<Record<ClassId, number>>;
+  /** Varinhas ganhas dos chefes, por `maestria:tamanho`. */
+  wandsWon: Partial<Record<`${WandId}:${number}`, number>>;
   /** Níveis que o rei ganhou em cada lugar. */
   work: Partial<Record<Workshop, number>>;
-  /** O limite de ausência foi atingido. */
-  capped: boolean;
+  /** O time ficou 12 horas sozinho na masmorra e saiu para treinar. */
+  rested: boolean;
 }
 
 /** O que a caçada rendeu desde a entrada na masmorra, para o analisador. */
@@ -154,6 +160,8 @@ export interface Tally {
 export interface GameState {
   version: typeof STATE_VERSION;
   seed: number;
+  /** Sorte da alquimia, separada da luta: o resultado não pode depender de quando o jogo pergunta. */
+  brewSeed: number;
   /** Nulo em contas antigas, até o jogador escolher. */
   ruler: Ruler | null;
   heroes: Hero[];
@@ -172,6 +180,14 @@ export interface GameState {
   keys: Partial<Record<HuntId, number>>;
   /** Bosses vencidos em cada masmorra. */
   slain: Partial<Record<HuntId, number>>;
+  /** Abates guardados por elemento, que invocam os chefes. */
+  souls: Partial<Record<Element, number>>;
+  /** Chefes de elemento já vencidos em cada dificuldade, até completar os 7. */
+  beaten: Partial<Record<Difficulty, BossId[]>>;
+  /** Invocações do Final Lord guardadas. */
+  lordCalls: Partial<Record<Difficulty, number>>;
+  /** Chefes já vencidos ao menos uma vez em cada dificuldade: a varinha só sai nessa vez. */
+  firstWins: Partial<Record<Difficulty, BossId[]>>;
   kills: number;
   gold: number;
   essence: number;
@@ -189,6 +205,8 @@ export interface GameState {
   /** Armas de treino fechadas, por tamanho. */
   wands: Record<WandId, number[]>;
   work: Work;
+  /** Nível de cada prédio da vila. */
+  buildings: Buildings;
   /** Proteção por falha, em pontos: `pity[faixa de nível][raridade de origem]`. Separada por nível para uma falha barata não valer numa peça cara. */
   pity: number[][];
   /** Fim da última luta completa ou do último trecho de treino, em ms. */
@@ -237,7 +255,7 @@ export const newHunt = (id: HuntId, floor: number, locked = false): Hunt => ({
 export const noMaterials = (): Record<MaterialId, number> => Object.fromEntries(MATERIAL_IDS.map((id) => [id, 0])) as Record<MaterialId, number>;
 
 export const newWork = (now: number): Work => ({
-  place: "forge", queues: { forge: [], alchemy: [] }, elapsed: { forge: 0, alchemy: 0 },
+  queue: [], elapsed: 0,
   skills: { forge: { level: 1, points: 0 }, alchemy: { level: 1, points: 0 } }, clock: now,
 });
 
@@ -259,11 +277,14 @@ export function crown(state: GameState, look: Ruler["look"], name: string): void
   state.ruler = newRuler(look, name);
 }
 
+export const brewSeedOf = (seed: number): number => step(seed ^ 0x5bd1e995).seed;
+
 export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | null = null): GameState {
   assertClass(cls);
   return {
     version: STATE_VERSION,
     seed,
+    brewSeed: brewSeedOf(seed),
     ruler,
     heroes: [newHero(cls, 1, STARTING_SKILL)],
     team: [cls],
@@ -273,6 +294,10 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     cleared: {},
     keys: {},
     slain: {},
+    souls: {},
+    beaten: {},
+    lordCalls: {},
+    firstWins: {},
     kills: 0,
     gold: 0,
     essence: 0,
@@ -284,6 +309,7 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     potions: {},
     wands: noWands(),
     work: newWork(now),
+    buildings: newBuildings(),
     pity: ITEM_LEVELS.map(() => TIERS.map(() => 0)),
     clock: now,
     seenAt: now,
@@ -392,7 +418,7 @@ export function refillPotions(state: GameState): void {
   if (state.activity !== "dungeon") return;
   const thirsty = state.team.map((cls) => heroOf(state, cls)).filter(({ autoPotions }) => autoPotions);
   if (!thirsty.length || !Object.keys(state.potions).length) return;
-  const foe = foeOf(huntById(state.hunt.id), state.hunt.floor);
+  const foe = foeNow(state.hunt);
   for (const hero of thirsty) {
     const wanted: Record<(typeof POTION_USES)[number], () => PotionId | null> = {
       attack: () => strongest(state.potions, "attack", SKILLS[bestSkill(toFighter(hero), foe)].element!),
@@ -439,6 +465,7 @@ export function drinkAll(state: GameState): void {
 function restartFloor(state: GameState, now: number): void {
   state.clock = now;
   delete state.tally; // o analisador conta só a sessão: o mesmo time, sem sair da masmorra
+  state.hunt = state.hunt.summon?.back ?? state.hunt;
   state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
   drinkAll(state);
 }
@@ -446,6 +473,7 @@ function restartFloor(state: GameState, now: number): void {
 /** O que vem depois de uma luta. Não altera a caçada recebida. */
 export function nextHunt(hunt: Hunt, win: boolean, vitals: Vital[]): Hunt {
   // Vencendo ou não o boss, o grupo volta ao andar de onde saiu, do começo.
+  if (hunt.summon) return { ...hunt.summon.back, wave: 0, vitals: [] };
   if (hunt.challenge) return { ...hunt, challenge: false, wave: 0, vitals: [], shielded: false, wins: 0, falls: 0 };
   if (win && hunt.wave < stagesOn(huntById(hunt.id), hunt.floor)) return { ...hunt, wave: hunt.wave + 1, vitals };
   return { ...hunt, wave: 0, vitals: [], shielded: false, ...(win ? afterBoss(hunt) : afterFall(hunt)) };
@@ -540,6 +568,34 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
   state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
   state.clock = now;
   drinkAll(state);
+}
+
+/** Invoca um chefe da aba Chefes: gasta os abates do elemento, ou a invocação do Lord, vença ou não. */
+export function summonBoss(state: GameState, id: BossId, difficulty: Difficulty, now: number): void {
+  if (!isBoss(id) || !isDifficulty(difficulty)) throw new RuleError("boss", "Chefe desconhecido.");
+  if (state.activity === "dungeon" && state.hunt.summon) throw new RuleError("boss", "O grupo já está enfrentando um chefe.");
+  if (state.activity === "dungeon" && state.hunt.challenge) throw new RuleError("boss", "O grupo está enfrentando o boss da masmorra.");
+  spendCall(state, id, difficulty);
+  const training = state.activity === "training";
+  const { arena } = BOSSES[id];
+  const back = state.hunt.summon?.back ?? { ...state.hunt, wave: 0, vitals: [], challenge: false };
+  delete state.tally;
+  state.activity = "dungeon";
+  // `shielded`: o ar pesado não vale na luta de um chefe, e nenhum elixir é gasto.
+  state.hunt = { ...newHunt(arena, FLOORS), challenge: true, shielded: true, summon: { boss: id, difficulty, back, ...(training && { training }) } };
+  state.clock = now;
+  refillPotions(state);
+}
+
+function spendCall(state: GameState, id: BossId, difficulty: Difficulty): void {
+  if (id === LORD) {
+    if (!state.lordCalls[difficulty]) throw new RuleError("key", "Vença os 7 chefes nesta dificuldade para invocar o Lord.");
+    state.lordCalls[difficulty]!--;
+    return;
+  }
+  const { element } = BOSSES[id], { cost } = DIFFICULTIES[difficulty];
+  if ((state.souls[element] ?? 0) < cost) throw new RuleError("key", `Faltam abates de ${ELEMENTS[element].name} para invocar.`);
+  state.souls[element]! -= cost;
 }
 
 const wornBy = (hero: Hero): Worn[] => Object.values(hero.gear).filter((worn) => worn !== undefined);

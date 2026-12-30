@@ -1,7 +1,7 @@
 // O herói escolhido: XP, boneco com os 8 lugares, números e lugar no time.
 import { bestSkill, damage, life, matchup, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, MAX_TEAM, placeName, SKILLS, slotAt, type ClassId } from "../../../shared/catalog.js";
-import { foeOf, huntById } from "../../../shared/dungeons.js";
+import { foeNow } from "../../../shared/bosses.js";
 import { bestLevel, toFighter, type Hero } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import type { Chosen } from "./bag-piece.js";
@@ -27,7 +27,7 @@ const number = (label: string, value: string): string => `<div><small class="mut
 
 /** O golpe que o herói usa na ala atual, e como o monstro reage a ele. */
 export function heroNumbers(hero: Hero, view: GameView): string {
-  const foe = foeOf(huntById(view.hunt.id), view.hunt.floor);
+  const foe = foeNow(view.hunt);
   const fighter = toFighter(hero);
   const id = bestSkill(fighter, foe);
   const { element, name } = SKILLS[id];

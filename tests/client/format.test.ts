@@ -1,3 +1,4 @@
+import { fightStats } from "../../client/src/novo/format.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { duration, short, whole } from "../../client/src/novo/format.js";
@@ -15,4 +16,9 @@ test("whole numbers never round up", () => {
 test("durations are easy to read", () => {
   const cases: [number, string][] = [[43_200, "12 h"], [5400, "1 h 30 min"], [300, "5 min"], [59, "59 s"], [3_659, "1 h"]];
   for (const [value, text] of cases) assert.equal(duration(value), text);
+});
+
+test("the corner of the fight counts damage and kills per minute, and warns when the air takes damage", () => {
+  assert.deepEqual(fightStats(10, 33.4, false), ["Dano/min 600", "33 abates/min"]);
+  assert.deepEqual(fightStats(10, 33.4, true), ["Dano/min 600", "33 abates/min", "−20% sem elixir"]);
 });

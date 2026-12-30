@@ -67,10 +67,10 @@ export const CRIT = { chance: 0.05, bonus: 0.5 };
 /** O dano base já conta com o crítico que todos têm. */
 const BASE_CRIT = 1 + CRIT.chance * CRIT.bonus;
 
-/** Quanto do golpe entra. `pierced`: parte da resistência física que ele ignora. */
+/** Quanto do golpe entra. `pierced`: parte da resistência física que ele ignora; a imunidade não se fura. */
 export const matchup = (element: Element, { takes }: Foe, pierced = 0): number => {
   const part = takes[element] ?? 1;
-  return element === "fisico" && part < 1 ? 1 - (1 - part) * (1 - pierced) : part;
+  return element === "fisico" && part > 0 && part < 1 ? 1 - (1 - part) * (1 - pierced) : part;
 };
 
 const skillOf = (f: Fighter, id: SkillId): number => f.skills[id] ?? 0;

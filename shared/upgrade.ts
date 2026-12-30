@@ -2,9 +2,16 @@
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { startingAbilities } from "./abilities.js";
 import { mob, STARTING_SKILL } from "./balance.js";
+import { newBuildings } from "./buildings.js";
 import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
 import { familiesOf, materialOf, type Family, type MaterialId } from "./materials.js";
-import { bestLevel, emptyItems, newHunt, openFloor, newWork, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
+import { bestLevel, brewSeedOf, emptyItems, newHunt, openFloor, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
+import { learn, PIECE_RECIPES } from "./work.js";
+
+/** O trabalho do rei até a versão 21: uma fila por lugar. */
+const oldWork = (clock: number) => ({
+  place: "forge", queues: { forge: [], alchemy: [] }, elapsed: { forge: 0, alchemy: 0 }, skills: { forge: { level: 1, points: 0 }, alchemy: { level: 1, points: 0 } }, clock,
+});
 
 /** Até a versão 4 havia uma peça por espaço, sem nível, com estes multiplicadores por raridade. */
 const OLD_POWER = [1, 1.4, 2, 3, 4.5, 7, 11];
@@ -42,7 +49,7 @@ function fromVersion3(old: any): any {
   const chest = old.chest && { materials: {}, made: emptyStacks(), elixirs: 0, work: {}, ...old.chest, items: splitPieces(old.chest.items, owned) };
   return {
     ...old, version: 4, heroes, bag: splitPieces(old.bag, owned), chest,
-    materials: noMaterials(), elixirs: {}, work: newWork(old.seenAt), hunt: { ...newHunt(id, floor, locked), home },
+    materials: noMaterials(), elixirs: {}, work: oldWork(old.seenAt), hunt: { ...newHunt(id, floor, locked), home },
   };
 }
 
@@ -258,11 +265,43 @@ function fromVersion16(old: any): GameState {
 }
 
 /** Versão 17: a proteção da fusão era uma só para todos os níveis. O que havia passa a valer só no nível mais baixo. */
-const fromVersion17 = (old: any): GameState => ({
-  ...old, version: STATE_VERSION, pity: ITEM_LEVELS.map((_, rank) => old.pity.map((points: number) => (rank ? 0 : points))),
+const fromVersion17 = (old: any): any => ({
+  ...old, version: 18, pity: ITEM_LEVELS.map((_, rank) => old.pity.map((points: number) => (rank ? 0 : points))),
 });
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17 };
+/** Versão 18: não havia a aba Chefes. A contagem de abates começa agora. */
+const fromVersion18 = (old: any): any => ({
+  ...old, version: 19, souls: {}, beaten: {}, lordCalls: {}, materials: { ...noMaterials(), ...old.materials },
+});
+
+/** Versão 19: os chefes não davam varinha. A primeira vitória de cada um ainda está por vir. */
+const fromVersion19 = (old: any): any => ({
+  ...old, version: 20, firstWins: {}, chest: old.chest && { ...old.chest, wandsWon: {} },
+});
+
+/** Versão 20: a vila ainda não evoluía. Todos começam nos prédios pequenos. */
+const fromVersion20 = (old: any): any => ({ ...old, version: 21, buildings: newBuildings(), brewSeed: brewSeedOf(old.seed) });
+
+/** Versão 21: a Forja tinha fila. O que já estava pago sai pronto, com os pontos de skill. */
+function fromVersion21(old: any): any {
+  const { queues, elapsed, skills, clock } = old.work;
+  const bag = old.bag.map((tiers: number[]) => [...tiers]);
+  const forge = { ...skills.forge };
+  for (const { kind, tier, count } of queues.forge) {
+    bag[kind][tier] += count;
+    learn(forge, PIECE_RECIPES[tier].points * count);
+  }
+  const { made: _made, ...chest } = old.chest ?? {};
+  return { ...old, version: 22, bag, chest: old.chest && chest, work: { queue: queues.alchemy, elapsed: elapsed.alchemy, skills: { ...skills, forge }, clock } };
+}
+
+/** Versão 22: longe do jogo, o time parava em 12 horas, sem ir treinar. */
+function fromVersion22(old: any): GameState {
+  const { capped: _capped, ...chest } = old.chest ?? {};
+  return { ...old, version: STATE_VERSION, chest: old.chest && { ...chest, rested: false } };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;

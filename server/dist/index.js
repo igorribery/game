@@ -896,6 +896,104 @@ var FRONT_ORDER = ["warrior", "archer", "arbalist", "druid", "priest", "mage", "
 var MAX_TEAM = 3;
 var UNLOCK_LEVELS = [1, 1, 35, 50, 65, 80];
 
+// shared/materials.ts
+var NAMES = {
+  metal: ["Sucata de Cobre", "Min\xE9rio de Ferro", "Barra de A\xE7o", "A\xE7o Orc", "A\xE7o da Tempestade", "A\xE7o de Drag\xE3o", "A\xE7o do Abismo", "A\xE7o Soterrado", "Bronze Tit\xE2nico"],
+  wood: ["Raiz Seca", "Madeira de Carvalho", "Teixo do P\xE2ntano", "Pinho Gelado", "\xC9bano", "Madeira de Brasa", "Galho Eterno", "Lenho Vulc\xE2nico", "Cerne Congelado"],
+  leather: ["Pele de Rato", "Couro Curtido", "Couro de Troll", "Couro de Orc", "Couro de Minotauro", "Couro de Drag\xE3o", "Couro de Dem\xF4nio", "Couro de Hidra", "Couro Abissal"],
+  cloth: ["Trapo", "Linho", "L\xE3 Grossa", "Veludo", "Seda", "Seda Sagrada", "Fio Celeste", "Fio de Vitral", "Seda Solar"],
+  bone: ["Osso Ro\xEDdo", "Osso de Esqueleto", "Presa de Troll", "Presa de Orc", "Chifre de Minotauro", "Garra de Drag\xE3o", "Chifre de Dem\xF4nio", "Presa de Hidra", "Osso de Tit\xE3"],
+  gem: ["Quartzo", "\xC2mbar", "Ametista", "Top\xE1zio", "Safira", "Rubi", "Diamante", "Opala", "Gema Glacial"]
+};
+var FAMILIES = Object.keys(NAMES);
+var materialOf = (family, rank) => `${family}${rank}`;
+var usedBy = (rank) => `Pe\xE7as de n\xEDvel ${ITEM_LEVELS.slice(rank, rank + 2).join(" e ")}`;
+var ALL_ELEMENTS = Object.keys(ELEMENTS);
+var extractOf = (element) => `extract_${element}`;
+var MATERIALS = {
+  ...Object.fromEntries(FAMILIES.flatMap((family) => NAMES[family].map((name, rank) => [materialOf(family, rank), { name, use: usedBy(rank) }]))),
+  slime: { name: "Muco", use: "Elixir at\xE9 o grau 8, po\xE7\xF5es Menores e M\xE9dias" },
+  horn: { name: "P\xF3 de chifre", use: "Elixir do grau 9 em diante, po\xE7\xF5es Fortes" },
+  scale: { name: "Escama", use: "Fundir de Lend\xE1rio para cima" },
+  heart: { name: "Cora\xE7\xE3o Elemental", use: "Po\xE7\xE3o de XP. S\xF3 os chefes da aba Chefes soltam" },
+  ...Object.fromEntries(ALL_ELEMENTS.map((element) => [extractOf(element), { name: `Extrato de ${ELEMENTS[element].name}`, use: `Po\xE7\xF5es de ${ELEMENTS[element].name}` }]))
+};
+var MATERIAL_IDS = Object.keys(MATERIALS);
+var CRAFT = {
+  warrior: {
+    weapon: "metal leather bone gem wood cloth",
+    off: "metal wood leather bone gem cloth",
+    helmet: "metal cloth bone gem leather wood",
+    armor: "metal leather cloth bone gem wood",
+    legs: "metal leather cloth bone wood gem",
+    boots: "metal leather bone cloth wood gem",
+    ring: "metal gem bone leather cloth wood",
+    charm: "metal cloth gem bone leather wood"
+  },
+  priest: {
+    weapon: "wood metal gem cloth bone leather",
+    off: "metal gem wood bone cloth leather",
+    helmet: "cloth gem metal leather bone wood",
+    armor: "cloth leather gem metal wood bone",
+    legs: "cloth leather metal gem wood bone",
+    boots: "leather cloth wood gem metal bone",
+    ring: "metal gem cloth wood bone leather",
+    charm: "wood gem metal bone cloth leather"
+  },
+  mage: {
+    weapon: "wood gem metal bone cloth leather",
+    off: "gem wood metal bone cloth leather",
+    helmet: "cloth leather gem bone metal wood",
+    armor: "cloth gem leather bone metal wood",
+    legs: "cloth leather gem metal bone wood",
+    boots: "leather cloth gem wood metal bone",
+    ring: "metal gem bone wood cloth leather",
+    charm: "gem metal leather bone wood cloth"
+  },
+  druid: {
+    weapon: "wood gem leather bone cloth metal",
+    off: "wood gem bone cloth leather metal",
+    helmet: "wood bone gem leather cloth metal",
+    armor: "leather wood cloth bone gem metal",
+    legs: "cloth leather wood bone gem metal",
+    boots: "wood leather cloth bone gem metal",
+    ring: "wood gem bone cloth leather metal",
+    charm: "wood bone gem leather cloth metal"
+  },
+  warlock: {
+    weapon: "bone wood metal gem cloth leather",
+    off: "bone gem cloth metal wood leather",
+    helmet: "cloth bone leather gem metal wood",
+    armor: "cloth leather bone gem metal wood",
+    legs: "cloth leather bone gem wood metal",
+    boots: "bone leather cloth metal gem wood",
+    ring: "bone gem metal cloth leather wood",
+    charm: "bone leather gem cloth wood metal"
+  },
+  archer: {
+    weapon: "wood leather bone gem metal cloth",
+    helmet: "leather cloth bone gem metal wood",
+    armor: "leather cloth metal bone gem wood",
+    legs: "leather cloth bone metal gem wood",
+    boots: "leather cloth wood bone metal gem",
+    ring: "leather bone metal gem cloth wood",
+    charm: "bone leather gem metal cloth wood"
+  },
+  arbalist: {
+    weapon: "wood metal leather bone gem cloth",
+    helmet: "leather metal gem cloth bone wood",
+    armor: "leather cloth metal bone gem wood",
+    legs: "cloth leather metal bone gem wood",
+    boots: "leather metal cloth wood bone gem",
+    ring: "metal wood gem bone leather cloth",
+    charm: "metal gem wood bone leather cloth"
+  }
+};
+var familiesOf = (cls, place) => CRAFT[cls][place]?.split(" ") ?? [];
+function materialsOf(cls, place, rank, count) {
+  return familiesOf(cls, place).slice(0, count).map((family, i) => materialOf(family, i % 2 ? Math.max(0, rank - 1) : rank));
+}
+
 // shared/passives.ts
 var PASSIVES = {
   lastStand: { name: "\xDAltima Defesa", about: "Ferido, ele aguenta mais.", cls: "warrior", skills: ["defense"], lastStand: { below: 0.5, guard: 0.4 } },
@@ -1185,7 +1283,7 @@ var CRIT = { chance: 0.05, bonus: 0.5 };
 var BASE_CRIT = 1 + CRIT.chance * CRIT.bonus;
 var matchup = (element, { takes }, pierced = 0) => {
   const part = takes[element] ?? 1;
-  return element === "fisico" && part < 1 ? 1 - (1 - part) * (1 - pierced) : part;
+  return element === "fisico" && part > 0 && part < 1 ? 1 - (1 - part) * (1 - pierced) : part;
 };
 var skillOf = (f, id) => f.skills[id] ?? 0;
 var statOf = (f, id) => Math.min(STAT_LIMITS[id], f.stats?.[id] ?? 0);
@@ -1335,103 +1433,6 @@ var calmAt = ({ start }, floor) => start === PLAIN.start && floor <= CALM_FLOORS
 function foesAt(floor, stage, { foeDefense, foeArea, pattern, curve }) {
   const { hp, atk } = mob(strengthAt(curve, floor), foeDefense);
   return waveAt(floor, stage, pattern, foeArea > 0, calmAt(curve, floor)).map((role) => ({ role, hp: hp * ROLES[role].hp, atk: atk * ROLES[role].atk }));
-}
-
-// shared/materials.ts
-var NAMES = {
-  metal: ["Sucata de Cobre", "Min\xE9rio de Ferro", "Barra de A\xE7o", "A\xE7o Orc", "A\xE7o da Tempestade", "A\xE7o de Drag\xE3o", "A\xE7o do Abismo", "A\xE7o Soterrado", "Bronze Tit\xE2nico"],
-  wood: ["Raiz Seca", "Madeira de Carvalho", "Teixo do P\xE2ntano", "Pinho Gelado", "\xC9bano", "Madeira de Brasa", "Galho Eterno", "Lenho Vulc\xE2nico", "Cerne Congelado"],
-  leather: ["Pele de Rato", "Couro Curtido", "Couro de Troll", "Couro de Orc", "Couro de Minotauro", "Couro de Drag\xE3o", "Couro de Dem\xF4nio", "Couro de Hidra", "Couro Abissal"],
-  cloth: ["Trapo", "Linho", "L\xE3 Grossa", "Veludo", "Seda", "Seda Sagrada", "Fio Celeste", "Fio de Vitral", "Seda Solar"],
-  bone: ["Osso Ro\xEDdo", "Osso de Esqueleto", "Presa de Troll", "Presa de Orc", "Chifre de Minotauro", "Garra de Drag\xE3o", "Chifre de Dem\xF4nio", "Presa de Hidra", "Osso de Tit\xE3"],
-  gem: ["Quartzo", "\xC2mbar", "Ametista", "Top\xE1zio", "Safira", "Rubi", "Diamante", "Opala", "Gema Glacial"]
-};
-var FAMILIES = Object.keys(NAMES);
-var materialOf = (family, rank) => `${family}${rank}`;
-var usedBy = (rank) => `Pe\xE7as de n\xEDvel ${ITEM_LEVELS.slice(rank, rank + 2).join(" e ")}`;
-var ALL_ELEMENTS = Object.keys(ELEMENTS);
-var extractOf = (element) => `extract_${element}`;
-var MATERIALS = {
-  ...Object.fromEntries(FAMILIES.flatMap((family) => NAMES[family].map((name, rank) => [materialOf(family, rank), { name, use: usedBy(rank) }]))),
-  slime: { name: "Muco", use: "Elixir at\xE9 o grau 8, po\xE7\xF5es Menores e M\xE9dias" },
-  horn: { name: "P\xF3 de chifre", use: "Elixir do grau 9 em diante, po\xE7\xF5es Fortes" },
-  scale: { name: "Escama", use: "Fundir de Lend\xE1rio para cima" },
-  ...Object.fromEntries(ALL_ELEMENTS.map((element) => [extractOf(element), { name: `Extrato de ${ELEMENTS[element].name}`, use: `Po\xE7\xF5es de ${ELEMENTS[element].name}` }]))
-};
-var MATERIAL_IDS = Object.keys(MATERIALS);
-var CRAFT = {
-  warrior: {
-    weapon: "metal leather bone gem wood cloth",
-    off: "metal wood leather bone gem cloth",
-    helmet: "metal cloth bone gem leather wood",
-    armor: "metal leather cloth bone gem wood",
-    legs: "metal leather cloth bone wood gem",
-    boots: "metal leather bone cloth wood gem",
-    ring: "metal gem bone leather cloth wood",
-    charm: "metal cloth gem bone leather wood"
-  },
-  priest: {
-    weapon: "wood metal gem cloth bone leather",
-    off: "metal gem wood bone cloth leather",
-    helmet: "cloth gem metal leather bone wood",
-    armor: "cloth leather gem metal wood bone",
-    legs: "cloth leather metal gem wood bone",
-    boots: "leather cloth wood gem metal bone",
-    ring: "metal gem cloth wood bone leather",
-    charm: "wood gem metal bone cloth leather"
-  },
-  mage: {
-    weapon: "wood gem metal bone cloth leather",
-    off: "gem wood metal bone cloth leather",
-    helmet: "cloth leather gem bone metal wood",
-    armor: "cloth gem leather bone metal wood",
-    legs: "cloth leather gem metal bone wood",
-    boots: "leather cloth gem wood metal bone",
-    ring: "metal gem bone wood cloth leather",
-    charm: "gem metal leather bone wood cloth"
-  },
-  druid: {
-    weapon: "wood gem leather bone cloth metal",
-    off: "wood gem bone cloth leather metal",
-    helmet: "wood bone gem leather cloth metal",
-    armor: "leather wood cloth bone gem metal",
-    legs: "cloth leather wood bone gem metal",
-    boots: "wood leather cloth bone gem metal",
-    ring: "wood gem bone cloth leather metal",
-    charm: "wood bone gem leather cloth metal"
-  },
-  warlock: {
-    weapon: "bone wood metal gem cloth leather",
-    off: "bone gem cloth metal wood leather",
-    helmet: "cloth bone leather gem metal wood",
-    armor: "cloth leather bone gem metal wood",
-    legs: "cloth leather bone gem wood metal",
-    boots: "bone leather cloth metal gem wood",
-    ring: "bone gem metal cloth leather wood",
-    charm: "bone leather gem cloth wood metal"
-  },
-  archer: {
-    weapon: "wood leather bone gem metal cloth",
-    helmet: "leather cloth bone gem metal wood",
-    armor: "leather cloth metal bone gem wood",
-    legs: "leather cloth bone metal gem wood",
-    boots: "leather cloth wood bone metal gem",
-    ring: "leather bone metal gem cloth wood",
-    charm: "bone leather gem metal cloth wood"
-  },
-  arbalist: {
-    weapon: "wood metal leather bone gem cloth",
-    helmet: "leather metal gem cloth bone wood",
-    armor: "leather cloth metal bone gem wood",
-    legs: "cloth leather metal bone gem wood",
-    boots: "leather metal cloth wood bone gem",
-    ring: "metal wood gem bone leather cloth",
-    charm: "metal gem wood bone leather cloth"
-  }
-};
-var familiesOf = (cls, place) => CRAFT[cls][place]?.split(" ") ?? [];
-function materialsOf(cls, place, rank, count) {
-  return familiesOf(cls, place).slice(0, count).map((family, i) => materialOf(family, i % 2 ? Math.max(0, rank - 1) : rank));
 }
 
 // shared/combat.ts
@@ -1974,7 +1975,7 @@ var BY_MONSTER = {
 };
 var LIST = Object.keys(BY_ELEMENT);
 function defensesOf(monster, element) {
-  const base = BY_ELEMENT[element], shift = BY_MONSTER[monster];
+  const base = BY_ELEMENT[element], shift = BY_MONSTER[monster] ?? {};
   const part = (attack) => {
     if (base[attack] === 0 || base[attack] === LIGHT_ON_DARK) return base[attack] / 100;
     return Math.min(MOST_TAKEN, Math.max(LEAST_TAKEN, base[attack] + (shift[attack] ?? 0))) / 100;
@@ -1984,6 +1985,14 @@ function defensesOf(monster, element) {
 
 // shared/dungeons.ts
 var MONSTERS = {
+  brakkar: "Brakkar",
+  ignivar: "Ignivar",
+  skadryn: "Skadryn",
+  voltharion: "Voltharion",
+  morgrum: "Morgrum",
+  serapheon: "Serapheon",
+  nyxara: "Nyxara",
+  ashkaryn: "Ashkaryn",
   rat: "Rato",
   bug: "Besouro-Lanterna",
   rotworm: "Verme",
@@ -2237,6 +2246,14 @@ var SMALL = [
 ];
 var LIGHT_REACH = ["thief", "spearTroll", "swampWitch", "yeti"];
 var LARGE = [
+  "brakkar",
+  "ignivar",
+  "skadryn",
+  "voltharion",
+  "morgrum",
+  "serapheon",
+  "nyxara",
+  "ashkaryn",
   "dragon",
   "demon",
   "hydra",
@@ -2340,6 +2357,8 @@ var HUNTS = [
 ];
 var HUNT_LEVELS = [...new Set(HUNTS.map(({ level }) => level))];
 var huntById = (id) => HUNTS.find((h) => h.id === id);
+var rankFor = (level) => HUNT_LEVELS.filter((from) => from <= level).length - 1;
+var countsForBosses = (hunt, level) => rankIn(hunt) >= rankFor(level) - 1;
 var WING_STARTS = [1, 4, 7];
 var wingAt = (floor) => WING_STARTS.findLastIndex((first) => floor >= first);
 function wingFoe(hunt, wing) {
@@ -2354,6 +2373,67 @@ var foeOf = (hunt, floor) => wingFoe(hunt, wingAt(floor));
 var curveOf = (hunt) => CURVES[rankIn(hunt)];
 var powerOn = (hunt, floor) => strengthAt(curveOf(hunt), floor);
 var bossEssence = (hunt) => BOSS_ESSENCE[rankIn(hunt)];
+
+// shared/bosses.ts
+var FIRST_WANDS = 3;
+var DIFFICULTIES = {
+  easy: { name: "F\xE1cil", cost: 2e3, wand: 0, maxItem: 40, star: 3 },
+  hard: { name: "Dif\xEDcil", cost: 5e3, wand: 1, maxItem: 100, star: 4 },
+  inferno: { name: "Inferno", cost: 1e4, wand: 2, maxItem: 250, star: 5 }
+};
+var DIFFICULTY_IDS = Object.keys(DIFFICULTIES);
+var GUARD2 = 0.3;
+var LORD_GUARD = 0.9;
+var takesOf = (...parts) => Object.fromEntries(Object.keys(ELEMENTS).map((element, i) => [element, parts[i] / 100]));
+var elemental = (element, arena, takes) => ({ element, takes, defense: GUARD2, arena });
+var LORD = "ashkaryn";
+var BOSSES = {
+  brakkar: { ...elemental("fisico", "arena", takesOf(0, 100, 100, 130, 85, 100, 105)), shift: { easy: -2, hard: -1, inferno: -2 } },
+  ignivar: elemental("fogo", "livingCrater", takesOf(100, 0, 130, 100, 85, 95, 100)),
+  skadryn: { ...elemental("gelo", "frozenPass", takesOf(105, 130, 0, 85, 100, 100, 95)), shift: { inferno: -1 } },
+  voltharion: elemental("raio", "stormTower", takesOf(100, 105, 95, 0, 130, 100, 100)),
+  morgrum: elemental("terra", "buriedCity", takesOf(105, 130, 100, 85, 0, 100, 95)),
+  serapheon: elemental("luz", "glassCathedral", takesOf(100, 95, 105, 100, 100, 0, 130)),
+  nyxara: elemental("trevas", "abyss", takesOf(95, 100, 85, 100, 100, 130, 0)),
+  ashkaryn: { element: "fogo", takes: takesOf(130, 5, 5, 5, 5, 5, 5), defense: LORD_GUARD, arena: "livingCrater" }
+};
+var BOSS_IDS = Object.keys(BOSSES);
+var ELEMENT_BOSSES = BOSS_IDS.filter((id) => id !== LORD);
+var POWER = {
+  element: { easy: 38, hard: 68, inferno: 83 },
+  lord: { easy: 63, hard: 89, inferno: 115 }
+};
+var PRIZES = {
+  element: { easy: { essence: 100, hearts: 0 }, hard: { essence: 300, hearts: 1 }, inferno: { essence: 800, hearts: 2 } },
+  lord: { easy: { essence: 600, hearts: 1 }, hard: { essence: 1800, hearts: 3 }, inferno: { essence: 5e3, hearts: 5 } }
+};
+var ODDS = {
+  element: { easy: [0, 0, 27, 70, 2.8, 0.2], hard: [0, 0, 0, 59, 40, 1], inferno: [0, 0, 0, 0, 75, 25] },
+  lord: { easy: [0, 0, 0, 80, 17, 3], hard: [0, 0, 0, 0, 80, 20], inferno: [0, 0, 0, 0, 0, 90, 10] }
+};
+var rankOfBoss = (id) => id === LORD ? "lord" : "element";
+var prizeOf = (id, difficulty) => PRIZES[rankOfBoss(id)][difficulty];
+var oddsOf = (id, difficulty) => ODDS[rankOfBoss(id)][difficulty];
+var paysInFull = (firstWins, boss, difficulty) => boss === LORD || !firstWins[difficulty]?.includes(boss);
+var pieceRank = (level, difficulty) => Math.min(rankFor(level), ITEM_LEVELS.findIndex((one) => one === DIFFICULTIES[difficulty].maxItem));
+var isDifficulty = (value) => DIFFICULTY_IDS.includes(value);
+var isBoss = (value) => BOSS_IDS.includes(value);
+function bossFoe(id, difficulty) {
+  const { element, takes, defense, arena } = BOSSES[id];
+  return {
+    monster: id,
+    element,
+    name: MONSTERS[id],
+    attack: element,
+    takes,
+    defense,
+    area: areaOf(id, element),
+    pattern: HUNTS.indexOf(huntById(arena)),
+    curve: { start: POWER[rankOfBoss(id)][difficulty] + (BOSSES[id].shift?.[difficulty] ?? 0), step: 0 },
+    pack: { small: id, brute: id, ranged: id }
+  };
+}
+var foeNow = ({ id, floor, summon }) => summon ? bossFoe(summon.boss, summon.difficulty) : foeOf(huntById(id), floor);
 
 // shared/potions.ts
 var POTION_USES = ["attack", "guard", "xp"];
@@ -2384,8 +2464,8 @@ var elementPotion = (use, element, size) => {
 };
 var ALL2 = [
   ...["attack", "guard"].flatMap((use) => POTION_SIZES.flatMap((_, size) => Object.keys(ELEMENTS).map((element) => elementPotion(use, element, size)))),
-  // O ingrediente dela só virá dos chefes da aba Chefes, que ainda não abriu.
-  { id: "xp", use: "xp", name: "Po\xE7\xE3o de XP", element: null, size: null, part: XP_POTION.bonus, level: XP_POTION.level, gold: XP_POTION.gold, materials: {}, seconds: XP_POTION.seconds, points: XP_POTION.points, closed: "Falta o ingrediente raro que vir\xE1 da aba Chefes, ainda fechada." }
+  // O ingrediente dela só vem dos chefes da aba Chefes.
+  { id: "xp", use: "xp", name: "Po\xE7\xE3o de XP", element: null, size: null, part: XP_POTION.bonus, level: XP_POTION.level, gold: XP_POTION.gold, materials: { heart: 1 }, seconds: XP_POTION.seconds, points: XP_POTION.points }
 ];
 var POTIONS = Object.fromEntries(ALL2.map((potion) => [potion.id, potion]));
 var POTION_IDS = ALL2.map(({ id }) => id);
@@ -2393,10 +2473,10 @@ var isPotion = (id) => typeof id === "string" && Object.hasOwn(POTIONS, id);
 var elementsOf = (cls) => CLASSES[cls].skills.flatMap((id) => SKILLS[id].element ?? []);
 var suits = (id, cls) => POTIONS[id].use !== "attack" || elementsOf(cls).includes(POTIONS[id].element);
 var strongest = (stock, use, element) => [2, 1, 0].map((size) => `${use}_${element}_${size}`).find((id) => (stock[id] ?? 0) > 0) ?? null;
-var xpBoost = (buffs) => 1 + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);
+var xpBoost = (buffs, building = 0) => 1 + building + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);
 
 // shared/state.ts
-var STATE_VERSION = 18;
+var STATE_VERSION = 23;
 var BOSSES_TO_CLIMB = 1;
 var BOSSES_AFTER_RETREAT = 3;
 var FALLS_TO_RETREAT = 3;
@@ -2437,9 +2517,8 @@ var newHunt = (id, floor, locked = false) => ({
 });
 var noMaterials = () => Object.fromEntries(MATERIAL_IDS.map((id) => [id, 0]));
 var newWork = (now) => ({
-  place: "forge",
-  queues: { forge: [], alchemy: [] },
-  elapsed: { forge: 0, alchemy: 0 },
+  queue: [],
+  elapsed: 0,
   skills: { forge: { level: 1, points: 0 }, alchemy: { level: 1, points: 0 } },
   clock: now
 });
@@ -2457,11 +2536,13 @@ function crown(state, look, name) {
   if (state.ruler) throw new RuleError("ruler", "Seu reino j\xE1 tem quem o governe.");
   state.ruler = newRuler(look, name);
 }
+var brewSeedOf = (seed) => step(seed ^ 1540483477).seed;
 function newGame(cls, now, seed, ruler = null) {
   assertClass(cls);
   return {
     version: STATE_VERSION,
     seed,
+    brewSeed: brewSeedOf(seed),
     ruler,
     heroes: [newHero(cls, 1, STARTING_SKILL)],
     team: [cls],
@@ -2471,6 +2552,10 @@ function newGame(cls, now, seed, ruler = null) {
     cleared: {},
     keys: {},
     slain: {},
+    souls: {},
+    beaten: {},
+    lordCalls: {},
+    firstWins: {},
     kills: 0,
     gold: 0,
     essence: 0,
@@ -2482,6 +2567,7 @@ function newGame(cls, now, seed, ruler = null) {
     potions: {},
     wands: noWands(),
     work: newWork(now),
+    buildings: newBuildings(),
     pity: ITEM_LEVELS.map(() => TIERS.map(() => 0)),
     clock: now,
     seenAt: now,
@@ -2560,7 +2646,7 @@ function refillPotions(state) {
   if (state.activity !== "dungeon") return;
   const thirsty = state.team.map((cls) => heroOf(state, cls)).filter(({ autoPotions }) => autoPotions);
   if (!thirsty.length || !Object.keys(state.potions).length) return;
-  const foe = foeOf(huntById(state.hunt.id), state.hunt.floor);
+  const foe = foeNow(state.hunt);
   for (const hero of thirsty) {
     const wanted = {
       attack: () => strongest(state.potions, "attack", SKILLS[bestSkill(toFighter(hero), foe)].element),
@@ -2597,10 +2683,12 @@ function drinkAll(state) {
 function restartFloor(state, now) {
   state.clock = now;
   delete state.tally;
+  state.hunt = state.hunt.summon?.back ?? state.hunt;
   state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
   drinkAll(state);
 }
 function nextHunt(hunt, win, vitals) {
+  if (hunt.summon) return { ...hunt.summon.back, wave: 0, vitals: [] };
   if (hunt.challenge) return { ...hunt, challenge: false, wave: 0, vitals: [], shielded: false, wins: 0, falls: 0 };
   if (win && hunt.wave < stagesOn(huntById(hunt.id), hunt.floor)) return { ...hunt, wave: hunt.wave + 1, vitals };
   return { ...hunt, wave: 0, vitals: [], shielded: false, ...win ? afterBoss(hunt) : afterFall(hunt) };
@@ -2678,6 +2766,30 @@ function challengeBoss(state, id, now) {
   state.clock = now;
   drinkAll(state);
 }
+function summonBoss(state, id, difficulty, now) {
+  if (!isBoss(id) || !isDifficulty(difficulty)) throw new RuleError("boss", "Chefe desconhecido.");
+  if (state.activity === "dungeon" && state.hunt.summon) throw new RuleError("boss", "O grupo j\xE1 est\xE1 enfrentando um chefe.");
+  if (state.activity === "dungeon" && state.hunt.challenge) throw new RuleError("boss", "O grupo est\xE1 enfrentando o boss da masmorra.");
+  spendCall(state, id, difficulty);
+  const training = state.activity === "training";
+  const { arena } = BOSSES[id];
+  const back = state.hunt.summon?.back ?? { ...state.hunt, wave: 0, vitals: [], challenge: false };
+  delete state.tally;
+  state.activity = "dungeon";
+  state.hunt = { ...newHunt(arena, FLOORS), challenge: true, shielded: true, summon: { boss: id, difficulty, back, ...training && { training } } };
+  state.clock = now;
+  refillPotions(state);
+}
+function spendCall(state, id, difficulty) {
+  if (id === LORD) {
+    if (!state.lordCalls[difficulty]) throw new RuleError("key", "Ven\xE7a os 7 chefes nesta dificuldade para invocar o Lord.");
+    state.lordCalls[difficulty]--;
+    return;
+  }
+  const { element } = BOSSES[id], { cost } = DIFFICULTIES[difficulty];
+  if ((state.souls[element] ?? 0) < cost) throw new RuleError("key", `Faltam abates de ${ELEMENTS[element].name} para invocar.`);
+  state.souls[element] -= cost;
+}
 var wornBy = (hero) => Object.values(hero.gear).filter((worn) => worn !== void 0);
 var sumOf = (worn, part) => worn.reduce((sum, one) => sum + part(one), 0);
 var wornAttack = ({ kind, tier, plus }) => attackOf(kind, tier) * refined(plus);
@@ -2702,8 +2814,72 @@ function toFighter(hero) {
 }
 var fighters = (state) => state.team.map((cls) => toFighter(state.heroes.find((h) => h.cls === cls)));
 
+// shared/buildings.ts
+var BUILDING_IDS = ["gate", "temple", "forge", "training", "alchemy", "depot"];
+var CONFIRM_BUILDING = 7;
+var BUILDINGS = {
+  gate: { percent: 1, family: "bone" },
+  // XP, material, extrato e peça do capitão
+  temple: { percent: 1, family: "cloth" },
+  // abates que invocam os chefes
+  forge: { percent: 1, family: "metal" },
+  // chance de fusão
+  training: { percent: 2, family: "leather" },
+  // pontos de maestria
+  alchemy: { percent: 2, family: "gem" },
+  // chance de sair uma unidade a mais
+  depot: { percent: 2, family: "wood" }
+  // essência ao desmontar
+};
+var STEPS = [
+  { gold: 1e3, material: 50, essence: 0 },
+  { gold: 4e3, material: 100, essence: 0 },
+  { gold: 12e3, material: 200, essence: 0 },
+  { gold: 3e4, material: 300, essence: 100 },
+  { gold: 8e4, material: 400, essence: 0 },
+  { gold: 18e4, material: 600, essence: 0 },
+  { gold: 5e5, material: 1e3, essence: 500 },
+  { gold: 15e5, material: 1500, essence: 0 },
+  { gold: 5e6, material: 2500, essence: 3e3 }
+];
+var FAMILY_NAMES = { metal: "Metal", wood: "Madeira", leather: "Couro", cloth: "Tecido", bone: "Osso", gem: "Gema" };
+var newBuildings = () => Object.fromEntries(BUILDING_IDS.map((id) => [id, 1]));
+var bonusAt = (id, level) => BUILDINGS[id].percent * level / 100;
+var bonusOf = ({ buildings }, id) => bonusAt(id, buildings[id]);
+function buildCost(id, level) {
+  const step2 = STEPS[level - 1];
+  return step2 ? { level: ITEM_LEVELS[level - 1], gold: step2.gold, family: BUILDINGS[id].family, rank: level - 1, material: step2.material, essence: step2.essence } : null;
+}
+var materialsFor = ({ family, rank }) => ITEM_LEVELS.slice(rank).map((_, i) => materialOf(family, rank + i));
+var stockFor = (materials, cost) => materialsFor(cost).reduce((sum, id) => sum + materials[id], 0);
+function missingToBuild(state, id) {
+  const cost = buildCost(id, state.buildings[id]);
+  if (!cost) return null;
+  if (bestLevel(state) < cost.level) return `Precisa de um her\xF3i no n\xEDvel ${cost.level}.`;
+  if (state.gold < cost.gold) return "Falta ouro.";
+  if (stockFor(state.materials, cost) < cost.material) return `Falta ${FAMILY_NAMES[cost.family].toLowerCase()}.`;
+  return state.essence < cost.essence ? "Falta ess\xEAncia." : null;
+}
+function build(state, id, from) {
+  if (!BUILDING_IDS.includes(id)) throw new RuleError("building", "Pr\xE9dio desconhecido.");
+  if (state.buildings[id] !== from) throw new RuleError("building", "Esse pr\xE9dio j\xE1 mudou de n\xEDvel.");
+  const cost = buildCost(id, from);
+  if (!cost) throw new RuleError("building", "Esse pr\xE9dio j\xE1 est\xE1 no n\xEDvel m\xE1ximo.");
+  const missing = missingToBuild(state, id);
+  if (missing) throw new RuleError("cost", missing);
+  state.gold -= cost.gold;
+  state.essence -= cost.essence;
+  let left = cost.material;
+  for (const material of materialsFor(cost)) {
+    const used = Math.min(left, state.materials[material]);
+    state.materials[material] -= used;
+    left -= used;
+  }
+  state.buildings[id]++;
+}
+var cents = (value) => Math.round(value * 100) / 100;
+
 // shared/work.ts
-var WORKSHOPS = ["forge", "alchemy"];
 var MAX_ORDERS = 10;
 var MAX_COUNT = 999;
 var LOT_DOSES = 10;
@@ -2715,12 +2891,12 @@ var LOT_SECONDS = 300;
 var DOSE_IN_MOBS = 12;
 var FUSION_BONUS = { from: 30, perLevel: 1, max: 20 };
 var PIECE_RECIPES = [
-  { amounts: [4], gold: 20, seconds: 48, level: 1, points: 4 },
-  { amounts: [6, 4], gold: 100, seconds: 120, level: 5, points: 10 },
-  { amounts: [13, 10, 9], gold: 600, seconds: 480, level: 15, points: 32 },
-  { amounts: [42, 32, 26, 20], gold: 4e3, seconds: 2880, level: 30, points: 120 },
-  { amounts: [730, 570, 480, 400, 330], gold: 105e3, seconds: 57600, level: 40, points: 2500 },
-  { amounts: [17e3, 13500, 11400, 9800, 8200, 7200], gold: 3e6, seconds: 1555200, level: 55, points: 65e3 }
+  { amounts: [4], gold: 20, level: 1, points: 4 },
+  { amounts: [6, 4], gold: 100, level: 5, points: 10 },
+  { amounts: [13, 10, 9], gold: 600, level: 15, points: 32 },
+  { amounts: [42, 32, 26, 20], gold: 4e3, level: 30, points: 120 },
+  { amounts: [730, 570, 480, 400, 330], gold: 105e3, level: 40, points: 2500 },
+  { amounts: [17e3, 13500, 11400, 9800, 8200, 7200], gold: 3e6, level: 55, points: 65e3 }
 ];
 function pieceRecipe(kind, tier) {
   const { amounts, gold, ...rest } = PIECE_RECIPES[tier];
@@ -2736,15 +2912,13 @@ var elixirRecipe = (grade) => ({
   level: grade * 2 - 1,
   points: LOT_POINTS * grade
 });
-var recipeOf = (order2) => "potion" in order2 ? POTIONS[order2.potion] : "grade" in order2 ? elixirRecipe(order2.grade) : pieceRecipe(order2.kind, order2.tier);
-var workshopOf = (order2) => "kind" in order2 ? "forge" : "alchemy";
+var recipeOf = (order2) => "potion" in order2 ? POTIONS[order2.potion] : elixirRecipe(order2.grade);
 var workCost = (level) => 90 * 1.1 ** (level - 1);
 var fusionBonus = (level) => Math.min(FUSION_BONUS.max, Math.max(0, level - FUSION_BONUS.from) * FUSION_BONUS.perLevel);
 var isCount = (value, max) => Number.isInteger(value) && value >= 1 && value <= max;
-function assertOrder(order2) {
-  const known = "potion" in order2 ? isPotion(order2.potion) : "grade" in order2 ? isCount(order2.grade, MAX_COUNT) : Number.isInteger(order2.kind) && PIECES[order2.kind] && Number.isInteger(order2.tier) && PIECE_RECIPES[order2.tier];
+function assertMakes(known, count) {
   if (!known) throw new RuleError("recipe", "O rei n\xE3o sabe fazer isso.");
-  if (!isCount(order2.count, MAX_COUNT)) throw new RuleError("count", `Escolha de 1 a ${MAX_COUNT}.`);
+  if (!isCount(count, MAX_COUNT)) throw new RuleError("count", `Escolha de 1 a ${MAX_COUNT}.`);
 }
 function missingFor({ gold, materials }, recipe, count) {
   for (const [id, need] of Object.entries(recipe.materials)) {
@@ -2756,82 +2930,78 @@ function pay(state, recipe, count, sign) {
   state.gold += sign * recipe.gold * count;
   for (const [id, need] of Object.entries(recipe.materials)) state.materials[id] += sign * need * count;
 }
-var sameItem = (a, b) => "potion" in a ? "potion" in b && a.potion === b.potion : "grade" in a ? "grade" in b && a.grade === b.grade : "kind" in b && a.kind === b.kind && a.tier === b.tier;
+function forge(state, { kind, tier, count }) {
+  assertMakes(Number.isInteger(kind) && PIECES[kind] && Number.isInteger(tier) && PIECE_RECIPES[tier], count);
+  const recipe = pieceRecipe(kind, tier);
+  if (state.work.skills.forge.level < recipe.level) throw new RuleError("level", `Precisa de n\xEDvel ${recipe.level} na forja.`);
+  if (PIECES[kind].level > bestLevel(state)) throw new RuleError("level", `${PIECES[kind].name} exige um her\xF3i no n\xEDvel ${PIECES[kind].level}.`);
+  const missing = missingFor(state, recipe, count);
+  if (missing) throw new RuleError("cost", missing);
+  pay(state, recipe, count, -1);
+  state.bag[kind][tier] += count;
+  learn(state.work.skills.forge, recipe.points * count);
+}
+var sameItem = (a, b) => "potion" in a ? "potion" in b && a.potion === b.potion : "grade" in b && a.grade === b.grade;
 function order(state, wanted) {
-  assertOrder(wanted);
+  assertMakes("potion" in wanted ? isPotion(wanted.potion) : isCount(wanted.grade, MAX_COUNT), wanted.count);
   if ("potion" in wanted && POTIONS[wanted.potion].closed) throw new RuleError("closed", POTIONS[wanted.potion].closed);
   const recipe = recipeOf(wanted);
-  const place = workshopOf(wanted);
-  const queue = state.work.queues[place];
+  const { queue, skills } = state.work;
   const last = queue.at(-1);
-  const joins = last !== void 0 && !last.paid && last.paidGold === void 0 && sameItem(last, wanted);
-  if (state.work.skills[place].level < recipe.level) throw new RuleError("level", `Precisa de n\xEDvel ${recipe.level} ${place === "forge" ? "na forja" : "na alquimia"}.`);
+  const joins = last !== void 0 && last.paidGold === void 0 && sameItem(last, wanted);
+  if (skills.alchemy.level < recipe.level) throw new RuleError("level", `Precisa de n\xEDvel ${recipe.level} na alquimia.`);
   if (!joins && queue.length >= MAX_ORDERS) throw new RuleError("queue", "A fila est\xE1 cheia.");
-  if ("kind" in wanted && PIECES[wanted.kind].level > bestLevel(state)) throw new RuleError("level", `${PIECES[wanted.kind].name} exige um her\xF3i no n\xEDvel ${PIECES[wanted.kind].level}.`);
   const missing = missingFor(state, recipe, wanted.count);
   if (missing) throw new RuleError("cost", missing);
   pay(state, recipe, wanted.count, -1);
   if (joins) last.count += wanted.count;
   else queue.push(wanted);
-  if (!state.work.queues[state.work.place].length) state.work.place = place;
 }
-function cancelOrder(state, place, index, expected) {
-  if (!WORKSHOPS.includes(place)) throw new RuleError("place", "Lugar desconhecido.");
-  const queue = state.work.queues[place];
+function cancelOrder(state, index, expected) {
+  const { queue } = state.work;
   if (!Number.isInteger(index) || !queue[index] || !sameItem(queue[index], expected)) throw new RuleError("queue", "Esse pedido j\xE1 saiu da fila.");
   const [gone] = queue.splice(index, 1);
   const recipe = recipeOf(gone);
-  pay(state, { ...recipe, materials: gone.paid ?? recipe.materials, gold: gone.paidGold ?? recipe.gold }, gone.count, 1);
-  if (index === 0) state.work.elapsed[place] = 0;
-}
-function goToWork(state, place) {
-  if (!WORKSHOPS.includes(place)) throw new RuleError("place", "Lugar desconhecido.");
-  state.work.place = place;
+  pay(state, { ...recipe, gold: gone.paidGold ?? recipe.gold }, gone.count, 1);
+  if (index === 0) state.work.elapsed = 0;
 }
 function advanceWork(state, until, report) {
   const { work } = state;
-  while (work.clock < until) {
-    if (!work.queues[work.place].length) {
-      const other = WORKSHOPS.find((place2) => work.queues[place2].length);
-      if (!other) break;
-      work.place = other;
-    }
-    const { place } = work;
-    const [current] = work.queues[place];
-    const left = recipeOf(current).seconds * 1e3 - work.elapsed[place];
+  while (work.clock < until && work.queue.length) {
+    const left = recipeOf(work.queue[0]).seconds * 1e3 - work.elapsed;
     if (work.clock + left > until) {
-      work.elapsed[place] += until - work.clock;
+      work.elapsed += until - work.clock;
       break;
     }
     work.clock += left;
-    work.elapsed[place] = 0;
-    finishOne(state, current, report);
+    work.elapsed = 0;
+    finishOne(state, work.queue[0], report);
   }
   work.clock = Math.max(work.clock, until);
 }
-function finishOne(state, current, report) {
-  const place = workshopOf(current);
-  if ("potion" in current) {
-    state.potions[current.potion] = (state.potions[current.potion] ?? 0) + 1;
-    report.potions++;
-  } else if ("grade" in current) {
-    state.elixirs[current.grade] = (state.elixirs[current.grade] ?? 0) + LOT_DOSES;
-    report.elixirs += LOT_DOSES;
-  } else {
-    state.bag[current.kind][current.tier]++;
-    report.made[current.kind][current.tier]++;
-  }
-  if (--current.count === 0) state.work.queues[place].shift();
-  learn(state, place, recipeOf(current).points, report);
+function extra(state) {
+  const { value, seed } = step(state.brewSeed);
+  state.brewSeed = seed;
+  return value < bonusOf(state, "alchemy") ? 1 : 0;
 }
-function learn(state, place, points, report) {
-  const skill = state.work.skills[place];
-  skill.points += points;
-  while (skill.points >= workCost(skill.level)) {
-    skill.points -= workCost(skill.level);
-    skill.level++;
-    report.work[place] = (report.work[place] ?? 0) + 1;
+function finishOne(state, current, report) {
+  const made = 1 + extra(state);
+  if ("potion" in current) {
+    state.potions[current.potion] = (state.potions[current.potion] ?? 0) + made;
+    report.potions += made;
+  } else {
+    state.elixirs[current.grade] = (state.elixirs[current.grade] ?? 0) + LOT_DOSES * made;
+    report.elixirs += LOT_DOSES * made;
   }
+  if (--current.count === 0) state.work.queue.shift();
+  const levels = learn(state.work.skills.alchemy, recipeOf(current).points);
+  if (levels) report.work.alchemy = (report.work.alchemy ?? 0) + levels;
+}
+function learn(skill, points) {
+  const before = skill.level;
+  skill.points += points;
+  while (skill.points >= workCost(skill.level)) skill.points -= workCost(skill.level++);
+  return skill.level - before;
 }
 
 // shared/items.ts
@@ -2867,11 +3037,12 @@ function sell(state, kind, tier, count, plus = 0) {
   state.gold += gold;
   return gold;
 }
+var meltEssence = (state, tier, count) => cents(TIERS[tier].melt * count * (1 + bonusOf(state, "depot")));
 function melt(state, kind, tier, count, plus = 0) {
   assertAvailable(state, { kind, tier, plus }, count);
-  const essence = TIERS[tier].melt * count;
+  const essence = meltEssence(state, tier, count);
   take(state, { kind, tier, plus }, count);
-  state.essence += essence;
+  state.essence = cents(state.essence + essence);
   return essence;
 }
 function swapGear(state, hero, { kind, tier, plus }) {
@@ -2923,7 +3094,7 @@ var maxBoost = (tier) => tier === 0 ? COMMON_BOOST.length - 1 : MAX_BOOST;
 var boostPoints = (tier, boost) => tier === 0 ? COMMON_BOOST[boost] : TIERS[tier].fuse * BOOST_SHARE * boost;
 function fuseChance(state, kind, tier, boost) {
   const smith = TIERS[tier].fuse * fusionBonus(state.work.skills.forge.level) / 100;
-  const own = TIERS[tier].fuse + boostPoints(tier, boost) + smith;
+  const own = TIERS[tier].fuse * (1 + bonusOf(state, "forge")) + boostPoints(tier, boost) + smith;
   const pity = state.pity[rankOf(kind)][tier];
   if (pity >= TIERS[tier].guarantee * PITY_POINTS) return 100;
   const chance = Math.max(own, Math.min(PITY_CAP, own + pity));
@@ -3069,7 +3240,8 @@ function spendCharges(state, hero, seconds) {
 import { randomInt } from "node:crypto";
 
 // shared/advance.ts
-var OFFLINE_CAP_MS = 12 * 36e5;
+var HOUR_MS = 36e5;
+var AWAY = { dungeon: 12 * HOUR_MS, training: 24 * HOUR_MS, wand: 7 * 24 * HOUR_MS };
 var CHEST_AFTER_MS = 5 * 6e4;
 var LUCK_SPREAD = 0.05;
 var MATERIAL_CHANCE = 0.1;
@@ -3081,8 +3253,9 @@ var GOLDEN_PIECES = 2;
 var DROP_FALLOFF = 1.06;
 var GOLDEN_GOLD = 10;
 var TRAINING_STEP_SECONDS = 10;
-var materialChance = (hunt) => MATERIAL_CHANCE * HUNT_TYPES[hunt.type].materialBoost;
-var captainPieceChance = (hunt) => BOSS_PIECE_CHANCE * HUNT_TYPES[hunt.type].pieceBoost;
+var materialChance = (hunt, building = 0) => MATERIAL_CHANCE * HUNT_TYPES[hunt.type].materialBoost * (1 + building);
+var extractChance = (building = 0) => EXTRACT_CHANCE * (1 + building);
+var captainPieceChance = (hunt, building = 0) => BOSS_PIECE_CHANCE * HUNT_TYPES[hunt.type].pieceBoost * (1 + building);
 var newReport = (floor) => ({
   seconds: 0,
   kills: 0,
@@ -3100,12 +3273,12 @@ var newReport = (floor) => ({
   skills: {},
   items: emptyItems(),
   materials: {},
-  made: emptyItems(),
   elixirs: 0,
   potions: 0,
   wands: {},
+  wandsWon: {},
   work: {},
-  capped: false
+  rested: false
 });
 function tallyOf(state) {
   if (!state.tally?.damage) state.tally = { seconds: 0, kills: 0, gold: 0, xp: 0, damage: {}, items: emptyItems(), materials: {}, keys: 0 };
@@ -3118,31 +3291,47 @@ function advance(state, now) {
     state.clock = state.seenAt = state.work.clock = now;
     return report;
   }
-  const end = Math.min(now, state.seenAt + OFFLINE_CAP_MS);
-  const play = state.activity === "training" ? playTraining : playFight;
-  while (play(state, end, report)) ;
-  advanceWork(state, end, report);
-  report.capped = away > OFFLINE_CAP_MS;
-  report.seconds = (end - state.seenAt) / 1e3;
+  const stopped = playUntil(state, now, report);
+  advanceWork(state, now, report);
+  report.seconds = ((stopped ? state.clock : now) - state.seenAt) / 1e3;
   report.floorTo = state.hunt.floor;
-  if (report.capped) state.clock = state.work.clock = now;
+  if (stopped) state.clock = now;
   state.seenAt = now;
   if (away > CHEST_AFTER_MS) state.chest = mergeReports(state.chest, report);
   return report;
 }
-function playTraining(state, end, report) {
+function playUntil(state, end, report) {
+  const leavesAt = state.seenAt + AWAY.dungeon;
+  const closedAt = state.clock;
+  let teamSince = closedAt;
+  for (; ; ) {
+    if (state.activity === "training") {
+      const heroes = stillTraining(state, closedAt, teamSince);
+      if (!heroes.length) return true;
+      if (!playTraining(state, end, heroes, report)) return false;
+    } else if (state.clock < leavesAt) {
+      if (!playFight(state, end, report)) return false;
+      teamSince = state.clock;
+    } else {
+      startTraining(state, state.clock);
+      report.rested = true;
+    }
+  }
+}
+var stillTraining = ({ clock: clock2, heroes, team }, closedAt, teamSince) => heroes.filter(({ cls, wand }) => clock2 - (team.includes(cls) ? teamSince : closedAt) < (wand ? AWAY.wand : AWAY.training));
+function playTraining(state, end, heroes, report) {
   const finishedAt = state.clock + TRAINING_STEP_SECONDS * 1e3;
   if (finishedAt > end) return false;
   state.clock = finishedAt;
   report.trainingSeconds += TRAINING_STEP_SECONDS;
-  trainHeroes(state, state.heroes, TRAINING_STEP_SECONDS, report);
+  trainHeroes(state, heroes, TRAINING_STEP_SECONDS, report);
   return true;
 }
 function playFight(state, end, report) {
   const luck = step(state.seed);
   const { hunt } = state;
   const def = huntById(hunt.id);
-  const force = forceOf(fighters(state), foeOf(def, hunt.floor), HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
+  const force = forceOf(fighters(state), foeNow(hunt), HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
   let crits = luck.seed;
   const roll = () => {
     const next = step(crits);
@@ -3161,10 +3350,12 @@ function playFight(state, end, report) {
   });
   trainHeroes(state, state.heroes.filter((hero) => !state.team.includes(hero.cls)), result.seconds, report);
   if (!result.win) report.losses++;
+  else if (hunt.summon) winSummon(state, hunt.summon, report);
   else if (hunt.challenge) slayBoss(state, def, report);
   else collectRewards(state, report);
   wearPotions(state, result.seconds);
   state.hunt = nextHunt(hunt, result.win, result.vitals);
+  if (hunt.summon?.training) state.activity = "training";
   if (state.hunt.wave === 0) {
     advanceWork(state, finishedAt, report);
     drinkAll(state);
@@ -3188,7 +3379,7 @@ function grantXp(state, xp, report) {
   const share = xp * xpShare(state.team.length);
   for (const hero of state.heroes) {
     if (!state.team.includes(hero.cls)) continue;
-    const gained = share * earlyXp(hero.level) * xpBoost(hero.buffs);
+    const gained = share * earlyXp(hero.level) * xpBoost(hero.buffs, bonusOf(state, "gate"));
     tallyOf(state).xp += gained / state.team.length;
     hero.xp += gained;
     while (hero.xp >= xpToNext(hero.level)) {
@@ -3199,17 +3390,18 @@ function grantXp(state, xp, report) {
   }
 }
 function trainHeroes(state, heroes, seconds, report) {
+  const worth = 1 + bonusOf(state, "training");
   for (const hero of heroes) {
-    train(hero, seconds / 60, report);
-    trainWithWand(state, hero, seconds, report);
+    train(hero, seconds / 60 * worth, report);
+    trainWithWand(state, hero, seconds, worth, report);
   }
 }
-function trainWithWand(state, hero, seconds, report) {
+function trainWithWand(state, hero, seconds, worth, report) {
   const { wand } = hero;
   if (!wand) return;
   const used = spendCharges(state, hero, seconds);
   report.wands[hero.cls] = (report.wands[hero.cls] ?? 0) + used;
-  for (const id of trainedBy(wand)) gain(hero, id, used * POINTS_PER_CHARGE, report);
+  for (const id of trainedBy(wand)) gain(hero, id, used * POINTS_PER_CHARGE * worth, report);
 }
 function train(hero, minutes, report) {
   for (const id of trainedSkills(hero)) gain(hero, id, minutes * trainingRate(hero, id), report);
@@ -3230,7 +3422,7 @@ function addPoints(skill, points) {
   return skill.level - before;
 }
 function lootMob(state, hunt, baseGold, worth, report) {
-  countKill(state, report);
+  countKill(state, hunt, report);
   dropKey(state, hunt, report, worth);
   const golden = nextRandom(state) < GOLDEN_RATE * worth;
   earnGold(state, baseGold * worth * (golden ? GOLDEN_GOLD : 1), report);
@@ -3240,7 +3432,7 @@ function lootMob(state, hunt, baseGold, worth, report) {
   for (let i = 0; i < GOLDEN_PIECES; i++) dropItem(state, hunt, report);
 }
 function slayBoss(state, hunt, report) {
-  countKill(state, report);
+  countKill(state, hunt, report);
   const { xp, gold } = mob(powerOn(hunt, FLOORS)), pays = HUNT_TYPES[hunt.type], part = BOSS_WORTH * payOf(state);
   grantXp(state, xp * pays.xp * part, report);
   earnGold(state, gold * pays.gold * part, report);
@@ -3250,6 +3442,42 @@ function slayBoss(state, hunt, report) {
   report.essence += bossEssence(hunt);
   dropItem(state, hunt, report, "boss");
 }
+function winSummon(state, { boss, difficulty }, report) {
+  const { essence, hearts } = prizeOf(boss, difficulty);
+  state.essence += essence;
+  report.essence += essence;
+  report.slain++;
+  if (paysInFull(state.firstWins, boss, difficulty)) {
+    if (hearts) {
+      state.materials.heart += hearts;
+      report.materials.heart = (report.materials.heart ?? 0) + hearts;
+    }
+    gainPiece(state, report, rollItem(state, oddsOf(boss, difficulty), pieceRank(bestLevel(state), difficulty)));
+  }
+  if (boss !== LORD) markBeaten(state, boss, difficulty);
+  winWand(state, boss, difficulty, report);
+}
+function winWand(state, boss, difficulty, report) {
+  const won = state.firstWins[difficulty] ?? [];
+  if (won.includes(boss)) return;
+  state.firstWins[difficulty] = [...won, boss];
+  const trained = WAND_IDS.filter((id) => state.heroes.some(({ cls }) => CLASSES[cls].skills.includes(id)));
+  const size = DIFFICULTIES[difficulty].wand;
+  let left = [];
+  for (let i = 0; i < FIRST_WANDS; i++) {
+    if (!left.length) left = [...trained];
+    const [id] = left.splice(pick(state, left.map(() => 1)), 1);
+    state.wands[id][size]++;
+    report.wandsWon[`${id}:${size}`] = (report.wandsWon[`${id}:${size}`] ?? 0) + 1;
+  }
+}
+function markBeaten(state, boss, difficulty) {
+  const done = state.beaten[difficulty] ?? [];
+  if (!done.includes(boss)) done.push(boss);
+  const all = done.length === ELEMENT_BOSSES.length;
+  state.beaten[difficulty] = all ? [] : done;
+  if (all) state.lordCalls[difficulty] = (state.lordCalls[difficulty] ?? 0) + 1;
+}
 function dropKey(state, hunt, report, worth) {
   if (nextRandom(state) >= KEY_CHANCE * worth * falloff(state)) return;
   state.keys[hunt.id] = (state.keys[hunt.id] ?? 0) + 1;
@@ -3257,16 +3485,18 @@ function dropKey(state, hunt, report, worth) {
   tallyOf(state).keys++;
 }
 function lootCaptain(state, hunt, baseGold, report) {
-  countKill(state, report);
+  countKill(state, hunt, report);
   report.bosses++;
   state.record = Math.max(state.record, powerOn(hunt, state.hunt.floor));
   state.cleared[hunt.id] = Math.max(state.cleared[hunt.id] ?? 0, state.hunt.floor);
   dropKey(state, hunt, report, ROLES.captain.worth);
   earnGold(state, baseGold * ROLES.captain.worth, report);
   for (let i = 0; i < ROLES.captain.worth; i++) dropMaterial(state, hunt, report);
-  if (nextRandom(state) < captainPieceChance(hunt) * falloff(state)) dropItem(state, hunt, report);
+  if (nextRandom(state) < captainPieceChance(hunt, bonusOf(state, "gate")) * falloff(state)) dropItem(state, hunt, report);
 }
-function countKill(state, report) {
+function countKill(state, hunt, report) {
+  const [, element] = hunt.wings[0];
+  if (countsForBosses(hunt, bestLevel(state))) state.souls[element] = cents((state.souls[element] ?? 0) + 1 + bonusOf(state, "temple"));
   state.kills++;
   report.kills++;
   tallyOf(state).kills++;
@@ -3290,12 +3520,14 @@ function dropMaterial(state, hunt, report, worth = 1) {
     const { materials: dropped } = tallyOf(state);
     dropped[id] = (dropped[id] ?? 0) + 1;
   };
-  for (const id of hunt.materials) roll(id, materialChance(hunt));
+  for (const id of hunt.materials) roll(id, materialChance(hunt, bonusOf(state, "gate")));
   const [, element] = hunt.wings[wingAt(state.hunt.floor)];
-  roll(extractOf(element), EXTRACT_CHANCE);
+  roll(extractOf(element), extractChance(bonusOf(state, "gate")));
 }
 function dropItem(state, hunt, report, source = "hunt") {
-  const { kind, tier } = rollItem(state, dropOdds(hunt, source), rankIn(hunt));
+  gainPiece(state, report, rollItem(state, dropOdds(hunt, source), rankIn(hunt)));
+}
+function gainPiece(state, report, { kind, tier }) {
   state.bag[kind][tier]++;
   report.items[kind][tier]++;
   tallyOf(state).items[kind][tier]++;
@@ -3348,16 +3580,23 @@ function mergeReports(a, b) {
     skills,
     items: addItems(a.items, b.items),
     materials: addCounts(a.materials, b.materials),
-    made: addItems(a.made, b.made),
     elixirs: a.elixirs + b.elixirs,
     potions: a.potions + b.potions,
     wands: addCounts(a.wands, b.wands),
+    wandsWon: addCounts(a.wandsWon, b.wandsWon),
     work: addCounts(a.work, b.work),
-    capped: a.capped || b.capped
+    rested: a.rested || b.rested
   };
 }
 
 // shared/upgrade.ts
+var oldWork = (clock2) => ({
+  place: "forge",
+  queues: { forge: [], alchemy: [] },
+  elapsed: { forge: 0, alchemy: 0 },
+  skills: { forge: { level: 1, points: 0 }, alchemy: { level: 1, points: 0 } },
+  clock: clock2
+});
 var OLD_POWER = [1, 1.4, 2, 3, 4.5, 7, 11];
 var OLD_LEVEL_POWER = [1, 1.15, 1.35, 1.6, 1.9, 2.25, 2.7];
 var emptyStacks = () => SLOTS.map(() => TIERS.map(() => 0));
@@ -3393,7 +3632,7 @@ function fromVersion3(old) {
     chest,
     materials: noMaterials(),
     elixirs: {},
-    work: newWork(old.seenAt),
+    work: oldWork(old.seenAt),
     hunt: { ...newHunt(id, floor, locked), home }
   };
 }
@@ -3409,11 +3648,11 @@ function splitPieces(stacks, owned) {
   });
   return bag;
 }
-function rankFor(tier) {
+function rankFor2(tier) {
   const rank = OLD_LEVEL_POWER.findIndex((power) => power * TIERS[tier].power >= OLD_POWER[tier]);
   return rank < 0 ? OLD_LEVEL_POWER.length - 1 : rank;
 }
-var kindFor = (slot, tier) => kindOf(slot, rankFor(tier));
+var kindFor = (slot, tier) => kindOf(slot, rankFor2(tier));
 function withLevels(stacks) {
   const bag = emptyItems();
   stacks.forEach((tiers, slot) => tiers.forEach((count, tier) => {
@@ -3426,7 +3665,7 @@ function fromVersion4(old) {
     ...hero,
     gear: Object.fromEntries(Object.entries(hero.gear).map(([slot, tier]) => [slot, { kind: kindFor(Number(slot), tier), tier }]))
   }));
-  const forge = old.work.queues.forge.map((order2) => ({ ...order2, kind: kindOf(order2.kind, 0) }));
+  const forge2 = old.work.queues.forge.map((order2) => ({ ...order2, kind: kindOf(order2.kind, 0) }));
   const { life: _life, ...hunt } = old.hunt;
   const chest = old.chest && { ...old.chest, items: withLevels(old.chest.items), made: withLevels(old.chest.made) };
   return {
@@ -3436,7 +3675,7 @@ function fromVersion4(old) {
     bag: withLevels(old.bag),
     chest,
     hunt: { ...hunt, wave: 0, vitals: [] },
-    work: { ...old.work, queues: { ...old.work.queues, forge } }
+    work: { ...old.work, queues: { ...old.work.queues, forge: forge2 } }
   };
 }
 function fromVersion5(old) {
@@ -3484,9 +3723,9 @@ function fromVersion7(old) {
   old.bag.slice(0, kindOf(OLD_SLOTS, 0)).forEach((tiers, kind) => tiers.forEach((count, tier) => {
     if (count) for (const born of companionsOf(slotOf(kind))) bag[movedTo(born, kind)][tier] += count;
   }));
-  const forge = old.work.queues.forge.flatMap((order2) => [order2, ...companionsOf(PIECES[order2.kind].slot).map((born) => ({ ...order2, kind: movedTo(born, order2.kind) }))]);
+  const forge2 = old.work.queues.forge.flatMap((order2) => [order2, ...companionsOf(PIECES[order2.kind].slot).map((born) => ({ ...order2, kind: movedTo(born, order2.kind) }))]);
   const chest = old.chest && { ...old.chest, items: padded(old.chest.items), made: padded(old.chest.made) };
-  const work = { ...old.work, queues: { ...old.work.queues, forge }, elapsed: { ...old.work.elapsed, forge: 0 } };
+  const work = { ...old.work, queues: { ...old.work.queues, forge: forge2 }, elapsed: { ...old.work.elapsed, forge: 0 } };
   return { ...old, version: 8, heroes, bag, chest, work };
 }
 function fromVersion8(old) {
@@ -3540,8 +3779,8 @@ function oldRecipe(kind, tier) {
   return Object.fromEntries(amounts.map((need, i) => [materialOf(families[i], i ? Math.floor(rankOf(kind) * (others - i + spread) / others) : rankOf(kind)), need]));
 }
 function fromVersion13(old) {
-  const forge = old.work.queues.forge.map((order2) => ({ ...order2, paid: oldRecipe(order2.kind, order2.tier) }));
-  return { ...old, version: 14, work: { ...old.work, queues: { ...old.work.queues, forge } } };
+  const forge2 = old.work.queues.forge.map((order2) => ({ ...order2, paid: oldRecipe(order2.kind, order2.tier) }));
+  return { ...old, version: 14, work: { ...old.work, queues: { ...old.work.queues, forge: forge2 } } };
 }
 var oldElixirGold = (grade) => Math.round(350 * mob(grade * 10).gold);
 function fromVersion14(old) {
@@ -3575,19 +3814,49 @@ function fromVersion16(old) {
 }
 var fromVersion17 = (old) => ({
   ...old,
-  version: STATE_VERSION,
+  version: 18,
   pity: ITEM_LEVELS.map((_, rank) => old.pity.map((points) => rank ? 0 : points))
 });
-var STEPS = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17 };
+var fromVersion18 = (old) => ({
+  ...old,
+  version: 19,
+  souls: {},
+  beaten: {},
+  lordCalls: {},
+  materials: { ...noMaterials(), ...old.materials }
+});
+var fromVersion19 = (old) => ({
+  ...old,
+  version: 20,
+  firstWins: {},
+  chest: old.chest && { ...old.chest, wandsWon: {} }
+});
+var fromVersion20 = (old) => ({ ...old, version: 21, buildings: newBuildings(), brewSeed: brewSeedOf(old.seed) });
+function fromVersion21(old) {
+  const { queues, elapsed, skills, clock: clock2 } = old.work;
+  const bag = old.bag.map((tiers) => [...tiers]);
+  const forge2 = { ...skills.forge };
+  for (const { kind, tier, count } of queues.forge) {
+    bag[kind][tier] += count;
+    learn(forge2, PIECE_RECIPES[tier].points * count);
+  }
+  const { made: _made, ...chest } = old.chest ?? {};
+  return { ...old, version: 22, bag, chest: old.chest && chest, work: { queue: queues.alchemy, elapsed: elapsed.alchemy, skills: { ...skills, forge: forge2 }, clock: clock2 } };
+}
+function fromVersion22(old) {
+  const { capped: _capped, ...chest } = old.chest ?? {};
+  return { ...old, version: STATE_VERSION, chest: old.chest && { ...chest, rested: false } };
+}
+var STEPS2 = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22 };
 function upgrade(saved) {
   let state = saved;
-  while (STEPS[state.version]) state = STEPS[state.version](state);
+  while (STEPS2[state.version]) state = STEPS2[state.version](state);
   return state;
 }
 
 // shared/view.ts
 function toView(state) {
-  const { seed: _seed, requests: _requests, ...visible } = state;
+  const { seed: _seed, brewSeed: _brewSeed, requests: _requests, ...visible } = state;
   return { ...visible, nextUnlock: nextUnlock(state) };
 }
 
@@ -3668,23 +3937,27 @@ var actions = {
   ability: (state, { cls, slot, ability }) => setAbility(state, cls, slot, ability),
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
   boss: (state, { id }, now) => challengeBoss(state, id, now),
+  summon: (state, { boss, difficulty }, now) => summonBoss(state, boss, difficulty, now),
   train: (state, _body, now) => startTraining(state, now),
   equip: (state, { best, cls, kind, tier, plus }) => best === true ? equipBest(state) : equip(state, cls, kind, tier, plus),
   unequip: (state, { cls, slot }) => unequip(state, cls, slot),
+  forge: (state, { kind, tier, count }) => forge(state, { kind, tier, count }),
   // Só os campos conhecidos entram na fila, que fica gravada no save.
-  forge: (state, { kind, tier, count }) => order(state, { kind, tier, count }),
   brew: (state, { grade, potion, count }) => order(state, potion === void 0 ? { grade, count } : { potion, count }),
   drink: (state, { cls, potion }) => drinkPotion(state, cls, potion),
   auto: (state, { cls, on }) => setAutoPotions(state, cls, on),
   elixir: (state, { on }) => setAutoElixir(state, on),
-  cancel: (state, { place, index, kind, tier, grade, potion }) => cancelOrder(state, place, index, place === "forge" ? { kind, tier, count: 1 } : potion === void 0 ? { grade, count: 1 } : { potion, count: 1 }),
-  work: (state, { place }) => goToWork(state, place),
+  cancel: (state, { index, grade, potion }) => cancelOrder(state, index, potion === void 0 ? { grade, count: 1 } : { potion, count: 1 }),
   buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
   wand: (state, { cls, skill }) => setWand(state, cls, skill),
   sell: confirmed((state, { kind, tier, count, plus }) => sell(state, kind, tier, count, plus)),
   melt: confirmed((state, { kind, tier, count, plus }) => melt(state, kind, tier, count, plus)),
   fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
   refine: (state, { cls, slot }) => refine(state, cls, slot),
+  build: (state, { id, from, confirm }) => {
+    if (from >= CONFIRM_BUILDING && confirm !== true) throw new HttpError(409, "Esta obra \xE9 cara. Confirme para continuar.", { code: "confirm" });
+    build(state, id, from);
+  },
   chest: (state) => {
     state.chest = null;
   }

@@ -1,5 +1,6 @@
 // Tela da vila: desenha o mapa e recebe toque, clique e teclado. As regras de andar ficam em village.ts.
 import { WAND_IDS, type ClassId, type WandId } from "../../../shared/catalog.js";
+import { phaseOf } from "../../../shared/buildings.js";
 import type { Ruler } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { currentHour, daylight } from "./daylight.js";
@@ -8,15 +9,18 @@ import { art } from "./icons.js";
 import { Painter, type SizeFor } from "./painter.js";
 import { PLACES } from "./places.js";
 import { cellOf, fileOf, sheetOf } from "./sheets.js";
-import { PLACE_IDS, type PlaceId, type Village } from "./village.js";
+import { PLACE_IDS, samePhases, type Phases, type PlaceId, type Village } from "./village.js";
 import { busyAt } from "./workshop.js";
-import { COVERS, LIGHTS, MAP, NIGHT_LIGHTS, PLACE_SPOTS, SMOKE, SPARKLES, TRAINING_SPOTS, type Box } from "./village-data.js";
+import { COVERS, LIGHTS, MAP, NIGHT_LIGHTS, PLACE_SPOTS, SPARKLES, TRAINING_SPOTS, type Box } from "./village-data.js";
 
 export interface VillageScreen {
   /** `still`: só o desenho parado do mapa, sem nenhum quadro de animação. */
   show(view: GameView, still: boolean): void;
   hide(): void;
 }
+
+export const phasesOf = ({ buildings }: Pick<GameView, "buildings">): Phases => Object.fromEntries(PLACE_IDS.map((id) => [id, phaseOf(buildings[id])])) as Phases;
+const fileFor = (id: PlaceId, phase: number): string => `vila/predio-${id}-${phase}.webp`;
 
 const PHONE = 700;
 /** No computador a vila cabe inteira; no celular o mapa fica maior e a câmera segue o herói. Nunca mostra além da borda. */
@@ -52,7 +56,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   const enter = byId<HTMLButtonElement>("enter");
   const signs = byId("signs");
   const stage = canvas.parentElement!;
-  paint(signs, PLACE_IDS.map((id) => `<button class="sign" data-key="sign-${id}" data-do="walk" data-place="${id}">${art(PLACES[id].icon)}${PLACES[id].name}</button>`).join(""));
+  paint(signs, PLACE_IDS.map((id) => `<button class="sign" data-key="sign-${id}" data-do="walk" data-place="${id}">${art(PLACES[id].icon)}${PLACES[id].name} <b data-level></b></button>`).join(""));
   const signOf = Object.fromEntries(PLACE_IDS.map((id, i) => [id, signs.children[i]])) as Record<PlaceId, HTMLElement>;
   /** Pixels da página para cada ponto do mapa. */
   let zoom = 1;
@@ -62,6 +66,11 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   const camera = { x: MAP.start[0], y: MAP.start[1] };
   let listening: AbortController | null = null;
   let still = false;
+  let phases: Phases = {} as Phases;
+  /** O chão com os prédios, e o que cobre o boneco. Montados uma vez por mudança de fase. */
+  let layers: { ground: ImageBitmap; front: ImageBitmap } | null = null;
+  /** Falta montar de novo. O desenho antigo fica na tela até as imagens novas chegarem. */
+  let stale = true;
   let me: Ruler["look"] = "king";
   let training: { cls: ClassId; wand: WandId | null }[] = [];
   let now = 0;
@@ -78,9 +87,28 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     camera.y += (goalY - camera.y) * part;
   }
 
+  const spotOf = (id: PlaceId) => PLACE_SPOTS[id].phases[phases[id]];
+
+  /** Junta o mapa e os seis prédios. Nulo enquanto falta alguma imagem. */
+  function buildLayers(): typeof layers {
+    const base = painter.ready(`${FOLDER}mapa.jpg`), cover = painter.ready(`${FOLDER}frente.png`);
+    const buildings = PLACE_IDS.map((id) => ({ image: painter.ready(fileFor(id, phases[id])), at: spotOf(id).at }));
+    if (!base || !cover || buildings.some(({ image }) => !image)) return null;
+    const layer = (below: CanvasImageSource, mode: GlobalCompositeOperation): ImageBitmap => {
+      const sheet = new OffscreenCanvas(MAP.width, MAP.height);
+      const paper = sheet.getContext("2d")!;
+      paper.drawImage(below, 0, 0);
+      paper.globalCompositeOperation = mode;
+      for (const { image, at } of buildings) paper.drawImage(image!, at[0], at[1]);
+      return sheet.transferToImageBitmap(); // imagem fixa: a tela não a copia de novo a cada parte desenhada
+    };
+    // Na frente, o prédio só tapa a parte da árvore que está atrás dele.
+    return { ground: layer(base, "source-over"), front: layer(cover, "source-atop") };
+  }
+
   /** Redesenha por cima do boneco o que está à frente dele. */
   function drawCover([x, y, right, bottom]: Box, left: number, top: number): void {
-    const image = painter.ready(`${FOLDER}frente.png`);
+    const image = layers?.front;
     if (image) painter.low.drawImage(image, x, y, right - x, bottom - y, x - left, y - top, right - x, bottom - y);
   }
 
@@ -130,13 +158,14 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   }
 
   function drawLights(left: number, top: number, night: number): void {
-    glowAll(LIGHTS, 0.4 + 0.5 * night, left, top);
+    const spots = PLACE_IDS.map(spotOf);
+    for (const lights of [LIGHTS, ...spots.map((spot) => spot.lights)]) glowAll(lights, 0.4 + 0.5 * night, left, top);
     if (night) {
-      glowAll(NIGHT_LIGHTS, night, left, top);
+      for (const lights of [NIGHT_LIGHTS, ...spots.map((spot) => spot.nightLights)]) glowAll(lights, night, left, top);
       painter.glow(village.walker.x - left, village.walker.y - 34 - top, 80, "#ffd9a0", night * 0.4); // lanterna do rei
     }
     if (calm) return;
-    SMOKE.forEach(([x, y]) => drawSmoke(x - left, y - top));
+    for (const { smoke } of spots) smoke.forEach(([x, y]) => drawSmoke(x - left, y - top));
     SPARKLES.forEach(([x, y], i) => drawSparkle(x - left, y - top, i));
     if (night) drawFireflies(left, top, night);
   }
@@ -161,7 +190,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   /** Por cima de tudo: senão o telhado do campo de treino esconde as armas. */
   function drawWands(left: number, top: number): void {
     training.forEach(({ wand }, i) => {
-      const [x, y] = TRAINING_SPOTS[i];
+      const [x, y] = TRAINING_SPOTS[phases.training][i];
       if (wand) drawWand(wand, x - left, y - top, i);
     });
   }
@@ -180,7 +209,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
 
   function drawPeople(left: number, top: number, above: number, below: number): void {
     training.forEach(({ cls }, i) => {
-      const [x, y, flip] = TRAINING_SPOTS[i];
+      const [x, y, flip] = TRAINING_SPOTS[phases.training][i];
       if (y <= above || y > below) return;
       drawTrainee(cls, x - left, y - top, i, flip);
     });
@@ -203,7 +232,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     const { width, height } = painter;
     const everything = width * zoom >= PHONE;
     for (const id of PLACE_IDS) {
-      const [left, top, right, bottom] = PLACE_SPOTS[id].area;
+      const [left, top, right, bottom] = spotOf(id).area;
       const sign = signOf[id];
       const visible = everything || (right > camera.x && left < camera.x + width && bottom > camera.y && top < camera.y + height);
       sign.hidden = !visible;
@@ -217,8 +246,13 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   function draw(): void {
     const left = Math.round(camera.x);
     const top = Math.round(camera.y);
-    const ground = painter.ready(`${FOLDER}mapa.jpg`);
-    if (ground) painter.low.drawImage(ground, -left, -top);
+    const fresh = stale ? buildLayers() : null;
+    if (fresh) {
+      layers?.ground.close();
+      layers?.front.close();
+      [layers, stale] = [fresh, false];
+    }
+    if (layers) painter.low.drawImage(layers.ground, -left, -top);
     drawTarget(left, top);
     let above = -Infinity;
     for (const cover of COVERS) {
@@ -257,7 +291,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
 
   const placeAt = ({ x, y }: { x: number; y: number }): PlaceId | null =>
     PLACE_IDS.find((id) => {
-      const [left, top, right, bottom] = PLACE_SPOTS[id].area;
+      const [left, top, right, bottom] = spotOf(id).area;
       return x >= left && x < right && y >= top && y < bottom;
     }) ?? null;
 
@@ -273,10 +307,12 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     if (still) drawStill();
   }
 
-  /** O mapa como imagem de fundo, no mesmo lugar em que o desenho ficaria. */
+  /** O mapa e os prédios como imagens de fundo, no mesmo lugar em que o desenho ficaria. */
   function drawStill(): void {
-    stage.style.backgroundSize = `${MAP.width * zoom}px`;
-    stage.style.backgroundPosition = `${-camera.x * zoom}px ${-camera.y * zoom}px`;
+    const images = [...PLACE_IDS.map((id) => ({ file: fileFor(id, phases[id]), at: spotOf(id).at, width: spotOf(id).width })), { file: "vila/mapa.jpg", at: [0, 0], width: MAP.width }];
+    stage.style.backgroundImage = images.map(({ file }) => `url(/assets/novo/${file})`).join(",");
+    stage.style.backgroundSize = images.map(({ width }) => `${width * zoom}px`).join(",");
+    stage.style.backgroundPosition = images.map(({ at }) => `${(at[0] - camera.x) * zoom}px ${(at[1] - camera.y) * zoom}px`).join(",");
     placeSigns();
   }
 
@@ -357,13 +393,24 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     show(view, nextStill) {
       const { ruler, heroes, team, activity } = view;
       const workplace = busyAt(view);
-      for (const id of PLACE_IDS) signOf[id].classList.toggle("working", id === workplace);
+      for (const id of PLACE_IDS) {
+        signOf[id].classList.toggle("working", id === workplace);
+        signOf[id].querySelector("[data-level]")!.textContent = String(view.buildings[id]);
+        signOf[id].setAttribute("aria-label", `${PLACES[id].name}, nível ${view.buildings[id]}`);
+      }
+      const next = phasesOf(view);
+      if (!samePhases(phases, next)) {
+        stale = true;
+        phases = next;
+        village.setPhases(next);
+      }
       me = ruler!.look;
       training = heroes.filter(({ cls }) => activity === "training" || !team.includes(cls)).map(({ cls, wand }) => ({ cls, wand }));
       if (still !== nextStill) hide();
       still = nextStill;
       stage.classList.toggle("still", still);
-      if (listening) return;
+      if (!still) stage.style.backgroundImage = "";
+      if (listening) return still ? drawStill() : undefined;
       near = null;
       enter.hidden = true;
       painter.fit();

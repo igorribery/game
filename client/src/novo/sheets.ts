@@ -141,6 +141,14 @@ const MONSTERS: Readonly<Record<string, Sheet>> = {
   sunLion: sheet(184, 116, 16, 81, 56, 116, 1.35, 2.8),
   sunGuardian: sheet(214, 166, 30, 105, 32, 57, 1.75, 3.3),
   sunHerald: sheet(208, 178, 39, 108, 44, 55, 1.8, 3.4),
+  brakkar: sheet(244, 156, 15, 120, 36, 56, 2.1, 3.1),
+  ignivar: sheet(256, 160, 17, 120, 36, 56, 2.1, 3.1),
+  skadryn: sheet(254, 158, 16, 120, 36, 56, 2.1, 3.1),
+  voltharion: sheet(252, 162, 17, 120, 36, 56, 2.1, 3.1),
+  morgrum: sheet(232, 156, 14, 120, 36, 56, 2.1, 3.1),
+  serapheon: sheet(254, 164, 21, 120, 39, 56, 2.1, 3.1),
+  nyxara: sheet(258, 164, 17, 120, 46, 56, 2.1, 3.1),
+  ashkaryn: sheet(272, 176, 25, 128, 38, 60, 2.3, 3.3),
 };
 export const sheetOf = (name: string): Sheet => MONSTERS[name.split("-")[0]] ?? HERO;
 

@@ -1,7 +1,8 @@
 // Ícones dos menus e bonecos animados por CSS.
 import { ABILITIES, type ChoiceId } from "../../../shared/abilities.js";
 import { PASSIVES } from "../../../shared/passives.js";
-import { WAND_IDS, type Element, type WandId } from "../../../shared/catalog.js";
+import { TIERS, WAND_IDS, type Element, type WandId } from "../../../shared/catalog.js";
+import { isBoss } from "../../../shared/bosses.js";
 import { NATIVES, type MonsterId } from "../../../shared/dungeons.js";
 import { fileOf, IDLE_FRAMES, menuFileOf, SHEET, sheetOf } from "./sheets.js";
 
@@ -25,6 +26,21 @@ export const keyIcon = (element: Element): string => {
   const shaft = (color: string, width: number) => `<path d="${KEY_SHAPE}" stroke="${color}" stroke-width="${width}"/>`;
   return `<svg class="key-art" data-element="${element}" viewBox="0 0 32 32" fill="none" stroke-linecap="round" aria-hidden="true">${ring("#10131a", 7.5)}${shaft("#10131a", 7.5)}${ring(KEY_COLORS[element], 4)}${shaft(KEY_COLORS[element], 4)}<path d="M5.6 9.4a4.6 4.6 0 0 1 3-3" stroke="#fff" stroke-width="1.4" opacity=".75"/></svg>`;
 };
+
+/** Traços das ordens do mapa: alargar, encolher, cadeado aberto e fechado, e a porta de saída. */
+const ORDER_SHAPES = {
+  widen: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  narrow: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
+  unlocked: "M6 11h12v9H6zM9 11V8a3.5 3.5 0 0 1 6.800-1.200",
+  locked: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
+  leave: "M13 4H5v16h8M10 12h10M16.500 8.500 20 12l-3.500 3.500",
+};
+export const orderIcon = (id: keyof typeof ORDER_SHAPES): string =>
+  `<svg class="order" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ORDER_SHAPES[id]}"/></svg>`;
+
+/** Diamante do Celestial, na cor da raridade. */
+export const gemIcon = (): string =>
+  `<svg class="gem" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 5h16l6 8-14 15L2 13z" fill="${TIERS[TIERS.length - 1].color}" stroke="#10131a" stroke-width="2" stroke-linejoin="round"/><path d="M2 13h28M11 13l5 14 5-14-3-8M11 13l3-8" fill="none" stroke="#1c6f8a" stroke-width="1.4"/></svg>`;
 
 /** Ordem das colunas de public/assets/novo/pocoes.png, gerado por prototipo/tools/potions_art.py. */
 const FLASK_COLUMNS: readonly Element[] = ["fisico", "fogo", "gelo", "raio", "terra", "luz", "trevas"];
@@ -63,6 +79,6 @@ export function figure(name: string, zoom: number | null, motion: Motion = "idle
   return `<span class="figure ${motion}" aria-hidden="true" style="${style};${zoom === null ? "" : `--u:${zoom}px;`}background-image:url(/assets/novo/${file})"></span>`;
 }
 
-/** Final do nome do desenho de um monstro com este elemento. O físico é a cor original, e a espécie de um elemento só já nasce na cor dela. */
-export const elementVariant = (monster: MonsterId, element: Element): string => (element === "fisico" || NATIVES[monster] ? "" : `-${element}`);
+/** Final do nome do desenho de um monstro com este elemento. O físico é a cor original, e a espécie de um elemento só, como o chefe, já nasce na cor dela. */
+export const elementVariant = (monster: MonsterId, element: Element): string => (element === "fisico" || NATIVES[monster] || isBoss(monster) ? "" : `-${element}`);
 export const spriteOf = ({ monster, element }: { monster: MonsterId; element: Element }): string => monster + elementVariant(monster, element);

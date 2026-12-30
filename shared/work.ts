@@ -1,11 +1,12 @@
-// O trabalho do rei: receitas, fila da forja e da alquimia, e a skill de cada lugar.
+// O trabalho do rei: receitas, a forja, que entrega na hora, a fila da alquimia e a skill de cada lugar.
 import { mob } from "./balance.js";
+import { bonusOf } from "./buildings.js";
 import { LEVEL_GOLD, PIECES, placeOf, rankOf, type Kind, type Tier } from "./catalog.js";
 import { MATERIALS, materialsOf, type MaterialId } from "./materials.js";
 import { isPotion, POTIONS } from "./potions.js";
-import { bestLevel, RuleError, type GameState, type Order, type Report, type Workshop } from "./state.js";
+import { step } from "./rng.js";
+import { bestLevel, RuleError, type GameState, type Order, type PieceOrder, type Report, type Training } from "./state.js";
 
-export const WORKSHOPS: readonly Workshop[] = ["forge", "alchemy"];
 export const MAX_ORDERS = 10;
 export const MAX_COUNT = 999;
 export const LOT_DOSES = 10;
@@ -22,12 +23,13 @@ const FUSION_BONUS = { from: 30, perLevel: 1, max: 20 };
 export interface Recipe {
   materials: Partial<Record<MaterialId, number>>;
   gold: number;
-  seconds: number;
   /** Nível exigido na skill do lugar. */
   level: number;
   /** Pontos de skill de cada unidade pronta. */
   points: number;
 }
+/** Receita da Alquimia, que leva tempo. */
+export interface BrewRecipe extends Recipe { seconds: number }
 
 /** O que uma raridade pede em qualquer peça. */
 interface TierRecipe extends Omit<Recipe, "materials"> {
@@ -37,12 +39,12 @@ interface TierRecipe extends Omit<Recipe, "materials"> {
 
 /** No primeiro nível de item. A Celestial só nasce da fusão. */
 export const PIECE_RECIPES: readonly TierRecipe[] = [
-  { amounts: [4], gold: 20, seconds: 48, level: 1, points: 4 },
-  { amounts: [6, 4], gold: 100, seconds: 120, level: 5, points: 10 },
-  { amounts: [13, 10, 9], gold: 600, seconds: 480, level: 15, points: 32 },
-  { amounts: [42, 32, 26, 20], gold: 4000, seconds: 2880, level: 30, points: 120 },
-  { amounts: [730, 570, 480, 400, 330], gold: 105_000, seconds: 57_600, level: 40, points: 2500 },
-  { amounts: [17_000, 13_500, 11_400, 9800, 8200, 7200], gold: 3_000_000, seconds: 1_555_200, level: 55, points: 65_000 },
+  { amounts: [4], gold: 20, level: 1, points: 4 },
+  { amounts: [6, 4], gold: 100, level: 5, points: 10 },
+  { amounts: [13, 10, 9], gold: 600, level: 15, points: 32 },
+  { amounts: [42, 32, 26, 20], gold: 4000, level: 30, points: 120 },
+  { amounts: [730, 570, 480, 400, 330], gold: 105_000, level: 40, points: 2500 },
+  { amounts: [17_000, 13_500, 11_400, 9800, 8200, 7200], gold: 3_000_000, level: 55, points: 65_000 },
 ];
 
 /** Os materiais são da faixa de nível da peça e da faixa logo antes. O nível também encarece o ouro. */
@@ -55,7 +57,7 @@ export function pieceRecipe(kind: Kind, tier: Tier): Recipe {
 }
 
 /** Um lote de elixir. O preço cresce junto com o ouro dos monstros. */
-export const elixirRecipe = (grade: number): Recipe => ({
+export const elixirRecipe = (grade: number): BrewRecipe => ({
   materials: { [grade < HORN_FROM_GRADE ? "slime" : "horn"]: LOT_MATERIAL },
   gold: Math.round(LOT_DOSES * DOSE_IN_MOBS * mob(grade * FLOORS_PER_GRADE).gold),
   seconds: LOT_SECONDS,
@@ -63,8 +65,7 @@ export const elixirRecipe = (grade: number): Recipe => ({
   points: LOT_POINTS * grade,
 });
 
-export const recipeOf = (order: Order): Recipe => ("potion" in order ? POTIONS[order.potion] : "grade" in order ? elixirRecipe(order.grade) : pieceRecipe(order.kind, order.tier));
-export const workshopOf = (order: Order): Workshop => ("kind" in order ? "forge" : "alchemy");
+export const recipeOf = (order: Order): BrewRecipe => ("potion" in order ? POTIONS[order.potion] : elixirRecipe(order.grade));
 
 /** Pontos para sair deste nível. */
 export const workCost = (level: number): number => 90 * 1.1 ** (level - 1);
@@ -73,10 +74,9 @@ export const fusionBonus = (level: number): number => Math.min(FUSION_BONUS.max,
 
 const isCount = (value: unknown, max: number): boolean => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 
-function assertOrder(order: Order): void {
-  const known = "potion" in order ? isPotion(order.potion) : "grade" in order ? isCount(order.grade, MAX_COUNT) : Number.isInteger(order.kind) && PIECES[order.kind] && Number.isInteger(order.tier) && PIECE_RECIPES[order.tier];
+function assertMakes(known: unknown, count: number): void {
   if (!known) throw new RuleError("recipe", "O rei não sabe fazer isso.");
-  if (!isCount(order.count, MAX_COUNT)) throw new RuleError("count", `Escolha de 1 a ${MAX_COUNT}.`);
+  if (!isCount(count, MAX_COUNT)) throw new RuleError("count", `Escolha de 1 a ${MAX_COUNT}.`);
 }
 
 /** O que falta para fazer `count` unidades. Nulo: pode fazer. */
@@ -93,96 +93,91 @@ function pay(state: GameState, recipe: Recipe, count: number, sign: 1 | -1): voi
   for (const [id, need] of Object.entries(recipe.materials) as [MaterialId, number][]) state.materials[id] += sign * need * count;
 }
 
-const sameItem = (a: Order, b: Order): boolean =>
-  "potion" in a ? "potion" in b && a.potion === b.potion
-    : "grade" in a ? "grade" in b && a.grade === b.grade
-      : "kind" in b && a.kind === b.kind && a.tier === b.tier;
+/** Faz as peças na hora: paga, entrega e dá os pontos de skill. */
+export function forge(state: GameState, { kind, tier, count }: PieceOrder): void {
+  assertMakes(Number.isInteger(kind) && PIECES[kind] && Number.isInteger(tier) && PIECE_RECIPES[tier], count);
+  const recipe = pieceRecipe(kind, tier);
+  if (state.work.skills.forge.level < recipe.level) throw new RuleError("level", `Precisa de nível ${recipe.level} na forja.`);
+  if (PIECES[kind].level > bestLevel(state)) throw new RuleError("level", `${PIECES[kind].name} exige um herói no nível ${PIECES[kind].level}.`);
+  const missing = missingFor(state, recipe, count);
+  if (missing) throw new RuleError("cost", missing);
+  pay(state, recipe, count, -1);
+  state.bag[kind][tier] += count;
+  learn(state.work.skills.forge, recipe.points * count);
+}
 
-/** Põe um pedido na fila. O material e o ouro saem na hora. */
+const sameItem = (a: Order, b: Order): boolean => ("potion" in a ? "potion" in b && a.potion === b.potion : "grade" in b && a.grade === b.grade);
+
+/** Põe um pedido na fila da Alquimia. O material e o ouro saem na hora. */
 export function order(state: GameState, wanted: Order): void {
-  assertOrder(wanted);
+  assertMakes("potion" in wanted ? isPotion(wanted.potion) : isCount(wanted.grade, MAX_COUNT), wanted.count);
   if ("potion" in wanted && POTIONS[wanted.potion].closed) throw new RuleError("closed", POTIONS[wanted.potion].closed!);
   const recipe = recipeOf(wanted);
-  const place = workshopOf(wanted);
-  const queue = state.work.queues[place];
+  const { queue, skills } = state.work;
   const last = queue.at(-1);
   // Um pedido pago com receita antiga fica separado: os dois devolvem coisas diferentes.
-  const joins = last !== undefined && !last.paid && last.paidGold === undefined && sameItem(last, wanted);
-  if (state.work.skills[place].level < recipe.level) throw new RuleError("level", `Precisa de nível ${recipe.level} ${place === "forge" ? "na forja" : "na alquimia"}.`);
+  const joins = last !== undefined && last.paidGold === undefined && sameItem(last, wanted);
+  if (skills.alchemy.level < recipe.level) throw new RuleError("level", `Precisa de nível ${recipe.level} na alquimia.`);
   if (!joins && queue.length >= MAX_ORDERS) throw new RuleError("queue", "A fila está cheia.");
-  if ("kind" in wanted && PIECES[wanted.kind].level > bestLevel(state)) throw new RuleError("level", `${PIECES[wanted.kind].name} exige um herói no nível ${PIECES[wanted.kind].level}.`);
   const missing = missingFor(state, recipe, wanted.count);
   if (missing) throw new RuleError("cost", missing);
   pay(state, recipe, wanted.count, -1);
   if (joins) last.count += wanted.count;
   else queue.push(wanted);
-  // Sem nada para fazer onde está, o rei vem na hora.
-  if (!state.work.queues[state.work.place].length) state.work.place = place;
 }
 
 /** Tira um pedido da fila e devolve tudo o que ainda não ficou pronto. */
-export function cancelOrder(state: GameState, place: Workshop, index: number, expected: Order): void {
-  if (!WORKSHOPS.includes(place)) throw new RuleError("place", "Lugar desconhecido.");
-  const queue = state.work.queues[place];
+export function cancelOrder(state: GameState, index: number, expected: Order): void {
+  const { queue } = state.work;
   // A fila anda sozinha: sem conferir, um clique atrasado cancelaria outro pedido.
   if (!Number.isInteger(index) || !queue[index] || !sameItem(queue[index], expected)) throw new RuleError("queue", "Esse pedido já saiu da fila.");
   const [gone] = queue.splice(index, 1);
   const recipe = recipeOf(gone);
-  pay(state, { ...recipe, materials: gone.paid ?? recipe.materials, gold: gone.paidGold ?? recipe.gold }, gone.count, 1);
-  if (index === 0) state.work.elapsed[place] = 0;
+  pay(state, { ...recipe, gold: gone.paidGold ?? recipe.gold }, gone.count, 1);
+  if (index === 0) state.work.elapsed = 0;
 }
 
-/** Leva o rei para trabalhar em outro lugar. O que estava no meio espera por ele. */
-export function goToWork(state: GameState, place: Workshop): void {
-  if (!WORKSHOPS.includes(place)) throw new RuleError("place", "Lugar desconhecido.");
-  state.work.place = place;
-}
-
-/** Trabalha até `until`. Quando a fila do lugar acaba, o rei passa para a outra. */
+/** A Alquimia trabalha até `until`, ou até a fila acabar. */
 export function advanceWork(state: GameState, until: number, report: Report): void {
   const { work } = state;
-  while (work.clock < until) {
-    if (!work.queues[work.place].length) {
-      const other = WORKSHOPS.find((place) => work.queues[place].length);
-      if (!other) break;
-      work.place = other;
-    }
-    const { place } = work;
-    const [current] = work.queues[place];
-    const left = recipeOf(current).seconds * 1000 - work.elapsed[place];
+  while (work.clock < until && work.queue.length) {
+    const left = recipeOf(work.queue[0]).seconds * 1000 - work.elapsed;
     if (work.clock + left > until) {
-      work.elapsed[place] += until - work.clock;
+      work.elapsed += until - work.clock;
       break;
     }
     work.clock += left;
-    work.elapsed[place] = 0;
-    finishOne(state, current, report);
+    work.elapsed = 0;
+    finishOne(state, work.queue[0], report);
   }
   work.clock = Math.max(work.clock, until);
 }
 
-function finishOne(state: GameState, current: Order, report: Report): void {
-  const place = workshopOf(current);
-  if ("potion" in current) {
-    state.potions[current.potion] = (state.potions[current.potion] ?? 0) + 1;
-    report.potions++;
-  } else if ("grade" in current) {
-    state.elixirs[current.grade] = (state.elixirs[current.grade] ?? 0) + LOT_DOSES;
-    report.elixirs += LOT_DOSES;
-  } else {
-    state.bag[current.kind][current.tier]++;
-    report.made[current.kind][current.tier]++;
-  }
-  if (--current.count === 0) state.work.queues[place].shift();
-  learn(state, place, recipeOf(current).points, report);
+/** Sorte do prédio da Alquimia: 1 quando sai uma unidade a mais. */
+function extra(state: GameState): number {
+  const { value, seed } = step(state.brewSeed);
+  state.brewSeed = seed;
+  return value < bonusOf(state, "alchemy") ? 1 : 0;
 }
 
-function learn(state: GameState, place: Workshop, points: number, report: Report): void {
-  const skill = state.work.skills[place];
-  skill.points += points;
-  while (skill.points >= workCost(skill.level)) {
-    skill.points -= workCost(skill.level);
-    skill.level++;
-    report.work[place] = (report.work[place] ?? 0) + 1;
+function finishOne(state: GameState, current: Order, report: Report): void {
+  const made = 1 + extra(state);
+  if ("potion" in current) {
+    state.potions[current.potion] = (state.potions[current.potion] ?? 0) + made;
+    report.potions += made;
+  } else {
+    state.elixirs[current.grade] = (state.elixirs[current.grade] ?? 0) + LOT_DOSES * made;
+    report.elixirs += LOT_DOSES * made;
   }
+  if (--current.count === 0) state.work.queue.shift();
+  const levels = learn(state.work.skills.alchemy, recipeOf(current).points);
+  if (levels) report.work.alchemy = (report.work.alchemy ?? 0) + levels;
+}
+
+/** Soma os pontos e devolve quantos níveis a skill subiu. */
+export function learn(skill: Training, points: number): number {
+  const before = skill.level;
+  skill.points += points;
+  while (skill.points >= workCost(skill.level)) skill.points -= workCost(skill.level++);
+  return skill.level - before;
 }

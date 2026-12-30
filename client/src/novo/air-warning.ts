@@ -23,7 +23,7 @@ export function airGap(view: GameView, hunt: HuntDef, first: number, last = firs
 }
 
 const floorsText = ({ first, last }: AirGap): string => (first === last ? `no andar ${first}` : `nos andares ${first} a ${last}`);
-const gradeFor = (hunt: HuntDef, floor: number): number => Math.ceil(powerOn(hunt, Math.min(floor, FLOORS)) / FLOORS_PER_GRADE);
+export const gradeFor = (hunt: HuntDef, floor: number): number => Math.ceil(powerOn(hunt, Math.min(floor, FLOORS)) / FLOORS_PER_GRADE);
 
 /** A frase curta, para o balão do cartão e o leitor de tela. */
 export function airSummary(view: GameView, hunt: HuntDef, gap: AirGap): string {
@@ -62,6 +62,14 @@ export function airWarning(view: GameView, hunt: HuntDef, gap: AirGap, key: stri
     ${gapPopover(view, hunt, gap, key)}`;
 }
 
+/** Quanto o time gasta por hora: a média dos andares de `first` a `last`, porque em cada um a luta leva um tempo. */
+function perHourText(view: GameView, hunt: HuntDef, first: number, last: number): string {
+  const team = fighters(view);
+  const rates = Array.from({ length: last - first + 1 }, (_, i) => 3600 / clearFloor(forceOf(team, foeOf(hunt, first + i)), first + i).seconds);
+  const mean = whole(rates.reduce((sum, rate) => sum + rate, 0) / rates.length);
+  return first === last ? `No andar ${first} o time gasta cerca de ${mean} doses por hora.` : `Nos andares ${first} a ${last} o time gasta em média cerca de ${mean} doses por hora.`;
+}
+
 /** A etiqueta ao lado das alas: vermelha se falta elixir entre `first` e `last`, verde com o estoque do andar `floor`. */
 export function airLabel(view: GameView, hunt: HuntDef, floor: number, first = floor, last = floor): string {
   if (!hasHeavyAir(hunt)) return "";
@@ -73,7 +81,7 @@ export function airLabel(view: GameView, hunt: HuntDef, floor: number, first = f
   const grade = elixirFor(view.elixirs, powerOn(hunt, floor));
   if (grade === null) return "";
   const doses = whole(view.elixirs[grade]);
-  const perHour = whole(3600 / clearFloor(forceOf(fighters(view), foeOf(hunt, floor)), floor).seconds);
+  const spent = perHourText(view, hunt, first, last);
   return `<span class="wing"><button type="button" class="air-label ok" data-key="air-label">${flask(null, "elixir", grade)}${doses} doses</button>
-    <div class="air-pop ok"><b>Elixir pronto: sem debuff</b>${elixirItem(view, grade)}<p>No andar ${floor} o time bebe cerca de ${perHour} por hora.</p></div></span>`;
+    <div class="air-pop ok"><b>Elixir pronto: sem debuff</b>${elixirItem(view, grade)}<p>${spent}</p></div></span>`;
 }

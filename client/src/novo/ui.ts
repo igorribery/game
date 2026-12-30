@@ -99,6 +99,21 @@ export function confirmed(text: string, title = "Peça valiosa"): Promise<boolea
 // ---------- ações ----------
 let busy = false;
 
+/** O maior intervalo entre os dois cliques de um clique duplo, em ms. */
+const DOUBLE_CLICK = 600;
+let paid = { key: "", at: 0 };
+
+export const justPaid = (key: string): boolean => paid.key === key && Date.now() - paid.at < DOUBLE_CLICK;
+
+/** Como `send`, para o que gasta na hora: o segundo clique de um clique duplo não paga de novo, mesmo que a resposta já tenha chegado. */
+export async function pay(store: Store, key: string, path: string, body: object): ReturnType<typeof send> {
+  const at = Date.now();
+  if (justPaid(key)) return null;
+  const answer = await send(store, path, body);
+  if (answer) paid = { key, at };
+  return answer;
+}
+
 /** Envia uma ação. Cliques repetidos enquanto ela não termina são ignorados. */
 export async function send(store: Store, path: string, body: object): Promise<{ result: any } | null> {
   if (busy) return null;

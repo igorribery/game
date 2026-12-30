@@ -4,6 +4,7 @@ import { ELEMENT_RULES, ELEMENTS, type Element } from "../../shared/catalog.js";
 import { extractOf, MATERIAL_IDS } from "../../shared/materials.js";
 import { defensesOf, weaknessOf } from "../../shared/defenses.js";
 import { foeOf, HUNTS, goldenName, monsterIn, MONSTERS, NATIVES, powerOn, rankIn, wingAt, wingsOf, type MonsterId } from "../../shared/dungeons.js";
+import { BOSS_IDS } from "../../shared/bosses.js";
 
 const elementsIn = (level: number): Set<Element> => new Set(HUNTS.filter((hunt) => hunt.level === level).flatMap((hunt) => hunt.wings.map(([, element]) => element)));
 
@@ -31,7 +32,8 @@ test("a species of its own takes the same damage in every wing, and its waves mi
 });
 
 test("every species lives in a single dungeon", () => {
-  for (const monster of Object.keys(MONSTERS) as MonsterId[]) assert.equal(HUNTS.filter((hunt) => hunt.wings.some(([one]) => one === monster)).length, 1, monster);
+  const bosses: readonly string[] = BOSS_IDS; // os da aba Chefes não moram em masmorra
+  for (const monster of (Object.keys(MONSTERS) as MonsterId[]).filter((id) => !bosses.includes(id))) assert.equal(HUNTS.filter((hunt) => hunt.wings.some(([one]) => one === monster)).length, 1, monster);
 });
 
 test("golden names follow the gender of the species", () => {
@@ -53,7 +55,7 @@ test("dungeons are unique, have their own names and use all materials", () => {
   assert.equal(new Set(HUNTS.map((hunt) => hunt.id)).size, 36);
   assert.equal(new Set(HUNTS.map((hunt) => hunt.name)).size, 36);
   // Os extratos vêm do elemento da ala.
-  assert.deepEqual(new Set(HUNTS.flatMap((hunt) => [...hunt.materials, ...hunt.wings.map(([, element]) => extractOf(element))])), new Set(MATERIAL_IDS));
+  assert.deepEqual(new Set(HUNTS.flatMap((hunt) => [...hunt.materials, ...hunt.wings.map(([, element]) => extractOf(element))])), new Set(MATERIAL_IDS.filter((id) => id !== "heart"))); // o Coração Elemental vem dos chefes
 });
 
 test("opposite elements never share a dungeon", () => {

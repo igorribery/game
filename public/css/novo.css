@@ -414,7 +414,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 #village-map{display:block;width:100%;aspect-ratio:1632/996;touch-action:manipulation}
 #village-map:focus-visible{outline-offset:-3px}
 .stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 50px #060a1480}
-.stage.still{background:#0d1a14 url(/assets/novo/vila/mapa.jpg) no-repeat}.still #village-map{visibility:hidden}
+.stage.still{background:#0d1a14 no-repeat}.still #village-map{visibility:hidden}
 .signs{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
 .sign{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;min-height:34px;padding:2px 10px 2px 6px;white-space:nowrap;pointer-events:auto;background:#171d28ee;border:1px solid #ffd98a55;border-radius:99px;box-shadow:0 8px 18px -8px #000;color:var(--title);font:700 15px/1.1 var(--font)}
 .sign:hover,.sign.near{background:#43351d;color:#fff;border-color:var(--pick)}
@@ -516,9 +516,11 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .offers li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 8px;background:var(--panel)}
 .buy{display:grid;justify-items:end;gap:3px}
 .phases{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
-.phases section{display:grid;gap:8px;align-content:start;padding:10px;background:var(--slot);border:1px solid var(--line)}
-.phases ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:13px;line-height:1.2}
-.phase{display:block;max-width:210px;margin:0 auto 5px;aspect-ratio:240/210;background:url(/assets/novo/vila/predios.jpg) no-repeat;background-size:300% 600%}
+.phases section{display:grid;gap:8px;grid-template-rows:auto 1fr auto auto;padding:10px;background:var(--slot);border:1px solid var(--line)}
+.built{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:12px;align-items:center;line-height:1.25}.built>div{display:grid;gap:4px}.built>div>b{color:var(--title);font-size:16px}
+.gain{display:flex;gap:8px;align-items:baseline;margin:0;font-size:20px;font-variant-numeric:tabular-nums}.gain i{color:var(--mut);font-style:normal}
+.phases .cost{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.phases .cost li{width:auto}.phases .cost b{white-space:normal}
+.phase{display:block;width:100%;aspect-ratio:240/210;background:url(/assets/novo/vila/predios.jpg) no-repeat;background-size:300% 600%}
 
 /* escolha do primeiro herói */
 .choose{grid-template-columns:236px minmax(0,1fr);grid-template-areas:"roster ."}
@@ -599,7 +601,6 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .places{gap:6px}
   .shelves>li{padding:4px 6px;grid-template-columns:150px minmax(0,1fr)}
   .offers li{padding:3px 6px;gap:6px}
-  .phases ol{font-size:12px}.phase{max-width:140px}
   .sign{min-height:30px;font-size:14px}.sign .art{width:22px;height:22px}
 }
 @media(max-width:1250px){
@@ -748,3 +749,40 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 @media(max-height:820px) and (min-width:761px){.where{min-height:46px}.where .spot{padding:4px}.uses{gap:3px}.uses li{padding:1px 8px;line-height:1.2}.uses li small{font-size:11.5px}.uses li .slot{--s:30px;--ic:26px}.uses li .flask,.uses li .mat,.uses li>.art{width:28px;height:28px}.chosen .piece-head .flask,.chosen .piece-head>.mat,.chosen .piece-head>.art{width:38px;height:38px}.supply-part h3{margin-bottom:2px}.chosen .tag{margin-top:0}.supply-stats>div{padding:4px}.supply-stats b{font-size:17px}}
 .item-card{width:300px}.item-card .tags{display:flex;flex-wrap:wrap;gap:4px;margin:0}.item-card .tag{margin:0}.item-card .supply-part h3{font-size:13px}.item-card .where{min-height:54px}.item-card .supply-stats b{font-size:18px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:0}.tags .tag{margin:0}.tag:empty{display:none}.shop .tag,.skills .tag{justify-self:start}
+
+/* Aba Chefes: quatro por dois, e o Lord fecha a grade. */
+.bosses{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(92px,1fr);gap:6px;padding:8px;overflow:auto}
+.bosses .card .figure{--u:min(1.15px,90cqh/var(--tall),50cqw/var(--body))}
+.bosses .card .what,.boss-banner .t{align-content:space-between}
+.card.ready{border-color:var(--pick)}.card.lord b{color:#ffd86a}
+.meter{display:grid;gap:2px;width:min(100%,170px)}.meter .bar{width:100%}.meter small{font-size:12px;color:var(--title)}
+.banner.boss-banner{height:190px}
+.boss-banner .t{height:100%;box-sizing:border-box}
+.boss-banner .figure{--u:1.05px;position:absolute;right:16px;bottom:8px;z-index:1}
+.mob-loot .chest-loot{border-color:var(--pick);cursor:help}.mob-loot [data-material="heart"]{cursor:help}
+.chest-odds{display:grid;gap:3px}.chest-odds li{display:flex;align-items:center;gap:6px}.chest-odds b{margin-left:auto;font-variant-numeric:tabular-nums}
+.chest-odds .art,.chest-odds .mat,.chest-odds .wand{width:22px;height:22px}
+.mob-loot .wand{width:32px;height:32px}
+/* Ashkaryn: aviso de Celestial e as carinhas dos 7 chefes, em verde as vencidas. */
+.gem{width:15px;height:15px;vertical-align:-2px}
+.celestial-drop{display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;margin:6px 0 16px;padding:6px 10px;border:2px solid #8fe9ff;border-radius:12px;background:#0f2630;box-shadow:inset 0 0 18px #8fe9ff33}
+.celestial-drop b{color:#8fe9ff;font-size:17px}.celestial-drop .gem{width:30px;height:30px}.celestial-drop .tag{margin:0;border-color:#8fe9ff;color:#8fe9ff}
+.chest-loot.celestial{border-color:#8fe9ff;box-shadow:inset 0 0 14px #8fe9ff44}.chest-loot.celestial small{color:#8fe9ff;font-weight:700}
+.faces{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.face{display:grid;justify-items:center;gap:3px;width:100%;padding:2px 0;border:0;background:none;font-size:12px;color:inherit;cursor:pointer}
+.face>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.portrait{position:relative;width:min(64px,100%);aspect-ratio:1;border:3px solid var(--line);border-radius:50%;background:#10151d;overflow:hidden}
+.portrait .figure{--u:1.05px;position:absolute;left:50%;top:4px;translate:-50% 0;filter:grayscale(1) brightness(.6)}
+.face.done{color:var(--good);font-weight:700}.face.done .portrait{border-color:var(--good);box-shadow:0 0 10px var(--good);background:#14301c}.face.done .figure{filter:none}
+.face.done{position:relative}.face.done::after{content:"✓";position:absolute;top:38px;right:calc(50% - 34px);width:20px;height:20px;border:2px solid #10131a;border-radius:50%;background:var(--good);color:#06210c;font-weight:900;line-height:20px;text-align:center}
+.face:hover .portrait{filter:brightness(1.2)}.face:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* Ordens em cima do mapa: botões maiores, cada um com o seu ícone; o Sair em vermelho, longe dos outros. */
+#hunt-controls{gap:6px;padding-inline:8px}#hunt-controls>.btn{height:40px;padding:0 8px 0 6px;gap:6px;font-size:14px;font-weight:700;border-radius:12px}
+#hunt-controls>.btn:not(.go){background:linear-gradient(#3a465b,#232b39);border-color:#55627a}
+#hunt-controls>.btn>.flask{width:28px;height:28px}#hunt-controls>.btn>.art{width:28px;height:28px}#hunt-controls>.btn>.order{width:19px;height:19px;margin-inline:2px}
+#hunt-controls>.btn[data-do=auto-elixir][aria-pressed=false]>.flask{filter:grayscale(1) brightness(.75)}
+#hunt-controls>.btn.leave{background:linear-gradient(#5c2a26,#3c1c1a);border-color:#a3483e;color:#ffd9d2}
+@media(max-width:760px){#hunt-controls>.btn{height:auto;min-height:44px}}
+#hunt-controls>.btn .loss{color:#ff9a8a}#hunt-controls>.btn.go .loss{color:#7a1410}
+/* Elixir que o time está bebendo. */
+.slot.in-use{border-color:var(--good);box-shadow:0 0 10px var(--good),inset 0 0 14px color-mix(in srgb,var(--good) 40%,#0000);background:#14301c}.slot.in-use::after{content:"✓";position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;background:var(--good);color:#06210c;font:900 12px/17px var(--font);text-align:center}

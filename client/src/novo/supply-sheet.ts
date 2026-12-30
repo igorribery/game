@@ -80,7 +80,18 @@ function materialUses(view: GameView, id: MaterialId): string[] {
   return pieceRows(view, id);
 }
 
+/** O Coração não cai em masmorra e só faz uma coisa: a ficha diz o que a Poção de XP dá e o que ela pede. */
+function heartSheet(view: GameView): string {
+  const { level } = POTIONS.xp;
+  return `${head(materialIcon("heart"), MATERIALS.heart.name, "Material de alquimia")}
+    ${section("Faz a Poção de XP", `<div class="supply-stats">${stat("Ganha", amountOf("xp"), "de XP")}${stat("Dura", POTION_TIME, "de caçada")}${stat("Por herói", "1", "por dia")}</div>`)}
+    ${section("Para criar uma", ingredients(view, POTIONS.xp))}
+    <div class="row"><span class="tag">Alquimia ${level}</span></div>
+    ${section("Onde cai", `<div class="row"><span class="tag">Chefes</span></div>`)}`;
+}
+
 function materialSheet(view: GameView, id: MaterialId, brief: boolean): string {
+  if (id === "heart") return heartSheet(view);
   const hunts = huntsWith(id);
   const open = hunts.filter((hunt) => hunt.level <= bestLevel(view));
   // As abertas mais fortes; sem nenhuma, a primeira que solta.

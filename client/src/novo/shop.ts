@@ -2,6 +2,7 @@
 import { CLASSES, SKILLS, WAND_IDS, type ClassId, type WandId } from "../../../shared/catalog.js";
 import type { Hero } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
+import { bonusOf } from "../../../shared/buildings.js";
 import { chargesOf, isRare, levelWith, POINTS_PER_CHARGE, SECONDS_PER_CHARGE, trainedBy, trainerName, WAND_SIZES, wandName, wandPrice } from "../../../shared/wands.js";
 import { heroIn } from "./classes.js";
 import { paintParts } from "./dom.js";
@@ -29,8 +30,8 @@ const FRAME = `<section class="box"><header>${screenTitle("Loja")}<div class="ro
     <footer><span class="tag">A loja não compra de volta</span><button class="btn go" data-key="to-training" data-do="training">${art("attack", true)}Ir para Treino</button></footer></section>`;
 
 /** Nível a que cada maestria da arma chegaria com a compra. */
-function outcome(hero: Hero, id: WandId, charges: number): string {
-  const trained = trainedBy(id).map((skill) => ({ name: SKILLS[skill].name, now: hero.skills[skill]!.level, next: levelWith(hero.skills[skill]!, charges * POINTS_PER_CHARGE) }));
+function outcome(view: GameView, hero: Hero, id: WandId, charges: number): string {
+  const trained = trainedBy(id).map((skill) => ({ name: SKILLS[skill].name, now: hero.skills[skill]!.level, next: levelWith(hero.skills[skill]!, charges * POINTS_PER_CHARGE * (1 + bonusOf(view, "training"))) }));
   const [{ now, next }] = trained;
   if (trained.length > 1) return trained.map((one) => `${one.name} <b>${one.next}</b>`).join(", ");
   return next > now ? `Iria de ${now} para <b>${next}</b>` : `Não chega ao ${now + 1}`;
@@ -39,7 +40,7 @@ function outcome(hero: Hero, id: WandId, charges: number): string {
 function offer(view: GameView, hero: Hero, id: WandId, size: number): string {
   const { name, charges } = WAND_SIZES[size];
   const price = wandPrice(id, size) * amount;
-  return `<li data-wand="${id}:${size}">${wandIcon(id, size)}<div><b>${name}</b><small class="mut">${whole(charges)} cargas, ${duration(charges * SECONDS_PER_CHARGE)}</small><small>${outcome(hero, id, charges * amount)}</small></div>
+  return `<li data-wand="${id}:${size}">${wandIcon(id, size)}<div><b>${name}</b><small class="mut">${whole(charges)} cargas, ${duration(charges * SECONDS_PER_CHARGE)}</small><small>${outcome(view, hero, id, charges * amount)}</small></div>
     <div class="buy"><button class="btn sm ${view.gold >= price ? "go" : ""}" data-key="buy-${id}-${size}" data-do="buy" data-skill="${id}" data-size="${size}" ${view.gold < price ? "disabled" : ""}
       aria-label="Comprar ${amount} ${wandName(id, size)} por ${whole(price)} de ouro">${art("gold", true)}${whole(price)}</button><small class="mut">Tem ${whole(view.wands[id][size])}</small></div></li>`;
 }

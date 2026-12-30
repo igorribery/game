@@ -43,7 +43,10 @@ export type HuntId =
   | "stormSea"
   | "frozenRoot"
   | "sunPalace";
-export type MonsterId = "rat" | "bug" | "rotworm" | "skeleton" | "troll" | "orc" | "cyclops" | "minotaur" | "dragon" | "demon" | "hydra" | "titan"
+/** Os chefes da aba Chefes: desenhados como monstros, mas fora das masmorras. */
+export type BossId = "brakkar" | "ignivar" | "skadryn" | "voltharion" | "morgrum" | "serapheon" | "nyxara" | "ashkaryn";
+
+export type MonsterId = BossId | "rat" | "bug" | "rotworm" | "skeleton" | "troll" | "orc" | "cyclops" | "minotaur" | "dragon" | "demon" | "hydra" | "titan"
   | "wolf" | "lynx" | "iceSpirit"
   | "centipede" | "giantMole" | "firefly" | "lunaMoth" | "cockroach" | "thief" | "zombie" | "bat" | "wraith"
   | "sparkToad" | "electricSlime" | "electricEel" | "fireAnt" | "emberWasp" | "salamander" | "boneHound" | "boneArcher" | "blindCrawler"
@@ -60,6 +63,7 @@ export type MonsterId = "rat" | "bug" | "rotworm" | "skeleton" | "troll" | "orc"
 export type HuntType = "gold" | "xp" | "items";
 
 export const MONSTERS: Readonly<Record<MonsterId, string>> = {
+  brakkar: "Brakkar", ignivar: "Ignivar", skadryn: "Skadryn", voltharion: "Voltharion", morgrum: "Morgrum", serapheon: "Serapheon", nyxara: "Nyxara", ashkaryn: "Ashkaryn",
   rat: "Rato", bug: "Besouro-Lanterna", rotworm: "Verme", skeleton: "Esqueleto", troll: "Troll", orc: "Orc Incendiário", cyclops: "Ciclope", minotaur: "Minotauro", dragon: "Dragão Verde", demon: "Demônio", hydra: "Hidra", titan: "Titã",
   wolf: "Lobo Branco", lynx: "Lince das Neves", iceSpirit: "Espírito de Gelo",
   centipede: "Centopeia", giantMole: "Toupeira Gigante", firefly: "Vagalume", lunaMoth: "Mariposa Lunar", cockroach: "Barata Gigante", thief: "Ladrão",
@@ -108,6 +112,7 @@ const SMALL: readonly MonsterId[] = ["rat", "bug", "rotworm", "troll", "wolf", "
 const LIGHT_REACH: readonly MonsterId[] = ["thief", "spearTroll", "swampWitch", "yeti"];
 /** Atacam com força: as espécies grandes e, do nível 80 em diante, todas. */
 const LARGE: readonly MonsterId[] = [
+  "brakkar", "ignivar", "skadryn", "voltharion", "morgrum", "serapheon", "nyxara", "ashkaryn",
   "dragon", "demon", "hydra", "titan", "drake", "wyvern", "abyssCrab", "fallenAngel",
   "nightmare", "deathKnight", "livingArmor", "royalMummy", "beholder", "soulDevourer", "solarEagle", "cloudGiant",
   "goldenDragon", "lightningGuard", "chimera", "royalSorcerer", "giantScarab", "sandGolem", "sphinx", "phoenix",
@@ -238,6 +243,12 @@ export const HUNTS: readonly HuntDef[] = [
 const HUNT_LEVELS = [...new Set(HUNTS.map(({ level }) => level))];
 export const huntById = (id: HuntId): HuntDef => HUNTS.find((h) => h.id === id)!;
 
+/** A faixa de itens de um herói deste nível: a da masmorra mais alta que ele alcança. */
+export const rankFor = (level: number): Rank => (HUNT_LEVELS.filter((from) => from <= level).length - 1) as Rank;
+
+/** O abate vale para os Chefes na faixa do herói mais forte e na anterior: juntas elas sempre têm os 7 elementos. */
+export const countsForBosses = (hunt: HuntDef, level: number): boolean => rankIn(hunt) >= rankFor(level) - 1;
+
 /** Monstro de uma ala, com o que o elemento dele define. */
 export interface WingFoe extends Foe {
   monster: MonsterId;
@@ -249,6 +260,7 @@ export interface WingFoe extends Foe {
 }
 
 const FEMININE: readonly MonsterId[] = [
+  "nyxara",
   "hydra", "centipede", "giantMole", "lunaMoth", "cockroach", "wraith", "electricSlime", "electricEel", "fireAnt", "emberWasp", "salamander", "shadowSpider", "cobra", "swampWitch", "livingStatue", "thunderHarpy",
   "carnivorousPlant", "gorgon", "gargoyle", "wyvern", "livingArmor", "royalMummy", "solarEagle", "chimera",
   "sphinx", "phoenix", "nagaWarrior", "ancientTurtle",

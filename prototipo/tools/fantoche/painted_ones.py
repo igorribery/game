@@ -9,11 +9,12 @@ from floaters import FLOATERS
 from floaters_high import FLOATERS_HIGH
 from folk import FOLK
 from folk_high import FOLK_HIGH
+from lords import LORDS
 from quads import QUADS
 from ink import PAD
 from sovereigns import SOVEREIGNS
 
-PAINTED = {**QUADS, **BEASTS, **CRITTERS, **FOLK, **FOLK_HIGH, **FLOATERS, **SOVEREIGNS, **BEASTS_HIGH, **CRITTERS_HIGH, **FLOATERS_HIGH}
+PAINTED = {**QUADS, **BEASTS, **CRITTERS, **FOLK, **FOLK_HIGH, **FLOATERS, **SOVEREIGNS, **LORDS, **BEASTS_HIGH, **CRITTERS_HIGH, **FLOATERS_HIGH}
 
 
 @lru_cache

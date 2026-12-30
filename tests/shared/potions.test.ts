@@ -163,8 +163,8 @@ test("the king brews potions one at a time, and canceling gives everything back"
   startTraining(s, 0);
   advance(s, POTIONS.attack_fogo_0.seconds * 1000);
   assert.equal(s.potions.attack_fogo_0, 1);
-  cancelOrder(s, "alchemy", 0, { potion: "attack_fogo_0", count: 1 });
-  assert.deepEqual([s.gold, s.materials.extract_fogo, s.work.queues.alchemy], [800, 2, []]);
+  cancelOrder(s, 0, { potion: "attack_fogo_0", count: 1 });
+  assert.deepEqual([s.gold, s.materials.extract_fogo, s.work.queue], [800, 2, []]);
 });
 
 test("the XP potion cannot be made while its ingredient does not exist", () => {

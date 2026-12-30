@@ -1,8 +1,10 @@
 // Tela Caçada: os quadros sobre a luta, os heróis embaixo dela e, ao lado, o inventário e o analisador.
 import { MAX_TEAM } from "../../../shared/catalog.js";
-import { FLOORS, huntById } from "../../../shared/dungeons.js";
-import { FALLS_TO_RETREAT, openFloor } from "../../../shared/state.js";
+import { FLOORS, huntById, powerOn } from "../../../shared/dungeons.js";
+import { elixirFor, FALLS_TO_RETREAT, openFloor } from "../../../shared/state.js";
+import { whole } from "./format.js";
 import type { GameView } from "../../../shared/view.js";
+import { foeNow } from "../../../shared/bosses.js";
 import { BOSS_STAGE } from "../../../shared/waves.js";
 import type { Hud, Shown } from "./battle.js";
 import { byId, paint } from "./dom.js";
@@ -12,7 +14,8 @@ import { huntBag } from "./hunt-bag.js";
 import { heroCard, showHeroes, writeText } from "./hunt-heroes.js";
 import { floorMap } from "./floor-map.js";
 import { hasHeavyAir } from "./hunts.js";
-import { art } from "./icons.js";
+import { gradeFor } from "./air-warning.js";
+import { art, flask, orderIcon } from "./icons.js";
 import { AIR_LOSS } from "./potion-info.js";
 import { dungeonNumbers, livesOf, stageName, teamOf, trainingList } from "./live.js";
 import type { Store } from "./store.js";
@@ -25,7 +28,8 @@ export function toggleWide(): void {
 }
 
 // ---------- quadros ----------
-function floorNote({ floor, home, locked, wins, need, falls, challenge }: GameView["hunt"]): string {
+function floorNote({ floor, home, locked, wins, need, falls, challenge, summon }: GameView["hunt"]): string {
+  if (summon) return "Luta com um chefe. Sair agora perde a invocação.";
   if (challenge) return "Luta com o boss. Sair ou trocar de masmorra agora perde a chave.";
   const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} chefes para subir.` : floor === FLOORS ? "Último andar." : "Vença o chefe para subir.";
   return falls ? `${progress} Caiu ${falls} de ${FALLS_TO_RETREAT} vezes seguidas.` : progress;
@@ -36,6 +40,7 @@ export function huntFrame(view: GameView): string {
   if (activity === "training") return `<h3>O time está treinando</h3>${tags("Maestrias sobem", "Sem XP, ouro nem itens")}`;
   const def = huntById(hunt.id);
   const noAir = hasHeavyAir(def) && !hunt.shielded;
+  if (hunt.summon) return `<h3>${foeNow(hunt).name}</h3><p data-stage></p><small>${floorNote(hunt)}</small>`;
   return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)} Aberto até o andar ${openFloor(view, hunt.id)}.</small>
     ${noAir ? `<p class="need">Sem elixir para o andar ${hunt.floor}: ${AIR_LOSS}</p>` : ""}`;
 }
@@ -48,18 +53,31 @@ export function onScene(view: GameView, staged: Shown | null): GameView {
   return { ...view, hunt: { ...view.hunt, floor: staged.pin }, cleared: { ...view.cleared, [id]: cleared } };
 }
 
+/** O botão do elixir diz o que importa: as doses que restam ou o dano que se perde sem uma. */
+function elixirButton({ hunt, elixirs, autoElixir }: GameView): string {
+  const def = huntById(hunt.id);
+  const grade = elixirFor(elixirs, powerOn(def, hunt.floor));
+  const doses = grade === null ? 0 : elixirs[grade];
+  const state = !doses ? "Sem elixir" : autoElixir ? `Elixir: ${whole(doses)} doses` : hunt.shielded ? "Elixir: desligado" : "Desligado";
+  const loss = hunt.shielded ? "" : ` · <b class="loss">−20%</b>`;
+  const more = doses ? 'title="Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar"' : 'title="Sem Elixir de Proteção para este andar. Crie na Alquimia." disabled';
+  // Sem dose não há o que ligar: o botão apaga, mesmo com o automático ligado.
+  return toggle(autoElixir && doses > 0, `${flask(null, "elixir", grade ?? gradeFor(def, hunt.floor))}${state}${loss}`, "auto-elixir", "auto-elixir", `data-on="${!autoElixir}"`, more);
+}
+
 export function huntControls(view: GameView): string {
   const { hunt, activity } = view;
   const button = (action: string, label: string, look = "", more = "") => `<button class="btn sm ${look}" data-key="${action}" data-do="${action}" ${more}>${label}</button>`;
-  const size = toggle(wide, wide ? "Reduzir" : "Expandir", "widen", "widen", 'title="Mostrar a luta na largura toda, sem o inventário"');
-  if (activity === "training") return size + button("return", `${art("dungeon", true)}Entrar: ${huntById(hunt.id).name}`, "go") + button("change", "Escolher outra masmorra");
+  const size = toggle(wide, wide ? `${orderIcon("narrow")}Reduzir` : `${orderIcon("widen")}Expandir`, "widen", "widen", 'title="Mostrar a luta na largura toda, sem o inventário"');
+  if (activity === "training") return size + button("return", `${art("dungeon")}Entrar: ${huntById(hunt.id).name}`, "go") + button("change", `${art("dungeon")}Escolher outra masmorra`);
+  if (hunt.summon) return `${size}${button("train", `${orderIcon("leave")}Sair`, "leave", 'title="Sair da luta"')}`;
   const locked = `Travado no andar ${hunt.home}`;
   const off = hunt.challenge ? "disabled" : "";
-  const air = hasHeavyAir(huntById(hunt.id)) ? toggle(view.autoElixir, `Elixir: ${view.autoElixir ? "auto" : "desligado"}`, "auto-elixir", "auto-elixir", `data-on="${!view.autoElixir}"`, 'title="Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar"') : "";
+  const air = hasHeavyAir(huntById(hunt.id)) ? elixirButton(view) : "";
   // O mapa vem depois dos botões: toma uma linha inteira, embaixo deles.
   return `${size}
-    ${hunt.locked ? button("lock", "Travado", "go", `aria-pressed="true" title="${locked}" aria-label="${locked}" ${off}`) : button("lock", "Travar", "", `aria-pressed="false" title="Ficar neste andar" ${off}`)}
-    ${button("change", "Trocar de masmorra")}${button("train", "Sair", "", 'title="Sair da masmorra"')}${air}
+    ${hunt.locked ? button("lock", `${orderIcon("locked")}Travado`, "go", `aria-pressed="true" title="${locked}" aria-label="${locked}" ${off}`) : button("lock", `${orderIcon("unlocked")}Travar`, "", `aria-pressed="false" title="Ficar neste andar" ${off}`)}
+    ${button("change", `${art("dungeon")}Trocar de masmorra`)}${air}${button("train", `${orderIcon("leave")}Sair`, "leave", 'title="Sair da masmorra"')}
     ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor)}`;
 }
 

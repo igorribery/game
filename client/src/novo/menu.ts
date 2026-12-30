@@ -22,7 +22,7 @@ const MENU: readonly (readonly Entry[])[] = [
     { label: "Vila", icon: "village", screen: "village" },
     { label: "Caçada", icon: "battle", screen: "battle" },
     { label: "Masmorras", icon: "dungeon", screen: "gate" },
-    { label: "Chefes", icon: "boss", screen: null },
+    { label: "Chefes", icon: "boss", screen: "bosses" },
   ],
   [
     { label: "Heróis", icon: "heroes", screen: "depot" },
@@ -30,7 +30,7 @@ const MENU: readonly (readonly Entry[])[] = [
     { label: "Treino", icon: "attack", screen: "training" },
     { label: "Forja", icon: "forge", screen: "forge" },
     { label: "Alquimia", icon: "alchemy", screen: "alchemy" },
-    { label: "Templo", icon: "temple", screen: "temple" },
+    { label: "Construções", icon: "temple", screen: "temple" },
   ],
   [
     { label: "Loja", icon: "chest", screen: "shop" },

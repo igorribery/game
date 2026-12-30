@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { kindOf, slotsOf } from "../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, ownedOf, sell, unequip } from "../../shared/items.js";
 import { MAX_PLUS, plusAfterFail, refine, refineChance, refineCost, SAFE_PLUS } from "../../shared/refine.js";
-import { newGame, RuleError, toFighter, type GameState } from "../../shared/state.js";
+import { RuleError, toFighter, type GameState } from "../../shared/state.js";
+import { withOldWork } from "./old-saves.js";
+import { newGame } from "./plain.js";
 import { upgrade } from "../../shared/upgrade.js";
 
 const [SWORD_SLOT] = slotsOf("warrior");
@@ -100,15 +102,15 @@ test("pieces above the hero's level go back to the inventory, keeping the refine
   const s = rich();
   const high = kindOf(SWORD_SLOT, 3);
   s.heroes[0].gear[SWORD_SLOT] = { kind: high, tier: 2, plus: 4 };
-  const next = upgrade({ ...s, version: 16 });
+  const next = upgrade({ ...withOldWork(s), version: 16 });
   assert.deepEqual([next.heroes[0].gear[SWORD_SLOT], next.refined], [undefined, [{ kind: high, tier: 2, plus: 4 }]]);
   s.heroes[0].gear[SWORD_SLOT] = { kind: high, tier: 2 };
-  assert.equal(upgrade({ ...s, version: 16 }).bag[high][2], s.bag[high][2] + 1);
+  assert.equal(upgrade({ ...withOldWork(s), version: 16 }).bag[high][2], s.bag[high][2] + 1);
   s.heroes[0].level = 40;
-  assert.deepEqual(upgrade({ ...s, version: 16 }).heroes[0].gear[SWORD_SLOT], { kind: high, tier: 2 });
+  assert.deepEqual(upgrade({ ...withOldWork(s), version: 16 }).heroes[0].gear[SWORD_SLOT], { kind: high, tier: 2 });
 });
 
 test("a game saved before the refine starts with none", () => {
   const { refined: _none, ...saved } = newGame("warrior", 0, 1);
-  assert.deepEqual(upgrade({ ...saved, version: 15 }).refined, []);
+  assert.deepEqual(upgrade({ ...withOldWork(saved as GameState), version: 15 }).refined, []);
 });

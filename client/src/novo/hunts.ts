@@ -17,7 +17,7 @@ export function pickFloor(choice: Choice | null): void {
 
 /** Quem já caça em um lugar pode continuar nele, mesmo que a exigência tenha mudado. */
 export const isOpen = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id || hunt.level <= bestLevel(view);
-export const isThere = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id && view.activity === "dungeon";
+export const isThere = (hunt: HuntDef, view: GameView): boolean => hunt.id === view.hunt.id && view.activity === "dungeon" && !view.hunt.summon;
 export const isFighting = (hunt: HuntDef, view: GameView): boolean => isThere(hunt, view) && view.hunt.challenge;
 export const hasHeavyAir = (hunt: HuntDef): boolean => HUNT_TYPES[hunt.type].heavyAir;
 
@@ -36,7 +36,8 @@ export function followFloorOrders(listener: (view: GameView) => void): void {
 
 export async function orderHunt(action: string, { id, floor }: DOMStringMap, store: Store): Promise<boolean> {
   if (action === "train") return (await send(store, "/train", {})) !== null;
-  const { hunt } = store.view!;
+  // Na luta de um chefe, a caçada de verdade é a que espera a volta.
+  const hunt = store.view!.hunt.summon?.back ?? store.view!.hunt;
   const target = (id ?? hunt.id) as HuntId;
   const here = { id: hunt.id, floor: hunt.floor, locked: hunt.locked };
   const orders: Record<string, () => [string, object]> = {

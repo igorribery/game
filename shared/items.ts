@@ -1,4 +1,5 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
+import { bonusOf, cents } from "./buildings.js";
 import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
 import { heroOf, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
@@ -49,11 +50,14 @@ export function sell(state: GameState, kind: Kind, tier: Tier, count: number, pl
   return gold;
 }
 
+/** Essência de desmontar, com o bônus do Depósito. */
+export const meltEssence = (state: Pick<GameState, "buildings">, tier: Tier, count: number): number => cents(TIERS[tier].melt * count * (1 + bonusOf(state, "depot")));
+
 export function melt(state: GameState, kind: Kind, tier: Tier, count: number, plus = 0): number {
   assertAvailable(state, { kind, tier, plus }, count);
-  const essence = TIERS[tier].melt * count;
+  const essence = meltEssence(state, tier, count);
   take(state, { kind, tier, plus }, count);
-  state.essence += essence;
+  state.essence = cents(state.essence + essence);
   return essence;
 }
 
@@ -119,10 +123,10 @@ export const boostCost = (tier: Tier, boost: number): number => 3 ** tier * boos
 export const maxBoost = (tier: Tier): number => (tier === 0 ? COMMON_BOOST.length - 1 : MAX_BOOST);
 /** Pontos que a essência soma à chance. */
 export const boostPoints = (tier: Tier, boost: number): number => (tier === 0 ? COMMON_BOOST[boost] : TIERS[tier].fuse * BOOST_SHARE * boost);
-/** chance = base × (1 + essência + forja) + falhas do mesmo nível e raridade (até 95%). Com os erros da garantia, 100%. Essência e forja são uma parte da própria base, para não passar por cima das raras. */
-export function fuseChance(state: Pick<GameState, "pity" | "work">, kind: Kind, tier: Tier, boost: number): number {
+/** chance = base × (1 + essência + skill da forja + prédio da Forja) + falhas do mesmo nível e raridade (até 95%). Com os erros da garantia, 100%. Essência e forja são uma parte da própria base, para não passar por cima das raras. */
+export function fuseChance(state: Pick<GameState, "pity" | "work" | "buildings">, kind: Kind, tier: Tier, boost: number): number {
   const smith = (TIERS[tier].fuse * fusionBonus(state.work.skills.forge.level)) / 100;
-  const own = TIERS[tier].fuse + boostPoints(tier, boost) + smith;
+  const own = TIERS[tier].fuse * (1 + bonusOf(state, "forge")) + boostPoints(tier, boost) + smith;
   const pity = state.pity[rankOf(kind)][tier];
   if (pity >= TIERS[tier].guarantee * PITY_POINTS) return 100;
   const chance = Math.max(own, Math.min(PITY_CAP, own + pity));

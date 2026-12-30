@@ -32,7 +32,7 @@ export const gateTab: Tab = {
   layout: "gate",
   render(root, store) {
     const view = store.view!;
-    const hunt = huntById(viewed ?? view.hunt.id);
+    const hunt = huntById(viewed ?? (view.hunt.summon?.back ?? view.hunt).id);
     const choice = choiceShown(hunt, view), floor = floorOf(choice);
     paintParts(root, FRAME, {
       filters: typeFilters(filter),
