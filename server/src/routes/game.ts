@@ -2,7 +2,7 @@ import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
 import { refine } from "../../../shared/refine.js";
-import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, summonBoss, unlockHero, type GameState } from "../../../shared/state.js";
+import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, summonBoss, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { build, CONFIRM_BUILDING } from "../../../shared/buildings.js";
 import { openChests } from "../../../shared/chests.js";
@@ -17,7 +17,6 @@ type Action = (state: GameState, body: Body, now: number) => unknown;
 
 const actions: Record<string, Action> = {
   ruler: (state, { look, name }) => crown(state, look, name),
-  unlock: (state, { cls }) => unlockHero(state, cls),
   team: (state, { team }, now) => setTeam(state, team, now),
   order: (state, { order: heroes }, now) => setOrder(state, heroes, now),
   tally: (state) => {
@@ -78,8 +77,8 @@ router.get("/", asyncHandler(async (req, res) => {
 }));
 
 router.post("/start", asyncHandler(async (req, res) => {
-  const { cls, look, name } = req.body;
-  res.json(startGame(req.user!.id, requestIdOf(req), cls, look, name));
+  const { look, name } = req.body;
+  res.json(startGame(req.user!.id, requestIdOf(req), look, name));
 }));
 
 for (const [name, action] of Object.entries(actions)) {

@@ -6,7 +6,7 @@ import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
 import { foeOf, FLOORS, floorWaves, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, stagesOn, type HuntId } from "../../shared/dungeons.js";
 import { ROLES, worthOf } from "../../shared/waves.js";
-import { fighters, setFocus, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero, type Training } from "../../shared/state.js";
+import { fighters, setFocus, setHunt, setTeam, startTraining, addHero, type GameState, type Hero, type Training } from "../../shared/state.js";
 import { SECONDS_PER_CHARGE } from "../../shared/wands.js";
 import { newGame } from "./plain.js";
 
@@ -15,7 +15,7 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 function squad(classes: ClassId[], level: number, floor = 1, seed = 7): GameState {
   const s = newGame(classes[0], 0, seed);
   s.heroes[0].level = 35;
-  for (const cls of classes.slice(1)) unlockHero(s, cls);
+  for (const cls of classes.slice(1)) addHero(s, cls);
   for (const h of s.heroes) {
     h.level = level;
     for (const skill of Object.values(h.skills)) skill.level = 60;
@@ -147,7 +147,7 @@ test("a locked group that keeps losing keeps coming back, never above its floor"
 
 test("each hero of a trio gets 1.4 / 3 of the experience and the bench gets none", () => {
   const s = squad(["warrior", "archer", "mage"], 50, 9);
-  unlockHero(s, "druid");
+  addHero(s, "druid");
   setHunt(s, "rats", 9, true, 0);
   const before = s.heroes.map(totalXp);
   advance(s, 10 * MINUTE);
@@ -263,7 +263,7 @@ test("without elixir the air of XP dungeons weakens the group, and one dose last
 /** Conta com uma varinha em uso e carga para tantas horas de treino. */
 function withCharges(hours: number): GameState {
   const s = newGame("mage", 0, 5);
-  unlockHero(Object.assign(s, { record: 1000, gold: 1e9 }), "warrior");
+  addHero(Object.assign(s, { record: 1000, gold: 1e9 }), "warrior");
   s.heroes[0].charges.fire = (hours * 3600) / SECONDS_PER_CHARGE;
   s.heroes[0].wand = "fire";
   return s;
@@ -314,7 +314,7 @@ test("a hero with training charges goes on alone, for up to 7 days", () => {
 test("a hero outside the team was already training: the 24 hours count from closing", () => {
   const after = (hours: number) => {
     const s = newGame("mage", 0, 3);
-    unlockHero(s, "warrior");
+    addHero(s, "warrior");
     setTeam(s, ["mage"], 0);
     advance(s, hours * HOUR);
     return s.heroes.map(({ skills }) => JSON.stringify(skills));

@@ -187,6 +187,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const lasts = seconds - result.rest;
     const mobs = foesAt(floor, stageNow(), force).map((unit) => newMob(foe, unit));
     waves = stagesOn(def, floor);
+    if (fresh) scene.prepare(view!.team.map((cls) => ({ sprite: cls, boss: false }))); // só quem luta: cada folha ocupa até 28 MB aberta
     if (fresh || wave === 0) scene.prepare(spritesOn(foe, floorWaves(def, floor).flat()));
     if (hunt.challenge) scene.prepare([{ sprite: spriteIn(foe, "small"), boss: false }]); // quem ele chama
 

@@ -12,6 +12,8 @@ ART = Path(__file__).resolve().parents[2] / "public" / "assets" / "novo"
 FRAMES = 10
 GOLD = {"d": (122, 74, 18, 255), "g": (230, 169, 60, 255), "l": (255, 226, 122, 255), "r": (217, 67, 47, 255), "o": (18, 13, 24, 255)}
 CROWN = ["o...o...o", "go.olo.og", "glogrgolg", "ggggrgggg", "dgggggggd", "ooooooooo"]
+# Ajuste da coroa (x, y) até o meio do rosto: o cabelo e a flor da Druida puxam o centro achado para a esquerda.
+CROWN_SHIFT = {"king": (0, 0), "queen": (3, 1)}
 
 
 def king_color(hue, sat, val, hair):
@@ -76,7 +78,7 @@ def build(look, source):
         frame = sheet.crop((i * width, 0, (i + 1) * width, sheet.height))
         center, top = head_of(frame)
         recolor(frame, look, top)
-        put_crown(frame, center, top)
+        put_crown(frame, center + CROWN_SHIFT[look][0], top + CROWN_SHIFT[look][1])
         result.paste(frame, (i * width, 0))
         if i == 0:
             save_portrait(frame, look, center, top)

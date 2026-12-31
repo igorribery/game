@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { CLASS_IDS, slotsOf } from "../../shared/catalog.js";
 import { huntById, stagesOn } from "../../shared/dungeons.js";
 import { ABILITIES, type AbilityId } from "../../shared/abilities.js";
-import { crown, fighters, newGame, newHunt, newRuler, nextHunt, nextRandom, nextUnlock, RuleError, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, unlockHero, type Hunt } from "../../shared/state.js";
+import { crown, fighters, newGame, newHunt, newRuler, nextHunt, newKingdom, nextRandom, RuleError, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, addHero, type Hunt } from "../../shared/state.js";
 import { advance } from "../../shared/advance.js";
 
 const NOW = 1_000_000;
@@ -27,28 +27,31 @@ test("a new game starts with one common-geared hero on floor 1", () => {
   assert.ok(Math.abs(stats!.armor! - (0.6 * 16.8) / (16.8 + 60)) < 1e-9);
 });
 
-test("the second and third heroes can be called at level 1, with the lowest attack skill of the group", () => {
+test("a hero who arrives starts at level 1, with the lowest attack skill of the group", () => {
   const s = start();
   s.heroes[0].skills = { attack: { level: 44, points: 3 }, defense: { level: 31, points: 0 }, resistance: { level: 12, points: 0 } };
-  assert.equal(nextUnlock(s), 1);
-  unlockHero(s, "mage");
+  addHero(s, "mage");
   assert.equal(s.heroes[1].level, 1);
   assert.deepEqual(s.heroes[1].skills, { fire: { level: 44, points: 0 }, lightning: { level: 44, points: 0 } });
   assert.deepEqual(s.heroes[1].gear, commons("mage"));
   assert.deepEqual(s.team, ["warrior"]);
-  assert.equal(nextUnlock(s), 1);
-  refuses(() => unlockHero(s, "mage"));
-  unlockHero(s, "druid");
-  assert.equal(nextUnlock(s), 35);
-  refuses(() => unlockHero(s, "archer"));
+  refuses(() => addHero(s, "mage"));
 });
 
-test("the seven vocations arrive one by one, and then there is nothing left to unlock", () => {
-  const s = start();
-  s.heroes[0].level = 80;
-  for (const cls of CLASS_IDS.slice(1)) unlockHero(s, cls);
-  assert.deepEqual(s.heroes.map((h) => h.level), [80, 1, 1, 35, 50, 65, 80]);
-  assert.equal(nextUnlock(s), null);
+test("a new kingdom has the seven vocations at once, with the classic trio in the team", () => {
+  const s = newKingdom(0, 1);
+  assert.deepEqual(s.heroes.map((h) => [h.cls, h.level]), CLASS_IDS.map((cls) => [cls, 1]));
+  assert.deepEqual(s.team, ["warrior", "priest", "mage"]);
+});
+
+test("a new kingdom stays idle until the player picks what to do", () => {
+  const s = newKingdom(0, 1);
+  const report = advance(s, 3_600_000);
+  assert.equal(s.activity, "idle");
+  assert.deepEqual([report.kills, report.trainingSeconds, s.chest], [0, 0, null]);
+  assert.deepEqual(s.heroes, newKingdom(0, 1).heroes);
+  setHunt(s, "rats", 1, false, 3_600_000);
+  assert.equal(s.activity, "dungeon");
 });
 
 test("a hero focuses only on skills of the vocation", () => {
@@ -88,7 +91,7 @@ test("a hero takes two among its four abilities and its passive, never the same 
 test("abilities only change with the hero in the village", () => {
   const s = start();
   s.heroes[0].level = 35;
-  unlockHero(s, "mage");
+  addHero(s, "mage");
   refuses(() => setAbility(s, "warrior", 0, "bulwark"));
   assert.deepEqual(s.heroes[0].abilities, ["whirl", "ironAura"]);
   const spare = (Object.keys(ABILITIES) as AbilityId[]).find((id) => ABILITIES[id].cls === "mage" && !s.heroes[1].abilities.includes(id))!;
@@ -102,7 +105,7 @@ test("abilities only change with the hero in the village", () => {
 test("the team has one to three different unlocked heroes", () => {
   const s = start();
   s.heroes[0].level = 35;
-  for (const cls of ["mage", "druid", "archer"] as const) unlockHero(s, cls);
+  for (const cls of ["mage", "druid", "archer"] as const) addHero(s, cls);
   refuses(() => setTeam(s, [], NOW));
   refuses(() => setTeam(s, ["mage", "mage"], NOW));
   refuses(() => setTeam(s, ["warrior", "mage", "druid", "archer"], NOW));
@@ -210,7 +213,7 @@ test("the ruler has a look and a plain name, chosen once", () => {
 
 test("the player picks who goes in front, once a minute, and life follows each hero", () => {
   const s = start();
-  unlockHero(s, "mage");
+  addHero(s, "mage");
   setTeam(s, ["mage", "warrior"], NOW);
   assert.deepEqual(s.team, ["warrior", "mage"]);
   s.hunt.vitals = [{ life: 0.9, ready: [] }, { life: 0.4, ready: [] }];

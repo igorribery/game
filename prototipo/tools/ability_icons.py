@@ -6,6 +6,7 @@ Cada ícone junta um fundo da cor da habilidade, quadros das magias do próprio 
 uso: python prototipo/tools/ability_icons.py
 """
 import math
+import runpy
 from pathlib import Path
 
 import numpy as np
@@ -259,6 +260,7 @@ def main():
     for i, layers in enumerate(ICONS.values()):
         sheet.paste(icon_of(*layers).convert("RGB"), (i * CELL, 0))
     sheet.save(ROOT / "public/assets/novo/habilidades.png", optimize=True)
+    runpy.run_path(str(ROOT / "prototipo/tools/webp_sem_perda.py"), run_name="__main__")
 
 
 if __name__ == "__main__":

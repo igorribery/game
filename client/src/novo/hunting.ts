@@ -13,6 +13,7 @@ import { backdrop } from "./foes.js";
 import { huntBag } from "./hunt-bag.js";
 import { heroCard, showHeroes, writeText } from "./hunt-heroes.js";
 import { floorMap } from "./floor-map.js";
+import { gateScene } from "./gate-scene.js";
 import { hasHeavyAir } from "./hunts.js";
 import { gradeFor } from "./air-warning.js";
 import { art, flask, orderIcon } from "./icons.js";
@@ -37,6 +38,7 @@ function floorNote({ floor, home, locked, wins, need, falls, challenge, summon }
 
 export function huntFrame(view: GameView): string {
   const { hunt, activity } = view;
+  if (activity === "idle") return "";
   if (activity === "training") return `<h3>O time está treinando</h3>${tags("Maestrias sobem", "Sem XP, ouro nem itens")}`;
   const def = huntById(hunt.id);
   const noAir = hasHeavyAir(def) && !hunt.shielded;
@@ -68,6 +70,8 @@ export function huntControls(view: GameView): string {
   const { hunt, activity } = view;
   const order = (action: string, label: string, look: ButtonLook = {}) => button(label, action, action, look);
   const size = toggle(wide, wide ? `${orderIcon("narrow")}Reduzir` : `${orderIcon("widen")}Expandir`, "widen", "widen", 'title="Mostrar a luta na largura toda, sem o inventário"');
+  // Na vila os botões ficam no meio da cena, junto da entrada da masmorra.
+  if (activity === "idle") return "";
   if (activity === "training") return size + order("return", `${art("dungeon")}Entrar: ${huntById(hunt.id).name}`, { kind: "main" }) + order("change", `${art("dungeon")}Escolher outra masmorra`);
   if (hunt.summon) return `${size}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da luta"' })}`;
   const locked = `Travado no andar ${hunt.home}`;
@@ -89,7 +93,7 @@ export const ONE_COLUMN = "(max-width:1099px)";
 /** Na ordem da fila: o primeiro, que vai na frente, fica à esquerda (ou no alto, em uma coluna). */
 export function huntDock(view: GameView): string {
   const stacked = globalThis.matchMedia?.(ONE_COLUMN).matches ?? false;
-  const cards = teamOf(view).map((hero, rank) => heroCard(hero, view.activity === "training", rank, view.team.length, stacked));
+  const cards = teamOf(view).map((hero, rank) => heroCard(hero, view.activity, rank, view.team.length, stacked));
   const free = freeSpot.repeat(MAX_TEAM - view.team.length);
   return cards.join("") + free;
 }
@@ -105,7 +109,7 @@ function paintFrame(view: GameView): void {
 
 /** Escreve a vida, as recargas e a onda da luta encenada; sem ela, as que o servidor mandou. Só mexe no que mudou. */
 export function showVitals(view: GameView, staged: Shown | null): void {
-  if (view.activity === "training") return;
+  if (view.activity !== "dungeon") return;
   if (staged) paintFrame(onScene(view, staged)); // antes do texto da onda, que é escrito dentro do quadro
   writeText(byId("hunt-frame").querySelector("[data-stage]"), staged ? stageOf(staged) : view.hunt.challenge ? "Boss" : `Andar ${view.hunt.floor} de ${FLOORS} · ${stageName(view.hunt).toLowerCase()}`);
   showHeroes(byId("dock"), staged?.lives ?? livesOf(view), staged?.waits);
@@ -115,11 +119,11 @@ export function showVitals(view: GameView, staged: Shown | null): void {
 export function renderHunting(store: Store, still: boolean, staged: Shown | null): void {
   const view = store.view!;
   const area = byId("battle-still");
-  byId("battle").classList.toggle("wide", wide);
+  byId("battle").classList.toggle("wide", wide && view.activity !== "idle");
   byId("battle-view").hidden = still;
   area.hidden = !still;
   area.setAttribute("style", backdrop(view.hunt.id));
-  if (still) paint(area, view.activity === "training" ? trainingList(view, 1.3) : dungeonNumbers(view));
+  if (still) paint(area, view.activity === "training" ? trainingList(view, 1.3) : view.activity === "idle" ? gateScene(view) : dungeonNumbers(view));
   paintFrame(onScene(view, still ? null : staged));
   paint(byId("dock"), huntDock(view));
   huntBag(byId("hunt-bag"), view);

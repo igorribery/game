@@ -3,7 +3,7 @@ import { ELEMENTS, type Element } from "../../../shared/catalog.js";
 import { HUNT_TYPES, HUNTS, MONSTERS, type HuntDef, type HuntId, type HuntType } from "../../../shared/dungeons.js";
 import type { GameView } from "../../../shared/view.js";
 import { airNeed } from "./air-warning.js";
-import { backdrop } from "./foes.js";
+import { miniBackdrop } from "./foes.js";
 import { isOpen, isThere } from "./hunts.js";
 import { elementVariant, figure } from "./icons.js";
 import { elementIcon, toggle } from "./ui.js";
@@ -27,7 +27,7 @@ function dungeonCard(hunt: HuntDef, view: GameView, selected: HuntId, filter: Hu
   const open = isOpen(hunt, view), here = isThere(hunt, view);
   const [monster, element] = hunt.wings[0];
   const warning = airNeed(view, hunt);
-  return `<button class="card${open ? "" : " locked"}${filter && filter !== hunt.type ? " gone" : ""}" data-key="view-${hunt.id}" data-do="view" data-id="${hunt.id}" aria-pressed="${hunt.id === selected}" aria-label="${cardLabel(hunt, open, here)}${warning && `. ${warning}`}" style="${backdrop(hunt.id)}">
+  return `<button class="card${open ? "" : " locked"}${filter && filter !== hunt.type ? " gone" : ""}" data-key="view-${hunt.id}" data-do="view" data-id="${hunt.id}" aria-pressed="${hunt.id === selected}" aria-label="${cardLabel(hunt, open, here)}${warning && `. ${warning}`}" style="${miniBackdrop(hunt.id)}">
     ${figure(monster, null, hunt.id === selected ? "idle" : "still", elementVariant(monster, element))}<span class="what"><b>${hunt.name}</b><span class="kinds">${typeChip(hunt.type)}${here ? '<em class="here">Aqui</em>' : ""}</span><span>${hunt.wings.map(([, wing]) => elementIcon(wing)).join(" ")}</span></span>${warning && `<i class="air-mark" title="${warning}" aria-hidden="true">!</i>`}</button>`;
 }
 

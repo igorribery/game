@@ -13,7 +13,10 @@ import { CARDS, cardParts, openedHero, openHero, paintSheet, placeCards, showPag
 import { heroIn } from "./classes.js";
 import { supplySheet } from "./supply-sheet.js";
 import { byId, paintParts } from "./dom.js";
-import type { MaterialId } from "../../../shared/materials.js";
+import { emptyScene } from "./empty-scene.js";
+import { phaseOf } from "../../../shared/buildings.js";
+import { HUNTS } from "../../../shared/dungeons.js";
+import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { openForgeWith, openRefine } from "./forge.js";
 import { whole } from "./format.js";
 import { equipBest, equipPiece, takeOff } from "./gear.js";
@@ -21,8 +24,8 @@ import { goTo } from "./nav.js";
 import { stacksOf, type PieceFilter } from "./pieces.js";
 import { itemName, stackKey, stackSlot } from "./slots.js";
 import type { Store } from "./store.js";
-import { callHero, changeTeam, teamNote } from "./team.js";
-import { bestButton, say, screenTitle, sendItem, toggle, type After, type Tab, emptyState, button, picker } from "./ui.js";
+import { changeTeam, teamNote } from "./team.js";
+import { bestButton, say, screenTitle, sendItem, toggle, type After, type Tab, emptyState, button, picker, materialIcon } from "./ui.js";
 
 const EVERYTHING: PieceFilter = { cls: null, place: null };
 type Where = "heroes" | "inventory";
@@ -65,7 +68,7 @@ function storedGrid(view: GameView): string {
   // Os baús não são de uma vocação: os filtros os escondem.
   const chests = filter.cls || filter.place ? "" : chestSlots(view, chest);
   if (!stacks.length && !chests) {
-    return filter.cls || filter.place ? emptyState("Nenhuma peça com esse filtro") : emptyState("Nenhuma peça guardada", "Junte material nas masmorras", "Crie a primeira na Forja");
+    return emptyState(filter.cls || filter.place ? "Nenhuma peça com esse filtro" : "Nenhuma peça guardada");
   }
   const isChosen = (kind: number, tier: Tier, plus = 0): boolean => chosen !== null && "kind" in chosen && chosen.kind === kind && chosen.tier === tier && (chosen.plus ?? 0) === plus;
   return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${chests}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus)).join("")}</div>`;
@@ -210,7 +213,6 @@ export const bagTab: Tab = {
     if (action === "to-refine") return openRefine(cls, place);
     if (action === "to-training") return goTo("training");
     if (action === "team") return changeTeam(store, cls);
-    if (action === "unlock") return callHero(store, cls);
     if (action === "worn") {
       choose({ cls, place });
       return PICKED;
@@ -258,6 +260,25 @@ export const bagTab: Tab = {
   },
 };
 
+/** Os materiais das primeiras masmorras: o que aparece antes de tudo. */
+const FIRST_MATERIALS = [...new Set(HUNTS.filter((hunt) => hunt.level === 1).flatMap((hunt) => hunt.materials))];
+const blank = (label: string, icon = ""): string => `<li>${icon}<span>${label}</span></li>`;
+const toPlaces = (forge: boolean): string => button("Ir para a masmorra", "to-hunt", "open", { kind: "main", attrs: 'data-screen="battle"' })
+  + (forge ? button("Abrir a Forja", "to-forge", "open", { attrs: 'data-screen="forge"' }) : "");
+
+/** No Inventário sem nada na aba, a cena do depósito toma o lugar da grade. Vazio quando há o que mostrar. */
+function emptyDepot(view: GameView, open: BagTabId): string {
+  const { cls, place } = filters.inventory;
+  const phase = phaseOf(view.buildings.depot);
+  if (open === "items" && !cls && !place && !view.bossChests.length && !stacksOf(view.bag, EVERYTHING, view.refined).length) {
+    return emptyScene("depot", phase, "O depósito está vazio", `<ul class="blanks">${PLACE_IDS.map((id) => blank(PLACE_LABELS[id])).join("")}</ul>`, toPlaces(true));
+  }
+  if (open === "materials" && !Object.values(view.materials).some((count) => count > 0)) {
+    return emptyScene("depot", phase, "Nenhum material ainda", `<ul class="blanks">${FIRST_MATERIALS.map((id) => blank(MATERIALS[id].name, materialIcon(id))).join("")}</ul>`, toPlaces(false));
+  }
+  return "";
+}
+
 /** Só as coisas: peças, materiais e poções. Peça em uso se vê na tela Heróis. */
 export const inventoryTab: Tab = {
   ...bagTab,
@@ -266,8 +287,10 @@ export const inventoryTab: Tab = {
     at = "inventory";
     if (chosen && "cls" in chosen) choose(null);
     const parts = shelfParts(store.view!);
-    // Nas varinhas não há o que escolher: o painel some e a lista usa a largura toda.
-    if (openTabs.inventory === "wands") root.dataset.full = "";
+    const scene = emptyDepot(store.view!, bagTabs(store.view!, openTabs.inventory, "shelf").open);
+    if (scene) Object.assign(parts, { bag: scene, filters: "" });
+    // Nas varinhas e na aba vazia não há o que escolher: o painel some e a largura toda fica para a lista.
+    if (scene || openTabs.inventory === "wands") root.dataset.full = "";
     else delete root.dataset.full;
     paintParts(root, INVENTORY_FRAME, parts);
   },

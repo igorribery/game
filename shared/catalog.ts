@@ -276,9 +276,6 @@ export const CLASS_IDS: readonly ClassId[] = ["warrior", "priest", "mage", "drui
 /** Quem está mais à esquerda segura os golpes. Se cair, o próximo assume. */
 export const FRONT_ORDER: readonly ClassId[] = ["warrior", "archer", "arbalist", "druid", "priest", "mage", "warlock"];
 export const MAX_TEAM = 3;
-/** Nível do herói mais forte que libera o 2º herói, o 3º e assim por diante. */
-export const UNLOCK_LEVELS = [1, 1, 35, 50, 65, 80] as const;
-
 /** Como o monstro ataca, onde dói mais e o que ele aguenta. */
 /** A força cresce `step` a cada andar, a partir de `start`. */
 export interface Curve {

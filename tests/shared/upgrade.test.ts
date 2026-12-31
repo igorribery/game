@@ -82,7 +82,7 @@ test("pieces that served many classes go to the heroes of the account, and none 
   assert.deepEqual([owned("Elmo do Touro", 2), owned("Chapéu do Mestre", 2)], [3, 2]);
   assert.deepEqual([owned("Cajado de Fogo", 1), owned("Vento do Norte", 6)], [3, 2]);
   assert.equal(oldStock(state), 10);
-  assert.deepEqual(state.heroes.map(oldGear), [{ 7: worn(53, 3), 8: worn(58, 1), 9: worn(63, 0) }, { 0: worn(3, 2), 1: worn(7, 0), 2: worn(14, 0), 3: worn(26, 4) }]);
+  assert.deepEqual(state.heroes.slice(0, saved.heroes.length).map(oldGear), [{ 7: worn(53, 3), 8: worn(58, 1), 9: worn(63, 0) }, { 0: worn(3, 2), 1: worn(7, 0), 2: worn(14, 0), 3: worn(26, 4) }]);
   assert.deepEqual([state.gold, state.essence, state.materials, state.work.clock], [900, 70, noMaterials(), 500]);
   assert.ok(advance(state, 3_600_000).kills > 0);
 });
@@ -179,7 +179,7 @@ test("a game saved before level 150 keeps every item and material, and gets room
   const state = upgrade(structuredClone(saved));
   assert.deepEqual([state.version, state.bag.length, state.chest!.items.length], [STATE_VERSION, 486, 486]);
   assert.deepEqual([state.bag[377][6], state.materials.gem6, state.materials.scale, state.materials.metal7, state.materials.metal8], [2, 5, 9, 0, 0]);
-  assert.deepEqual(state.heroes, saved.heroes);
+  assert.deepEqual(state.heroes.slice(0, saved.heroes.length), saved.heroes);
   assert.ok(advance(state, 3_600_000).kills > 0);
 });
 
@@ -272,9 +272,9 @@ test("an account from before the buildings starts with all of them small and los
   delete game.buildings;
   delete game.brewSeed;
   const state = upgrade(structuredClone(game));
-  assert.deepEqual([state.version, Object.values(state.buildings)], [STATE_VERSION, [1, 1, 1, 1, 1, 1]]);
+  assert.deepEqual([state.version, Object.values(state.buildings)], [STATE_VERSION, [0, 0, 0, 0, 0, 0]]);
   assert.ok(Number.isInteger(state.brewSeed));
-  assert.deepEqual([state.gold, state.essence, state.materials, state.bag, state.heroes], [game.gold, game.essence, game.materials, game.bag, game.heroes]);
+  assert.deepEqual([state.gold, state.essence, state.materials, state.bag, state.heroes.slice(0, game.heroes.length)], [game.gold, game.essence, game.materials, game.bag, game.heroes]);
 });
 
 test("what was queued at the forge comes out ready, with its points, and the alchemy goes on", () => {

@@ -7,7 +7,7 @@ import { FLOORS, foeOf, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type Hunt
 import { equipBest, fuse, fuseCost, piecesToFuse, worthOf } from "../../shared/items.js";
 import { MAX_PLUS, refine, refineCost } from "../../shared/refine.js";
 import { openChests } from "../../shared/chests.js";
-import { bestLevel, challengeBoss, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
+import { bestLevel, challengeBoss, elixirFor, fighters, newGame, openFloor, setHunt, setTeam, startTraining, addHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
 import { elementsOf, POTION_SIZES, POTIONS, type PotionId, type PotionSize } from "../../shared/potions.js";
 import { canCraft, CRAFT_CAP, elixirRecipe, FLOORS_PER_GRADE, forge, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
@@ -165,9 +165,8 @@ function chooseHunt(state: GameState, wanted: HuntType): void {
 
 function manage(state: GameState, classes: ClassId[], refining: boolean): void {
   const next = classes[state.heroes.length];
-  const level = nextUnlock(state);
-  if (next && level && bestLevel(state) >= level) {
-    unlockHero(state, next);
+  if (next) {
+    addHero(state, next);
     // No trio, o Arqueiro leva a passiva: ela ajuda os três.
     if (next === "archer") state.heroes.at(-1)!.abilities = ["arrowRain", "barbedTips"];
     setTeam(state, state.heroes.map((h) => h.cls), state.seenAt);

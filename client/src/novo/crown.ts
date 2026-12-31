@@ -8,20 +8,13 @@ const TITLES: Record<Ruler["look"], string> = { king: "Rei", queen: "Rainha" };
 export const titleOf = ({ look }: Ruler): string => TITLES[look];
 
 let look: Ruler["look"] = "king";
-/** Escolha de uma conta nova, enviada junto com o primeiro herói. */
-let ready: Ruler | null = null;
-
-export const chosenRuler = (): Ruler | null => ready;
-export function forgetRuler(): void {
-  ready = null;
-}
 
 function render(): void {
   paint(byId("crown-looks"), LOOKS.map((one) => `<button data-key="look-${one}" data-do="look" data-look="${one}" aria-pressed="${one === look}">${portrait(one)}<span>${TITLES[one]}</span></button>`).join(""));
 }
 
-/** Conta antiga já tem heróis: grava na hora. Conta nova ainda vai recrutar o primeiro. */
-export function setupCrown(store: Store, onReady: () => void): void {
+/** Conta antiga já tem heróis e só ganha o governante. Conta nova começa o reino. */
+export function setupCrown(store: Store): void {
   const name = byId<HTMLInputElement>("crown-name");
   const error = byId("crown-error");
   render();
@@ -34,11 +27,7 @@ export function setupCrown(store: Store, onReady: () => void): void {
     error.textContent = "";
     try {
       const ruler = newRuler(look, name.value);
-      if (store.view) await store.act("/ruler", ruler);
-      else {
-        ready = ruler;
-        onReady();
-      }
+      await store.act(store.view ? "/ruler" : "/start", ruler);
     } catch (err) {
       error.textContent = (err as Error).message;
     }

@@ -64,7 +64,7 @@ export function advance(state: GameState, now: number): Report {
   report.floorTo = state.hunt.floor;
   if (stopped) state.clock = now;
   state.seenAt = now;
-  if (away > CHEST_AFTER_MS) state.chest = mergeReports(state.chest, report);
+  if (away > CHEST_AFTER_MS && state.activity !== "idle") state.chest = mergeReports(state.chest, report);
   return report;
 }
 
@@ -75,6 +75,7 @@ function playUntil(state: GameState, end: number, report: Report): boolean {
   let teamSince = closedAt;
   // Escolhe a cada passo: o time que treinava volta ao treino depois da luta com um chefe.
   for (;;) {
+    if (state.activity === "idle") return false;
     if (state.activity === "training") {
       const heroes = stillTraining(state, closedAt, teamSince);
       if (!heroes.length) return true;

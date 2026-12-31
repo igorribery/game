@@ -42,7 +42,7 @@ test("each building shows its level, its bonus now and next, and when its look c
   const html = screen(state);
   assert.equal(html.match(/data-do="build"/g)!.length, 6);
   const forge = cardOf(html, "Forja");
-  for (const text of ["Nível 4 de 10", "+4%", "+5%", "Oficina", "Muda no nível 5", "Nível 40", "30.000"]) assert.ok(forge.includes(text), text);
+  for (const text of ["Nível 4 de 10", "+4%", "+5%", "Oficina", "Muda no nível 5", "Nível 40", "200.000"]) assert.ok(forge.includes(text), text);
   assert.doesNotMatch(html, /undefined|NaN|\[object|>null/);
 });
 
@@ -65,7 +65,7 @@ test("raising a building sends the level on screen", async () => {
   const store = () => storeOf(state, async (path: string, body: object) => { sent.push([path, body]); return null; });
   page.message = new FakeElement();
   await buildingsTab.handle("build", { id: "temple" }, store());
-  assert.deepEqual(sent, [["/build", { id: "temple", from: 1 }]]);
+  assert.deepEqual(sent, [["/build", { id: "temple", from: 0 }]]);
 });
 
 test("a dear building asks first: no sends nothing, yes sends the confirmation", async () => {
@@ -89,7 +89,7 @@ test("a dear building asks first: no sends nothing, yes sends the confirmation",
     page.getElementById = answering("");
     await buildingsTab.handle("build", { id: "forge" }, store);
     assert.deepEqual(sent, []);
-    assert.match(texts["confirm-text"].textContent, /nível 8\? Custa 500\.000 de ouro, 1\.000 de metal, 500 de essência/);
+    assert.match(texts["confirm-text"].textContent, /nível 8\? Custa 3\.000\.000 de ouro, 2\.500 de metal, 1\.000 de essência/);
     page.getElementById = answering("yes");
     await buildingsTab.handle("build", { id: "forge" }, store);
     assert.deepEqual(sent, [["/build", { id: "forge", from: 7, confirm: true }]]);
@@ -110,10 +110,10 @@ test("a double click pays once, even when the answer comes between the two click
     await click();
   };
   await twice(() => buildingsTab.handle("build", { id: "depot" }, storeOf(state, act)) as Promise<unknown>);
-  assert.deepEqual([sent, state.buildings.depot], [["/build"], 2]);
+  assert.deepEqual([sent, state.buildings.depot], [["/build"], 1]);
   t.mock.timers.tick(600);
   await buildingsTab.handle("build", { id: "depot" }, storeOf(state, act));
-  assert.equal(state.buildings.depot, 3, "um clique depois de uma pausa vale");
+  assert.equal(state.buildings.depot, 2, "um clique depois de uma pausa vale");
   sent.length = 0;
   await twice(() => handleWork("make", {}, { kind: 0, tier: 0, count: 1 } as never, storeOf(state, act)));
   assert.deepEqual(sent, ["/forge"]);
@@ -140,7 +140,7 @@ test("the numbers on the other screens already carry the bonus", () => {
   }
   for (const id of BUILDING_IDS) built.buildings[id] = 10;
   const [small, big] = [toView(plain), toView(built)];
-  assert.deepEqual([meltYield(small, 3, 100), meltYield(big, 3, 100)], ["816 de essência", "960 de essência"]);
+  assert.deepEqual([meltYield(small, 3, 100), meltYield(big, 3, 100)], ["800 de essência", "960 de essência"]);
   const rats = huntById("rats");
   assert.equal(pieceChance(rats, "captain", 1, big), captainPieceChance(rats, 0.1));
   assert.match(creatureSheet(rats, 1, big, "common" as never), new RegExp(odds(materialChance(rats, 0.1)).replace(",", ",")));

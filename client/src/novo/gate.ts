@@ -5,7 +5,7 @@ import { dungeonCards, typeFilters } from "./dungeon-cards.js";
 import { bossPanel, choiceShown, dungeonBanner, enterRow, floorOf, floorPanel } from "./dungeon-sheet.js";
 import { kindsOn, type Kind } from "./creatures.js";
 import { showDrops } from "./drops.js";
-import { backdrop } from "./foes.js";
+import { backdrop, hurryBackdrop } from "./foes.js";
 import { orderHunt, pickFloor } from "./hunts.js";
 import { goTo } from "./nav.js";
 import { useSupply } from "./supply-use.js";
@@ -34,6 +34,7 @@ export const gateTab: Tab = {
     const view = store.view!;
     const hunt = huntById(viewed ?? (view.hunt.summon?.back ?? view.hunt).id);
     const choice = choiceShown(hunt, view), floor = floorOf(choice);
+    hurryBackdrop(hunt.id);
     paintParts(root, FRAME, {
       filters: typeFilters(filter),
       cards: dungeonCards(view, hunt.id, filter),

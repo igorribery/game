@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { newGame } from "../../shared/state.js";
 import { registerUser, startTestServer, type TestServer } from "./helpers.js";
 
 const HOUR = 3_600_000;
@@ -24,7 +25,15 @@ async function player(cls: string | null = "mage") {
     });
     return { status: res.status, body: await res.json() };
   };
-  if (cls) assert.equal((await call("/start", { cls, look: "king", name: "Teste" })).status, 200);
+  if (cls) {
+    assert.equal((await call("/start", { look: "king", name: `Teste${userId}` })).status, 200);
+    // Cada teste parte de um herói só, da vocação que ele pede.
+    await edit(userId, (s) => {
+      s.heroes = s.heroes.filter((h: any) => h.cls === cls);
+      s.team = [cls];
+      s.activity = "dungeon"; // o reino nasce parado; os testes partem do herói já caçando
+    });
+  }
   return { userId, call, game: async () => (await call("")).body.game };
 }
 
@@ -41,18 +50,31 @@ test("the game needs a login", async () => {
   assert.equal((await fetch(`${server.url}/api/game`)).status, 401);
 });
 
-test("a new account has no game until it picks a class, once", async () => {
+test("a new account has no game until it picks who rules, once", async () => {
   const p = await player(null);
   assert.deepEqual((await p.call("")).body, { ok: true, now, game: null });
   assert.equal((await p.call("/sell", { kind: 0, tier: 0, count: 1 })).status, 400);
-  assert.equal((await p.call("/start", { cls: "wizard", look: "king", name: "Teste" })).status, 400);
-  for (const name of ["<img src=x>", "a", null, undefined]) assert.equal((await p.call("/start", { cls: "druid", look: "queen", name })).status, 400);
-  const { game: started } = (await p.call("/start", { cls: "druid", look: "queen", name: "Ana" })).body;
-  assert.deepEqual([started.heroes[0].cls, started.ruler], ["druid", { look: "queen", name: "Ana" }]);
-  assert.equal((await p.call("/start", { cls: "mage", look: "king", name: "Teste" })).status, 400);
+  assert.equal((await p.call("/start", { look: "wizard", name: "Teste" })).status, 400);
+  for (const name of ["<img src=x>", "a", null, undefined]) assert.equal((await p.call("/start", { look: "queen", name })).status, 400);
+  const { game: started } = (await p.call("/start", { look: "queen", name: "Ana" })).body;
+  assert.deepEqual([started.heroes.length, started.team, started.ruler], [7, ["warrior", "priest", "mage"], { look: "queen", name: "Ana" }]);
+  assert.equal(started.activity, "idle");
+  assert.equal((await p.call("/start", { look: "king", name: "Teste" })).status, 400);
   const game = await p.game();
-  assert.equal(game.nextUnlock, 1);
   assert.equal("seed" in game || "brewSeed" in game || "requests" in game, false);
+});
+
+test("two kingdoms cannot have a ruler with the same name, whatever the capitals", async () => {
+  const first = await player(null), second = await player(null);
+  assert.equal((await first.call("/start", { look: "queen", name: "Joana" })).status, 200);
+  const refused = await second.call("/start", { look: "king", name: "  JOANA " });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /já está em uso/);
+  assert.equal(await second.game(), null);
+  assert.equal((await second.call("/start", { look: "king", name: "Joao" })).status, 200);
+  await edit(second.userId, (s) => { s.ruler = null; });
+  assert.equal((await second.call("/ruler", { look: "king", name: "joana" })).status, 400, "conta antiga também");
+  assert.equal((await second.call("/ruler", { look: "king", name: "Joao" })).status, 200);
 });
 
 test("time passes on the server and only once", async () => {
@@ -86,7 +108,7 @@ test("two open tabs earn the same as one", async () => {
     await one.game();
     await Promise.all([two.game(), two.game()]);
   }
-  const { seenAt: a, ...first } = await one.game(), { seenAt: b, ...second } = await two.game();
+  const { seenAt: a, ruler: c, ...first } = await one.game(), { seenAt: b, ruler: d, ...second } = await two.game();
   assert.deepEqual(second, first);
 });
 
@@ -101,7 +123,6 @@ test("no request creates gold, items or levels", async () => {
     ["/sell", { kind: "__proto__", tier: 1, count: 1 }],
     ["/team", { team: ["mage", "druid", "warrior", "archer"] }],
     ["/team", { team: "mage" }],
-    ["/unlock", { cls: "mage" }],
     ["/focus", { cls: "mage", skill: "attack" }],
     ["/focus", { cls: "mage" }],
     ["/ability", { cls: "mage", slot: 0, ability: "whirl" }],
@@ -164,14 +185,13 @@ test("a worn piece is refined for its price, and selling a refined one asks firs
 
 test("a player goes from first item to a bigger group", async () => {
   const p = await player("warrior");
-  await edit(p.userId, (s) => { s.heroes[0].level = 8; s.bag[0][2] = 1; s.record = 12; });
+  await edit(p.userId, (s) => { s.heroes[0].level = 8; s.bag[0][2] = 1; s.record = 12; s.heroes.push(newGame("mage", 0, 1).heroes[0]); });
   assert.equal((await p.call("/equip", { best: true })).body.game.heroes[0].gear[0].tier, 2);
   assert.equal((await p.call("/focus", { cls: "warrior", skill: "defense" })).body.game.heroes[0].focus, "defense");
   assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
   assert.equal((await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).status, 400, "na masmorra não troca");
   await p.call("/train", {});
   assert.deepEqual((await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).body.game.heroes[0].abilities, ["bulwark", "ironAura"]);
-  assert.equal((await p.call("/unlock", { cls: "mage" })).body.game.heroes.length, 2);
   assert.deepEqual((await p.call("/team", { team: ["mage", "warrior"] })).body.game.team, ["warrior", "mage"]);
   assert.equal((await p.call("/hunt", { id: "bugs", floor: 1, locked: true })).body.game.hunt.id, "bugs");
 });
@@ -206,7 +226,7 @@ test("an older account crowns its ruler once", async () => {
   const p = await player();
   await edit(p.userId, (s) => { s.ruler = null; });
   assert.equal((await p.call("/ruler", { look: "king", name: "<b>" })).status, 400);
-  assert.equal((await p.call("/ruler", { look: "queen", name: "Ana" })).body.game.ruler.name, "Ana");
+  assert.equal((await p.call("/ruler", { look: "queen", name: "Beatriz" })).body.game.ruler.name, "Beatriz");
   assert.equal((await p.call("/ruler", { look: "king", name: "Outro" })).status, 400);
 });
 
@@ -277,11 +297,11 @@ test("the player brews a potion, gives it to one hero and turns the automatic sw
 test("a building goes up once per request, and the dear ones ask to confirm", async () => {
   const p = await player();
   await edit(p.userId, (s) => { s.gold = 1e7; s.essence = 1e4; s.heroes[0].level = 250; s.buildings.depot = 7; for (const id of Object.keys(s.materials)) s.materials[id] = 9000; });
-  const body = { requestId: "build-forge-1", id: "forge", from: 1 };
+  const body = { requestId: "build-forge-0", id: "forge", from: 0 };
   await p.call("/build", body);
   const { game } = (await p.call("/build", body)).body;
-  assert.equal(game.buildings.forge, 2);
-  assert.equal((await p.call("/build", { id: "forge", from: 1 })).status, 400);
+  assert.equal(game.buildings.forge, 1);
+  assert.equal((await p.call("/build", { id: "forge", from: 0 })).status, 400);
   const asked = await p.call("/build", { id: "depot", from: 7 });
   assert.deepEqual([asked.status, asked.body.details.code], [409, "confirm"]);
   assert.equal((await p.game()).buildings.depot, 7);

@@ -2,6 +2,7 @@
 
 Gera public/assets/novo/icones.png: uma linha, na ordem de ICONS (a mesma de client/src/novo/icons.ts).
 """
+import runpy
 from pathlib import Path
 import cv2
 import numpy as np
@@ -78,4 +79,5 @@ if __name__ == "__main__":
     sheets = {name: cv2.imread(str(SHEETS / f"{name}.jpeg")) for name in (ITEMS, HUNTS, TOWN)}
     atlas = np.hstack([cut(sheets[name], box) for name, box in ICONS.values()])
     cv2.imwrite(str(ROOT / "public/assets/novo/icones.png"), atlas)
+    runpy.run_path(str(ROOT / "prototipo/tools/webp_sem_perda.py"), run_name="__main__")
     print(atlas.shape)

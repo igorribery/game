@@ -6,6 +6,7 @@ Gera em public/assets/novo/vila:
   heroi-*.png os heróis em tamanho de vila (os da luta ficam em cena/)
   predios.jpg as 3 fases de cada prédio, em uma grade de 3 colunas
 """
+import runpy
 from pathlib import Path
 import cv2
 import numpy as np
@@ -242,3 +243,4 @@ if __name__ == "__main__":
     cv2.imwrite(str(OUT / "frente.png"), cut_front(town))
     cv2.imwrite(str(OUT / "predios.jpg"), cut_phases(sheet), [cv2.IMWRITE_JPEG_QUALITY, 90])
     write_heroes(sheet)
+    runpy.run_path(str(ROOT / "prototipo/tools/webp_sem_perda.py"), run_name="__main__")

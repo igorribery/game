@@ -50,7 +50,7 @@ export function analyzer(view: GameView): string {
   const { tally } = view;
   const seconds = tally?.seconds ?? 0;
   const hourly = (total: number): string => (seconds ? whole(Math.round((total * 3600) / seconds)) : "0");
-  if (view.activity === "training") return `<header><h2>Analisador da caçada</h2></header>${emptyState("Sem caçada agora", "Conta quando o grupo entra numa masmorra")}`;
+  if (view.activity !== "dungeon") return `<header><h2>Analisador da caçada</h2></header>${emptyState("Sem caçada agora")}`;
   return `<header><h2>Analisador da caçada</h2>${button("Zerar", "tally", "tally", { size: "small", attrs: 'title="Recomeçar a contagem"' })}</header>
     <dl class="rates">${row("Tempo de caçada", duration(seconds))}${row("Ouro/h", hourly(tally?.gold ?? 0))}${row("Abates/h", hourly(tally?.kills ?? 0))}</dl>
     ${perHero(view)}

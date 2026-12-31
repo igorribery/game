@@ -184,7 +184,6 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   resize();
   addEventListener("resize", resize);
   new ResizeObserver(() => { outgrown = true; }).observe(canvas);
-  for (const cls of CLASS_IDS) painter.prepare(fileOf(cls));
 
   /** Mostra o nome da habilidade sobre o herói. Se outro acabou de aparecer, ele espera a vez. */
   function callOut(hero: HeroActor, ability: AbilityId): void {

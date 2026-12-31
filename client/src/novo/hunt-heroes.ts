@@ -2,7 +2,7 @@
 import { choiceInfo, choicesOf, isPassive, type ChoiceId } from "../../../shared/abilities.js";
 import { life, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, type ClassId } from "../../../shared/catalog.js";
-import { toFighter, type Hero } from "../../../shared/state.js";
+import { toFighter, type Activity, type Hero } from "../../../shared/state.js";
 import type { Lives, Shown } from "./battle.js";
 import { whole } from "./format.js";
 import { abilityIcon } from "./icons.js";
@@ -37,10 +37,11 @@ function place({ cls }: Hero, rank: number, size: number, stacked: boolean): str
   return `<div class="place"><small data-wait></small><b title="${rank ? `${rank + 1}º da fila` : "Vai na frente"}">${rank + 1}º</b>${ahead}${back}</div>`;
 }
 
-export function heroCard(hero: Hero, training: boolean, rank: number, size: number, stacked: boolean): string {
+export function heroCard(hero: Hero, activity: Activity, rank: number, size: number, stacked: boolean): string {
   const { cls, level, xp } = hero;
+  const away = activity !== "dungeon";
   return `<div class="m" data-hero="${cls}" data-total="${life(toFighter(hero))}" ${size > 1 ? 'draggable="true" title="Arraste para trocar de lugar"' : ""}>${portrait(cls)}<div><div class="row apart"><span><b>${CLASSES[cls].name}</b> <small>Nível ${level}</small></span>${place(hero, rank, size, stacked)}</div>
-    ${training ? "" : bar(1, "--good", "data-life")}${bar(xp / xpToNext(level), "--xp", "data-xp")}<small class="mut" data-vital>${training ? "Treinando na vila" : ""}</small></div>${kit(hero, training)}${buffRow(hero)}</div>`;
+    ${away ? "" : bar(1, "--good", "data-life")}${bar(xp / xpToNext(level), "--xp", "data-xp")}<small class="mut" data-vital>${activity === "training" ? "Treinando na vila" : activity === "idle" ? "Parado na vila" : ""}</small></div>${kit(hero, away)}${buffRow(hero)}</div>`;
 }
 
 export function writeText(target: HTMLElement | null, text: string): void {

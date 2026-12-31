@@ -6,7 +6,7 @@ import { isBoss } from "../../../shared/bosses.js";
 import { NATIVES, type MonsterId } from "../../../shared/dungeons.js";
 import { fileOf, IDLE_FRAMES, menuFileOf, SHEET, sheetOf } from "./sheets.js";
 
-/** Ordem do desenho public/assets/novo/icones.png, gerado por prototipo/tools/icons_cut.py. */
+/** Ordem do desenho public/assets/novo/icones.webp, gerado por prototipo/tools/icons_cut.py. */
 const ICONS = [
   "village", "dungeon", "heroes", "bag", "forge", "alchemy", "temple", "boss", "market", "ranking",
   "gold", "essence", "life", "attack", "defense", "kills", "floor", "battle", "chest",
@@ -55,7 +55,7 @@ export const flask = (element: Element | null, use: "attack" | "guard" | "xp" | 
 export const dropIcon = (element: Element): string =>
   `<svg class="flask" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c5 7 9 11 9 16.500a9 9 0 0 1-18 0C7 14 11 10 16 3z" fill="${KEY_COLORS[element]}" stroke="#10131a" stroke-width="1.8" stroke-linejoin="round"/><path d="M11.500 20a4.800 4.800 0 0 0 3.500 4.600" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/></svg>`;
 
-/** Ordem do desenho public/assets/novo/habilidades.png, com as passivas no fim, gerado por prototipo/tools/ability_icons.py. */
+/** Ordem do desenho public/assets/novo/habilidades.webp, com as passivas no fim, gerado por prototipo/tools/ability_icons.py. */
 const ABILITY_ORDER: readonly string[] = [...Object.keys(ABILITIES), ...Object.keys(PASSIVES)];
 /** Ícone de uma habilidade ou de uma passiva. */
 export const abilityIcon = (id: ChoiceId): string => `<span class="ability" style="--i:${ABILITY_ORDER.indexOf(id)}" aria-hidden="true"></span>`;

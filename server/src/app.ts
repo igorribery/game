@@ -8,6 +8,7 @@ import path from "path";
 import fs from "fs";
 import { config } from "./config.js";
 import { HttpError } from "./utils/errors.js";
+import { gzipAssets } from "./middleware/gzipAssets.js";
 
 import healthRoutes from "./routes/health.js";
 import authRoutes from "./routes/auth.js";
@@ -86,22 +87,17 @@ export function createApp(): express.Express {
   app.use("/api/friends", friendRoutes);
   app.use("/api/game", gameRoutes);
 
-  // Dev: sem cache de estáticos (hot reload pega CSS/JS novos)
+  // Dev: o navegador guarda, mas pergunta antes se mudou (CSS/JS novos aparecem na hora)
+  const cacheControl = config.isDev ? "no-cache" : "public, max-age=86400";
   if (config.isDev) {
     app.use((req, res, next) => {
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.setHeader("Cache-Control", cacheControl);
       next();
     });
   }
 
-  app.use(
-    express.static(config.publicDir, {
-      index: false,
-      etag: !config.isDev,
-      lastModified: !config.isDev,
-      maxAge: config.isDev ? 0 : "1d",
-    })
-  );
+  app.use(gzipAssets(config.publicDir, cacheControl));
+  app.use(express.static(config.publicDir, { index: false, maxAge: config.isDev ? 0 : "1d" }));
 
   // O jogo novo é a página inicial; o antigo continua em /antigo
   app.get("/antigo", (_req, res, next) => sendPage("index.html", res, next));

@@ -5,9 +5,13 @@
 <title>Ashoria</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#12161c">
+<meta name="description" content="Ashoria: jogo idle em que você é o rei ou a rainha e manda heróis para as masmorras.">
+<script>/* Quem vai ver a tela de entrada já pede o fundo dela, sem esperar o jogo carregar. */
+if (!localStorage.getItem("ashoria_token") && !localStorage.getItem("barhero_token"))
+  for (const part of ["ceu", "longe", "perto"]) document.head.insertAdjacentHTML("beforeend", `<link rel="preload" as="image" href="/assets/novo/fase/glassCathedral-${part}.webp">`);</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400..700&family=Uncial+Antiqua&display=swap">
 <link rel="stylesheet" href="/css/novo.css">
 </head>
 <body>
@@ -23,16 +27,18 @@
 <main>
   <p id="loading" class="middle">Carregando seu jogo…</p>
 
-  <section id="login" class="middle" hidden aria-labelledby="login-title">
-    <div class="box narrow"><header><h2 id="login-title" tabindex="-1">Entrar</h2></header>
-      <form id="login-form" class="in">
+  <section id="login" class="gateway" hidden aria-labelledby="login-title">
+    <div id="hall" class="hall" aria-hidden="true"></div>
+    <h1 class="logo"><span>Ashoria</span></h1>
+    <div class="pennant"><div class="pennant-cloth">
+      <form id="login-form" class="sign-in"><h2 id="login-title" tabindex="-1">Entrar</h2>
         <label id="login-name-label"><span>Usuário ou e-mail</span><input id="login-name" autocomplete="username" autocapitalize="none" required></label>
         <label id="login-email-label" hidden><span>E-mail</span><input id="login-email" type="email" autocomplete="email"></label>
         <label><span>Senha</span><input id="login-password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required></label>
         <p id="login-error" class="error" role="alert"></p>
         <button class="btn main big wide" id="login-submit">Entrar</button>
         <button class="btn wide" type="button" id="login-toggle">Criar uma conta</button>
-      </form></div>
+      </form></div></div>
   </section>
 
   <section id="crown" class="middle" hidden aria-labelledby="crown-title">
@@ -44,14 +50,6 @@
         <p id="crown-error" class="error" role="alert"></p>
         <button class="btn main big wide">Assumir o trono</button>
       </form></div>
-  </section>
-
-  <section id="choose" class="screen choose" hidden aria-labelledby="choose-title">
-    <div class="box roster"><header><h2 id="choose-title" tabindex="-1">Seu primeiro herói</h2></header>
-      <div id="choose-list" class="list" role="group" aria-label="Vocações"></div>
-      <footer>As outras seis chegam nos níveis 8, 20, 35, 50, 65 e 80.</footer></div>
-    <div class="box"><div id="choose-sheet" class="recruit"></div>
-      <footer><p id="choose-error" class="error" role="alert"></p><button class="btn main big" id="choose-start"></button></footer></div>
   </section>
 
   <section id="game" class="game" hidden aria-label="Jogo">

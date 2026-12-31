@@ -12,6 +12,7 @@ import { analyzer } from "../../client/src/novo/analyzer.js";
 import { huntControls, huntDock, huntFrame } from "../../client/src/novo/hunting.js";
 import { showCustomer, shopTab } from "../../client/src/novo/shop.js";
 import { trainingTab } from "../../client/src/novo/training.js";
+import { gateScene } from "../../client/src/novo/gate-scene.js";
 import { PLACES } from "../../client/src/novo/places.js";
 import type { Store } from "../../client/src/novo/store.js";
 import { ABILITIES } from "../../shared/abilities.js";
@@ -19,13 +20,18 @@ import { PASSIVES } from "../../shared/passives.js";
 import { mob } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
 import { HUNTS, huntById, powerOn } from "../../shared/dungeons.js";
-import { emptyItems, newGame, type GameState } from "../../shared/state.js";
+import { addHero, emptyItems, newGame, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 import { FakeElement, newRoot, page } from "./fake-dom.js";
 
 afterEach(() => { page.activeElement = null; });
 
-const storeOf = (state: GameState): Store => ({ view: toView(state) }) as Store;
+/** A tela sempre recebe o reino com as sete vocações: completa as que o teste não preparou. */
+function viewOf(state: GameState) {
+  for (const cls of CLASS_IDS) if (!state.heroes.some((h) => h.cls === cls)) addHero(state, cls);
+  return toView(state);
+}
+const storeOf = (state: GameState): Store => ({ view: viewOf(state) }) as Store;
 const piece = (cls: ClassId, place: Place, rank = 0): number => kindOf(slotAt(cls, place)!, rank);
 
 function sheetOf(state: GameState): string {
@@ -96,12 +102,12 @@ test("each hero has the right places: shield, orb, or both hands taken by the we
   resetBag();
 });
 
-test("with a single hero the other six can be called, and the team cannot be emptied", () => {
+test("the seven heroes are all there, and the team cannot be emptied", () => {
   const { fake, root } = newRoot();
   showHero("warrior");
   bagTab.render(root, storeOf(newGame("warrior", 0, 1)));
   resetBag();
-  assert.equal(fake.shown.match(/<small>Já pode ser chamado</g)!.length, 6);
+  assert.equal(fake.shown.match(/<small>Nível 1</g)!.length, 7);
   assert.match(fake.shown, /data-do="team"[^>]*disabled/);
   assert.match(fake.shown, /O time precisa de 1 herói/);
 });
@@ -119,7 +125,7 @@ test("each hero shows four abilities and its passive, says which two it takes, a
   assert.equal(shown.match(/aria-pressed="true"/g)!.length, 2);
   assert.doesNotMatch(fake.shown, /data-do="focus"/, "o treino fica na tela dele");
   const asked: unknown[] = [];
-  const store = { view: toView(state), act: async (path: string, body: object) => { asked.push([path, body]); } } as unknown as Store;
+  const store = { view: viewOf(state), act: async (path: string, body: object) => { asked.push([path, body]); } } as unknown as Store;
   await bagTab.handle("ability", { cls: "mage", ability: "meteor", slot: "0" }, store);
   assert.deepEqual(asked, [], "ela já está nesse lugar");
   await bagTab.handle("ability", { cls: "mage", ability: "chain", slot: "1" }, store);
@@ -138,6 +144,10 @@ test("the training screen shows only the heroes that are training now", () => {
   state.activity = "training";
   trainingTab.render(root, storeOf(state));
   for (const name of ["Ataque", "Defesa", "Defesa Elemental", "Gelo", "Terra"]) assert.match(fake.shown, new RegExp(`<b>${name} 10</b>`));
+  state.activity = "idle";
+  trainingTab.render(root, storeOf(state));
+  assert.match(fake.shown, /class="yard"[\s\S]*Ninguém está treinando[\s\S]*data-do="train"/);
+  assert.doesNotMatch(fake.shown, /data-do="focus"/);
 });
 
 // ---------- inventário ----------
@@ -217,27 +227,9 @@ test("each hero is a card, and clicking it opens its pieces, abilities, masterie
   assert.match(await click("page", { page: "masteries" }), /<b>Fogo 10<\/b>/);
   assert.match(await click("page", { page: "stats" }), /Golpes por segundo/);
 
-  const absent = await click("card", { cls: "druid" });
-  assert.doesNotMatch(absent, /data-do="(worn|ability)"/, "quem não chegou não tem o que trocar");
-  assert.match(absent, /data-do="unlock"/);
-  const closed = await click("card", { cls: "druid" });
+  const closed = await click("card", { cls: "mage" });
   assert.doesNotMatch(closed, /class="open-sheet/);
   assert.equal(stored(closed), 2);
-  resetBag();
-});
-
-test("a hero that can already be called shows it on the card, and the call goes to the server", async () => {
-  const state = newGame("warrior", 0, 1);
-  state.heroes[0].level = 8;
-  const { fake, root } = newRoot();
-  showHero("druid");
-  bagTab.render(root, storeOf(state));
-  assert.equal(fake.shown.match(/class="tag call">Chamar</g)!.length, 6);
-  assert.match(fake.shown, /data-do="unlock" data-cls="druid"/);
-  const asked: unknown[] = [];
-  const store = { view: toView(state), act: async (path: string, body: object) => { asked.push([path, body]); } } as unknown as Store;
-  await bagTab.handle("unlock", { cls: "druid" }, store);
-  assert.deepEqual(asked, [["/unlock", { cls: "druid" }]]);
   resetBag();
 });
 
@@ -387,7 +379,7 @@ test("picking a creature shows its chances in percent, and a closed floor cannot
   assert.match(sheetOf(state), porao);
   await gateTab.handle("creature", { kind: "captain" }, storeOf(state));
   assert.match(sheetOf(state), /<b>Chave do boss<\/b><small>0,75%</);
-  assert.match(sheetOf(state), /<b>Trapo<\/b><small>63%</);
+  assert.match(sheetOf(state), /<b>Trapo<\/b><small>62%</);
   assert.match(sheetOf(state), /data-do="chest"[^>]*>.*<small>10%</);
   await gateTab.handle("floor", { floor: "7" }, storeOf(state));
   assert.doesNotMatch(sheetOf(state), /está fechado/);
@@ -450,7 +442,7 @@ test("the forge says what is missing and sends the chosen piece", async () => {
   forgeTab.render(root, storeOf(state));
   assert.doesNotMatch(fake.shown, /data-do="make" disabled/);
   const sent: any[] = [];
-  const store = { view: toView(state), act: async (path: string, body: object) => { sent.push([path, body]); return null; } } as unknown as Store;
+  const store = { view: viewOf(state), act: async (path: string, body: object) => { sent.push([path, body]); return null; } } as unknown as Store;
   await forgeTab.handle("make", {}, store);
   assert.deepEqual(sent, [["/forge", { kind, tier: 0, count: 1 }]]);
   openForgeWith(1, 5);
@@ -476,7 +468,7 @@ test("the refine shows the next level, its price and its risk, and sends the wor
   forgeTab.render(root, storeOf(state));
   assert.doesNotMatch(fake.shown, /data-do="refine" disabled/);
   const sent: any[] = [];
-  const store = { view: toView(state), act: async (path: string, body: object) => { sent.push([path, body]); return null; } } as unknown as Store;
+  const store = { view: viewOf(state), act: async (path: string, body: object) => { sent.push([path, body]); return null; } } as unknown as Store;
   await forgeTab.handle("refine", {}, store);
   assert.deepEqual(sent, [["/refine", { cls: "warrior", slot }]]);
   state.heroes[0].gear[slot]!.plus = 7;
@@ -726,4 +718,36 @@ test("asking for the pieces of an empty slot goes back to the items tab", async 
   assert.doesNotMatch(fake.shown, /stock-grid/);
   assert.match(fake.shown, /data-key="filter-cls"/);
   resetBag();
+});
+
+test("with the team in the village the hunt shows the dungeon entrance instead of the loose buttons", () => {
+  const state = newGame("warrior", 0, 1);
+  state.activity = "idle";
+  const view = toView(state);
+  assert.equal(huntControls(view), "");
+  assert.match(gateScene(view), /Porão[\s\S]*Andar 1 de 10[\s\S]*data-do="return"[\s\S]*data-do="change"[\s\S]*data-do="train"/);
+  assert.match(gateScene(view), /luta\/rat\.webp/);
+});
+
+test("an empty inventory draws the depot, on the pieces tab and on the materials tab", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  inventoryTab.render(root, storeOf(state));
+  assert.match(fake.shown, /O depósito está vazio[\s\S]*data-screen="forge"/);
+  await inventoryTab.handle("shelf", { tab: "materials" }, storeOf(state));
+  inventoryTab.render(root, storeOf(state));
+  if (/data-tab="materials"/.test(fake.shown)) assert.match(fake.shown, /Nenhum material ainda[\s\S]*data-screen="battle"/);
+  state.bag[0][0] = 1;
+  await inventoryTab.handle("shelf", { tab: "items" }, storeOf(state));
+  inventoryTab.render(root, storeOf(state));
+  assert.doesNotMatch(fake.shown, /O depósito está vazio/);
+});
+
+test("the dungeon list uses the small scenery, the open one keeps the full card, and every picture exists", () => {
+  const { fake, root } = newRoot();
+  PLACES.gate.tab.render(root, storeOf(newGame("warrior", 0, 1)));
+  const files = [...fake.shown.matchAll(/novo\/(fase\/[^)]+)\)/g)].map(([, file]) => file);
+  assert.equal(files.filter((file) => file.endsWith("-mini.webp")).length, HUNTS.length);
+  assert.equal(new Set(files.filter((file) => file.endsWith("-cartao.webp"))).size, 1);
+  for (const file of files) assert.ok(existsSync(`public/assets/novo/${file}`), file);
 });

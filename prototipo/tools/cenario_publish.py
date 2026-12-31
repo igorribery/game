@@ -1,6 +1,7 @@
 """Grava no jogo o cenário das masmorras: python cenario_publish.py PASTA_DAS_CAMADAS
 
 A pasta tem, para cada masmorra, <masmorra>-ceu.png (ceu.py), -longe.png, -perto.png e -luzes.json (arte3d).
+`python cenario_publish.py --miniaturas` só refaz as miniaturas, a partir dos cartões prontos.
 Cria public/assets/novo/fase/<masmorra>-*.webp, as folhas de chamas e client/src/novo/stage-marks.ts.
 """
 import json
@@ -32,6 +33,7 @@ CARD_AT = {
     "buriedCity": 1440, "livingCrater": 1440, "hydraTemple": 1440, "glassCathedral": 1440, "titanVault": 1230, "stormSea": 560, "frozenRoot": 1440, "sunPalace": 1440,
 }
 CARD_HEIGHT, CARD_CENTER = 320, 707  # o centro também é em pontos da camada da frente
+MINI_HEIGHT = 200  # a altura do cenário nos cartões da lista em uma tela de 1440 linhas
 
 
 def write(name, image, quality=90):
@@ -78,6 +80,12 @@ def card(sky, far, near, middle):
     return cv2.resize(base.clip(0, 255).astype(np.uint8), (width, CARD_HEIGHT), interpolation=cv2.INTER_AREA)
 
 
+def write_mini(hunt, picture):
+    """O mesmo cartão, pequeno, para as listas que mostram dezenas deles."""
+    width = round(picture.shape[1] * MINI_HEIGHT / picture.shape[0])
+    write(f"{hunt}-mini.webp", cv2.resize(picture, (width, MINI_HEIGHT), interpolation=cv2.INTER_AREA), 84)
+
+
 def mark(m):
     """[tipo, x, y, raio, cor]: na chama a cor é o nome da folha, e some quando é a comum."""
     color = f', "{m["Color"]}"' if m["Color"] else ""
@@ -90,7 +98,9 @@ def publish(folder, hunt):
     write(f"{hunt}-ceu.webp", sky[..., :3])
     write(f"{hunt}-longe.webp", far)
     write(f"{hunt}-perto.webp", near, 90)
-    write(f"{hunt}-cartao.webp", card(sky, far, near, CARD_AT[hunt]), 82)
+    picture = card(sky, far, near, CARD_AT[hunt])
+    write(f"{hunt}-cartao.webp", picture, 82)
+    write_mini(hunt, picture)
     marks = json.loads((folder / f"{hunt}-luzes.json").read_text(encoding="utf8"))
     return f"  {hunt}: [\n" + "\n".join(f"    {mark(m)}," for m in marks) + "\n  ],"
 
@@ -100,6 +110,10 @@ def with_alpha(image):
 
 
 def main():
+    if sys.argv[1] == "--miniaturas":
+        for hunt in CARD_AT:
+            write_mini(hunt, cv2.imread(str(OUT / f"{hunt}-cartao.webp")))
+        return
     folder = Path(sys.argv[1])
     OUT.mkdir(exist_ok=True)
     for tint, colors in COLORS.items():

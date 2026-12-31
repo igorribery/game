@@ -19,13 +19,13 @@ coisas para subir.
 - Fora desta etapa: vagas de anúncio do Depósito no mercado, visuais da vila e venenos.
 
 ## Regra
-- 6 prédios, do nível 1 ao 10. **Todas as contas, novas e antigas, começam com tudo no nível 1.**
+- 6 prédios, do nível 0 ao 10. **Todas as contas começam com tudo no nível 0, sem bônus** (mudança pedida pelo Igor em 2026-12-31).
 - O desenho muda no nível **5** e no nível **8**. As três fases já existem em `predios.jpg`.
 - Evoluir é na hora, um nível por vez, em qualquer ordem. Um prédio não depende do outro e nunca desce.
 - O nível exigido é o do herói mais forte da conta, mesmo fora do time.
 
 ## Bônus
-`bônus = valor por nível × nível do prédio`. O nível 1 já conta.
+`bônus = valor por nível × nível do prédio`. No nível 0 não há bônus.
 
 | Prédio | Por nível | Nível 10 |
 |---|---|---|
@@ -53,16 +53,17 @@ coisas para subir.
 
 | Para o nível | Herói | Ouro | Material da família | Faixa | Essência |
 |---|---|---|---|---|---|
-| 2 | 1 | 1.000 | 50 | 1ª (nível 1) | – |
-| 3 | 10 | 4.000 | 100 | 2ª (10) | – |
-| 4 | 25 | 12.000 | 200 | 3ª (25) | – |
-| **5** | 40 | 30.000 | 300 | 4ª (40) | 100 |
-| 6 | 55 | 80.000 | 400 | 5ª (55) | – |
-| 7 | 70 | 180.000 | 600 | 6ª (70) | – |
-| **8** | 100 | 500.000 | 1.000 | 7ª (100) | 500 |
-| 9 | 150 | 1.500.000 | 1.500 | 8ª (150) | – |
-| 10 | 250 | 5.000.000 | 2.500 | 9ª (250) | 3.000 |
-| **Total** | | **7.307.000** | **6.650** | | **3.600** |
+| 1 | 1 | 3.000 | 100 | 1ª (nível 1) | – |
+| 2 | 1 | 10.000 | 150 | 1ª (1) | – |
+| 3 | 10 | 30.000 | 300 | 2ª (10) | – |
+| 4 | 25 | 80.000 | 500 | 3ª (25) | – |
+| **5** | 40 | 200.000 | 700 | 4ª (40) | 200 |
+| 6 | 55 | 500.000 | 1.000 | 5ª (55) | – |
+| 7 | 70 | 1.200.000 | 1.500 | 6ª (70) | – |
+| **8** | 100 | 3.000.000 | 2.500 | 7ª (100) | 1.000 |
+| 9 | 150 | 7.000.000 | 3.500 | 8ª (150) | – |
+| 10 | 250 | 15.000.000 | 5.000 | 9ª (250) | 6.000 |
+| **Total** | | **27.023.000** | **15.250** | | **7.200** |
 
 | Prédio | Família |
 |---|---|
@@ -99,7 +100,7 @@ Regra do Igor, corrigida por ele em 2026-12-30.
   mais um uso: quem vai viajar compra estoque, e isso tira ouro do jogo.
 
 ## Na economia
-- **Tira, para sempre:** até 43,8 milhões de ouro, 39.900 materiais e 21.600 de essência por conta.
+- **Tira, para sempre:** até 162 milhões de ouro, 91.500 materiais e 43.200 de essência por conta.
 - **Coloca:** até 10% mais material, extrato e peça de capitão, até 20% mais poção e essência de desmonte.
 - Dá procura às seis famílias de material, por igual, em todas as faixas.
 
@@ -129,6 +130,8 @@ do Depósito já dentro das contas. O Templo continua de fora, porque ele não i
 |---|---|---|---|
 | Trio sem varinhas | 6,2 | 23,4 | 18,75 a 32,5 |
 | Trio com varinhas | 6,2 | 24,1 | 19 a 30,5 |
+
+Em 2026-12-31, com os prédios começando no nível 0 e os custos novos: trio com e sem varinhas chega ao nível 50 no dia 6,2 e ao 100 no dia 28,7 (antes, 27,6), dentro da meta.
 
 O efeito da Alquimia sozinha não foi separado: só o conjunto foi medido.
 Com 11 contas, os dois trios empatam: a varinha não adianta o nível 100, porque disputa o ouro com os prédios.
@@ -168,12 +171,11 @@ de espera; os bônus, as famílias e os custos acima, aprovados na conversa.
 
 ## Escolhas minhas, para conferir
 - O bônus de loot não vale para ouro, chave, bosses, chefes e monstro dourado.
-- O nível 1 já dá o primeiro 1% ou 2%.
 - O extra da Alquimia não dá pontos de alquimia.
 - A fila da Forja é entregue na mudança de versão.
 - O rei deixa de escolher lugar.
 - Os prazos contam do último contato, o do treino começa quando a masmorra acaba, e o time só volta à masmorra quando o jogador manda.
-- Evoluir pede confirmação a partir do nível 8, porque gasta 500 mil de ouro ou mais.
+- Evoluir pede confirmação a partir do nível 6, porque gasta 500 mil de ouro ou mais.
 
 ## Por dentro
 - Regras em `shared/buildings.ts`: níveis, custos, bônus e a ação de evoluir. O servidor confere tudo.

@@ -2,7 +2,7 @@
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
 import { bestSkill, byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
-import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, UNLOCK_LEVELS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import type { Vital } from "./combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
@@ -12,7 +12,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 24;
+export const STATE_VERSION = 26;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -26,8 +26,8 @@ export interface Ruler {
   name: string;
 }
 
-/** O que o grupo faz: um ou outro, nunca os dois. */
-export type Activity = "dungeon" | "training";
+/** O que o grupo faz: um ou outro, nunca os dois. `idle`: reino novo, ninguém caça nem treina até o jogador escolher. */
+export type Activity = "dungeon" | "training" | "idle";
 
 export interface Hunt {
   id: HuntId;
@@ -288,6 +288,8 @@ export function crown(state: GameState, look: Ruler["look"], name: string): void
   state.ruler = newRuler(look, name);
 }
 
+const FIRST_TEAM: readonly ClassId[] = ["warrior", "priest", "mage"];
+
 export const brewSeedOf = (seed: number): number => step(seed ^ 0x5bd1e995).seed;
 
 export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | null = null): GameState {
@@ -336,22 +338,27 @@ export function heroOf(state: GameState, cls: ClassId): Hero {
   return hero;
 }
 
-/** Nível exigido para o próximo herói, ou null se todos já chegaram. */
-export const nextUnlock = (state: Pick<GameState, "heroes">): number | null => UNLOCK_LEVELS[state.heroes.length - 1] ?? null;
-
 /** Nível do herói mais forte. */
 export const bestLevel = (state: Pick<GameState, "heroes">): number => Math.max(...state.heroes.map((h) => h.level));
 
 /** Parte do ouro e da XP que o time de agora recebe. */
 export const payOf = (state: Pick<GameState, "team">): number => teamPay(state.team.length);
 
-export function unlockHero(state: GameState, cls: ClassId): void {
+/** Traz ao reino uma vocação que falta, no nível 1 e com a menor maestria de ataque do grupo. */
+export function addHero(state: GameState, cls: ClassId): void {
   assertClass(cls);
-  const level = nextUnlock(state);
-  if (level === null || state.heroes.some((h) => h.cls === cls)) throw new RuleError("hero", "Esse herói já está com você.");
-  if (bestLevel(state) < level) throw new RuleError("level", `O próximo herói chega no nível ${level}.`);
+  if (state.heroes.some((h) => h.cls === cls)) throw new RuleError("hero", "Esse herói já está com você.");
   const lowest = Math.min(...state.heroes.flatMap((h) => CLASSES[h.cls].skills.filter((id) => !GUARD_SKILLS.includes(id)).map((id) => h.skills[id]!.level)));
-  state.heroes.push(newHero(cls, level, lowest));
+  state.heroes.push(newHero(cls, 1, lowest));
+}
+
+/** O reino de uma conta nova: as sete vocações de uma vez, com o trio clássico no time, todos parados. */
+export function newKingdom(now: number, seed: number, ruler: Ruler | null = null): GameState {
+  const state = newGame(FIRST_TEAM[0], now, seed, ruler);
+  for (const cls of CLASS_IDS) if (cls !== FIRST_TEAM[0]) addHero(state, cls);
+  state.team = [...FIRST_TEAM];
+  state.activity = "idle";
+  return state;
 }
 
 /** As maestrias que sobem agora: só a que está em foco, ou todas. */

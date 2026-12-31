@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ITEM_LEVELS, kindOf, PIECES, rankOf, slotOf, slotsOf, type Rank, type Tier } from "../../shared/catalog.js";
 import { equip, equipBest, fuse, fuseChance, PITY_POINTS, melt, sell, unequip } from "../../shared/items.js";
-import { RuleError, unlockHero, toFighter, type GameState } from "../../shared/state.js";
+import { RuleError, addHero, toFighter, type GameState } from "../../shared/state.js";
 import { newGame } from "./plain.js";
 
 /** Peças do primeiro nível de item. */
@@ -55,7 +55,7 @@ test("equipping swaps with the bag and respects the class", () => {
 test("equipping the best never downgrades and gives each class its own pieces", () => {
   const s = start();
   s.heroes[0].level = 8;
-  unlockHero(s, "mage");
+  addHero(s, "mage");
   s.heroes[0].gear[ARMOR_SLOT] = { kind: ARMOR, tier: 4 };
   s.bag[HOOD][2] = 1;
   s.bag[ROBE][3] = 2;

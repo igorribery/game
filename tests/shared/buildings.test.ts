@@ -33,28 +33,29 @@ const refusesUnchanged = (s: GameState, fn: () => void) => {
 };
 
 test("each level asks for its hero, gold, material and essence", () => {
-  assert.deepEqual(buildCost("forge", 1), { level: 1, gold: 1000, family: "metal", rank: 0, material: 50, essence: 0 });
-  assert.deepEqual(buildCost("depot", 4), { level: 40, gold: 30_000, family: "wood", rank: 3, material: 300, essence: 100 });
-  assert.deepEqual(buildCost("temple", 9), { level: 250, gold: 5_000_000, family: "cloth", rank: 8, material: 2500, essence: 3000 });
+  assert.deepEqual(buildCost("forge", 0), { level: 1, gold: 3000, family: "metal", rank: 0, material: 100, essence: 0 });
+  assert.deepEqual(buildCost("depot", 4), { level: 40, gold: 200_000, family: "wood", rank: 3, material: 700, essence: 200 });
+  assert.deepEqual(buildCost("temple", 9), { level: 250, gold: 15_000_000, family: "cloth", rank: 8, material: 5000, essence: 6000 });
   assert.equal(buildCost("gate", MAX_BUILDING), null);
-  const all = Array.from({ length: 9 }, (_, i) => buildCost("gate", i + 1)!);
+  const all = Array.from({ length: 10 }, (_, i) => buildCost("gate", i)!);
   const sum = (key: "gold" | "material" | "essence") => all.reduce((total, cost) => total + cost[key], 0);
-  assert.deepEqual([sum("gold"), sum("material"), sum("essence")], [7_307_000, 6650, 3600]);
+  assert.deepEqual([sum("gold"), sum("material"), sum("essence")], [27_023_000, 15_250, 7200]);
 });
 
-test("the drawing changes at levels 5 and 8, and the first level already pays", () => {
+test("the drawing changes at levels 5 and 8, and a new building gives nothing", () => {
   assert.deepEqual([1, 4, 5, 7, 8, 10].map(phaseOf), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual(BUILDING_IDS.map((id) => bonusAt(id, 0)), [0, 0, 0, 0, 0, 0]);
   assert.deepEqual(BUILDING_IDS.map((id) => bonusAt(id, 1)), [0.01, 0.01, 0.01, 0.02, 0.02, 0.02]);
   assert.deepEqual(newGame("mage", 0, 1).buildings, newBuildings());
 });
 
 test("a higher band pays too, and the asked band goes first", () => {
   const s = rich(1);
-  Object.assign(s.materials, { metal0: 30, metal1: 0, metal2: 40, metal3: 9 });
+  Object.assign(s.materials, { metal0: 30, metal1: 0, metal2: 90, metal3: 9 });
   for (let rank = 4; rank < 9; rank++) s.materials[`metal${rank}` as "metal4"] = 0;
-  assert.equal(stockFor(s.materials, buildCost("forge", 1)!), 79);
-  build(s, "forge", 1);
-  assert.deepEqual([s.buildings.forge, s.materials.metal0, s.materials.metal2, s.materials.metal3, s.gold], [2, 0, 20, 9, 1e8 - 1000]);
+  assert.equal(stockFor(s.materials, buildCost("forge", 0)!), 129);
+  build(s, "forge", 0);
+  assert.deepEqual([s.buildings.forge, s.materials.metal0, s.materials.metal2, s.materials.metal3, s.gold], [1, 0, 20, 9, 1e8 - 3000]);
   s.heroes[0].level = 25;
   s.buildings.forge = 3;
   Object.assign(s.materials, { metal0: 9999, metal1: 9999, metal2: 0, metal3: 199 });
@@ -63,13 +64,13 @@ test("a higher band pays too, and the asked band goes first", () => {
 
 test("a level goes up only with everything it asks, once per click", () => {
   const s = rich();
-  build(s, "forge", 1);
-  refusesUnchanged(s, () => build(s, "forge", 1)); // o clique repetido ainda via o nível 1
-  for (const id of ["castle", "__proto__", undefined]) refusesUnchanged(s, () => build(s, id as never, 1));
+  build(s, "forge", 0);
+  refusesUnchanged(s, () => build(s, "forge", 0)); // o clique repetido ainda via o nível 0
+  for (const id of ["castle", "__proto__", undefined]) refusesUnchanged(s, () => build(s, id as never, 0));
   for (const from of [undefined, "2", NaN]) refusesUnchanged(s, () => build(s, "forge", from as never));
   refusesUnchanged(withBuilding(rich(), "depot", 10), () => build(withBuilding(rich(), "depot", 10), "depot", 10));
   const poor: [string, (s: GameState) => void][] = [
-    ["herói", (one) => { one.heroes[0].level = 39; }], ["ouro", (one) => { one.gold = 29_999; }], ["essência", (one) => { one.essence = 99.99; }],
+    ["herói", (one) => { one.heroes[0].level = 39; }], ["ouro", (one) => { one.gold = 199_999; }], ["essência", (one) => { one.essence = 199.99; }],
     ["madeira", (one) => { for (let r = 3; r < 9; r++) one.materials[`wood${r}` as "wood3"] = 0; }],
   ];
   for (const [word, take] of poor) {
@@ -80,7 +81,7 @@ test("a level goes up only with everything it asks, once per click", () => {
   }
   const full = withBuilding(rich(), "depot", 4);
   build(full, "depot", 4);
-  assert.deepEqual([full.buildings.depot, full.gold, full.essence, full.materials.wood3], [5, 1e8 - 30_000, 1e5 - 100, 9700]);
+  assert.deepEqual([full.buildings.depot, full.gold, full.essence, full.materials.wood3], [5, 1e8 - 200_000, 1e5 - 200, 9300]);
 });
 
 test("dungeons add to the XP potion instead of multiplying it, and raise materials and captain pieces", () => {

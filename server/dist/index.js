@@ -31,7 +31,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
-import path3 from "path";
+import path4 from "path";
 import fs2 from "fs";
 
 // server/src/utils/errors.ts
@@ -50,12 +50,43 @@ function asyncHandler(fn) {
   };
 }
 
+// server/src/middleware/gzipAssets.ts
+import { readFile, stat } from "fs/promises";
+import path2 from "path";
+import { gzipSync } from "zlib";
+var TYPES = {
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8"
+};
+function gzipAssets(root, cacheControl) {
+  const packed = /* @__PURE__ */ new Map();
+  return async (req, res, next) => {
+    const type = TYPES[path2.extname(req.path)];
+    const file = path2.join(root, req.path);
+    const asks = req.method === "GET" || req.method === "HEAD";
+    if (!type || !asks || !file.startsWith(root + path2.sep) || !req.acceptsEncodings("gzip")) return next();
+    try {
+      const info = await stat(file);
+      const stamp = `${info.size}-${Math.trunc(info.mtimeMs)}`;
+      let hit = packed.get(file);
+      if (hit?.stamp !== stamp) {
+        hit = { stamp, body: gzipSync(await readFile(file)) };
+        packed.set(file, hit);
+      }
+      res.set({ "Content-Type": type, "Content-Encoding": "gzip", "Cache-Control": cacheControl, ETag: `W/"gz-${stamp}"`, Vary: "Accept-Encoding" });
+      res.send(hit.body);
+    } catch {
+      next();
+    }
+  };
+}
+
 // server/src/routes/health.ts
 import { Router } from "express";
 
 // server/src/db/database.ts
 import fs from "fs";
-import path2 from "path";
+import path3 from "path";
 import Database from "better-sqlite3";
 var db = null;
 function getDb() {
@@ -63,12 +94,12 @@ function getDb() {
   return db;
 }
 function initDatabase() {
-  const dir = path2.dirname(config.databasePath);
+  const dir = path3.dirname(config.databasePath);
   fs.mkdirSync(dir, { recursive: true });
   db = new Database(config.databasePath);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
-  const schema = fs.readFileSync(path2.join(config.rootDir, "server/src/db/schema.sql"), "utf8");
+  const schema = fs.readFileSync(path3.join(config.rootDir, "server/src/db/schema.sql"), "utf8");
   db.exec(schema);
   if (config.nodeEnv !== "test") console.log(`[db] SQLite pronto: ${config.databasePath}`);
   return db;
@@ -895,7 +926,6 @@ var GUARD_SKILLS = ["defense", "resistance"];
 var CLASS_IDS = ["warrior", "priest", "mage", "druid", "warlock", "archer", "arbalist"];
 var FRONT_ORDER = ["warrior", "archer", "arbalist", "druid", "priest", "mage", "warlock"];
 var MAX_TEAM = 3;
-var UNLOCK_LEVELS = [1, 1, 35, 50, 65, 80];
 
 // shared/materials.ts
 var NAMES = {
@@ -2583,7 +2613,7 @@ var strongest = (stock, use, element) => [2, 1, 0].map((size) => `${use}_${eleme
 var xpBoost = (buffs, building = 0) => 1 + building + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);
 
 // shared/state.ts
-var STATE_VERSION = 24;
+var STATE_VERSION = 26;
 var BOSSES_TO_CLIMB = 1;
 var BOSSES_AFTER_RETREAT = 3;
 var FALLS_TO_RETREAT = 3;
@@ -2643,6 +2673,7 @@ function crown(state, look, name) {
   if (state.ruler) throw new RuleError("ruler", "Seu reino j\xE1 tem quem o governe.");
   state.ruler = newRuler(look, name);
 }
+var FIRST_TEAM = ["warrior", "priest", "mage"];
 var brewSeedOf = (seed) => step(seed ^ 1540483477).seed;
 function newGame(cls, now, seed, ruler = null) {
   assertClass(cls);
@@ -2688,16 +2719,20 @@ function heroOf(state, cls) {
   if (!hero) throw new RuleError("hero", "Esse her\xF3i ainda n\xE3o foi liberado.");
   return hero;
 }
-var nextUnlock = (state) => UNLOCK_LEVELS[state.heroes.length - 1] ?? null;
 var bestLevel = (state) => Math.max(...state.heroes.map((h) => h.level));
 var payOf = (state) => teamPay(state.team.length);
-function unlockHero(state, cls) {
+function addHero(state, cls) {
   assertClass(cls);
-  const level = nextUnlock(state);
-  if (level === null || state.heroes.some((h) => h.cls === cls)) throw new RuleError("hero", "Esse her\xF3i j\xE1 est\xE1 com voc\xEA.");
-  if (bestLevel(state) < level) throw new RuleError("level", `O pr\xF3ximo her\xF3i chega no n\xEDvel ${level}.`);
+  if (state.heroes.some((h) => h.cls === cls)) throw new RuleError("hero", "Esse her\xF3i j\xE1 est\xE1 com voc\xEA.");
   const lowest = Math.min(...state.heroes.flatMap((h) => CLASSES[h.cls].skills.filter((id) => !GUARD_SKILLS.includes(id)).map((id) => h.skills[id].level)));
-  state.heroes.push(newHero(cls, level, lowest));
+  state.heroes.push(newHero(cls, 1, lowest));
+}
+function newKingdom(now, seed, ruler = null) {
+  const state = newGame(FIRST_TEAM[0], now, seed, ruler);
+  for (const cls of CLASS_IDS) if (cls !== FIRST_TEAM[0]) addHero(state, cls);
+  state.team = [...FIRST_TEAM];
+  state.activity = "idle";
+  return state;
 }
 var trainedSkills = ({ cls, focus }) => focus ? [focus] : CLASSES[cls].skills;
 var POINTS_PER_SKILL = 17.5;
@@ -2924,7 +2959,7 @@ var fighters = (state) => state.team.map((cls) => toFighter(state.heroes.find((h
 
 // shared/buildings.ts
 var BUILDING_IDS = ["gate", "temple", "forge", "training", "alchemy", "depot"];
-var CONFIRM_BUILDING = 7;
+var CONFIRM_BUILDING = 5;
 var BUILDINGS = {
   gate: { percent: 1, family: "bone" },
   // XP, material, extrato e peça do capitão
@@ -2940,23 +2975,26 @@ var BUILDINGS = {
   // essência ao desmontar
 };
 var STEPS = [
-  { gold: 1e3, material: 50, essence: 0 },
-  { gold: 4e3, material: 100, essence: 0 },
-  { gold: 12e3, material: 200, essence: 0 },
-  { gold: 3e4, material: 300, essence: 100 },
-  { gold: 8e4, material: 400, essence: 0 },
-  { gold: 18e4, material: 600, essence: 0 },
-  { gold: 5e5, material: 1e3, essence: 500 },
-  { gold: 15e5, material: 1500, essence: 0 },
-  { gold: 5e6, material: 2500, essence: 3e3 }
+  { gold: 3e3, material: 100, essence: 0 },
+  { gold: 1e4, material: 150, essence: 0 },
+  { gold: 3e4, material: 300, essence: 0 },
+  { gold: 8e4, material: 500, essence: 0 },
+  { gold: 2e5, material: 700, essence: 200 },
+  { gold: 5e5, material: 1e3, essence: 0 },
+  { gold: 12e5, material: 1500, essence: 0 },
+  { gold: 3e6, material: 2500, essence: 1e3 },
+  { gold: 7e6, material: 3500, essence: 0 },
+  { gold: 15e6, material: 5e3, essence: 6e3 }
 ];
 var FAMILY_NAMES = { metal: "Metal", wood: "Madeira", leather: "Couro", cloth: "Tecido", bone: "Osso", gem: "Gema" };
-var newBuildings = () => Object.fromEntries(BUILDING_IDS.map((id) => [id, 1]));
+var newBuildings = () => Object.fromEntries(BUILDING_IDS.map((id) => [id, 0]));
 var bonusAt = (id, level) => BUILDINGS[id].percent * level / 100;
 var bonusOf = ({ buildings }, id) => bonusAt(id, buildings[id]);
 function buildCost(id, level) {
-  const step2 = STEPS[level - 1];
-  return step2 ? { level: ITEM_LEVELS[level - 1], gold: step2.gold, family: BUILDINGS[id].family, rank: level - 1, material: step2.material, essence: step2.essence } : null;
+  const step2 = STEPS[level];
+  if (!step2) return null;
+  const rank = Math.max(0, level - 1);
+  return { level: ITEM_LEVELS[rank], gold: step2.gold, family: BUILDINGS[id].family, rank, material: step2.material, essence: step2.essence };
 }
 var materialsFor = ({ family, rank }) => ITEM_LEVELS.slice(rank).map((_, i) => materialOf(family, rank + i));
 var stockFor = (materials, cost) => materialsFor(cost).reduce((sum, id) => sum + materials[id], 0);
@@ -3409,7 +3447,7 @@ function advance(state, now) {
   report.floorTo = state.hunt.floor;
   if (stopped) state.clock = now;
   state.seenAt = now;
-  if (away > CHEST_AFTER_MS) state.chest = mergeReports(state.chest, report);
+  if (away > CHEST_AFTER_MS && state.activity !== "idle") state.chest = mergeReports(state.chest, report);
   return report;
 }
 function playUntil(state, end, report) {
@@ -3417,6 +3455,7 @@ function playUntil(state, end, report) {
   const closedAt = state.clock;
   let teamSince = closedAt;
   for (; ; ) {
+    if (state.activity === "idle") return false;
     if (state.activity === "training") {
       const heroes = stillTraining(state, closedAt, teamSince);
       if (!heroes.length) return true;
@@ -3979,8 +4018,19 @@ function fromVersion22(old) {
   const { capped: _capped, ...chest } = old.chest ?? {};
   return { ...old, version: 23, chest: old.chest && { ...chest, rested: false } };
 }
-var fromVersion23 = (old) => ({ ...old, version: STATE_VERSION, bossChests: [], chest: old.chest && { ...old.chest, chests: [] } });
-var STEPS2 = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23 };
+var fromVersion23 = (old) => ({ ...old, version: 24, bossChests: [], chest: old.chest && { ...old.chest, chests: [] } });
+var fromVersion25 = (old) => ({
+  ...old,
+  version: 26,
+  buildings: Object.fromEntries(Object.entries(old.buildings).map(([id, level]) => [id, Math.max(0, level - 1)]))
+});
+var STEPS2 = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25 };
+function fromVersion24(old) {
+  const state = { ...old, version: STATE_VERSION, heroes: [...old.heroes] };
+  const owned = new Set(state.heroes.map((hero) => hero.cls));
+  for (const cls of CLASS_IDS) if (!owned.has(cls)) addHero(state, cls);
+  return state;
+}
 function upgrade(saved) {
   let state = saved;
   while (STEPS2[state.version]) state = STEPS2[state.version](state);
@@ -3990,7 +4040,7 @@ function upgrade(saved) {
 // shared/view.ts
 function toView(state) {
   const { seed: _seed, brewSeed: _brewSeed, requests: _requests, bossChests, ...visible } = state;
-  return { ...visible, bossChests: bossChests.map(closed), nextUnlock: nextUnlock(state) };
+  return { ...visible, bossChests: bossChests.map(closed) };
 }
 
 // server/src/services/gameService.ts
@@ -4015,6 +4065,11 @@ function transact(work) {
     throw err;
   }
 }
+function assertNameFree(userId, name) {
+  const taken = getDb().prepare("SELECT json_extract(state_json, '$.ruler.name') AS name FROM games WHERE user_id <> ?").all(userId);
+  const wanted = name.toLocaleLowerCase("pt-BR");
+  if (taken.some((other) => other.name?.toLocaleLowerCase("pt-BR") === wanted)) throw new RuleError("name", "Esse nome j\xE1 est\xE1 em uso.");
+}
 function remember(state, requestId) {
   state.requests = [...state.requests, requestId].slice(-REMEMBERED_REQUESTS);
 }
@@ -4028,13 +4083,14 @@ function readGame(userId) {
     return { ok: true, now, game: toView(state), report };
   });
 }
-function startGame(userId, requestId, cls, look, name) {
+function startGame(userId, requestId, look, name) {
   return transact(() => {
     const now = clock();
     const existing = load(userId);
     if (existing && !existing.requests.includes(requestId)) throw new RuleError("started", "Voc\xEA j\xE1 come\xE7ou o seu jogo.");
-    const state = existing ?? newGame(cls, now, randomInt(MAX_SEED), newRuler(look, name));
+    const state = existing ?? newKingdom(now, randomInt(MAX_SEED), newRuler(look, name));
     if (!existing) {
+      assertNameFree(userId, state.ruler.name);
       remember(state, requestId);
       save(userId, state);
     }
@@ -4045,13 +4101,15 @@ function withGame(userId, requestId, action) {
   return transact(() => {
     const now = clock();
     const state = load(userId);
-    if (!state) throw new RuleError("start", "Escolha seu primeiro her\xF3i.");
+    if (!state) throw new RuleError("start", "Escolha quem governa o reino.");
     const report = advance(state, now);
+    const crowned = Boolean(state.ruler);
     let result;
     if (!state.requests.includes(requestId)) {
       result = action(state, now);
       remember(state, requestId);
     }
+    if (!crowned && state.ruler) assertNameFree(userId, state.ruler.name);
     save(userId, state);
     return { ok: true, now, game: toView(state), result, report };
   });
@@ -4060,7 +4118,6 @@ function withGame(userId, requestId, action) {
 // server/src/routes/game.ts
 var actions = {
   ruler: (state, { look, name }) => crown(state, look, name),
-  unlock: (state, { cls }) => unlockHero(state, cls),
   team: (state, { team }, now) => setTeam(state, team, now),
   order: (state, { order: heroes }, now) => setOrder(state, heroes, now),
   tally: (state) => {
@@ -4115,8 +4172,8 @@ router5.get("/", asyncHandler(async (req, res) => {
   res.json(readGame(req.user.id));
 }));
 router5.post("/start", asyncHandler(async (req, res) => {
-  const { cls, look, name } = req.body;
-  res.json(startGame(req.user.id, requestIdOf(req), cls, look, name));
+  const { look, name } = req.body;
+  res.json(startGame(req.user.id, requestIdOf(req), look, name));
 }));
 for (const [name, action] of Object.entries(actions)) {
   router5.post(`/${name}`, asyncHandler(async (req, res) => {
@@ -4145,7 +4202,7 @@ function injectLiveReload(html) {
   return html + snip;
 }
 function sendPage(name, res, next) {
-  const file = path3.join(config.publicDir, name);
+  const file = path4.join(config.publicDir, name);
   if (!config.isDev) return res.sendFile(file);
   fs2.readFile(file, "utf8", (err, data) => {
     if (err) return next(err);
@@ -4189,20 +4246,15 @@ function createApp() {
   app2.use("/api/characters", characters_default);
   app2.use("/api/friends", friends_default);
   app2.use("/api/game", game_default);
+  const cacheControl = config.isDev ? "no-cache" : "public, max-age=86400";
   if (config.isDev) {
     app2.use((req, res, next) => {
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.setHeader("Cache-Control", cacheControl);
       next();
     });
   }
-  app2.use(
-    express.static(config.publicDir, {
-      index: false,
-      etag: !config.isDev,
-      lastModified: !config.isDev,
-      maxAge: config.isDev ? 0 : "1d"
-    })
-  );
+  app2.use(gzipAssets(config.publicDir, cacheControl));
+  app2.use(express.static(config.publicDir, { index: false, maxAge: config.isDev ? 0 : "1d" }));
   app2.get("/antigo", (_req, res, next) => sendPage("index.html", res, next));
   app2.get("/novo", (_req, res) => res.redirect("/"));
   app2.get("*", (req, res, next) => {

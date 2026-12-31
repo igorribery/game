@@ -9,7 +9,7 @@ import { firstWand } from "./boss-chest.js";
 import { elementBlock, skillBlock } from "./creatures.js";
 import { paintParts } from "./dom.js";
 import { spotRow } from "./elixir-info.js";
-import { backdrop } from "./foes.js";
+import { backdrop, miniBackdrop } from "./foes.js";
 import { odds, whole } from "./format.js";
 import { art, figure, gemIcon } from "./icons.js";
 import { goTo } from "./nav.js";
@@ -41,7 +41,7 @@ const bannerMeter = (view: GameView): string => (viewed === LORD && !view.lordCa
 function card(view: GameView, id: BossId): string {
   const state = progress(view, id), on = id === viewed;
   const elements = id === LORD ? (["fisico"] as Element[]) : [BOSSES[id].element];
-  return `<button class="card${state.ready ? " ready" : ""}${id === LORD ? " lord" : ""}" data-key="boss-${id}" data-do="view" data-id="${id}" aria-pressed="${on}" aria-label="${MONSTERS[id]}, ${state.text}" style="${backdrop(BOSSES[id].arena)}">
+  return `<button class="card${state.ready ? " ready" : ""}${id === LORD ? " lord" : ""}" data-key="boss-${id}" data-do="view" data-id="${id}" aria-pressed="${on}" aria-label="${MONSTERS[id]}, ${state.text}" style="${miniBackdrop(BOSSES[id].arena)}">
     ${figure(id, null, on ? "idle" : "still")}<span class="what"><b>${MONSTERS[id]}</b><span>${elements.map(elementIcon).join(" ")}</span>${meter(state)}</span></button>`;
 }
 

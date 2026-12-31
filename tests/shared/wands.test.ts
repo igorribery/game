@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { advance } from "../../shared/advance.js";
 import { skillCost } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, WAND_IDS } from "../../shared/catalog.js";
-import { RuleError, setHunt, setTeam, startTraining, trainingRate, unlockHero, type GameState, type Training } from "../../shared/state.js";
+import { RuleError, setHunt, setTeam, startTraining, trainingRate, addHero, type GameState, type Training } from "../../shared/state.js";
 import { newGame } from "./plain.js";
 import { buyWand, chargesOf, setWand, trainedBy, WAND_POINTS_PER_MINUTE, WAND_SIZES, wandName, wandPrice } from "../../shared/wands.js";
 
@@ -64,7 +64,7 @@ test("the smallest wand opens first, and training goes on without any", () => {
 test("charges wait while the hero is in the dungeon, and the bench keeps using them", () => {
   const s = rich();
   s.heroes[0].level = 8;
-  unlockHero(s, "warrior");
+  addHero(s, "warrior");
   setTeam(s, ["mage"], 0);
   for (const [cls, skill] of [["mage", "fire"], ["warrior", "resistance"]] as const) {
     buyWand(s, skill, 2, 1);
@@ -132,7 +132,7 @@ test("elemental defense costs five times more to train than anything else", () =
 test("every skill of every vocation has a wand", () => {
   const s = rich(1e9);
   s.heroes[0].level = 80;
-  for (const cls of CLASS_IDS) if (cls !== "mage") unlockHero(s, cls);
+  for (const cls of CLASS_IDS) if (cls !== "mage") addHero(s, cls);
   for (const cls of CLASS_IDS) {
     const wands = WAND_IDS.filter((id) => CLASSES[cls].skills.includes(id));
     assert.deepEqual(new Set(wands.flatMap(trainedBy)), new Set(CLASSES[cls].skills));

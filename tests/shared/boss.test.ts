@@ -4,7 +4,7 @@ import { advance, BOSS_WORTH } from "../../shared/advance.js";
 import { mob, xpShare } from "../../shared/balance.js";
 import { bossEssence, FLOORS, HUNT_TYPES, huntById, HUNTS, powerOn } from "../../shared/dungeons.js";
 import { openChests } from "../../shared/chests.js";
-import { challengeBoss, newGame, RuleError, setHunt, setTeam, startTraining, unlockHero, type GameState } from "../../shared/state.js";
+import { challengeBoss, newGame, RuleError, setHunt, setTeam, startTraining, addHero, type GameState } from "../../shared/state.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const rats = huntById("rats");
@@ -14,8 +14,8 @@ const refuses = (fn: () => void) => assert.throws(fn, RuleError);
 function ready(keys = 1, level = 60): GameState {
   const s = newGame("warrior", 0, 7);
   s.heroes[0].level = 35;
-  unlockHero(s, "mage");
-  unlockHero(s, "archer");
+  addHero(s, "mage");
+  addHero(s, "archer");
   for (const h of s.heroes) {
     h.level = level;
     for (const skill of Object.values(h.skills)) skill.level = 60;

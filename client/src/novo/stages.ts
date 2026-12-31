@@ -8,6 +8,8 @@ export type Mark = readonly [kind: "fire" | "light" | "flame" | "smoke", x: numb
 export const marksOf = (hunt: HuntId): readonly Mark[] => MARKS[hunt];
 /** As três camadas juntas em uma imagem pequena, para a tela de masmorras. */
 export const cardOf = (hunt: HuntId): string => `/assets/novo/fase/${hunt}-cartao.webp`;
+/** A mesma imagem em tamanho de lista, com menos da metade do peso. */
+export const miniOf = (hunt: HuntId): string => `/assets/novo/fase/${hunt}-mini.webp`;
 
 /** Camadas do fundo para a frente: quanto cada uma anda com a câmera e onde começa, em pontos da tela. */
 export const LAYERS = [

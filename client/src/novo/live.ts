@@ -53,6 +53,7 @@ export function renderLive(view: GameView): void {
   const training = view.activity === "training";
   const { name } = huntById(view.hunt.id);
   const title = training ? "Treinando" : view.hunt.summon ? `Chefe: ${foeNow(view.hunt).name}` : `${name}, ${view.hunt.challenge ? "boss" : `andar ${view.hunt.floor}`}`;
+  byId("live").hidden = view.activity === "idle"; // nada acontecendo, nada a mostrar
   byId("live").classList.toggle("folded", folded);
   paint(byId("live-head"), `<h2>${title}</h2>
     ${button(folded ? "Abrir" : "Recolher", "fold", "fold", { size: "small", attrs: `aria-expanded="${!folded}"` })}`);

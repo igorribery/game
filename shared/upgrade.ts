@@ -5,7 +5,7 @@ import { mob, STARTING_SKILL } from "./balance.js";
 import { newBuildings } from "./buildings.js";
 import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
 import { familiesOf, materialOf, type Family, type MaterialId } from "./materials.js";
-import { bestLevel, brewSeedOf, emptyItems, newHunt, openFloor, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
+import { bestLevel, addHero, brewSeedOf, emptyItems, newHunt, openFloor, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
 import { learn, PIECE_RECIPES } from "./work.js";
 
 /** O trabalho do rei até a versão 21: uma fila por lugar. */
@@ -302,9 +302,22 @@ function fromVersion22(old: any): any {
 }
 
 /** Versão 23: a peça do boss ia direto para o inventário, sem baú. */
-const fromVersion23 = (old: any): GameState => ({ ...old, version: STATE_VERSION, bossChests: [], chest: old.chest && { ...old.chest, chests: [] } });
+const fromVersion23 = (old: any): any => ({ ...old, version: 24, bossChests: [], chest: old.chest && { ...old.chest, chests: [] } });
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23 };
+/** Os prédios passam a começar no nível 0: o primeiro, que era de graça, sai. O que foi pago continua valendo. */
+const fromVersion25 = (old: any): any => ({
+  ...old, version: 26, buildings: Object.fromEntries(Object.entries(old.buildings as Record<string, number>).map(([id, level]) => [id, Math.max(0, level - 1)])),
+});
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25 };
+
+/** As sete vocações passaram a chegar juntas: quem faltava entra na reserva. */
+function fromVersion24(old: any): GameState {
+  const state: GameState = { ...old, version: STATE_VERSION, heroes: [...old.heroes] };
+  const owned = new Set(state.heroes.map((hero) => hero.cls));
+  for (const cls of CLASS_IDS) if (!owned.has(cls)) addHero(state, cls);
+  return state;
+}
 
 export function upgrade(saved: any): GameState {
   let state = saved;

@@ -1,4 +1,5 @@
 """Grava no jogo o que o renderizador desenhou: python publicar.py <pasta do desenho> <pasta do projeto>."""
+import runpy
 import shutil
 import sys
 from pathlib import Path
@@ -24,4 +25,5 @@ for drawing in sorted(art.glob("predio-*-?.png")):  # os prédios da vila, um po
 for cls in ("warrior", "priest", "mage", "druid", "warlock", "archer", "arbalist"):
     Image.open(art / f"{cls}.png").save(novo / f"pecas/{cls}.png", optimize=True)
 Image.open(art / "varinhas-maestrias.png").save(novo / "varinhas-maestrias.png", optimize=True)
+runpy.run_path(str(game / "prototipo/tools/webp_sem_perda.py"), run_name="__main__")
 shutil.copy(art / "village-layout.ts", game / "client/src/novo/village-layout.ts")

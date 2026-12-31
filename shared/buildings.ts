@@ -5,11 +5,11 @@ import { bestLevel, RuleError, type GameState } from "./state.js";
 
 export const BUILDING_IDS = ["gate", "temple", "forge", "training", "alchemy", "depot"] as const;
 export type BuildingId = (typeof BUILDING_IDS)[number];
-/** Nível de cada prédio, de 1 a 10. */
+/** Nível de cada prédio, de 0 (sem bônus) a 10. */
 export type Buildings = Record<BuildingId, number>;
 export const MAX_BUILDING = 10;
 /** Deste nível em diante a obra custa 500 mil de ouro ou mais, e o jogo pede para confirmar. */
-export const CONFIRM_BUILDING = 7;
+export const CONFIRM_BUILDING = 5;
 /** Níveis em que o desenho muda. */
 const PHASE_LEVELS = [5, 8] as const;
 
@@ -23,17 +23,18 @@ const BUILDINGS: Readonly<Record<BuildingId, { percent: number; family: Family }
   depot: { percent: 2, family: "wood" }, // essência ao desmontar
 };
 
-/** Do nível 2 ao 10. Cada um usa uma faixa de material e o herói do nível dela. */
+/** Do nível 1 ao 10. Os dois primeiros usam a primeira faixa de material; dali em diante, uma faixa por nível, com o herói do nível dela. */
 const STEPS: readonly { gold: number; material: number; essence: number }[] = [
-  { gold: 1000, material: 50, essence: 0 },
-  { gold: 4000, material: 100, essence: 0 },
-  { gold: 12_000, material: 200, essence: 0 },
-  { gold: 30_000, material: 300, essence: 100 },
-  { gold: 80_000, material: 400, essence: 0 },
-  { gold: 180_000, material: 600, essence: 0 },
-  { gold: 500_000, material: 1000, essence: 500 },
-  { gold: 1_500_000, material: 1500, essence: 0 },
-  { gold: 5_000_000, material: 2500, essence: 3000 },
+  { gold: 3000, material: 100, essence: 0 },
+  { gold: 10_000, material: 150, essence: 0 },
+  { gold: 30_000, material: 300, essence: 0 },
+  { gold: 80_000, material: 500, essence: 0 },
+  { gold: 200_000, material: 700, essence: 200 },
+  { gold: 500_000, material: 1000, essence: 0 },
+  { gold: 1_200_000, material: 1500, essence: 0 },
+  { gold: 3_000_000, material: 2500, essence: 1000 },
+  { gold: 7_000_000, material: 3500, essence: 0 },
+  { gold: 15_000_000, material: 5000, essence: 6000 },
 ];
 
 export interface BuildCost {
@@ -50,17 +51,19 @@ export interface BuildCost {
 /** Como cada família aparece no aviso do que falta. */
 export const FAMILY_NAMES: Readonly<Record<Family, string>> = { metal: "Metal", wood: "Madeira", leather: "Couro", cloth: "Tecido", bone: "Osso", gem: "Gema" };
 
-export const newBuildings = (): Buildings => Object.fromEntries(BUILDING_IDS.map((id) => [id, 1])) as Buildings;
+export const newBuildings = (): Buildings => Object.fromEntries(BUILDING_IDS.map((id) => [id, 0])) as Buildings;
 /** Desenho do prédio: o pequeno, o médio ou o grande. */
 export const phaseOf = (level: number): 0 | 1 | 2 => PHASE_LEVELS.filter((from) => level >= from).length as 0 | 1 | 2;
-/** Bônus do prédio, em parte de 1. O primeiro nível já conta. */
+/** Bônus do prédio, em parte de 1. No nível 0 não há bônus. */
 export const bonusAt = (id: BuildingId, level: number): number => (BUILDINGS[id].percent * level) / 100;
 export const bonusOf = ({ buildings }: Pick<GameState, "buildings">, id: BuildingId): number => bonusAt(id, buildings[id]);
 
 /** O que custa sair deste nível. Nulo no último. */
 export function buildCost(id: BuildingId, level: number): BuildCost | null {
-  const step = STEPS[level - 1];
-  return step ? { level: ITEM_LEVELS[level - 1], gold: step.gold, family: BUILDINGS[id].family, rank: (level - 1) as Rank, material: step.material, essence: step.essence } : null;
+  const step = STEPS[level];
+  if (!step) return null;
+  const rank = Math.max(0, level - 1) as Rank;
+  return { level: ITEM_LEVELS[rank], gold: step.gold, family: BUILDINGS[id].family, rank, material: step.material, essence: step.essence };
 }
 
 /** Os materiais que servem: o da faixa pedida e os das faixas acima, nessa ordem. */

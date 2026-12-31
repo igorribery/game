@@ -8,7 +8,7 @@ import { placeIn } from "./pieces.js";
 export function itemArt(kind: Kind): { file: string; row: number; rows: number } {
   const { cls } = PIECES[kind];
   const slots = slotsOf(cls); // os espaços de uma classe não são vizinhos em SLOTS
-  return { file: `pecas/${cls}.png`, row: slots.indexOf(slotOf(kind)) * ITEM_LEVELS.length + rankOf(kind), rows: slots.length * ITEM_LEVELS.length };
+  return { file: `pecas/${cls}.webp`, row: slots.indexOf(slotOf(kind)) * ITEM_LEVELS.length + rankOf(kind), rows: slots.length * ITEM_LEVELS.length };
 }
 export function itemIcon(kind: Kind, tier: Tier): string {
   const { file, row, rows } = itemArt(kind);

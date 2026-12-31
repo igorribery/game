@@ -46,7 +46,7 @@ const SIGN_MARGIN = { x: 90, y: 46 };
 /** Sombras de nuvem: posição, raio e velocidade. */
 const CLOUDS = [[200, 260, 330, 13], [900, 620, 420, 9], [1500, 180, 300, 16]] as const;
 const FIREFLIES = 26;
-/** Lado de cada desenho em varinhas-maestrias.png. */
+/** Lado de cada desenho em varinhas-maestrias.webp. */
 const WAND_CELL = 64;
 const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
 
@@ -91,7 +91,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
 
   /** Junta o mapa e os seis prédios. Nulo enquanto falta alguma imagem. */
   function buildLayers(): typeof layers {
-    const base = painter.ready(`${FOLDER}mapa.jpg`), cover = painter.ready(`${FOLDER}frente.png`);
+    const base = painter.ready(`${FOLDER}mapa.jpg`), cover = painter.ready(`${FOLDER}frente.webp`);
     const buildings = PLACE_IDS.map((id) => ({ image: painter.ready(fileFor(id, phases[id])), at: spotOf(id).at }));
     if (!base || !cover || buildings.some(({ image }) => !image)) return null;
     const layer = (below: CanvasImageSource, mode: GlobalCompositeOperation): ImageBitmap => {
@@ -176,7 +176,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
 
   /** A arma de treino flutua sobre quem treina com ela, soltando faíscas. */
   function drawWand(id: WandId, x: number, y: number, i: number): void {
-    const sheet = painter.ready("varinhas-maestrias.png");
+    const sheet = painter.ready("varinhas-maestrias.webp");
     const lift = calm ? 0 : Math.sin(now * 2.4 + i) * 3;
     painter.glow(x, y - 62 - lift, 26, "#ffe08a", 0.7);
     if (sheet) painter.low.drawImage(sheet, WAND_CELL, WAND_IDS.indexOf(id) * WAND_CELL, WAND_CELL, WAND_CELL, x - 12, y - 74 - lift, 24, 24);
@@ -405,7 +405,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
         village.setPhases(next);
       }
       me = ruler!.look;
-      training = heroes.filter(({ cls }) => activity === "training" || !team.includes(cls)).map(({ cls, wand }) => ({ cls, wand }));
+      training = heroes.filter(({ cls }) => activity !== "idle" && (activity === "training" || !team.includes(cls))).map(({ cls, wand }) => ({ cls, wand }));
       if (still !== nextStill) hide();
       still = nextStill;
       stage.classList.toggle("still", still);

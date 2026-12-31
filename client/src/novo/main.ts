@@ -6,11 +6,11 @@ import { resetGrade } from "./alchemy.js";
 import { openBagWith, openBagWithChest, resetBag, showHero } from "./bag.js";
 import { setupChest } from "./chest.js";
 import { announceChests, setupLoot } from "./boss-loot.js";
-import { setupChoice } from "./choose.js";
-import { chosenRuler, forgetRuler, setupCrown } from "./crown.js";
+import { setupCrown } from "./crown.js";
 import { byId, focusFirst, onAction, showInside } from "./dom.js";
 import { isSaving, toggleSaving } from "./energy.js";
 import { createFightView } from "./fight-view.js";
+import { createHallScene } from "./hall-scene.js";
 import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { renderGroup } from "./hud.js";
@@ -45,7 +45,9 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const oneColumn = matchMedia(ONE_COLUMN);
 /** Intervalo entre duas escritas da vida no painel da Caçada. */
 const VITALS_MS = 250;
+/** F5 e link direto abrem a tela do endereço; o endereço principal, o login e o reino novo, a vila. */
 let screen: Screen = screenAt(location.pathname);
+history.replaceState(null, "", pathOf(screen));
 let shownPage = "";
 let village: VillageScreen | null = null;
 
@@ -55,12 +57,13 @@ function showsBattle(): boolean {
   return screen === "battle" || (screen === "village" && !isFolded());
 }
 const fight = createFightView(calm, showsBattle);
+const hall = createHallScene(byId("hall"), calm);
 
 function pageOf(status: Status): string {
   if (status === "signedOut") return "login";
   if (store.view) return store.view.ruler ? "game" : "crown";
   if (status !== "ready") return "loading";
-  return chosenRuler() ? "choose" : "crown";
+  return "crown";
 }
 
 // ---------- telas ----------
@@ -169,18 +172,23 @@ function showScreen(next: Screen): void {
   animateScreen();
 }
 
+/** Quem sai da conta ou ainda não tem reino recomeça pela vila. */
+function goHome(): void {
+  screen = "village";
+  history.replaceState(null, "", pathOf(screen));
+}
+
 function forgetAccount(): void {
   fight.reset();
   village?.hide();
   village = null;
-  screen = screenAt(location.pathname); // quem entra de novo volta para a tela do endereço
   resetBag();
   resetForge();
   resetAmount();
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
 }
 
-/** Entrar, criar o reino, escolher o herói, jogar: cada página nova recebe o foco no título. */
+/** Entrar, criar o reino, jogar: cada página nova recebe o foco no título. */
 function followPage(page: string): void {
   if (page === shownPage) return;
   const first = shownPage === "" || shownPage === "loading";
@@ -196,17 +204,20 @@ function followPage(page: string): void {
 
 function render(): void {
   const page = pageOf(store.status);
-  for (const id of ["login", "crown", "choose", "game", "loading"]) byId(id).hidden = id !== page;
+  for (const id of ["login", "crown", "game", "loading"]) byId(id).hidden = id !== page;
   document.body.dataset.page = page;
+  hall.show(page === "login");
   if (page !== "game") document.title = "Ashoria";
   document.body.toggleAttribute("data-saving", isSaving());
   byId("offline").hidden = store.status !== "offline";
-  byId("signout").hidden = page !== "choose" && page !== "crown";
+  byId("signout").hidden = page !== "crown";
   for (const id of ["menu", "purse", "profile"]) byId(id).hidden = page !== "game";
   byId("energy").setAttribute("aria-pressed", String(isSaving()));
   byId("energy").textContent = isSaving() ? "Ligado" : "Desligado";
   if (page === "login") setToken(null);
   if (page !== "crown") updateChest();
+  // Enquanto carrega não há o que esquecer: a tela do endereço espera o jogo chegar.
+  if (page === "login" || page === "crown") goHome();
   if (!store.view) forgetAccount();
   else if (page === "game") renderGame();
   followPage(page);
@@ -285,8 +296,6 @@ function signIn(): void {
 
 function signOut(): void {
   clearSession();
-  forgetRuler();
-  history.replaceState(null, "", pathOf("village"));
   store.signOut();
 }
 
@@ -307,8 +316,7 @@ setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
 setupTips(() => store.view);
 setupLogin(signIn);
-setupCrown(store, render);
-setupChoice(store);
+setupCrown(store);
 byId("energy").addEventListener("click", () => {
   toggleSaving();
   render();

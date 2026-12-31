@@ -1,8 +1,7 @@
 // Guarda e atualiza o jogo de cada conta. O servidor é o dono do tempo, dos sorteios e do estado.
 import { randomInt } from "node:crypto";
 import { advance } from "../../../shared/advance.js";
-import type { ClassId } from "../../../shared/catalog.js";
-import { newGame, newRuler, RuleError, type GameState, type Ruler } from "../../../shared/state.js";
+import { newKingdom, newRuler, RuleError, type GameState, type Ruler } from "../../../shared/state.js";
 import { upgrade } from "../../../shared/upgrade.js";
 import { toView, type GameResponse } from "../../../shared/view.js";
 import { getDb } from "../db/database.js";
@@ -41,6 +40,13 @@ function transact<T>(work: () => T): T {
   }
 }
 
+/** O nome do governante é único no jogo, sem olhar maiúsculas. Chamar dentro da transação. */
+function assertNameFree(userId: number, name: string): void {
+  const taken = getDb().prepare("SELECT json_extract(state_json, '$.ruler.name') AS name FROM games WHERE user_id <> ?").all(userId) as { name: string | null }[];
+  const wanted = name.toLocaleLowerCase("pt-BR");
+  if (taken.some((other) => other.name?.toLocaleLowerCase("pt-BR") === wanted)) throw new RuleError("name", "Esse nome já está em uso.");
+}
+
 function remember(state: GameState, requestId: string): void {
   state.requests = [...state.requests, requestId].slice(-REMEMBERED_REQUESTS);
 }
@@ -56,13 +62,14 @@ export function readGame(userId: number): GameResponse {
   });
 }
 
-export function startGame(userId: number, requestId: string, cls: ClassId, look: Ruler["look"], name: string): GameResponse {
+export function startGame(userId: number, requestId: string, look: Ruler["look"], name: string): GameResponse {
   return transact(() => {
     const now = clock();
     const existing = load(userId);
     if (existing && !existing.requests.includes(requestId)) throw new RuleError("started", "Você já começou o seu jogo.");
-    const state = existing ?? newGame(cls, now, randomInt(MAX_SEED), newRuler(look, name));
+    const state = existing ?? newKingdom(now, randomInt(MAX_SEED), newRuler(look, name));
     if (!existing) {
+      assertNameFree(userId, state.ruler!.name);
       remember(state, requestId);
       save(userId, state);
     }
@@ -75,13 +82,15 @@ export function withGame<T>(userId: number, requestId: string, action: (state: G
   return transact(() => {
     const now = clock();
     const state = load(userId);
-    if (!state) throw new RuleError("start", "Escolha seu primeiro herói.");
+    if (!state) throw new RuleError("start", "Escolha quem governa o reino.");
     const report = advance(state, now);
+    const crowned = Boolean(state.ruler);
     let result: T | undefined;
     if (!state.requests.includes(requestId)) {
       result = action(state, now);
       remember(state, requestId);
     }
+    if (!crowned && state.ruler) assertNameFree(userId, state.ruler.name);
     save(userId, state);
     return { ok: true, now, game: toView(state), result, report };
   });

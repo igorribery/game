@@ -11,6 +11,8 @@ h1{font-size:27px;text-shadow:0 2px 0 var(--bronze2)}h2{font-size:17px}h3{font-s
 button,input,select{font:inherit;color:inherit}
 button,select{cursor:pointer}
 button:disabled{cursor:not-allowed}
+/* quem abre janelinha mostra a mãozinha, também sobre o texto e o desenho de dentro */
+:is([data-item],[data-material],[data-elixir],[data-potion],[data-wand],[data-chest],[data-tip],[title]):not(:disabled){cursor:pointer}
 ul,ol{list-style:none;padding:0}
 small,.mut{font-size:13px}.mut{color:var(--mut)}
 :focus-visible{outline:2px solid #fff;outline-offset:1px}
@@ -23,14 +25,14 @@ small,.mut{font-size:13px}.mut{color:var(--mut)}
 em{font-style:normal}
 
 /* ícones e bonecos */
-.art{display:inline-block;flex:none;width:26px;height:26px;background:url(/assets/novo/icones.png) calc(var(--i)*100%/18) 0/1900% 100% no-repeat}
+.art{display:inline-block;flex:none;width:26px;height:26px;background:url(/assets/novo/icones.webp) calc(var(--i)*100%/18) 0/1900% 100% no-repeat}
 .art.sm{width:18px;height:18px}
 .el{width:18px;height:18px;image-rendering:pixelated;vertical-align:-4px}
 .element{white-space:nowrap}
 .mat{display:inline-block;flex:none;width:36px;height:36px;background:url(/assets/novo/materiais.png) calc(var(--x)*100%/8) calc(var(--y)*100%/6)/900% 700% no-repeat;image-rendering:pixelated}
 .pay .mat{width:22px;height:22px;vertical-align:-6px}
-.wand{display:inline-block;flex:none;width:40px;height:40px;background:url(/assets/novo/varinhas-maestrias.png) calc(var(--x)*50%) calc(var(--y)*100%/13)/300% 1400% no-repeat;image-rendering:pixelated}
-.ability{display:inline-block;flex:none;width:var(--a,44px);height:var(--a,44px);background:url(/assets/novo/habilidades.png) calc(var(--i)*100%/35) 0/3600% 100% no-repeat}
+.wand{display:inline-block;flex:none;width:40px;height:40px;background:url(/assets/novo/varinhas-maestrias.webp) calc(var(--x)*50%) calc(var(--y)*100%/13)/300% 1400% no-repeat;image-rendering:pixelated}
+.ability{display:inline-block;flex:none;width:var(--a,44px);height:var(--a,44px);background:url(/assets/novo/habilidades.webp) calc(var(--i)*100%/35) 0/3600% 100% no-repeat}
 .ic{flex:none;width:var(--ic);height:var(--ic);background-repeat:no-repeat;image-rendering:pixelated}
 /* as medidas vêm em pontos do desenho; --u é o tamanho de cada ponto */
 .figure{display:block;flex:none;pointer-events:none;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));margin:calc(var(--above)*var(--u)) calc(var(--over)*var(--u)) 0;background-size:calc(var(--columns)*var(--cell)*var(--u)) calc(var(--rows)*var(--row)*var(--u));background-position:calc(-1*var(--x)*var(--u)) calc(-1*var(--y)*var(--u));filter:drop-shadow(0 4px 2px #000a);animation:idle 1.3s steps(12) infinite}
@@ -141,13 +143,12 @@ button.slot:hover:not(:disabled){translate:0 -2px;filter:brightness(1.18)}
 .list b,.list small{display:block}
 .absent img{filter:grayscale(1) brightness(.5)}
 .tag{font-size:12px;font-weight:700;padding:1px 6px;border:1px solid var(--line)}
-.tag.on{border-color:var(--good);color:var(--good)}.tag.call{border-color:#ffe0a0;background:var(--gold);color:#1b1408}
+.tag.on{border-color:var(--good);color:var(--good)}
 .doll{flex:1 1 0;min-height:0;display:grid;grid-template:minmax(0,1fr)/auto minmax(0,1fr) auto;gap:8px;padding:10px;overflow:hidden;background:radial-gradient(circle at 50% 60%,#3a4658,#1b212a 70%);border:1px solid var(--line)}
 .col{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between}
 .col>div{display:grid;justify-items:center;gap:2px;width:84px;font-size:12.5px;line-height:1.2;color:var(--mut)}
 .doll .body{container-type:size;display:grid;place-items:end center}
-.doll .figure,.podium .figure{--u:min(4.5px,88cqh/var(--tall),100cqw/var(--body))}
-.shade .figure{filter:brightness(.05) drop-shadow(0 0 2px #6b7c92)}
+.doll .figure{--u:min(4.5px,88cqh/var(--tall),100cqw/var(--body))}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .nums div{background:var(--slot);border:1px solid var(--line);padding:5px 8px;line-height:1.2}
 .nums b{display:block;font-size:16px}.nums p{grid-column:1/-1}
@@ -169,12 +170,39 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .trainers .who b,.trainers .who small{display:block}
 .train{display:grid;gap:6px}
 .train li{display:grid;gap:4px;padding:6px 8px;background:var(--slot);border:1px solid var(--line)}
-.skill-name{cursor:help}
+.skill-name{cursor:pointer}
 .trainer-arm{display:flex;align-items:center;gap:3px}.trainer-arm .wand{width:26px;height:26px}
 .progress{display:flex;align-items:center;gap:8px}.progress .bar{flex:1;height:14px}.progress small{min-width:104px;text-align:right;white-space:nowrap}
 .train .on .bar i,.running .bar i{background:repeating-linear-gradient(115deg,#fff0 0 8px,#ffffff47 8px 14px,#fff0 14px 22px) 0 0/48.55px 100%,linear-gradient(color-mix(in srgb,var(--c) 70%,#fff),var(--c) 55%);animation:fill-run 1s linear infinite}
 .train .idle .bar i{filter:grayscale(1) brightness(.7)}
 @keyframes fill-run{to{background-position:48.55px 0,0 0}}
+.box>header:has([data-part=order]:empty){display:none}
+.trainers:has(>.yard){grid-template-rows:minmax(min-content,1fr);align-content:stretch}
+.trainers>li:has(>.yard){grid-column:1/-1;display:grid;justify-content:stretch;padding:0;background:none;border:0}
+.fill>.yard{min-height:100%}
+.yard{display:grid;justify-content:center;justify-items:center;align-content:center;gap:18px;padding:24px 12px;background:radial-gradient(ellipse 60% 55% at 50% 30%,#e3a94a24,transparent 70%),#1b212a;text-align:center}
+.yard-art{width:min(300px,70%);max-height:34vh;object-fit:contain;filter:drop-shadow(0 12px 14px #0009)}
+.yard h3{font-size:22px}
+.yard ul{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.yard ul li{display:grid;justify-items:center;gap:2px;width:104px;padding:10px 6px;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2);line-height:1.2}
+.yard ul img{width:64px;height:64px;border:1px solid var(--bronze2);border-radius:var(--r2)}
+.yard .btn{min-width:220px}
+
+.yard .blanks li{align-content:center;width:96px;height:96px;background:#141922;border:2px dashed #46536a;color:var(--mut);font-size:12px;font-weight:600}
+.yard .blanks .mat{width:32px;height:32px;opacity:.45;filter:grayscale(1)}
+/* caçada com o time na vila */
+.still-view:has(>.gate){display:block;padding:0;overflow:hidden}
+.still-view>.gate{container-type:size;position:relative;width:100%;height:100%;padding:0;border:0;overflow:hidden;background:radial-gradient(ellipse 60% 80% at 50% 50%,transparent 40%,#000a)}
+.gate{--u:min(.18cqw,.34cqh)}
+.gate-side{position:absolute;left:3%;bottom:13%;display:flex;align-items:flex-end}
+.gate-side.foes{left:auto;right:3%}
+.gate-side i{display:block;flex:none;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));margin:0 calc(var(--side)*var(--u)) calc(var(--foot)*var(--u)*-1);background-repeat:no-repeat;filter:drop-shadow(0 6px 6px #0009);animation:gate-idle 1.4s steps(12) infinite}
+@keyframes gate-idle{to{background-position-x:80%}}
+.gate-card{position:absolute;top:26px;left:50%;translate:-50% 0;display:grid;justify-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:18px 30px;background:#161b23ee;border:1px solid #6b5330;border-radius:14px;text-align:center}
+.gate-card h3{margin:0;font-size:30px;color:#f1c56b}.gate-card p{margin:0;font-weight:600}.gate-card .row{flex-wrap:wrap;justify-content:center}
+#frames>:empty{display:none}
+@media (prefers-reduced-motion:reduce){.gate-side i{animation:none}}
+@media (max-width:1099px){.still-view>.gate{height:420px}}
 
 /* inventário */
 .bag{--tray:118px;grid-template:"cast stored" fit-content(55%) "cast chosen" minmax(0,1fr)/minmax(0,1.85fr) minmax(0,1fr)}
@@ -201,7 +229,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .worn-icons{--s:min(58px,38cqw);--ic:calc(var(--s) - 4px);position:absolute;inset:78px 0 auto;z-index:1;display:grid;grid-template-columns:repeat(2,var(--s));justify-content:center;gap:12px;transition:opacity .2s .16s}
 .worn-icons .slot b{font-size:11px}
 .bag[data-open] .worn-icons{opacity:0;transition:opacity .08s}
-.bag[data-open] .hero-card .what small,.bag[data-open] .hero-card .tag.call{display:none}
+.bag[data-open] .hero-card .what small{display:none}
 .bag[data-open] .hero-card .what{bottom:0}.bag[data-open] .hero-card .tag.on{position:absolute;left:4px;bottom:4px;padding-inline:5px;font-size:10px;line-height:1.3}
 .glide{position:absolute;z-index:2;bottom:2px;left:calc(8px + (100% - 10px)*var(--at,0)/7);width:calc((100% - 52px)/7);height:4px;background:var(--pick);opacity:0;transition:left .34s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .bag[data-open] .glide{opacity:1}
@@ -544,14 +572,6 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .phases section>.btn:disabled{color:var(--bad)}
 
 /* escolha do primeiro herói */
-.choose{grid-template-columns:236px minmax(0,1fr);grid-template-areas:"roster ."}
-.recruit{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1.2fr)}
-.podium{container-type:size;display:grid;place-items:end center;padding-bottom:5%;overflow:hidden;background:radial-gradient(circle at 50% 60%,#3a4658,#1b212a 70%)}
-.info{display:grid;gap:12px;align-content:center;padding:16px;overflow-y:auto}
-.info h2{font-size:27px}
-.ratings{display:grid;gap:8px}
-.ratings li{display:grid;grid-template-columns:18px 116px minmax(0,1fr);gap:8px;align-items:center}
-#choose-start{margin-left:auto}
 
 /* diálogos */
 dialog{width:min(480px,100vw - 20px);max-width:none;max-height:calc(100dvh - 48px);margin:auto;padding:0;border:0;background:none;color:inherit;overflow:visible}
@@ -571,6 +591,8 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 
 /* acabamento: tudo o que é cartão, linha ou quadro tem os mesmos cantos */
 .lv,.card,.doll,.nums div,.skills li,.train li,.abilities li,.trainers>li,.stock-item,.queue li,.cost li,.grade-list button,.classes button,.shelves>li,.offers li,.phases section,.facts div,.looks button,.dock .m,.free,.kit li,.trainees li,.stage,.hero-card,.hud,.still-view>*,.group button,.list button,#swap-body .btn{justify-content:flex-start;padding:5px 16px 5px 6px;gap:10px;border-radius:var(--r2);text-align:left}
+/* quadrados em pé: desenho, nome e número no meio */
+.cost li,.classes button{justify-content:center;justify-items:center;padding:8px 4px;gap:5px;text-align:center}
 .stage,.dock .m,.free{border-radius:var(--r)}
 .col>div{text-shadow:0 1px 2px #000}
 .list img,.group img,.dock .m img,.trainers .who img,.trainees img,.profile-body>.row img,.looks img{border-radius:var(--r2)}
@@ -601,7 +623,6 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   body{font-size:13px}small,.mut{font-size:12px}
   .box>header,.box>footer{min-height:32px;padding-inline:8px}.box>footer{font-size:12px}
   .in{padding:8px;gap:7px}
-  .choose{grid-template-columns:200px minmax(0,1fr)}
   .list button{grid-template-columns:42px minmax(0,1fr) auto;gap:7px;padding:0 6px}.list img{width:42px;height:42px}.tag{padding:0 4px}
   .col>div{width:66px;font-size:12px}.nums b{font-size:14px}.nums div{padding:3px 6px}
   .skills,.abilities{gap:5px}.skills li{padding:5px 8px;gap:3px}
@@ -715,8 +736,6 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .work .queue{flex:none;max-height:360px}
   .shelves>li{grid-template-columns:minmax(0,1fr)}.offers{grid-template-columns:minmax(0,1fr)}
   .phases{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .recruit{display:block}.podium{height:260px}.info{overflow:visible}
-  .choose .list{grid-template-columns:repeat(7,minmax(0,1fr))}
 }
 @media(max-width:699px){
   .battle-view{aspect-ratio:13/12}
@@ -780,7 +799,7 @@ h3:has(+.takers){margin-top:18px}
 .banner.boss-banner{height:190px}
 .boss-banner .t{height:100%;box-sizing:border-box}
 .boss-banner .figure{--u:1.05px;position:absolute;right:16px;bottom:8px;z-index:1}
-.mob-loot .chest-loot{border-color:var(--pick);cursor:help}.mob-loot [data-material="heart"]{cursor:help}
+.mob-loot .chest-loot{border-color:var(--pick)}
 .chest-odds{display:grid;gap:3px}.chest-odds li{display:flex;align-items:center;gap:6px}.chest-odds b{margin-left:auto;font-variant-numeric:tabular-nums}
 .chest-odds .art,.chest-odds .mat,.chest-odds .wand{width:22px;height:22px}
 .mob-loot .wand{width:32px;height:32px}
@@ -805,3 +824,38 @@ h3:has(+.takers){margin-top:18px}
 #hunt-controls>.btn .loss{color:#ff9a8a}#hunt-controls>.btn[aria-pressed=true] .loss{color:#a3271a}
 /* Elixir que o time está bebendo. */
 .slot.in-use{border-color:var(--good);box-shadow:0 0 10px var(--good),inset 0 0 14px color-mix(in srgb,var(--good) 40%,#0000);background:#14301c}.slot.in-use::after{content:"✓";position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;background:var(--good);color:#06210c;font:900 12px/17px var(--font);text-align:center}
+
+/* entrada: o salão dos vitrais ao fundo e o formulário em um estandarte. A cena é montada por hall-scene.ts. */
+body[data-page=login] .top{display:none}
+.gateway{position:relative;display:grid;align-content:start;justify-items:center;gap:clamp(16px,3.4vh,36px);min-height:0;overflow:hidden auto;padding:clamp(24px,13vh,150px) 20px 60px}
+.hall{position:fixed;z-index:-1;inset:0;overflow:hidden;background:#17143a;pointer-events:none}
+.hall-stage{position:absolute;width:1920px;height:1080px;transform-origin:0 0}
+.hall i{position:absolute;display:block}
+.hall canvas{position:absolute;inset:0}
+.hall-ceu{inset:0;background:-288px 0/3840px 1080px}
+.hall-longe{left:0;top:40px;width:1920px;height:600px;background:-960px 0/3840px 600px}
+.hall-perto{inset:0;background:-1920px 0/5760px 1080px}
+.hall-tint{inset:0;background:#9a90d0;mix-blend-mode:multiply}
+.hall-glow{border-radius:50%;background:radial-gradient(var(--c),#0000 70%);mix-blend-mode:screen;animation:hall-breathe 3.4s ease-in-out infinite alternate}
+.hall-beam{left:760px;top:260px;width:400px;height:900px;transform-origin:50% 0;background:linear-gradient(color-mix(in srgb,var(--c) 40%,#0000),#0000);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);mix-blend-mode:screen;filter:blur(14px)}
+.hall-shadow{border-radius:50%;background:radial-gradient(#000b,#0000 70%)}
+.hall-hero{width:var(--w);background-repeat:no-repeat;animation:hall-idle 1.3s steps(12) infinite}
+.hall-shade{inset:0;background:radial-gradient(46% 44% at 50% 24%,#0000 30%,#0a0a1e80 100%),linear-gradient(#0a0a1e22 80%,#0a0a1ecc)}
+.hall[data-still] i{animation:none}
+@keyframes hall-idle{to{background-position-x:calc(var(--w)*-12)}}
+@keyframes hall-breathe{from{opacity:.75}}
+.logo{width:fit-content;font:400 clamp(60px,8.6vw,164px)/1 "Uncial Antiqua",var(--font);text-shadow:none;filter:drop-shadow(0 2px 0 #7a4d17) drop-shadow(0 4px 0 #3a2208) drop-shadow(0 10px 18px #000c)}
+.logo span{padding:.06em .08em .12em;background:linear-gradient(#fff6d2 12%,#ffd977 40%,#d8902c 58%,#ffe6a1 74%,#b8721f 92%);background-clip:text;-webkit-background-clip:text;color:#0000}
+.pennant{position:relative;width:min(440px,100%);filter:drop-shadow(0 26px 30px #000c)}
+.pennant::before{content:"";position:absolute;z-index:1;inset:-9px -20px auto;height:18px;border-radius:9px;background:linear-gradient(#fff0c0,#d99a36 45%,#7a4d17);box-shadow:0 3px 8px #000a}
+.pennant-cloth{position:relative;padding:36px 34px 74px;background:linear-gradient(90deg,#0004,#0000 12% 88%,#0004),linear-gradient(#26365f,#17203f);clip-path:polygon(0 0,100% 0,100% calc(100% - 46px),50% 100%,0 calc(100% - 46px))}
+.pennant-cloth::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#e2a645,#f3cd78,#b8721f);clip-path:polygon(evenodd,10px 0,calc(100% - 10px) 0,calc(100% - 10px) calc(100% - 54px),50% calc(100% - 11px),10px calc(100% - 54px),10px 0,13px 0,13px calc(100% - 56px),50% calc(100% - 15px),calc(100% - 13px) calc(100% - 56px),calc(100% - 13px) 0,10px 0)}
+.sign-in{display:grid;gap:14px}
+.sign-in h2{font-size:24px;text-align:center}
+.sign-in label{display:grid;gap:6px;font-size:15px;font-weight:700}
+.sign-in input{height:52px;padding:0 16px;font-size:17px;background:#090c12e6;border-color:#7d8da3;border-radius:12px}
+.sign-in .btn.main{min-height:56px;font-size:19px}
+.sign-in .btn.wide:not(.main){min-height:46px;font-size:16px}
+.sign-in .error{padding:10px 14px;background:#5c231c;border:1px solid var(--bad);border-radius:12px;color:#ffe0da}
+@media(max-height:860px) and (min-width:901px){.gateway{gap:18px;padding-block:14px 16px}.logo{font-size:104px}.pennant-cloth{padding:24px 34px 62px}.sign-in{gap:10px}.sign-in input{height:44px}.sign-in .btn.main{min-height:48px}.sign-in .btn.wide:not(.main){min-height:42px}}
+@media(max-width:1099px){.gateway{overflow:visible}}

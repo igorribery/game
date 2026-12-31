@@ -63,5 +63,5 @@ export function stockList(view: GameView, shelf: Shelf, scroll: string, picked?:
   if (shelf === "wands") return `<ul class="mats wands" ${shared}>${LISTS.wands(view)}</ul>`;
   const slots = LISTS[shelf](view, picked);
   return slots ? `<div class="grid fill stock-grid" role="group" ${shared}>${slots}</div>`
-    : `<div class="stock-grid">${emptyState("Nenhum material ainda", "Caem dos monstros nas masmorras")}</div>`;
+    : `<div class="stock-grid">${emptyState("Nenhum material ainda")}</div>`;
 }

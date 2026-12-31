@@ -1,5 +1,5 @@
-// O time de três: quem entra, quem sai, e quem chega ao reino.
-import { CLASSES, MAX_TEAM, type ClassId } from "../../../shared/catalog.js";
+// O time de três: quem entra e quem sai.
+import { MAX_TEAM, type ClassId } from "../../../shared/catalog.js";
 import { payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { percent } from "./format.js";
@@ -26,8 +26,4 @@ export async function changeTeam(store: Store, cls: ClassId): Promise<void> {
     next = team.map((one) => (one === out ? cls : one));
   }
   if (await send(store, "/team", { team: next })) say("");
-}
-
-export async function callHero(store: Store, cls: ClassId): Promise<void> {
-  if (await send(store, "/unlock", { cls })) say(`${CLASSES[cls].name} chegou e está treinando. Use Levar para entrar no time.`, "good");
 }
