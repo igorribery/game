@@ -163,14 +163,14 @@ test("the first levels get extra experience", () => {
   near(s.heroes[0].xp, mob(1).xp * worthOf(floorWaves(huntById("rats"), 1)[0]) * earlyXp(1) * 0.5); // sozinho: 50%
 });
 
-test("the group in the dungeon earns no skill, and the bench trains 35 points a minute", () => {
+test("the group in the dungeon earns 70% of the training, and the bench trains 35 points a minute", () => {
   const s = squad(["warrior", "mage"], 50, 5);
   setTeam(s, ["warrior"], 0);
   const before = s.heroes.map(totalSkill);
   advance(s, HOUR);
   const minutes = s.clock / MINUTE;
   assert.ok(minutes > 58);
-  assert.equal(totalSkill(s.heroes[0]), before[0]);
+  near(totalSkill(s.heroes[0]) - before[0], 3 * 17.5 * 0.7 * minutes);
   near(totalSkill(s.heroes[1]) - before[1], 35 * minutes);
 });
 

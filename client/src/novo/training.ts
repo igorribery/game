@@ -24,7 +24,7 @@ const orderButton = ({ activity }: GameView): string => activity === "idle"
   ? ""
   : activity === "training"
   ? `<span>O time está treinando</span>${button(`${art("dungeon", true)}Voltar à masmorra`, "order", "return", { kind: "main" })}`
-  : `<span>O time está na masmorra e não treina</span>${button("Trazer para treinar", "order", "train")}`;
+  : `<span>O time está na masmorra</span>${button("Trazer para treinar", "order", "train")}`;
 
 const trainer = (view: GameView, hero: Hero): string =>
   `<li><div class="who">${portrait(hero.cls)}<div><b>${CLASSES[hero.cls].name}</b><small class="mut">Nível ${hero.level}</small></div></div>${trainingSkills(view, hero)}</li>`;

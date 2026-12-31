@@ -3,7 +3,7 @@ import { ABILITIES } from "../../../shared/abilities.js";
 import { mendingAt, passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard, throughResistance } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type SkillId, type WandId } from "../../../shared/catalog.js";
 import { bonusOf } from "../../../shared/buildings.js";
-import { extraMastery, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
+import { extraMastery, HUNT_TRAINING, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
 import type { GameView } from "../../../shared/view.js";
 import { chargesOf, SECONDS_PER_CHARGE, trainerName, WAND_POINTS_PER_MINUTE, wandOf } from "../../../shared/wands.js";
@@ -54,15 +54,17 @@ function levelTag(hero: Hero, id: SkillId): string {
   return `${hero.skills[id]!.level}${extra ? ` <span class="up" title="Das peças">+${extra}</span>` : ""}`;
 }
 
-/** Pontos por minuto na vila, contando a arma de treino com cargas e o Centro de Treinamento. */
-const rateOf = (view: GameView, hero: Hero, id: SkillId, charges: number): number =>
-  (trainingRate(hero, id) + (hero.wand === wandOf(id) && charges > 0 ? WAND_POINTS_PER_MINUTE : 0)) * (1 + bonusOf(view, "training"));
+/** Pontos por minuto agora, com o Centro de Treinamento. Só na vila a arma de treino com cargas conta. */
+function rateOf(view: GameView, hero: Hero, id: SkillId, charges: number): number {
+  const wand = hero.wand === wandOf(id) && charges > 0 ? WAND_POINTS_PER_MINUTE : 0;
+  const points = isInDungeon(view, hero.cls) ? trainingRate(hero, id) * HUNT_TRAINING : trainingRate(hero, id) + wand;
+  return points * (1 + bonusOf(view, "training"));
+}
 
 /** Tempo até o próximo nível, no ritmo de agora. */
 function pace(view: GameView, hero: Hero, id: SkillId, charges: number): string {
   const { level, points } = hero.skills[id]!;
   const rate = rateOf(view, hero, id, charges);
-  if (isInDungeon(view, hero.cls)) return "Espera o herói voltar à vila";
   return rate ? `Próximo nível em ${duration(((skillCost(level) - points) / rate) * 60)}` : "Parada: o foco está em outra";
 }
 

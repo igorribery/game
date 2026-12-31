@@ -9,7 +9,7 @@ import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
-import { bestLevel, drinkAll, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { bestLevel, drinkAll, emptyItems, fighters, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -126,7 +126,9 @@ function playFight(state: GameState, end: number, report: Report): boolean {
   tallyOf(state).seconds += result.seconds;
   const { damage } = tallyOf(state);
   state.team.forEach((cls, i) => { damage[cls] = (damage[cls] ?? 0) + result.damage[i]; });
-  trainHeroes(state, state.heroes.filter((hero) => !state.team.includes(hero.cls)), result.seconds, report);
+  const fought = (hero: Hero): boolean => state.team.includes(hero.cls);
+  trainHeroes(state, state.heroes.filter((hero) => !fought(hero)), result.seconds, report);
+  for (const hero of state.heroes.filter(fought)) train(hero, (result.seconds / 60) * HUNT_TRAINING * (1 + bonusOf(state, "training")), report);
   if (!result.win) report.losses++;
   else if (hunt.summon) winSummon(state, hunt.summon, report);
   else if (hunt.challenge) slayBoss(state, def, report);

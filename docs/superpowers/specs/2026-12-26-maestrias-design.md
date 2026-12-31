@@ -102,6 +102,10 @@ Treino sem parar, saindo do 10, com a maestria em foco (vocação de duas maestr
 | 100 | 53 dias | 5,5 dias | 951 mil |
 | 110 | 137 dias | 14 dias | 2,5 milhões |
 
+## 4b. Maestria na masmorra (31/12/2026)
+
+Pedido do Igor, igual ao Tibia: quem caça também sobe maestria, a **70% do treino normal** (`HUNT_TRAINING`), com o foco e o bônus do Centro de Treinamento. A arma de treino não gasta cargas na masmorra. Quem caça não aparece na aba Treino. As tabelas da parte 5 são de antes disso.
+
 ## 5. Jogador simulado
 
 Trio de Guerreiro, Mago e Arqueiro, 14 horas de masmorra e 10 de treino por dia. Compra até 14.400 cargas por dia para cada herói, com o ouro que sobra. Maestrias do Mago:

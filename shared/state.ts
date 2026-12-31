@@ -372,6 +372,9 @@ export function trainingRate(hero: Pick<Hero, "cls" | "focus">, skill: SkillId):
   return trained.includes(skill) ? (POINTS_PER_SKILL * CLASSES[hero.cls].skills.length) / trained.length : 0;
 }
 
+/** Quem caça também sobe maestria, 30% mais devagar que no treino e sem gastar a arma de treino. */
+export const HUNT_TRAINING = 0.7;
+
 /** Escolhe a maestria que recebe o treino inteiro. Nulo volta a treinar todas juntas. */
 export function setFocus(state: GameState, cls: ClassId, skill: SkillId | null): void {
   const hero = heroOf(state, cls);
