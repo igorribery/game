@@ -579,7 +579,7 @@ dialog::backdrop{background:#05070bb8;backdrop-filter:blur(5px)}
 dialog .box{max-height:calc(100dvh - 48px);border-color:#ffd98a40;box-shadow:0 30px 70px -20px #000}
 dialog .box>footer{justify-content:flex-end;padding-block:8px}
 #swap-body .btn{justify-content:flex-start;padding:5px 16px 5px 6px;gap:10px;border-radius:var(--r2);text-align:left}
-#swap-body img{width:44px;height:44px;border-radius:var(--r2)}#swap-body small{display:block}
+#swap-body .btn>img{width:44px;height:44px;border-radius:var(--r2)}#swap-body small{display:block}
 .profile-body{display:grid;gap:12px}.profile-body>.row img{width:80px;height:80px;border:1px solid var(--bronze)}
 .profile-body h3{font-size:22px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:6px}

@@ -12,8 +12,8 @@ export function askSwap(view: GameView, incoming: ClassId): Promise<ClassId | nu
   const dialog = byId<HTMLDialogElement>("swap");
   if (!listening) onAction(dialog, (_action, { cls }) => dialog.close(cls));
   listening = true;
-  byId("swap-title").textContent = `Levar ${CLASSES[incoming].name} no lugar de…`;
-  paint(byId("swap-body"), `${view.team.map((cls) => button(`${portrait(cls)}<span><b>${CLASSES[cls].name}</b><small>Nível ${heroIn(view, cls)!.level}, protege de ${elementTag(guards(cls))}</small></span>`, `out-${cls}`, "out", { wide: true, attrs: `type="button" data-cls="${cls}"` })).join("")}
+  byId("swap-title").textContent = `Quem sai para o ${CLASSES[incoming].name} entrar?`;
+  paint(byId("swap-body"), `${view.team.map((cls) => button(`${portrait(cls)}<span><b>${CLASSES[cls].name}</b><small>Nível ${heroIn(view, cls)!.level} · Protege de ${elementTag(guards(cls))}</small></span>`, `out-${cls}`, "out", { wide: true, attrs: `type="button" data-cls="${cls}"` })).join("")}
     ${view.activity === "dungeon" ? "<p>O andar recomeça da onda 1.</p>" : ""}`);
   openDialog(dialog);
   return new Promise((resolve) => dialog.addEventListener("close", () => resolve((dialog.returnValue || null) as ClassId | null), { once: true }));

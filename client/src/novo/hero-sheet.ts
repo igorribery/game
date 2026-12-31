@@ -1,6 +1,6 @@
 // O herói escolhido: XP, boneco com os 8 lugares, números e lugar no time.
 import { bestSkill, damage, life, matchup, xpToNext } from "../../../shared/balance.js";
-import { CLASSES, MAX_TEAM, placeName, SKILLS, slotAt, type ClassId } from "../../../shared/catalog.js";
+import { CLASSES, placeName, SKILLS, slotAt, type ClassId } from "../../../shared/catalog.js";
 import { foeNow } from "../../../shared/bosses.js";
 import { bestLevel, toFighter, type Hero } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -37,7 +37,7 @@ export function heroNumbers(hero: Hero, view: GameView): string {
 /** Entrar no time, sair ou trocar de lugar com alguém. */
 export function teamButtons({ team }: GameView, { cls }: Hero): string {
   const inside = team.includes(cls), alone = inside && team.length === 1;
-  const label = inside ? "Tirar do time" : team.length < MAX_TEAM ? "Levar" : "Levar no lugar de…";
+  const label = inside ? "Tirar do time" : "Colocar no time";
   return `${button(label, "team", "team", { off: alone, attrs: `data-cls="${cls}"${alone ? ' aria-describedby="team-why"' : ""}` })}
     ${alone ? '<span class="tag" id="team-why">O time precisa de 1 herói</span>' : ""}`;
 }
