@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance, BOSS_WORTH } from "../../shared/advance.js";
-import { mob, xpShare } from "../../shared/balance.js";
-import { bossEssence, FLOORS, HUNT_TYPES, huntById, HUNTS, powerOn } from "../../shared/dungeons.js";
+import { forceOf, mob, xpShare } from "../../shared/balance.js";
+import { BOSS_EVERY, fight } from "../../shared/combat.js";
+import { bossEssence, FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn } from "../../shared/dungeons.js";
 import { openChests } from "../../shared/chests.js";
-import { challengeBoss, newGame, RuleError, setHunt, setTeam, startTraining, addHero, type GameState } from "../../shared/state.js";
+import { BOSS_STAGE } from "../../shared/waves.js";
+import { challengeBoss, fighters, newGame, RuleError, setHunt, setTeam, startTraining, addHero, type GameState } from "../../shared/state.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const rats = huntById("rats");
@@ -109,4 +111,19 @@ test("keys drop from the dungeon's monsters and are told in the report", () => {
   assert.ok(found > 0);
   assert.equal(s.keys.rats, found);
   assert.deepEqual(HUNTS.filter(({ id }) => id !== "rats" && s.keys[id]), []);
+});
+
+test("the boss of the first dungeon hurts a fresh team, and the team still wins", () => {
+  // Nível 8 com as peças do começo: antes, a frente nunca saía de 85% da vida.
+  const s = ready(1, 8);
+  for (const { skills } of s.heroes) for (const skill of Object.values(skills)) skill.level = 17;
+  const lives: number[] = [], blows: number[] = [];
+  const { win } = fight(forceOf(fighters(s), foeOf(rats, FLOORS)), FLOORS, BOSS_STAGE, { on: (event) => {
+    if (event.type !== "mobs") return;
+    lives.push(event.hits[0].life);
+    blows.push(event.at);
+  } });
+  assert.ok(win);
+  assert.ok(Math.min(...lives) < 0.7, `${Math.min(...lives)}`);
+  assert.ok(blows.slice(1).every((at, i) => at - blows[i] >= BOSS_EVERY - 1e-9));
 });

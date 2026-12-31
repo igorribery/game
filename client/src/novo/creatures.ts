@@ -5,7 +5,7 @@ import { matchup, mob } from "../../../shared/balance.js";
 import { BOSS_SKILLS, secondsOf, SUMMONED, type BossKit } from "../../../shared/boss-skills.js";
 import { ELEMENTS, ITEM_LEVELS, type Element } from "../../../shared/catalog.js";
 import { LIGHT_ON_DARK } from "../../../shared/defenses.js";
-import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, MONSTERS, powerOn, rankIn, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
+import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, MONSTERS, powerOn, rankIn, wingAt, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
 import { extractOf, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { openFloor, payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -57,8 +57,9 @@ const stat = (icon: IconId | "xp", label: string, value: string): string => `<di
 function statBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view: GameView): string {
   const { hp, atk, xp } = mob(powerOn(hunt, floor), hunt.defense);
   const { hp: life, atk: power, worth } = ROLES[role];
+  const blow = kind === "boss" ? wingFoe(hunt, wingAt(FLOORS)).boss!.atk : 1;
   const earned = stat("xp", "XP", decimal(xp * HUNT_TYPES[hunt.type].xp * (kind === "boss" ? BOSS_WORTH : worth) * payOf(view) * (1 + bonusOf(view, "gate"))));
-  return `<dl class="mob-stats">${stat("life", "Vida", whole(hp * life))}${stat("attack", "Ataque", `${decimal(atk * power)}/s`)}${stat("defense", "Defesa", `${Math.round(hunt.defense * 100)}%`)}${earned}</dl>`;
+  return `<dl class="mob-stats">${stat("life", "Vida", whole(hp * life))}${stat("attack", "Ataque", `${decimal(atk * power * blow)}/s`)}${stat("defense", "Defesa", `${Math.round(hunt.defense * 100)}%`)}${earned}</dl>`;
 }
 
 /** Quanto do golpe de cada elemento entra, com a palavra: a cor nunca é a única pista. */

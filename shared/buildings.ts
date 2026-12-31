@@ -18,7 +18,7 @@ const BUILDINGS: Readonly<Record<BuildingId, { percent: number; family: Family }
   gate: { percent: 1, family: "bone" }, // XP, material, extrato e peça do capitão
   temple: { percent: 1, family: "cloth" }, // abates que invocam os chefes
   forge: { percent: 1, family: "metal" }, // chance de fusão
-  training: { percent: 2, family: "leather" }, // pontos de maestria
+  training: { percent: 2, family: "leather" }, // pontos de maestria; a XP do banco tem conta própria, logo abaixo
   alchemy: { percent: 2, family: "gem" }, // chance de sair uma unidade a mais
   depot: { percent: 2, family: "wood" }, // essência ao desmontar
 };
@@ -57,6 +57,12 @@ export const phaseOf = (level: number): 0 | 1 | 2 => PHASE_LEVELS.filter((from) 
 /** Bônus do prédio, em parte de 1. No nível 0 não há bônus. */
 export const bonusAt = (id: BuildingId, level: number): number => (BUILDINGS[id].percent * level) / 100;
 export const bonusOf = ({ buildings }: Pick<GameState, "buildings">, id: BuildingId): number => bonusAt(id, buildings[id]);
+
+/** XP de quem está fora do time: parte da XP de um herói do time. Já começa em 20% e vai a 60% com o Centro de Treinamento no nível 10. */
+const BENCH = { start: 20, perLevel: 4, reach: 70 } as const;
+export const benchXpAt = (level: number): number => (BENCH.start + BENCH.perLevel * level) / 100;
+/** Até que nível o banco sobe sem lutar: 70% do nível do herói mais forte. */
+export const benchLimit = (best: number): number => Math.floor((best * BENCH.reach) / 100);
 
 /** O que custa sair deste nível. Nulo no último. */
 export function buildCost(id: BuildingId, level: number): BuildCost | null {

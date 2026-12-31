@@ -201,6 +201,22 @@ const CURVES: readonly Curve[] = [
 /** Essência que o boss paga, na ordem das faixas. */
 const BOSS_ESSENCE = [20, 30, 45, 60, 80, 100, 120, 140, 160];
 
+/**
+ * Quanto o golpe do boss passa do padrão. A vitória não é garantida: o time que acaba de limpar o andar 10 perde, e
+ * vence quem volta com mais nível, maestria e itens (uns 25% a 50% acima) ou com a build certa.
+ */
+const BOSS_BLOW: Readonly<Record<HuntId, number>> = {
+  rats: 2.5, bugs: 2.5, crypt: 1.6, rotworms: 1.5,
+  sewer: 2.5, glacier: 1.75, emberNest: 1.75, ossuary: 2.4,
+  mine: 1.65, trolls: 2.25, swamp: 1.6, chapel: 2,
+  quarry: 2, frozenPass: 1.9, orcs: 1.5, catacombs: 1.4,
+  minotaurs: 1.5, arena: 2, lostForge: 1.75, stormTower: 2,
+  sunkenHoard: 1.75, dragons: 1.4, ravine: 2, shrine: 1.5,
+  deadKingVault: 2.75, eternalPeak: 1.75, abyss: 1.35, brokenThrone: 2,
+  buriedCity: 1.5, hydraTemple: 1.75, livingCrater: 1.75, glassCathedral: 2,
+  titanVault: 2.5, frozenRoot: 1.35, stormSea: 2.5, sunPalace: 2,
+};
+
 /** Cada masmorra tem três espécies próprias (`pack`) e um elemento só. A última ala sempre ataca em área, ou o boss dela seria fácil. */
 export const HUNTS: readonly HuntDef[] = [
   { id: "rotworms", name: "Raízes", type: "gold", level: 1, defense: 0.1, materials: ["slime"], wings: [["rotworm", "terra"], ["centipede", "terra"], ["giantMole", "terra"]], pack: { small: "centipede", brute: "giantMole", ranged: "rotworm" } },
@@ -273,7 +289,7 @@ export const WING_STARTS = [1, 4, 7] as const;
 export const wingAt = (floor: number): number => WING_STARTS.findLastIndex((first) => floor >= first);
 
 /** O boss usa as duas habilidades do elemento, e elas duram mais nas masmorras altas. */
-const kitOf = (hunt: HuntDef, element: Element): BossKit => ({ skills: ELEMENT_SKILLS[element], might: rankIn(hunt) / (HUNT_LEVELS.length - 1), hp: 1, atk: 1 });
+const kitOf = (hunt: HuntDef, element: Element): BossKit => ({ skills: ELEMENT_SKILLS[element], might: rankIn(hunt) / (HUNT_LEVELS.length - 1), hp: 1, atk: BOSS_BLOW[hunt.id] });
 
 export function wingFoe(hunt: HuntDef, wing: number): WingFoe {
   const [monster, element] = hunt.wings[wing];

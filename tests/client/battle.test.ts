@@ -339,6 +339,27 @@ test("ordering the boss starts its fight at once, and the scene goes back to flo
   assert.equal(t.of("wave").at(-1)!.args[1][0].boss, false);
 });
 
+test("leaving the screen and coming back finds the boss fight where it would be, and never from the start", () => {
+  const boss = viewOf(["warrior", "mage", "priest"], 8, 10, "rats", { challenge: true });
+  const state = (t: ReturnType<typeof setup>) => { const { boss: foe, lives } = t.of("draw").at(-1)!.args[2]; return [foe.mob.hp, { ...lives }]; };
+  const stayed = setup(), left = setup();
+  for (const t of [stayed, left]) t.battle.setView(boss, null, 0);
+  stayed.run(14);
+  left.run(5);
+  left.battle.reset();
+  left.battle.setView(boss, null, 14);
+  left.battle.tick(0);
+  const { hp, max } = left.of("draw").at(-1)!.args[2].boss.mob;
+  assert.ok(hp > 0 && hp < max);
+  assert.deepEqual(state(left), state(stayed));
+  // Passado do fim: ainda encena o desfecho, em vez de recomeçar.
+  const late = setup();
+  late.battle.setView(boss, null, 5000);
+  assert.ok(!late.of("banner").some((c) => /derrotado|caiu/.test(c.args[0])));
+  late.run(4);
+  assert.ok(late.of("banner").some((c) => /derrotado|caiu/.test(c.args[0])));
+});
+
 test("the map moves on as soon as the captain falls on screen, without waiting for the server", () => {
   const t = setup();
   const view = viewOf(["warrior", "druid", "mage"], 100, 3);

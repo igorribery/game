@@ -29,6 +29,7 @@ import { pathOf, screenAt } from "./routes.js";
 import { resetAmount } from "./shop.js";
 import { createStore, type Status } from "./store.js";
 import { setupTips } from "./tips.js";
+import { equipPiece } from "./gear.js";
 import { enterScreen, popIn } from "./transitions.js";
 import { openDialog, say, send, TITLE, type After } from "./ui.js";
 import { createVillage, roomOf } from "./village.js";
@@ -56,7 +57,7 @@ function showsBattle(): boolean {
   if (!store.view?.ruler || store.view.activity !== "dungeon" || isSaving()) return false;
   return screen === "battle" || (screen === "village" && !isFolded());
 }
-const fight = createFightView(calm, showsBattle);
+const fight = createFightView(calm, showsBattle, () => store.now());
 const hall = createHallScene(byId("hall"), calm);
 
 function pageOf(status: Status): string {
@@ -314,7 +315,7 @@ followDrag(byId("dock"), (from, to) => void swapPlaces(from, to).then(() => { if
 setInterval(() => { if (!document.hidden) tickOrder(); }, 1000);
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
-setupTips(() => store.view);
+setupTips(() => store.view, (data) => void equipPiece(store, data).then(() => { if (store.view) renderGame(); }));
 setupLogin(signIn);
 setupCrown(store);
 byId("energy").addEventListener("click", () => {

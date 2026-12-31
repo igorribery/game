@@ -9,6 +9,7 @@ import { areaName, floorWaves, HUNT_TYPES, huntById, monsterIn, powerOn, stagesO
 import { elixirFor, fighters, nextHunt, type Hunt, type Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { DIFFICULTIES, foeNow } from "../../../shared/bosses.js";
+import { step as roll } from "../../../shared/rng.js";
 import { BOSS_STAGE, isChief, ROLES, type Role } from "../../../shared/waves.js";
 import { spriteOf } from "./icons.js";
 
@@ -33,6 +34,18 @@ const LEAD = 0.4;
 /** Depois de uma ausência longa, só os itens mais raros aparecem na luta. O baú mostra todos. */
 const MAX_DROPS_SHOWN = 6;
 const MAX_GOLDEN_SHOWN = 3;
+/** Na volta a uma luta em andamento: o máximo que a cena avança de uma vez, e o quanto do fim ainda é encenado. */
+const SKIP = { most: 600, ending: 2 };
+
+/** Sorteios que se repetem com a mesma semente. */
+function diceOf(seed: number): () => number {
+  let at = Math.floor(seed) | 0;
+  return () => {
+    const { value, seed: next } = roll(at);
+    at = next;
+    return value;
+  };
+}
 
 export interface SceneMob {
   sprite: string;
@@ -131,7 +144,8 @@ interface Cue {
 }
 
 export interface Battle {
-  setView(view: GameView, report: Report | null): void;
+  /** `elapsed`: segundos desde que a luta do servidor começou. Uma cena que estava parada começa desse ponto. */
+  setView(view: GameView, report: Report | null, elapsed?: number): void;
   /** O jogador escolheu o andar: a cena larga a luta em curso e vai para lá. */
   jump(view: GameView): void;
   tick(dtSeconds: number): void;
@@ -182,7 +196,9 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const foe = foeNow(hunt);
     const force = forceOf(fighters(view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
     const events: CombatEvent[] = [];
-    result = fight(force, floor, stageNow(), { luck: 1 + (random() * 2 - 1) * LUCK_SPREAD, roll: random, vitals, on: (event) => events.push(event) });
+    // A luta com o boss é longa: quem sai da tela e volta encontra a mesma, golpe por golpe.
+    const dice = hunt.challenge ? diceOf(view!.clock) : random;
+    result = fight(force, floor, stageNow(), { luck: 1 + (dice() * 2 - 1) * LUCK_SPREAD, roll: dice, vitals, on: (event) => events.push(event) });
     const { win, seconds } = result;
     const lasts = seconds - result.rest;
     const mobs = foesAt(floor, stageNow(), force).map((unit) => newMob(foe, unit));
@@ -239,6 +255,14 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const time = now - startedAt - march;
     while (cues.length && cues[0].at <= time) cues.shift()!.play();
     if (now >= endsAt) nextFight();
+  }
+
+  /** Passa a luta sem mostrar, até onde ela estaria agora. */
+  function skip(seconds: number): void {
+    const left = hunt.challenge ? endsAt - now - SKIP.ending : SKIP.most;
+    const steps = Math.floor(Math.min(seconds, left, SKIP.most) / STEP);
+    for (let i = 0; i < steps; i++) advance();
+    pause = late = owed = 0;
   }
 
   function announceEnd(win: boolean): void {
@@ -435,7 +459,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       ahead = null;
       startFight(true);
     },
-    setView(next, report) {
+    setView(next, report, elapsed = 0) {
       const last = view;
       view = next;
       if (report && report !== collected) collect(report);
@@ -447,6 +471,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         ahead = null;
         beaten = 0;
         startFight(true);
+        if (!last) skip(elapsed);
       } else follow(next.hunt);
       for (const hero of last ? next.heroes : []) {
         const before = last!.heroes.find((h) => h.cls === hero.cls);

@@ -7,6 +7,8 @@ import type { Foe } from "./catalog.js";
 
 /** Segundos entre os ataques dos monstros, e o momento do primeiro. */
 export const MOB_EVERY = 2;
+/** O boss bate menos vezes e mais forte: o mesmo dano por segundo, em golpes que se sentem. */
+export const BOSS_EVERY = 3;
 const MOB_FIRST = 1;
 /** Um em cada tantos ataques pega também quem está atrás. */
 export const AREA_EVERY = 3;
@@ -147,6 +149,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   let mobAt = MOB_FIRST;
   let shotAt = foes.some(({ role }) => role === "shooter") ? SHOT_FIRST : Infinity;
   const isBoss = foes[0].role === "boss";
+  const every = isBoss ? BOSS_EVERY : MOB_EVERY;
   const kit = isBoss ? force.boss : undefined;
   let skillAt = kit?.skills.length ? SKILL_FIRST : Infinity;
   let used = 0;
@@ -401,7 +404,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   // ---------- monstros ----------
   const aliveMobs = (): number[] => foes.flatMap((_, mob) => (mobs[mob] > 0 ? [mob] : []));
   const awake = (mob: number): boolean => stunned[mob] < now;
-  const attackOf = (group: readonly number[]): number => group.reduce((sum, mob) => sum + foes[mob].atk * (1 - active(slowed[mob])), 0) * MOB_EVERY * (isBoss ? furyAt(now) : 1);
+  const attackOf = (group: readonly number[]): number => group.reduce((sum, mob) => sum + foes[mob].atk * (1 - active(slowed[mob])), 0) * every * (isBoss ? furyAt(now) : 1);
 
   function hurt(actor: Actor, blow: number): { hero: number; amount: number; life: number } {
     const { lastStand, manaShield } = actor.is.passive;
@@ -419,7 +422,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   }
 
   function mobsAttack(): void {
-    mobAt = now + MOB_EVERY;
+    mobAt = now + every;
     const alive = aliveMobs().filter(awake);
     const boss = isChief(foes[0].role);
     const area = ++beats % AREA_EVERY === 0 && force.foeArea > 0 && (boss ? alive.includes(0) : alive.some((mob) => foes[mob].role === "caster"));

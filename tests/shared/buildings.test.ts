@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance, captainPieceChance, extractChance, materialChance } from "../../shared/advance.js";
-import { bonusAt, build, buildCost, BUILDING_IDS, MAX_BUILDING, missingToBuild, newBuildings, phaseOf, stockFor, type BuildingId } from "../../shared/buildings.js";
+import { benchLimit, benchXpAt, bonusAt, build, buildCost, BUILDING_IDS, MAX_BUILDING, missingToBuild, newBuildings, phaseOf, stockFor, type BuildingId } from "../../shared/buildings.js";
 import { huntById } from "../../shared/dungeons.js";
 import { fuseChance, melt, meltEssence } from "../../shared/items.js";
 import { xpBoost } from "../../shared/potions.js";
-import { newGame, RuleError, setHunt, startTraining, type GameState } from "../../shared/state.js";
+import { newGame, newKingdom, RuleError, setHunt, startTraining, type GameState } from "../../shared/state.js";
 import { WAND_POINTS_PER_MINUTE } from "../../shared/wands.js";
 import { elixirRecipe, LOT_DOSES, order } from "../../shared/work.js";
 
@@ -172,4 +172,47 @@ test("brewing does not change the luck of the fights, open or closed", () => {
   advance(games[1], 3 * HOUR);
   assert.ok(games[0].elixirs[1] > 360, "algum lote saiu em dobro");
   assert.deepEqual({ ...games[1], chest: null }, { ...games[0], chest: null });
+});
+
+/** Sete heróis: o time no nível `strong`, os outros no nível `weak`, caçando por `hours`. */
+function kingdomAt(strong: number, weak: number, hours: number, training = 0) {
+  const s = withBuilding(newKingdom(0, 11), "training", training);
+  for (const hero of s.heroes) hero.level = s.team.includes(hero.cls) ? strong : weak;
+  setHunt(s, "rats", 1, true, 0);
+  const report = advance(s, hours * HOUR);
+  return { s, report, fighter: s.heroes.find(({ cls }) => s.team.includes(cls))!, bench: s.heroes.filter(({ cls }) => !s.team.includes(cls)) };
+}
+
+test("the bench earns from 20% to 60% of what a hero of the team earns", () => {
+  assert.deepEqual([0, 5, 10].map(benchXpAt), [0.2, 0.4, 0.6]);
+  for (const level of [0, 10]) {
+    // Níveis altos: ninguém sobe, e o bônus de começo não entra na conta.
+    const { fighter, bench } = kingdomAt(100, 60, 0.5, level);
+    assert.equal(bench.length, 4);
+    assert.ok(fighter.xp > 0);
+    for (const hero of bench) near(hero.xp / fighter.xp, benchXpAt(level), 1e-9);
+  }
+});
+
+test("the bench stops at 70% of the strongest hero, and whoever is above it keeps the XP", () => {
+  assert.deepEqual([1, 4, 50, 100].map(benchLimit), [0, 2, 35, 70]);
+  const { fighter, bench, report } = kingdomAt(20, 12, 11, 10);
+  const limit = benchLimit(fighter.level); // o time também sobe, e o teto vai junto
+  for (const hero of bench) {
+    assert.equal(hero.level, limit);
+    assert.equal(report.levels[hero.cls], limit - 12);
+  }
+  const s = newKingdom(0, 11);
+  for (const hero of s.heroes) Object.assign(hero, { level: 40, xp: 123 });
+  setHunt(s, "rats", 1, true, 0);
+  advance(s, HOUR);
+  for (const hero of s.heroes.filter(({ cls }) => !s.team.includes(cls))) assert.deepEqual([hero.level, hero.xp], [40, 123]);
+});
+
+test("the bench earns nothing while the team trains", () => {
+  const s = newKingdom(0, 11);
+  for (const hero of s.heroes) hero.level = s.team.includes(hero.cls) ? 100 : 5;
+  startTraining(s, 0);
+  advance(s, HOUR);
+  assert.ok(s.heroes.every(({ xp }) => xp === 0));
 });

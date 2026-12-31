@@ -145,9 +145,10 @@ test("a locked group that keeps losing keeps coming back, never above its floor"
   assert.equal(Math.max(...floors), best + 1);
 });
 
-test("each hero of a trio gets 1.4 / 3 of the experience and the bench gets none", () => {
+test("each hero of a trio gets 1.4 / 3 of the experience and a bench hero of the same level gets none", () => {
   const s = squad(["warrior", "archer", "mage"], 50, 9);
   addHero(s, "druid");
+  s.heroes[3].level = 50; // acima do teto do banco
   setHunt(s, "rats", 9, true, 0);
   const before = s.heroes.map(totalXp);
   advance(s, 10 * MINUTE);

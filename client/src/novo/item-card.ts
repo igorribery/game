@@ -7,6 +7,7 @@ import type { GameView } from "../../../shared/view.js";
 import { trainedBy, WAND_SIZES, wandName } from "../../../shared/wands.js";
 import { heroIn } from "./classes.js";
 import { whole } from "./format.js";
+import { equipButton } from "./gear.js";
 import { wandIcon } from "./icons.js";
 import { pieceStats } from "./piece-info.js";
 import { itemIcon, plusText } from "./slots.js";
@@ -19,8 +20,8 @@ export const CARD_TARGETS = "[data-item],[data-material],[data-elixir],[data-pot
 const head = (icon: string, name: string, about: string): string =>
   `<div class="piece-head">${icon}<div><b>${name}</b><br><small>${about}</small></div></div>`;
 
-/** A peça guardada é comparada com a que o herói da classe usa no mesmo espaço. */
-function pieceCard(view: GameView, kind: Kind, tier: Tier, plus = 0): string {
+/** A peça guardada é comparada com a que o herói da classe usa no mesmo espaço. `equips`: com o botão de vestir ali mesmo. */
+function pieceCard(view: GameView, kind: Kind, tier: Tier, plus = 0, equips = false): string {
   const { cls, name, level, slot } = PIECES[kind];
   const hero = heroIn(view, cls);
   const worn = hero?.gear[slot];
@@ -28,7 +29,8 @@ function pieceCard(view: GameView, kind: Kind, tier: Tier, plus = 0): string {
   const owned = ownedOf(view, { kind, tier, plus });
   return `${head(`<span class="slot" style="--c:${TIERS[tier].color}">${itemIcon(kind, tier)}</span>`, name + plusText(plus), `${tierName(tier)} · nível ${level} · ${CLASSES[cls].name}`)}
     ${pieceStats({ kind, tier, plus }, inUse ? undefined : hero)}
-    ${tags(inUse ? `Em uso: ${CLASSES[cls].name}` : "", `Guardadas: ${whole(owned)}`, !inUse && hero ? `Comparado com o ${CLASSES[cls].name}` : "")}`;
+    ${tags(inUse ? `Em uso: ${CLASSES[cls].name}` : "", `Guardadas: ${whole(owned)}`, !inUse && hero ? `Comparado com o ${CLASSES[cls].name}` : "")}
+    ${equips && owned && !inUse ? equipButton(view, { kind, tier, plus }, true) : ""}`;
 }
 
 function wandCard(view: GameView, id: WandId, size: number): string {
@@ -37,8 +39,8 @@ function wandCard(view: GameView, id: WandId, size: number): string {
     ${tags(`Treina ${trains}`, `Você tem ${whole(view.wands[id][size])}`, "Usada em Treino")}`;
 }
 
-/** O conteúdo da janelinha para os atributos `data-*` do elemento. Nulo se ele não é um item. */
-export function cardFor(view: GameView, data: DOMStringMap): string | null {
+/** O conteúdo da janelinha para os atributos `data-*` do elemento. Nulo se ele não é um item. `equips`: a peça guardada pode ser vestida dali. */
+export function cardFor(view: GameView, data: DOMStringMap, equips = false): string | null {
   const { item, material, elixir, potion, wand, goes, chest } = data;
   if (chest) {
     const [boss, difficulty] = chest.split(":");
@@ -46,7 +48,7 @@ export function cardFor(view: GameView, data: DOMStringMap): string | null {
   }
   if (item) {
     const [kind, tier, plus] = item.split(":").map(Number);
-    return pieceCard(view, kind as Kind, tier as Tier, plus);
+    return pieceCard(view, kind as Kind, tier as Tier, plus, equips);
   }
   // Material, elixir e poção usam a mesma ficha do painel, sem as listas.
   if (material || elixir || potion) return supplySheet(view, data, true) + (goes ? tags(`Clique: ${goes}`) : "");

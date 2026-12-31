@@ -1,6 +1,6 @@
 // Tela Construções: o nível de cada prédio da vila, o bônus que ele dá e o que custa evoluir.
 import { ITEM_LEVELS } from "../../../shared/catalog.js";
-import { bonusAt, buildCost, CONFIRM_BUILDING, FAMILY_NAMES, MAX_BUILDING, missingToBuild, phaseOf, stockFor, type BuildCost } from "../../../shared/buildings.js";
+import { benchLimit, benchXpAt, bonusAt, buildCost, CONFIRM_BUILDING, FAMILY_NAMES, MAX_BUILDING, missingToBuild, phaseOf, stockFor, type BuildCost } from "../../../shared/buildings.js";
 import { materialOf } from "../../../shared/materials.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -22,6 +22,15 @@ const BUILDINGS: Readonly<Record<PlaceId, { name: string; bonus: string }>> = {
   alchemy: { name: "Alquimia", bonus: "Chance de sair em dobro" },
   depot: { name: "Depósito", bonus: "Essência ao desmontar" },
 };
+
+/** O que um prédio melhora, agora e no próximo nível. */
+function gainLine(name: string, at: (level: number) => number, level: number): string {
+  const next = `+${percent(at(level + 1))}`;
+  const gain = level < MAX_BUILDING ? `<i aria-hidden="true">›</i><b class="up" aria-label="no próximo nível, ${next}">${next}</b>` : "";
+  return `<span>${name}</span><p class="gain"><b>+${percent(at(level))}</b>${gain}</p>`;
+}
+/** O Centro de Treinamento também dá XP a quem está fora do time. */
+const benchLine = (id: PlaceId, level: number): string => (id === "training" ? gainLine("XP para quem está fora do time", benchXpAt, level) : "");
 
 const phaseName = (id: PlaceId, level: number): string => PLACE_SPOTS[id].names[phaseOf(level)];
 /** O mesmo recorte que o mapa usa, sem fundo. */
@@ -45,10 +54,9 @@ function costList(view: GameView, cost: BuildCost): string {
 function card(view: GameView, id: PlaceId): string {
   const { name, bonus } = BUILDINGS[id], level = view.buildings[id];
   const cost = buildCost(id, level), missing = missingToBuild(view, id), look = nextLook(level);
-  const now = `<b>+${percent(bonusAt(id, level))}</b>`;
-  const gain = cost ? `<i aria-hidden="true">›</i><b class="up" aria-label="no próximo nível, ${percent(bonusAt(id, level + 1))}">+${percent(bonusAt(id, level + 1))}</b>` : "";
+  const notes = [...(id === "training" ? [`Banco até o nível ${Math.max(1, benchLimit(bestLevel(view)))}`] : []), ...(look ? [`Muda no nível ${look}`] : [])];
   return `<section><header class="row apart"><h3>${name}</h3><span class="tag">Nível ${level} de ${MAX_BUILDING}</span></header>
-    <div class="built">${drawing(id, level)}<div><b>${phaseName(id, level)}</b><span>${bonus}</span><p class="gain">${now}${gain}</p>${look ? tags(`Muda no nível ${look}`) : ""}</div></div>
+    <div class="built">${drawing(id, level)}<div><b>${phaseName(id, level)}</b>${gainLine(bonus, (at) => bonusAt(id, at), level)}${benchLine(id, level)}${notes.length ? tags(...notes) : ""}</div></div>
     ${cost ? `${costList(view, cost)}
     ${button(missing ?? `Evoluir para o nível ${level + 1}`, `build-${id}`, "build", { kind: "main", wide: true, off: !!missing, attrs: `data-id="${id}" aria-label="${missing ? `${name}: ${missing}` : `Evoluir ${name} para o nível ${level + 1}`}"` })}` : tags("Máximo")}</section>`;
 }

@@ -18,6 +18,22 @@ test("a stored piece card shows its stats compared with what the hero wears", ()
   assert.doesNotMatch(card, /class="mut"/);
 });
 
+test("only the hunt's card equips a stored piece, and it says why when the hero cannot wear it", () => {
+  const game = view();
+  const high = kindOf(slotAt("warrior", "weapon")!, 3), item = { item: `${sword}:1` };
+  const equips = (data: DOMStringMap) => cardFor(game, data, true)!;
+  game.heroes[0].level = PIECES[sword].level;
+
+  assert.doesNotMatch(equips(item), /data-do="equip"/, "nenhuma guardada");
+  game.bag[sword][1] = 1;
+  game.bag[high][1] = 1;
+
+  assert.match(equips(item), /data-do="equip"[^>]*data-kind="\d+" data-tier="1"/);
+  assert.doesNotMatch(cardFor(game, item)!, /data-do="equip"/);
+  assert.doesNotMatch(equips({ item: `${high}:1` }), /data-do="equip"/);
+  assert.match(equips({ item: `${high}:1` }), /Exige nível/);
+});
+
 test("the worn piece card says who wears it and compares nothing", () => {
   const game = view();
   const worn = Object.values(game.heroes[0].gear).find((one) => one !== undefined)!;

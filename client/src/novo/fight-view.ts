@@ -15,18 +15,30 @@ export interface FightView {
   reset(): void;
 }
 
-/** `visible`: alguém pode ver a luta agora. Fora disso ela para de ser desenhada. */
-export function createFightView(calm: boolean, visible: () => boolean): FightView {
+/** Sem quadros por mais que isto, a aba do navegador dormiu. */
+const ASLEEP_MS = 2000;
+
+/** `visible`: alguém pode ver a luta agora. Fora disso ela para de ser desenhada, mas segue no servidor. `serverNow`: o relógio dele. */
+export function createFightView(calm: boolean, visible: () => boolean, serverNow: () => number): FightView {
   let scene: Scene | null = null;
   let battle: Battle | null = null;
   let playing = false;
   let lastFrame = 0;
+  let seen: GameView | null = null;
+
+  /** Segundos desde que a luta em curso começou no servidor. */
+  const elapsed = (view: GameView): number => Math.max(0, (serverNow() - view.clock) / 1000);
 
   function play(time: number): void {
     if (!visible()) {
       playing = false;
-      battle!.reset(); // na volta, recomeça de onde o servidor está
+      battle!.reset(); // na volta, a cena entra na luta no ponto em que ela está
       return;
+    }
+    if (time - lastFrame > ASLEEP_MS && seen) {
+      battle!.reset();
+      battle!.setView(seen, null, elapsed(seen));
+      lastFrame = time;
     }
     battle!.tick((time - lastFrame) / 1000);
     lastFrame = time;
@@ -57,10 +69,14 @@ export function createFightView(calm: boolean, visible: () => boolean): FightVie
         lastFrame = performance.now();
         requestAnimationFrame(play);
       }
-      battle.setView(view, report);
+      seen = view;
+      battle.setView(view, report, elapsed(view));
     },
     shown: () => (playing ? battle!.shown() : null),
     jump: (view) => battle?.jump(view),
-    reset: () => battle?.reset(),
+    reset() {
+      seen = null;
+      battle?.reset();
+    },
   };
 }

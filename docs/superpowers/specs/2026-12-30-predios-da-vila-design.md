@@ -31,6 +31,7 @@ coisas para subir.
 |---|---|---|
 | Masmorras | +1% de XP, e +1% na chance de material, extrato e peça pronta do capitão | +10% |
 | Centro de Treinamento | +2% de pontos de maestria, com e sem varinha | +20% |
+| Centro de Treinamento | XP para quem está fora do time: 20% no nível 0, +4% por nível | 60% |
 | Forja | +1% da própria chance de fusão | +10% |
 | Alquimia | 2% de chance de sair uma unidade a mais (lote de elixir ou poção), sem gastar mais | 20% |
 | Templo | +1% de abates na conta que invoca os chefes | +10% |
@@ -38,6 +39,9 @@ coisas para subir.
 
 ### Fórmulas
 - **XP:** `XP do monstro × parte do herói × começo × (1 + Poção de XP + Masmorras)`. Os dois **somam**: 50% + 10% = 60%.
+- **XP do banco** (pedida pelo Igor em 2026-12-31): `XP dividida do time × começo × (1 + Masmorras) × (20% + 4% × nível do Centro de Treinamento)`.
+  Só rende com o time na masmorra, sem contar poção, e para quando o herói chega a 70% do nível do mais forte. Não dá ouro nem item. É a única
+  exceção à regra de que o nível 0 não dá bônus.
 - **Material, extrato e peça do capitão:** `chance de hoje × (1 + Masmorras)`. Não muda a raridade sorteada, o prêmio
   dos bosses e chefes, o monstro dourado, o ouro nem a chave.
 - **Maestria:** `pontos × (1 + Treinamento)`. A varinha gasta as mesmas cargas e rende mais. A previsão da Loja e do

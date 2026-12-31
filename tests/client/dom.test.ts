@@ -263,6 +263,14 @@ test("the analyzer shows each hero's own xp per hour and time to the next level"
   assert.match(analyzer(toView(state)), /<img src="\/assets\/novo\/warrior\.jpg" alt="">Guerreiro <small>24<\/small><\/th><td>4\.200 <small>100%<\/small><\/td><td>25\.600<\/td><td><small>falta 25\.400<\/small> 59 min</);
 });
 
+test("the loot list opens with the gold and draws the boss key in the dungeon's color", () => {
+  const state = newGame("warrior", 0, 1);
+  state.tally = { seconds: 60, kills: 1, gold: 1234.7, xp: 0, damage: {}, items: emptyItems(), materials: {}, keys: 2 };
+  const list = analyzer(toView(state)).split('class="tally-loot"')[1];
+  assert.match(list, /^[^>]*><li><span class="art"[^>]*><\/span><span>Ouro<\/span><b>1\.234<\/b>/);
+  assert.match(list, /<li><svg class="key-art" data-element="fisico".*<\/svg><span>Chave de boss<\/span><b>2<\/b>/);
+});
+
 test("the dungeon map has ten floors, opens them one by one and only offers the boss with floor 10 and a key", () => {
   const state = newGame("warrior", 0, 1);
   state.cleared = { rats: 2 };

@@ -531,7 +531,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 /* ficha do elixir: o cenário vai do topo até depois do botão Fazer */
 .scene-sheet{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:10px;padding:12px}.in.in:has(>.scene-sheet){padding:0 0 12px}.scene-sheet~.row{padding-inline:12px;margin-top:10px;gap:12px}.scene-sheet~.row .missing{font-size:15px}.scene-sheet .spot em{font-size:19px}.scene-sheet .spot small{font-size:15px}.scene-sheet>*{text-shadow:0 1px 2px #000,0 0 4px #000}.scene-sheet .spot i::after{background:linear-gradient(rgba(9,12,20,.55),rgba(9,12,20,.8))}.scene-sheet .mut{color:#dfe5f2}
 .brew-rows .lv small{font-size:9.5px;letter-spacing:-.2px}.brew.locked .spot i{filter:saturate(.45) brightness(.7)}
-.slot .flask{width:calc(var(--s) - 14px);height:calc(var(--s) - 14px)}.mob-loot .flask{width:32px;height:32px}.cost li .flask{width:28px;height:28px}.item-card .piece-head .flask{width:44px;height:44px}.chest .flask,.tally-loot .flask{width:24px;height:24px}
+.slot .flask{width:calc(var(--s) - 14px);height:calc(var(--s) - 14px)}.mob-loot .flask{width:32px;height:32px}.cost li .flask{width:28px;height:28px}.item-card .piece-head .flask{width:44px;height:44px}.chest .flask{width:24px;height:24px}
 .brews{grid-template-rows:auto minmax(0,1fr)}.brew-top{grid-column:1/-1}.brew-top>.in{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:16px;overflow:visible}.brew-top .tile.skill{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}.brew-top .tile .row{gap:10px}.brew-top .tile b{font-size:20px;color:var(--title)}.brew-top .progress b{font-size:inherit}
 .brew-rows{flex:1 1 0;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:8px}
 .brew-rows>div{display:grid;grid-template-columns:44px repeat(max(4,var(--n)),minmax(0,1fr));gap:6px}.brew-rows .lv{border-radius:var(--r2)}
@@ -765,7 +765,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .hero-rates td{font-weight:700;color:var(--title)}.hero-rates small{color:var(--mut)}
 .tally-loot{flex:1;min-height:60px;overflow-y:auto;margin:0;padding:4px 10px 8px;font-size:13px;list-style:none}
 .tally-loot li{display:flex;align-items:center;gap:6px;min-height:24px}.tally-loot li b{margin-left:auto}
-.tally-loot .ic{--ic:22px}.tally-loot .mat{width:22px;height:22px}
+.tally-loot .ic{--ic:22px}.tally-loot :is(.mat,.art,.flask,.key-art){flex:none;width:22px;height:22px}
 .place{display:flex;align-items:center;gap:4px}
 .place b{color:var(--title)}.place small{color:var(--mut)}
 .dock .m[draggable]{cursor:grab}

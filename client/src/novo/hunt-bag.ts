@@ -1,4 +1,4 @@
-// O inventário ao lado da luta, em abas: peças, materiais, elixires e armas de treino. Clicar em uma peça abre a tela Heróis com ela escolhida.
+// O inventário ao lado da luta, em abas: peças, materiais, elixires e armas de treino. A janelinha da peça tem o botão Equipar; clicar nela abre a tela Heróis com ela escolhida.
 import type { GameView } from "../../../shared/view.js";
 import { bagTabs, stockList, type BagTabId } from "./bag-stock.js";
 import { chestSlots } from "./boss-loot.js";
@@ -19,7 +19,7 @@ function pieces(view: GameView): string {
   const stacks = stacksOf(view.bag, { cls: null, place: null }, view.refined);
   const chests = chestSlots(view, null);
   return stacks.length || chests
-    ? `<div class="grid fill" data-scroll="hunt-bag">${chests}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, false, "pick", plus)).join("")}</div>`
+    ? `<div class="grid fill" data-scroll="hunt-bag" data-equips>${chests}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, false, "pick", plus)).join("")}</div>`
     : emptyState("Nenhuma peça guardada");
 }
 

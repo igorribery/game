@@ -158,3 +158,13 @@ test("kills with a fraction show rounded down", async () => {
   assert.match(fake.shown, /1\.999 de 2\.000 abates/);
   assert.match(fake.shown, /data-do="summon" data-main disabled/);
 });
+
+test("the training center shows the XP of whoever is out of the team, and how far it goes", () => {
+  const state = kingdom();
+  state.heroes[0].level = 50;
+  const card = cardOf(screen(state), "Centro de Treinamento");
+  for (const text of ["XP para quem está fora do time", "+20%", "+24%", "Banco até o nível 35"]) assert.ok(card.includes(text), text);
+  state.buildings.training = 10;
+  assert.ok(cardOf(screen(state), "Centro de Treinamento").includes("+60%"));
+  assert.doesNotMatch(cardOf(screen(state), "Forja"), /fora do time/);
+});

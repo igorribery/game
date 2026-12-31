@@ -4,24 +4,27 @@ import { xpBoost } from "../../../shared/potions.js";
 import type { Hero } from "../../../shared/state.js";
 import { earlyXp, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
+import { huntById } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import type { GameView } from "../../../shared/view.js";
 import { duration, whole } from "./format.js";
-import { art } from "./icons.js";
+import { art, keyIcon } from "./icons.js";
 import { teamOf } from "./live.js";
 import { itemIcon } from "./slots.js";
 import { materialIcon, portrait, tierName, emptyState, button } from "./ui.js";
 
 const row = (label: string, value: string): string => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
 
-function dropped({ tally }: GameView): string {
+/** O ouro e as chaves vêm primeiro. A contagem recomeça ao trocar de masmorra, então todas as chaves são da atual. */
+function dropped({ tally, hunt }: GameView): string {
   const pieces = (tally?.items ?? []).flatMap((tiers, kind) => tiers.map((count, tier) => (count
     ? `<li data-item="${kind}:${tier}">${itemIcon(kind as Kind, tier as Tier)}<span>${PIECES[kind].name} ${tierName(tier as Tier)}</span><b>${whole(count)}</b></li>` : "")));
   const materials = (Object.entries(tally?.materials ?? {}) as [MaterialId, number][])
     .map(([id, count]) => `<li data-material="${id}">${materialIcon(id)}<span>${MATERIALS[id].name}</span><b>${whole(count)}</b></li>`);
-  const keys = tally?.keys ? `<li><span>Chave de boss</span><b>${whole(tally.keys)}</b></li>` : "";
-  const chests = tally?.chests ? `<li>${art("chest", true)}<span>Baú de boss</span><b>${whole(tally.chests)}</b></li>` : "";
-  return chests + pieces.join("") + materials.join("") + keys || "<li>Nada caiu ainda.</li>";
+  const gold = tally && tally.gold >= 1 ? `<li>${art("gold")}<span>Ouro</span><b>${whole(tally.gold)}</b></li>` : "";
+  const keys = tally?.keys ? `<li>${keyIcon(huntById(hunt.id).wings[0][1])}<span>Chave de boss</span><b>${whole(tally.keys)}</b></li>` : "";
+  const chests = tally?.chests ? `<li>${art("chest")}<span>Baú de boss</span><b>${whole(tally.chests)}</b></li>` : "";
+  return gold + keys + chests + pieces.join("") + materials.join("") || "<li>Nada caiu ainda.</li>";
 }
 
 /**

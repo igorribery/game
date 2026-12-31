@@ -4,7 +4,7 @@ import { earlyXp, forceOf, mob, skillCost, xpShare, xpToNext } from "./balance.j
 import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier, CLASSES, WAND_IDS } from "./catalog.js";
 import { fight } from "./combat.js";
 import { DIFFICULTIES, ELEMENT_BOSSES, FIRST_WANDS, foeNow, LORD, oddsOf, paysInFull, pieceRank, prizeOf, type BossId, type Difficulty } from "./bosses.js";
-import { bonusOf, cents } from "./buildings.js";
+import { benchLimit, benchXpAt, bonusOf, cents } from "./buildings.js";
 import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, countsForBosses, rankIn, type HuntDef, wingAt } from "./dungeons.js";
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
@@ -157,16 +157,28 @@ function collectRewards(state: GameState, report: Report): void {
 
 function grantXp(state: GameState, xp: number, report: Report): void {
   const share = xp * xpShare(state.team.length);
+  const building = bonusOf(state, "gate");
   for (const hero of state.heroes) {
     if (!state.team.includes(hero.cls)) continue;
-    const gained = share * earlyXp(hero.level) * xpBoost(hero.buffs, bonusOf(state, "gate"));
+    const gained = share * earlyXp(hero.level) * xpBoost(hero.buffs, building);
     tallyOf(state).xp += gained / state.team.length;
-    hero.xp += gained;
-    while (hero.xp >= xpToNext(hero.level)) {
-      hero.xp -= xpToNext(hero.level);
-      hero.level++;
-      report.levels[hero.cls] = (report.levels[hero.cls] ?? 0) + 1;
-    }
+    raise(hero, gained, Infinity, report);
+  }
+  // O banco vem depois: o teto dele segue o mais forte. Poção só vale para quem luta.
+  const limit = benchLimit(bestLevel(state)), part = benchXpAt(state.buildings.training) * (1 + building);
+  for (const hero of state.heroes) {
+    if (!state.team.includes(hero.cls) && hero.level < limit) raise(hero, share * part * earlyXp(hero.level), limit, report);
+  }
+}
+
+/** Soma a XP e sobe os níveis que ela paga. No nível `limit` o herói para, e a sobra se perde. */
+function raise(hero: Hero, gained: number, limit: number, report: Report): void {
+  hero.xp += gained;
+  while (hero.xp >= xpToNext(hero.level)) {
+    hero.xp -= xpToNext(hero.level);
+    hero.level++;
+    report.levels[hero.cls] = (report.levels[hero.cls] ?? 0) + 1;
+    if (hero.level >= limit) hero.xp = 0;
   }
 }
 

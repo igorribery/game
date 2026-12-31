@@ -53,7 +53,7 @@ const elemental = (element: Element, arena: HuntId, takes: BossDef["takes"]): Bo
 export const LORD = "ashkaryn";
 
 export const BOSSES: Readonly<Record<BossId, BossDef>> = {
-  brakkar: { ...elemental("fisico", "arena", takesOf(0, 100, 100, 130, 85, 100, 105)), shift: { easy: -2, hard: -1, inferno: -2 } },
+  brakkar: { ...elemental("fisico", "arena", takesOf(0, 100, 100, 130, 85, 100, 105)), shift: { easy: -3, hard: -2, inferno: -3 } },
   ignivar: elemental("fogo", "livingCrater", takesOf(100, 0, 130, 100, 85, 95, 100)),
   skadryn: { ...elemental("gelo", "frozenPass", takesOf(105, 130, 0, 85, 100, 100, 95)), shift: { inferno: -1 } },
   voltharion: elemental("raio", "stormTower", takesOf(100, 105, 95, 0, 130, 100, 100)),
