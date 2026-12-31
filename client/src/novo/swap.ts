@@ -3,7 +3,7 @@ import { CLASSES, type ClassId } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
 import { guards, heroIn } from "./classes.js";
 import { byId, onAction, paint } from "./dom.js";
-import { elementTag, openDialog, portrait } from "./ui.js";
+import { elementTag, openDialog, portrait, button } from "./ui.js";
 
 let listening = false;
 
@@ -13,7 +13,7 @@ export function askSwap(view: GameView, incoming: ClassId): Promise<ClassId | nu
   if (!listening) onAction(dialog, (_action, { cls }) => dialog.close(cls));
   listening = true;
   byId("swap-title").textContent = `Levar ${CLASSES[incoming].name} no lugar de…`;
-  paint(byId("swap-body"), `${view.team.map((cls) => `<button class="btn swap" type="button" data-do="out" data-cls="${cls}">${portrait(cls)}<span><b>${CLASSES[cls].name}</b><small class="mut">Nível ${heroIn(view, cls)!.level}, protege de ${elementTag(guards(cls))}</small></span></button>`).join("")}
+  paint(byId("swap-body"), `${view.team.map((cls) => button(`${portrait(cls)}<span><b>${CLASSES[cls].name}</b><small>Nível ${heroIn(view, cls)!.level}, protege de ${elementTag(guards(cls))}</small></span>`, `out-${cls}`, "out", { wide: true, attrs: `type="button" data-cls="${cls}"` })).join("")}
     ${view.activity === "dungeon" ? "<p>O andar recomeça da onda 1.</p>" : ""}`);
   openDialog(dialog);
   return new Promise((resolve) => dialog.addEventListener("close", () => resolve((dialog.returnValue || null) as ClassId | null), { once: true }));

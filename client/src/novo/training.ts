@@ -11,15 +11,15 @@ import { art } from "./icons.js";
 import { goTo } from "./nav.js";
 import { showCustomer } from "./shop.js";
 import type { Store } from "./store.js";
-import { portrait, say, screenTitle, send, type Tab, emptyState } from "./ui.js";
+import { portrait, say, screenTitle, send, type Tab, emptyState, button } from "./ui.js";
 
 const FRAME = `<section class="box"><header>${screenTitle("Treino")}<div class="row" data-part="order"></div></header>
   <div class="in"><ul class="trainers" data-scroll="trainers" data-part="heroes"></ul></div></section>`;
 
 /** Só o time caça: quem está fora dele treina sempre. */
 const orderButton = ({ activity }: GameView): string => activity === "training"
-  ? `<span>O time está treinando</span><button class="btn sm go" data-key="order" data-do="return">${art("dungeon", true)}Voltar à masmorra</button>`
-  : '<span>O time está na masmorra e não treina</span><button class="btn sm" data-key="order" data-do="train">Trazer para treinar</button>';
+  ? `<span>O time está treinando</span>${button(`${art("dungeon", true)}Voltar à masmorra`, "order", "return", { kind: "main" })}`
+  : `<span>O time está na masmorra e não treina</span>${button("Trazer para treinar", "order", "train")}`;
 
 const trainer = (view: GameView, hero: Hero): string =>
   `<li><div class="who">${portrait(hero.cls)}<div><b>${CLASSES[hero.cls].name}</b><small class="mut">Nível ${hero.level}</small></div></div>${trainingSkills(view, hero)}</li>`;

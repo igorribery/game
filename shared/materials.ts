@@ -1,5 +1,5 @@
 // Materiais das masmorras: seis famílias, uma faixa por nível de item, e o que cada peça leva.
-import { ELEMENTS, ITEM_LEVELS, type ClassId, type Element, type Place, type Rank } from "./catalog.js";
+import { ELEMENTS, FIRST_CRAFT_RANK, ITEM_LEVELS, type ClassId, type Element, type Place, type Rank } from "./catalog.js";
 
 export type Family = "metal" | "wood" | "leather" | "cloth" | "bone" | "gem";
 /** Família e faixa, na ordem de ITEM_LEVELS. Ex.: "metal1" é o metal das masmorras de nível 8, e entra em peças de nível 10 e 25. */
@@ -20,8 +20,8 @@ const NAMES: Readonly<Record<Family, readonly string[]>> = {
 export const FAMILIES = Object.keys(NAMES) as Family[];
 export const materialOf = (family: Family, rank: Rank): ForgeMaterial => `${family}${rank}` as ForgeMaterial;
 
-/** Níveis de item que pedem o material da faixa: o dela e o seguinte. */
-const usedBy = (rank: number): string => `Peças de nível ${ITEM_LEVELS.slice(rank, rank + 2).join(" e ")}`;
+/** Níveis de item que pedem o material da faixa: o dela, se a forja o cria, e o seguinte. */
+const usedBy = (rank: number): string => `Peças de nível ${ITEM_LEVELS.slice(Math.max(FIRST_CRAFT_RANK, rank), rank + 2).join(" e ")}`;
 
 const ALL_ELEMENTS = Object.keys(ELEMENTS) as Element[];
 export const extractOf = (element: Element): Extract => `extract_${element}`;

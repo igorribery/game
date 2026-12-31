@@ -2,6 +2,7 @@
 // Só mostra o que battle.ts manda; nenhuma regra do jogo mora aqui.
 import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
 import { CLASS_IDS, TIERS, type ClassId } from "../../../shared/catalog.js";
+import type { BossSkillId } from "../../../shared/boss-skills.js";
 import type { HeroEffect, MobEffect } from "../../../shared/combat.js";
 import type { HuntId } from "../../../shared/dungeons.js";
 import type { BattleScene, Drop, Hud, Lives, SceneMob } from "./battle.js";
@@ -65,6 +66,11 @@ const BOSS_DROP = 170;
 const ECHOES = [[0.09, 0.12], [0.06, 0.2], [0.03, 0.3]] as const;
 /** Os números do canto mudam neste intervalo, em segundos. */
 const STATS_EVERY = 0.15;
+/** O empurrão do boss: tempo no ar, altura do voo, distância e espaço entre os que param na borda. */
+const THROW = { seconds: 0.45, height: 26, far: 230, part: 0.25, apart: 28 };
+const SKILL_COLORS: Readonly<Record<BossSkillId, Palette>> = {
+  stun: ["#fff8d0", "#ffe45c", "#7a4a12"], silence: ["#f0e2ff", "#b78bff", "#3d2466"], push: ["#f2fbff", "#9fd8ff", "#2c5878"], summon: ["#ffe0d0", "#ff8a5a", "#6a2418"],
+};
 const TEXTS = 48, PIECES = 40;
 const FALL_SECONDS = 0.6;
 
@@ -77,6 +83,8 @@ interface HeroActor extends Actor {
   /** Até quando vem atrasado, num passo que o faz chegar nessa hora. */
   arriveAt: number;
   hurtAt: number; calls: { ability: AbilityId; at: number }[]; casting: AbilityId; auras: Partial<Record<HeroEffect, Lasting>>; chantAt: number; chantUntil: number; fallen: boolean; fellAt: number;
+  /** Até quando está atordoado e sem voz, e quando o boss o jogou para trás. */
+  stunUntil: number; muteUntil: number; thrownAt: number;
 }
 /** `post`: onde fica quem ataca de longe; nulo para quem bate de perto e vem até o herói. */
 interface MobActor extends Actor { ref: SceneMob; post: number | null; curses: Partial<Record<MobEffect, Lasting>>; attackAt: number; reach: number; dash: number; raised: boolean; chantAt: number; chantUntil: number; hitAt: number; hitColor: string; bornAt: number; landed: boolean; diedAt: number | null; phase: number; chest: number }
@@ -266,8 +274,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       const down = now - hero.fellAt < FALL_SECONDS + 0.3;
       const spot = vanguard - behind(rank);
       const top = now < hero.arriveAt ? Math.min(pace.hero, (spot - hero.x) / (hero.arriveAt - now)) : pace.hero + rank * 4;
-      if (!down) walk(hero, spot, Math.max(0, top), dt);
-      if (now < hero.arriveAt) hero.x = Math.max(hero.x, eye.x + EDGE);
+      const flown = (now - hero.thrownAt) / THROW.seconds;
+      if (flown < 1) fly(hero, flown, dt);
+      else if (!down) walk(hero, spot, Math.max(0, top), dt);
+      if (now < hero.arriveAt) hero.x = Math.max(hero.x, eye.x + EDGE + (hero.thrownAt > 0 ? (line.length - 1 - rank) * THROW.apart : 0));
       hero.y += (LANES[rank] - hero.y) * Math.min(1, dt * 8);
       hero.kick *= Math.exp(-dt * 11);
       hero.rank = rank;
@@ -275,7 +285,16 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     });
   }
 
-  const living = (): MobActor[] => [...actors.values()].filter(({ diedAt }) => diedAt === null);
+  /** Jogado para trás: sai rápido e perde força no ar. */
+  function fly(hero: HeroActor, part: number, dt: number): void {
+    hero.x -= ((Math.min(THROW.far, painter.width * THROW.part) * 2 * (1 - part)) / THROW.seconds) * dt;
+    hero.speed = 0;
+    hero.moving = false;
+  }
+  const flightOf = (hero: HeroActor): number => (calm ? 0 : Math.sin(Math.PI * clamp01((now - hero.thrownAt) / THROW.seconds)) * THROW.height);
+
+  /** Na ordem da fila: o boss fica atrás de quem ele chamou. */
+  const living = (): MobActor[] => [...actors.values()].filter(({ diedAt }) => diedAt === null).sort((a, b) => Number(a.ref.boss) - Number(b.ref.boss));
 
   /** O próximo alvo do Guerreiro, se ele ataca de longe: onde está o corpo dele. */
   function rangedAhead(front: HeroActor): { role: Role; left: number } | undefined {
@@ -285,18 +304,14 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   }
 
   function moveMobs(dt: number): void {
-    const lefts = queueOf(living().map(({ ref }) => ref));
-    let turn = 0;
     for (const [ref, mob] of actors) {
       mob.kick *= Math.exp(-dt * 10);
-      if (mob.diedAt !== null) {
-        if (now - mob.diedAt > 1.1) actors.delete(ref);
-        continue;
-      }
-      const half = halfOf(ref);
-      const walked = mob.walked;
-      const left = lefts[turn++];
-      walk(mob, mob.post ?? vanguard + left + half, pace.mob, dt);
+      if (mob.diedAt !== null && now - mob.diedAt > 1.1) actors.delete(ref);
+    }
+    const queue = living(), lefts = queueOf(queue.map(({ ref }) => ref));
+    for (const [turn, mob] of queue.entries()) {
+      const { ref, walked } = mob;
+      walk(mob, mob.post ?? vanguard + lefts[turn] + halfOf(ref), pace.mob, dt);
       moveGauge(ref.boss ? bossGauge : mob.gauge, ref.hp / ref.max, dt);
       if (ref.boss) shakeBySteps(mob, walked);
       if (ref.boss && !mob.landed && now - mob.bornAt >= APPEAR_SECONDS) land(mob);
@@ -318,10 +333,21 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     if (Math.floor(mob.walked / step) !== Math.floor(before / step)) tremble(SHAKE.step);
   }
 
-  function moveCamera(front: Actor, dt: number): void {
-    const target = front.x - painter.width * FRONT_AT;
+  /** Com o time jogado para trás, a câmera fica na linha da luta. */
+  function moveCamera(front: HeroActor, dt: number): void {
+    const target = (front.thrownAt > 0 && now < front.arriveAt ? vanguard : front.x) - painter.width * FRONT_AT;
     if (Math.abs(target - eye.x) > 1000) place(eye, target, 0);
     else eye.x += (target - eye.x) * (1 - Math.exp(-dt * 5));
+  }
+
+  /** O monstro entra em cena em `x`. `turn`: o lugar dele na fila, que dá a altura do chão. */
+  function enter(ref: SceneMob, x: number, turn: number, post: number | null): MobActor {
+    const mob: MobActor = {
+      ...newBody(x, MOB_LANES[turn % MOB_LANES.length]), gauge: newGauge(), ref, post, curses: {}, speed: 0, walked: turn * 17, landed: false, moving: true, attackAt: -9, reach: 0.3, dash: 0, raised: false,
+      chantAt: -9, chantUntil: -9, hitAt: -9, hitColor: "#fff", bornAt: now, diedAt: null, phase: between(0, 6), chest: tallOf(ref) * 0.47,
+    };
+    actors.set(ref, mob);
+    return mob;
   }
 
   // ---------- desenho ----------
@@ -385,8 +411,9 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   }
 
   /** Movimento de quem não está golpeando nem lançando. */
-  function restCell(actor: Actor, stride: number, hurtSince: number, phase: number): readonly [number, number] {
+  function restCell(actor: Actor & { stunUntil?: number }, stride: number, hurtSince: number, phase: number): readonly [number, number] {
     if (hurtSince >= 0 && hurtSince < HURT_SECONDS && !calm) return cellOf("hurt", hurtSince / HURT_SECONDS);
+    if ((actor.stunUntil ?? 0) > now) return cellOf("hurt", 0.5);
     if (actor.moving) return cellOf("run", actor.walked / stride);
     return cellOf("idle", now * 0.75 + phase);
   }
@@ -443,8 +470,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     } else cell = restCell(hero, sheet.stride, hurt, hero.rank * 0.3);
     if (!calm && hurt >= 0 && hurt < HURT_SECONDS && since > hero.reach) stretch = wobble(hurt, -0.07);
     drawAuras(hero);
-    painter.cel(file, sheet, cell, x, hero.y, { stretch, lift: bobOf(hero, sheet.stride, 1), flash: flashOf(hurt) });
+    painter.cel(file, sheet, cell, x, hero.y, { stretch, lift: bobOf(hero, sheet.stride, 1) + flightOf(hero), flash: flashOf(hurt) });
     drawShields(hero);
+    if (hero.stunUntil > now) magic.stars(heroX(hero), hero.y - HERO_TOP, 20);
+    if (hero.muteUntil > now) magic.muted(spotOf(hero), hero.muteUntil - now);
   }
 
   /** Aros no chão, atrás do boneco: um por aura. */
@@ -727,6 +756,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       for (const hero of Object.values(heroes)) {
         hero.chantUntil = now;
         hero.auras = {};
+        hero.stunUntil = hero.muteUntil = hero.thrownAt = -9;
         hero.arriveAt = late[hero.cls] ? now + march + late[hero.cls]! : now;
       }
       goal = Math.max(goal, vanguard) + WAVE_DISTANCE;
@@ -739,10 +769,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       mobs.forEach((ref, i) => {
         painter.prepare(fileOf(ref.sprite, ref.boss));
         if (ref.boss) Object.assign(bossGauge, newGauge());
-        actors.set(ref, {
-          ...newBody(spawn + i * 66, MOB_LANES[i % MOB_LANES.length]), gauge: newGauge(), ref, post: isRanged(ref.role) ? goal + lefts[i] + halfOf(ref) : null, curses: {}, speed: 0, walked: i * 17, landed: false, moving: true, attackAt: -9, reach: 0.3, dash: 0, raised: false,
-          chantAt: -9, chantUntil: -9, hitAt: -9, hitColor: "#fff", bornAt: now, diedAt: null, phase: between(0, 6), chest: tallOf(ref) * 0.47,
-        });
+        enter(ref, spawn + i * 66, i, isRanged(ref.role) ? goal + lefts[i] + halfOf(ref) : null);
       });
     },
     cast(cls, ability, lasts) {
@@ -901,6 +928,32 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       magic.burst(hero.x, hero.y - 30, ["#cfd8e8", "#8a93a8"], 24, 80, 50);
       floatText(hero, "Caiu", "#ff8a7a", 40, true);
     },
+    bossSkill(skill, ref, caught, called) {
+      const boss = actors.get(ref), colors = SKILL_COLORS[skill];
+      if (!boss) return;
+      magic.flare(boss, colors[1], 150, 0.5);
+      magic.ring(boss, colors[1], 170);
+      tremble(SHAKE.max);
+      for (const { cls, lasts } of caught) {
+        const hero = heroes[cls], spot = spotOf(hero);
+        hero.chantUntil = Math.min(hero.chantUntil, now);
+        magic.ring(spot, colors[1], 48);
+        magic.burst(spot.x, spot.y - 34, colors, 14, 110, 40);
+        if (skill === "stun") hero.stunUntil = now + lasts;
+        else if (skill === "silence") hero.muteUntil = now + lasts;
+        else {
+          hero.thrownAt = now;
+          hero.arriveAt = now + lasts;
+        }
+        if (skill !== "push") floatText(hero, skill === "stun" ? "Atordoado" : "Silenciado", colors[1], 28, true);
+      }
+      called.forEach((one, i) => {
+        const x = Math.max(vanguard + 60, boss.x - halfOf(ref)) + i * 44;
+        const spot = enter(one, x, i + 1, null);
+        magic.pillar(spot, colors, 46, 0.6, i * 0.08);
+        magic.embers(spot.x, spot.y, colors, 14, 20);
+      });
+    },
     heal(from, target, amount, ability) {
       const healer = heroes[from], hero = heroes[target], spot = spotOf(hero);
       const drains = from === "warlock";
@@ -999,5 +1052,5 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
 }
 
 function newHero(cls: ClassId): HeroActor {
-  return { ...newBody(-60, LANES[0]), gauge: newGauge(), cls, speed: 0, moving: false, visible: false, rank: 0, attackAt: -9, reach: 0.3, dash: 0, dashFrom: 0, raised: false, arriveAt: 0, hurtAt: -9, calls: [], casting: "whirl", auras: {}, chantAt: -9, chantUntil: -9, fallen: false, fellAt: -9 };
+  return { ...newBody(-60, LANES[0]), gauge: newGauge(), cls, speed: 0, moving: false, visible: false, rank: 0, attackAt: -9, reach: 0.3, dash: 0, dashFrom: 0, raised: false, arriveAt: 0, hurtAt: -9, calls: [], casting: "whirl", auras: {}, chantAt: -9, chantUntil: -9, fallen: false, fellAt: -9, stunUntil: -9, muteUntil: -9, thrownAt: -9 };
 }

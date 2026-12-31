@@ -97,3 +97,12 @@ Entra: essência, peças e Coração Elemental. Sai: essência na fusão e ouro 
 - Nos 7 bosses, a vocação forte ajuda pouco: a luta é decidida mais por aguentar do que por dano.
 - Inferno: até 1 em cada 4 trios de nível 80 já vence.
 - A calibração usa a passiva de cada vocação e a primeira habilidade.
+
+## Luta mais longa e habilidades (pedido do Igor em 2026-12-30)
+- **Vida e golpe**, em monstros comuns: boss de masmorra 20 e 1,6 (era 10 e 4,2); os 7 Chefes 30 e 1,28; o Final Lord 100 e 0,3.
+  Muita vida e golpe leve: a luta dura mais sem ficar mais difícil.
+- **Habilidades** (`shared/boss-skills.ts`), a primeira aos 8 s e uma a cada 13 s, em roda. Nenhuma fere:
+  Rugido Atordoante (time parado de 3 a 5 s), Voz do Silêncio (só golpes comuns, de 10 a 20 s), Impacto Colossal
+  (joga o time para trás, e cada um volta na velocidade dele) e Chamado da Horda (3 filhotes, até 4 vezes).
+- Boss de masmorra tem 2, pelo elemento; os 7 têm 3; o Final Lord tem as 4. O chefe de cada andar não tem nenhuma.
+- **Limite:** depois de 5 min o golpe cresce 1 vez a cada 20 s. Sem isso, um time de muita cura segurava a luta por horas.

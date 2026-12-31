@@ -10,7 +10,7 @@ import { whole } from "./format.js";
 import { figure } from "./icons.js";
 import { DOLL } from "./pieces.js";
 import { wornSlot } from "./slots.js";
-import { bar, elementIcon, elementTag } from "./ui.js";
+import { bar, elementIcon, elementTag, button } from "./ui.js";
 
 export const heroXp = ({ xp, level }: Hero): string =>
   `<div class="row apart"><small><b>Nível ${level}</b> <span class="mut">· XP</span></small><small>${whole(xp)} de ${whole(xpToNext(level))}</small></div>${bar(xp / xpToNext(level), "--xp")}`;
@@ -41,9 +41,9 @@ export const absentNumbers = (cls: ClassId): string => `<p>${ROLES[cls]} Protege
 export function teamButtons({ team }: GameView, { cls }: Hero): string {
   const inside = team.includes(cls), alone = inside && team.length === 1;
   const label = inside ? "Tirar do time" : team.length < MAX_TEAM ? "Levar" : "Levar no lugar de…";
-  return `<button class="btn" data-key="team" data-do="team" data-cls="${cls}" ${alone ? 'disabled aria-describedby="team-why"' : ""}>${label}</button>
+  return `${button(label, "team", "team", { off: alone, attrs: `data-cls="${cls}"${alone ? ' aria-describedby="team-why"' : ""}` })}
     ${alone ? '<span class="tag" id="team-why">O time precisa de 1 herói</span>' : ""}`;
 }
 export const callButton = (view: GameView, cls: ClassId): string => canCall(view)
-  ? `<button class="btn go" data-key="unlock" data-do="unlock" data-cls="${cls}">Chamar ${CLASSES[cls].name}</button>`
+  ? button(`Chamar ${CLASSES[cls].name}`, "unlock", "unlock", { kind: "main", attrs: `data-cls="${cls}"` })
   : `<p>${arrivalNote(view)}. O seu mais forte está no ${bestLevel(view)}.</p>`;

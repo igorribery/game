@@ -6,14 +6,14 @@ import { MATERIALS } from "../../../shared/materials.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { firstWand } from "./boss-chest.js";
-import { elementBlock } from "./creatures.js";
+import { elementBlock, skillBlock } from "./creatures.js";
 import { paintParts } from "./dom.js";
 import { spotRow } from "./elixir-info.js";
 import { backdrop } from "./foes.js";
 import { odds, whole } from "./format.js";
 import { art, figure, gemIcon } from "./icons.js";
 import { goTo } from "./nav.js";
-import { bar, elementIcon, materialIcon, screenTitle, send, toggle, type Tab } from "./ui.js";
+import { bar, elementIcon, materialIcon, screenTitle, send, toggle, type Tab, button } from "./ui.js";
 
 let viewed: BossId = BOSS_IDS[0];
 let difficulty: Difficulty = "easy";
@@ -87,21 +87,21 @@ function hunting(view: GameView, id: BossId): string {
 function sheet(view: GameView): string {
   const id = viewed, foe = bossFoe(id, difficulty);
   return `<div class="row apart"><h3>${MONSTERS[id]}${id === LORD ? ", Final Lord of the Elements" : `, chefe de ${ELEMENTS[BOSSES[id].element].name}`}</h3><span class="tag">Defesa ${Math.round(foe.defense * 100)}%</span></div>
-    <div class="row" role="group" aria-label="Dificuldade">${difficulties()}</div>${id === LORD ? celestialWarning() + faces(view) : ""}${prizes(view, id)}${hunting(view, id)}${elementBlock(foe)}`;
+    <div class="rail" role="group" aria-label="Dificuldade">${difficulties()}</div>${id === LORD ? celestialWarning() + faces(view) : ""}${prizes(view, id)}${skillBlock(foe.boss!)}${hunting(view, id)}${elementBlock(foe)}`;
 }
 
 const fighting = (view: GameView): boolean => view.activity === "dungeon" && !!view.hunt.summon;
 
 function goButton(view: GameView): string {
-  const button = (action: string, label: string, off = false) => `<span class="go-wrap"><button class="btn go" data-key="enter-go" data-main data-do="${action}" ${off ? "disabled" : ""}>${label}</button></span>`;
-  if (fighting(view)) return button("watch", "Ver a luta");
-  if (view.activity === "dungeon" && view.hunt.challenge) return button("summon", "O time está no boss da masmorra", true);
+  const enter = (action: string, label: string, off = false) => `<span class="go-wrap">${button(label, "enter-go", action, { kind: "main", size: "big", off, attrs: "data-main" })}</span>`;
+  if (fighting(view)) return enter("watch", "Ver a luta");
+  if (view.activity === "dungeon" && view.hunt.challenge) return enter("summon", "O time está no boss da masmorra", true);
   const { ready } = progress(view, viewed);
   const cost = viewed === LORD ? "1 invocação" : `${whole(DIFFICULTIES[difficulty].cost)} abates`;
-  return button("summon", `Invocar (${cost})`, !ready);
+  return enter("summon", `Invocar (${cost})`, !ready);
 }
 
-const FRAME = `<section class="box"><header>${screenTitle("Chefes")}</header><div class="bosses" data-part="cards"></div></section>
+const FRAME = `<section class="box">${screenTitle("Chefes")}<div class="bosses" data-part="cards"></div></section>
   <section class="box sheet"><div data-part="banner"></div><div class="fill" data-part="body"></div><div class="enter" data-part="enter"></div></section>`;
 
 export const bossTab: Tab = {

@@ -19,7 +19,7 @@ import { art, flask, orderIcon } from "./icons.js";
 import { AIR_LOSS } from "./potion-info.js";
 import { dungeonNumbers, livesOf, stageName, teamOf, trainingList } from "./live.js";
 import type { Store } from "./store.js";
-import { toggle, tags } from "./ui.js";
+import { toggle, tags, button, type ButtonLook } from "./ui.js";
 
 /** A luta toma a largura toda e o inventário some. */
 let wide = false;
@@ -60,24 +60,23 @@ function elixirButton({ hunt, elixirs, autoElixir }: GameView): string {
   const doses = grade === null ? 0 : elixirs[grade];
   const state = !doses ? "Sem elixir" : autoElixir ? `Elixir: ${whole(doses)} doses` : hunt.shielded ? "Elixir: desligado" : "Desligado";
   const loss = hunt.shielded ? "" : ` · <b class="loss">−20%</b>`;
-  const more = doses ? 'title="Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar"' : 'title="Sem Elixir de Proteção para este andar. Crie na Alquimia." disabled';
   // Sem dose não há o que ligar: o botão apaga, mesmo com o automático ligado.
-  return toggle(autoElixir && doses > 0, `${flask(null, "elixir", grade ?? gradeFor(def, hunt.floor))}${state}${loss}`, "auto-elixir", "auto-elixir", `data-on="${!autoElixir}"`, more);
+  return toggle(autoElixir && doses > 0, `${flask(null, "elixir", grade ?? gradeFor(def, hunt.floor))}${state}${loss}`, "auto-elixir", "auto-elixir", `data-on="${!autoElixir}" title="${doses ? "Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar" : "Sem Elixir de Proteção para este andar. Crie na Alquimia."}"`, { off: !doses });
 }
 
 export function huntControls(view: GameView): string {
   const { hunt, activity } = view;
-  const button = (action: string, label: string, look = "", more = "") => `<button class="btn sm ${look}" data-key="${action}" data-do="${action}" ${more}>${label}</button>`;
+  const order = (action: string, label: string, look: ButtonLook = {}) => button(label, action, action, look);
   const size = toggle(wide, wide ? `${orderIcon("narrow")}Reduzir` : `${orderIcon("widen")}Expandir`, "widen", "widen", 'title="Mostrar a luta na largura toda, sem o inventário"');
-  if (activity === "training") return size + button("return", `${art("dungeon")}Entrar: ${huntById(hunt.id).name}`, "go") + button("change", `${art("dungeon")}Escolher outra masmorra`);
-  if (hunt.summon) return `${size}${button("train", `${orderIcon("leave")}Sair`, "leave", 'title="Sair da luta"')}`;
+  if (activity === "training") return size + order("return", `${art("dungeon")}Entrar: ${huntById(hunt.id).name}`, { kind: "main" }) + order("change", `${art("dungeon")}Escolher outra masmorra`);
+  if (hunt.summon) return `${size}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da luta"' })}`;
   const locked = `Travado no andar ${hunt.home}`;
-  const off = hunt.challenge ? "disabled" : "";
+  const off = hunt.challenge;
   const air = hasHeavyAir(huntById(hunt.id)) ? elixirButton(view) : "";
   // O mapa vem depois dos botões: toma uma linha inteira, embaixo deles.
   return `${size}
-    ${hunt.locked ? button("lock", `${orderIcon("locked")}Travado`, "go", `aria-pressed="true" title="${locked}" aria-label="${locked}" ${off}`) : button("lock", `${orderIcon("unlocked")}Travar`, "", `aria-pressed="false" title="Ficar neste andar" ${off}`)}
-    ${button("change", `${art("dungeon")}Trocar de masmorra`)}${air}${button("train", `${orderIcon("leave")}Sair`, "leave", 'title="Sair da masmorra"')}
+    ${hunt.locked ? order("lock", `${orderIcon("locked")}Travado`, { on: true, off, attrs: `title="${locked}" aria-label="${locked}"` }) : order("lock", `${orderIcon("unlocked")}Travar`, { on: false, off, attrs: 'title="Ficar neste andar"' })}
+    ${order("change", `${art("dungeon")}Trocar de masmorra`)}${air}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da masmorra"' })}
     ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor)}`;
 }
 

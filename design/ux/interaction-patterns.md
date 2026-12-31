@@ -35,8 +35,13 @@ Criados com os menus compactos (2026-12-26). Antes de inventar um padrão novo, 
 - **Onde:** `tags` e `emptyState` em `ui.ts`. Vale em todas as telas.
 - Regra do jogo vai em etiquetas curtas; quadro sem nada mostra um título grande e uma etiqueta dizendo como encher. Nunca frase miúda cinza.
 
-## Botões de alternar
-- **Onde:** `toggle` em `ui.ts`. Filtros, abas e modos. Usam `aria-pressed`, e o ligado é dourado.
+## Botão (padrão do jogo, "Trilho e pílula", aprovado em 2026-12-30)
+- **Onde:** `button`, `toggle`, `picker` e `stepper` em `client/src/novo/ui.ts`; cores e medidas em `.btn` e `.rail`, em `novo.css`. Nenhuma tela escreve `class="btn"` à mão: `tests/client/button.test.ts` confere.
+- **Tipos:** `main`, a ação principal do quadro, é a única dourada. `danger` é sair ou perder algo. Sem tipo, o botão comum.
+- **Alturas:** `big` 48 (ação principal da tela), normal 40, `small` 34 (dentro de listas). Em telas baixas ou de até 1500 pontos: 44, 36 e 32. No celular: 50, 42 e 40.
+- **Escolhas:** `toggle` usa `aria-pressed`, e a escolhida fica clara, nunca dourada. Várias opções em que uma vale (abas, filtros, níveis) vão dentro de um `.rail`.
+- **Cor de raridade ou elemento:** losango ou desenho ao lado do nome, nunca só a cor.
+- **Desligado:** continua legível, sem transparência. O motivo aparece ao lado, na dica ou no próprio botão.
 
 ## Diálogos
 - **Onde:** `openDialog` e `confirmed` em `ui.ts`, `askSwap` em `swap.ts`.

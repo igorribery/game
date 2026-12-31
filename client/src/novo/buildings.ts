@@ -8,9 +8,9 @@ import { paint } from "./dom.js";
 import { percent, whole } from "./format.js";
 import { art } from "./icons.js";
 import type { Store } from "./store.js";
-import { confirmed, justPaid, materialIcon, pay, say, screenTitle, tags, type Tab } from "./ui.js";
+import { confirmed, justPaid, materialIcon, pay, say, screenTitle, tags, type Tab, button } from "./ui.js";
 import { PLACE_IDS, type PlaceId } from "./village.js";
-import { PHASE_ROWS, PLACE_SPOTS } from "./village-data.js";
+import { PLACE_SPOTS } from "./village-data.js";
 import { costTile, goldTile } from "./workshop.js";
 
 /** Nome e o que o bônus melhora. */
@@ -24,8 +24,9 @@ const BUILDINGS: Readonly<Record<PlaceId, { name: string; bonus: string }>> = {
 };
 
 const phaseName = (id: PlaceId, level: number): string => PLACE_SPOTS[id].names[phaseOf(level)];
+/** O mesmo recorte que o mapa usa, sem fundo. */
 const drawing = (id: PlaceId, level: number): string =>
-  `<span class="phase" style="background-position:${phaseOf(level) * 50}% ${PHASE_ROWS.indexOf(id) * 20}%"></span>`;
+  `<span class="phase"><img src="/assets/novo/vila/predio-${id}-${phaseOf(level)}.webp" alt=""></span>`;
 
 /** Próximo nível em que o desenho muda. */
 function nextLook(level: number): number | null {
@@ -45,12 +46,11 @@ function card(view: GameView, id: PlaceId): string {
   const { name, bonus } = BUILDINGS[id], level = view.buildings[id];
   const cost = buildCost(id, level), missing = missingToBuild(view, id), look = nextLook(level);
   const now = `<b>+${percent(bonusAt(id, level))}</b>`;
+  const gain = cost ? `<i aria-hidden="true">›</i><b class="up" aria-label="no próximo nível, ${percent(bonusAt(id, level + 1))}">+${percent(bonusAt(id, level + 1))}</b>` : "";
   return `<section><header class="row apart"><h3>${name}</h3><span class="tag">Nível ${level} de ${MAX_BUILDING}</span></header>
-    <div class="built">${drawing(id, level)}<div><b>${phaseName(id, level)}</b><span>${bonus}</span>
-      <p class="gain">${now}${cost ? `<i aria-hidden="true">›</i><b class="up" aria-label="no próximo nível, ${percent(bonusAt(id, level + 1))}">+${percent(bonusAt(id, level + 1))}</b>` : ""}</p></div></div>
+    <div class="built">${drawing(id, level)}<div><b>${phaseName(id, level)}</b><span>${bonus}</span><p class="gain">${now}${gain}</p>${look ? tags(`Muda no nível ${look}`) : ""}</div></div>
     ${cost ? `${costList(view, cost)}
-    <div class="row"><button class="btn go" data-key="build-${id}" data-do="build" data-id="${id}" ${missing ? "disabled" : ""} aria-label="Evoluir ${name} para o nível ${level + 1}">${art("village", true)}Evoluir</button>
-      ${missing ? `<span class="missing">${missing}</span>` : look ? tags(`Muda no nível ${look}`) : ""}</div>` : tags("Máximo")}</section>`;
+    ${button(missing ?? `Evoluir para o nível ${level + 1}`, `build-${id}`, "build", { kind: "main", wide: true, off: !!missing, attrs: `data-id="${id}" aria-label="${missing ? `${name}: ${missing}` : `Evoluir ${name} para o nível ${level + 1}`}"` })}` : tags("Máximo")}</section>`;
 }
 
 /** O nível que o jogador vê vai junto: um clique repetido não paga o seguinte. */
@@ -69,7 +69,7 @@ export const buildingsTab: Tab = {
   layout: "temple",
   render(root, store) {
     const view = store.view!;
-    paint(root, `<section class="box"><header>${screenTitle("Construções")}</header><div class="in"><div class="phases">${PLACE_IDS.map((id) => card(view, id)).join("")}</div></div></section>`);
+    paint(root, `<section class="box works">${screenTitle("Construções")}<div class="in"><div class="phases">${PLACE_IDS.map((id) => card(view, id)).join("")}</div></div></section>`);
   },
   async handle(action, data, store) {
     if (action === "build") await raise(store, data.id as PlaceId);

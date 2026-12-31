@@ -25,7 +25,7 @@ export function resetGate(): void {
   pickFloor(null);
 }
 
-const FRAME = `<section class="box"><header>${screenTitle("Masmorras")}<div class="row" role="group" aria-label="Tipo de masmorra" data-part="filters"></div></header><div class="levels" data-part="cards"></div></section>
+const FRAME = `<section class="box"><header>${screenTitle("Masmorras")}<div class="rail" role="group" aria-label="Tipo de masmorra" data-part="filters"></div></header><div class="levels" data-part="cards"></div></section>
   <section class="box sheet"><div data-part="banner"></div><div class="fill" data-part="body"></div><div class="enter" data-part="enter"></div></section>`;
 
 export const gateTab: Tab = {

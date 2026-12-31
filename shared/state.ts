@@ -12,7 +12,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 23;
+export const STATE_VERSION = 24;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -105,6 +105,11 @@ export interface Work {
   clock: number;
 }
 
+/** De quem veio o baú: o boss de uma masmorra, ou um da aba Chefes com a dificuldade. */
+export type ChestSource = HuntId | `${BossId}:${Difficulty}`;
+/** Baú de boss por abrir. A peça sai sorteada na vitória: guardar o baú não muda o que vem nele. */
+export interface BossChest { from: ChestSource; kind: Kind; tier: Tier }
+
 /** O que aconteceu em um intervalo de tempo. */
 export interface Report {
   seconds: number;
@@ -117,6 +122,8 @@ export interface Report {
   /** Bosses vencidos e a essência que pagaram. */
   slain: number;
   essence: number;
+  /** Baús que os bosses deram. */
+  chests: ChestSource[];
   floorFrom: number;
   floorTo: number;
   bosses: number;
@@ -155,6 +162,8 @@ export interface Tally {
   items: number[][];
   materials: Partial<Record<MaterialId, number>>;
   keys: number;
+  /** Baús de boss. Ausente em contagens de antes deles. */
+  chests?: number;
 }
 
 export interface GameState {
@@ -195,6 +204,8 @@ export interface GameState {
   bag: number[][];
   /** Peças refinadas guardadas, uma por uma: não se misturam com as pilhas, e a fusão não as gasta. */
   refined: Required<Worn>[];
+  /** Baús de boss guardados, do mais antigo para o mais novo. */
+  bossChests: BossChest[];
   materials: Record<MaterialId, number>;
   /** Doses de elixir por grau. */
   elixirs: Record<number, number>;
@@ -303,6 +314,7 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     essence: 0,
     bag: emptyItems(),
     refined: [],
+    bossChests: [],
     materials: noMaterials(),
     elixirs: {},
     autoElixir: true,

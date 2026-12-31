@@ -786,6 +786,7 @@ var SKILLS = {
 var SKILL_IDS = Object.keys(SKILLS);
 var WAND_IDS = SKILL_IDS.filter((id) => id !== "defense");
 var ITEM_LEVELS = [1, 10, 25, 40, 55, 70, 100, 150, 250];
+var FIRST_CRAFT_RANK = 1;
 var LEVEL_GOLD = [1, 1.5, 2.5, 4, 6, 8, 12, 14, 18];
 var SLOTS = [
   { name: "Espada", cls: "warrior", part: SWORD, items: ["Espada Curta", "Espada Longa", "L\xE2mina do Cavaleiro", "Espada do Le\xE3o", "Dente de Drag\xE3o", "L\xE2mina Alada", "Juramento do Rei", "Espada da Hidra", "Espada do Tit\xE3"] },
@@ -907,7 +908,7 @@ var NAMES = {
 };
 var FAMILIES = Object.keys(NAMES);
 var materialOf = (family, rank) => `${family}${rank}`;
-var usedBy = (rank) => `Pe\xE7as de n\xEDvel ${ITEM_LEVELS.slice(rank, rank + 2).join(" e ")}`;
+var usedBy = (rank) => `Pe\xE7as de n\xEDvel ${ITEM_LEVELS.slice(Math.max(FIRST_CRAFT_RANK, rank), rank + 2).join(" e ")}`;
 var ALL_ELEMENTS = Object.keys(ELEMENTS);
 var extractOf = (element) => `extract_${element}`;
 var MATERIALS = {
@@ -1048,6 +1049,33 @@ var choicesOf = (cls) => CHOICES[cls];
 var STARTING = Object.fromEntries(CLASS_IDS.map((cls) => [cls, OF_CLASS[cls].slice(0, ABILITY_SLOTS)]));
 var startingAbilities = (cls) => STARTING[cls];
 
+// shared/boss-skills.ts
+var BOSS_SKILLS = {
+  stun: { name: "Rugido Atordoante", about: "O time inteiro fica atordoado", seconds: [3, 5] },
+  silence: { name: "Voz do Sil\xEAncio", about: "O time s\xF3 usa golpes comuns", seconds: [10, 20] },
+  push: { name: "Impacto Colossal", about: "Joga o time para tr\xE1s", seconds: [2.2, 2.2] },
+  summon: { name: "Chamado da Horda", about: "Traz monstros para a luta", seconds: [0, 0] }
+};
+var SKILL_FIRST = 8;
+var SKILL_EVERY = 13;
+var SUMMONED = 3;
+var MAX_SUMMONS = 4;
+var FURY = { after: 300, every: 20 };
+var furyAt = (seconds) => 1 + Math.max(0, seconds - FURY.after) / FURY.every;
+var secondsOf = (id, might) => {
+  const [least, most] = BOSS_SKILLS[id].seconds;
+  return least + (most - least) * might;
+};
+var ELEMENT_SKILLS = {
+  fisico: ["stun", "push"],
+  fogo: ["summon", "push"],
+  gelo: ["stun", "silence"],
+  raio: ["push", "silence"],
+  terra: ["summon", "stun"],
+  luz: ["silence", "push"],
+  trevas: ["summon", "silence"]
+};
+
 // shared/rng.ts
 function step(seed) {
   const next = seed + 1831565813 | 0;
@@ -1065,7 +1093,7 @@ var ROLES = {
   shooter: { name: "Atirador", about: "Fica atr\xE1s e atira em quem est\xE1 na retaguarda.", hp: 0.8, atk: 1, worth: 1 },
   caster: { name: "Conjurador", about: "Enquanto vive, a onda ataca o time inteiro em \xE1rea.", hp: 1, atk: 1, worth: 1 },
   captain: { name: "Chefe", about: "Espera sozinho no fim de cada andar.", hp: 6, atk: 4, worth: 6 },
-  boss: { name: "Boss", about: "Espera no fim da masmorra, e s\xF3 se abre com a chave dela.", hp: 10, atk: 4.2, worth: 0 }
+  boss: { name: "Boss", about: "Espera no fim da masmorra, e s\xF3 se abre com a chave dela.", hp: 20, atk: 1.6, worth: 0 }
 };
 var BOSS_STAGE = 100;
 var CAPTAIN_FIGHT = ["captain"];
@@ -1409,7 +1437,7 @@ function forceOf(team, foe = NEUTRAL, weakened = false) {
       taken: shared * (attack === null || attack === "fisico" ? throughArmor(f, attack) : 1 - elementalDefense(f, attack))
     };
   });
-  return { strikers, foeArea: foe.area, empty: MAX_TEAM - team.length, foeDefense: foe.defense, pattern: foe.pattern ?? 0, curve: foe.curve ?? PLAIN };
+  return { strikers, foeArea: foe.area, empty: MAX_TEAM - team.length, foeDefense: foe.defense, pattern: foe.pattern ?? 0, curve: foe.curve ?? PLAIN, boss: foe.boss };
 }
 function mob(strength, defense = 0) {
   return {
@@ -1430,9 +1458,16 @@ var earlyXp = (level) => Math.max(1, 4.5 - (level - 1) * 3.5 / (EARLY_LEVELS - 1
 var PLAIN = { start: 1, step: 1 };
 var strengthAt = ({ start, step: step2 }, floor) => start + step2 * (floor - 1);
 var calmAt = ({ start }, floor) => start === PLAIN.start && floor <= CALM_FLOORS;
-function foesAt(floor, stage, { foeDefense, foeArea, pattern, curve }) {
+function foesAt(floor, stage, { foeDefense, foeArea, pattern, curve, boss }) {
   const { hp, atk } = mob(strengthAt(curve, floor), foeDefense);
-  return waveAt(floor, stage, pattern, foeArea > 0, calmAt(curve, floor)).map((role) => ({ role, hp: hp * ROLES[role].hp, atk: atk * ROLES[role].atk }));
+  return waveAt(floor, stage, pattern, foeArea > 0, calmAt(curve, floor)).map((role) => {
+    const kit = role === "boss" ? boss : void 0;
+    return { role, hp: hp * ROLES[role].hp * (kit?.hp ?? 1), atk: atk * ROLES[role].atk * (kit?.atk ?? 1) };
+  });
+}
+function summonedAt(floor, { foeDefense, curve }) {
+  const { hp, atk } = mob(strengthAt(curve, floor), foeDefense);
+  return Array.from({ length: SUMMONED }, () => ({ role: "small", hp: hp * ROLES.small.hp, atk: atk * ROLES.small.atk }));
 }
 
 // shared/combat.ts
@@ -1466,7 +1501,9 @@ var newActor = (is, id, vital) => ({
   mark: { ...none(), mob: -1 },
   haste: none(),
   guard: none(),
-  immuneUntil: 0
+  immuneUntil: 0,
+  heldUntil: 0,
+  silencedUntil: 0
 });
 function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}) {
   const foes = foesAt(floor, stage, force);
@@ -1481,6 +1518,11 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
   let now = 0;
   let mobAt = MOB_FIRST;
   let shotAt = foes.some(({ role }) => role === "shooter") ? SHOT_FIRST : Infinity;
+  const isBoss2 = foes[0].role === "boss";
+  const kit = isBoss2 ? force.boss : void 0;
+  let skillAt = kit?.skills.length ? SKILL_FIRST : Infinity;
+  let used = 0;
+  let calls = 0;
   let volleys = 0;
   let beats = 0;
   let healedAt = 0;
@@ -1517,8 +1559,21 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
   }
   function buryDead(wounded) {
     for (const { mob: mob2, hp } of wounded) if (hp === 0) on?.({ at: now, type: "kill", mob: mob2 });
-    while (target < mobs.length && mobs[target] === 0) target++;
+    if (isBoss2) aimAtBoss();
+    else while (target < mobs.length && mobs[target] === 0) target++;
     closeIn();
+  }
+  function aimAtBoss() {
+    const next = mobs.findIndex((hp, mob2) => mob2 > 0 && hp > 0);
+    if (mobs[0] > 0) {
+      target = Math.max(0, next);
+      return;
+    }
+    for (const mob2 of aliveMobs()) {
+      mobs[mob2] = 0;
+      on?.({ at: now, type: "kill", mob: mob2 });
+    }
+    target = mobs.length;
   }
   function strike(actor) {
     const { is } = actor;
@@ -1544,14 +1599,14 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
     const free = Math.max(now, actor.busyUntil);
     let at = Math.max(free, actor.nextHit);
     for (let slot = 0; slot < actor.ready.length; slot++) {
-      const ready = Math.max(free, actor.ready[slot]);
+      const ready = Math.max(free, actor.ready[slot], actor.silencedUntil);
       if (ready <= at && !actor.is.powers[slot].def.instant && isWanted(actor, actor.is.powers[slot])) at = ready;
     }
     return at;
   }
   function act(actor) {
     if (actor.casting >= 0) return release(actor);
-    const slot = actor.ready.findIndex((ready, i) => ready <= now && !actor.is.powers[i].def.instant && isWanted(actor, actor.is.powers[i]));
+    const slot = actor.silencedUntil > now ? -1 : actor.ready.findIndex((ready, i) => ready <= now && !actor.is.powers[i].def.instant && isWanted(actor, actor.is.powers[i]));
     if (slot < 0) return strike(actor);
     startCast(actor, slot, now);
     if (actor.castEnd <= now) release(actor);
@@ -1584,8 +1639,7 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
     const crit = critOf(is);
     const main = target;
     const hits = [], amounts = [];
-    for (let mob2 = main; mob2 < mobs.length; mob2++) {
-      if (mobs[mob2] <= 0) continue;
+    for (const mob2 of [main, ...aliveMobs().filter((other) => other !== main)]) {
       const boost = crit * boostOf(actor, mob2);
       const finishing = def.execute && mobs[mob2] < foes[mob2].hp * def.execute.below ? def.execute.times : 1;
       const amount = (mob2 === main ? hit : splash) * boost * finishing;
@@ -1681,7 +1735,7 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
   }
   const aliveMobs = () => foes.flatMap((_, mob2) => mobs[mob2] > 0 ? [mob2] : []);
   const awake = (mob2) => stunned[mob2] < now;
-  const attackOf2 = (group) => group.reduce((sum, mob2) => sum + foes[mob2].atk * (1 - active(slowed[mob2])), 0) * MOB_EVERY;
+  const attackOf2 = (group) => group.reduce((sum, mob2) => sum + foes[mob2].atk * (1 - active(slowed[mob2])), 0) * MOB_EVERY * (isBoss2 ? furyAt(now) : 1);
   function hurt(actor, blow) {
     const { lastStand, manaShield } = actor.is.passive;
     const life2 = actor.hp / actor.is.maxLife;
@@ -1698,7 +1752,7 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
     mobAt = now + MOB_EVERY;
     const alive = aliveMobs().filter(awake);
     const boss = isChief(foes[0].role);
-    const area = ++beats % AREA_EVERY === 0 && force.foeArea > 0 && (boss || alive.some((mob2) => foes[mob2].role === "caster"));
+    const area = ++beats % AREA_EVERY === 0 && force.foeArea > 0 && (boss ? alive.includes(0) : alive.some((mob2) => foes[mob2].role === "caster"));
     const close = alive.filter((mob2) => foes[mob2].role !== "shooter");
     if (!close.length) return;
     const blow = attackOf2(close);
@@ -1726,6 +1780,44 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
     on?.({ at: now, type: "shots", shots });
     countFallen(standing);
   }
+  function useSkill({ skills, might }) {
+    if (!awake(0)) {
+      skillAt = stunned[0] + SCRATCH;
+      return;
+    }
+    skillAt = now + SKILL_EVERY;
+    const skill = skills[used++ % skills.length];
+    if (skill === "summon") return call();
+    const seconds = secondsOf(skill, might);
+    const caught = present().filter(({ immuneUntil }) => immuneUntil <= now);
+    const front = seconds * (caught[0]?.is.stride ?? 1);
+    const heroes = caught.map((actor) => {
+      const lasts = skill === "push" ? Math.max(front, seconds * actor.is.stride) : seconds;
+      actor.casting = -1;
+      if (skill === "silence") actor.silencedUntil = now + lasts;
+      else hold(actor, lasts);
+      if (skill === "push") actor.arriveAt = now + lasts;
+      return { hero: actor.id, lasts };
+    });
+    on?.({ at: now, type: "boss", skill, heroes, called: [] });
+  }
+  function hold(actor, seconds) {
+    actor.heldUntil = now + seconds;
+    actor.busyUntil = Math.max(actor.busyUntil, actor.heldUntil);
+    actor.nextHit = Math.max(actor.nextHit, actor.busyUntil);
+  }
+  function call() {
+    if (calls >= MAX_SUMMONS || aliveMobs().length > 1) return;
+    calls++;
+    const called = summonedAt(floor, force).map((unit) => {
+      foes.push(unit);
+      stunned.push(0);
+      slowed.push(none());
+      return { mob: mobs.push(unit.hp) - 1, hp: unit.hp };
+    });
+    aimAtBoss();
+    on?.({ at: now, type: "boss", skill: "summon", heroes: [], called });
+  }
   function mostWounded() {
     let worst = null;
     for (const actor of present()) if (!worst || actor.hp / actor.is.maxLife < worst.hp / worst.is.maxLife) worst = actor;
@@ -1741,6 +1833,7 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
     const span = now - healedAt;
     healedAt = now;
     for (const actor of present()) {
+      if (actor.heldUntil > now) continue;
       const { healing, mending, passive: { regen } } = actor.is;
       if (regen) mend(actor, actor, regen * actor.is.maxLife * span);
       if (healing) {
@@ -1782,7 +1875,7 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
     if (slot >= 0 && actor.hp > 0) startCast(actor, slot, actor.arriveAt + actor.ready[slot]);
   }
   while (true) {
-    let at = Math.min(mobAt, shotAt, healedAt + HEAL_EVERY);
+    let at = Math.min(mobAt, shotAt, skillAt, healedAt + HEAL_EVERY);
     let actor = null;
     let burn = null;
     let instant = -1;
@@ -1793,7 +1886,7 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
       for (let slot = 0; slot < one.ready.length; slot++) {
         const power = one.is.powers[slot];
         if (!power.def.instant || !isWanted(one, power)) continue;
-        const ready = Math.max(now, one.ready[slot], one.arriveAt);
+        const ready = Math.max(now, one.ready[slot], one.arriveAt, one.heldUntil, one.silencedUntil);
         if (ready <= at) [at, actor, instant] = [ready, one, slot];
       }
     }
@@ -1807,7 +1900,8 @@ function fight(force, floor, stage = 0, { luck = 1, roll, vitals = [], on } = {}
       healWounded();
       return finish(true);
     }
-    if (now === mobAt) mobsAttack();
+    if (now === skillAt) useSkill(kit);
+    else if (now === mobAt) mobsAttack();
     else if (now === shotAt) shoot();
     else healWounded();
     if (hopeless()) return finish(false);
@@ -2309,10 +2403,10 @@ var CURVES = [
   { start: 1, step: 1.7 },
   { start: 13, step: 2.2 },
   { start: 32, step: 2.2 },
-  { start: 48, step: 2.2 },
-  { start: 59, step: 2.2 },
-  { start: 67, step: 2.2 },
-  { start: 74, step: 2.6 },
+  { start: 48, step: 1.5 },
+  { start: 59, step: 1.3 },
+  { start: 67, step: 1.3 },
+  { start: 74, step: 1.6 },
   { start: 77, step: 2.6 },
   { start: 90, step: 3.2 }
 ];
@@ -2361,9 +2455,10 @@ var rankFor = (level) => HUNT_LEVELS.filter((from) => from <= level).length - 1;
 var countsForBosses = (hunt, level) => rankIn(hunt) >= rankFor(level) - 1;
 var WING_STARTS = [1, 4, 7];
 var wingAt = (floor) => WING_STARTS.findLastIndex((first) => floor >= first);
+var kitOf = (hunt, element) => ({ skills: ELEMENT_SKILLS[element], might: rankIn(hunt) / (HUNT_LEVELS.length - 1), hp: 1, atk: 1 });
 function wingFoe(hunt, wing) {
   const [monster, element] = hunt.wings[wing];
-  return { monster, element, name: MONSTERS[monster], attack: element, takes: defensesOf(monster, element), defense: hunt.defense, area: areaOf(monster, element), pattern: HUNTS.indexOf(hunt), curve: curveOf(hunt), pack: hunt.pack };
+  return { monster, element, name: MONSTERS[monster], attack: element, takes: defensesOf(monster, element), defense: hunt.defense, area: areaOf(monster, element), pattern: HUNTS.indexOf(hunt), curve: curveOf(hunt), pack: hunt.pack, boss: kitOf(hunt, element) };
 }
 var stagesOn = (hunt, floor) => floorWaves(hunt, floor).length;
 var floorWaves = (hunt, floor) => wavesOf(floor, HUNTS.indexOf(hunt), foeOf(hunt, floor).area > 0, calmAt(curveOf(hunt), floor));
@@ -2418,6 +2513,17 @@ var paysInFull = (firstWins, boss, difficulty) => boss === LORD || !firstWins[di
 var pieceRank = (level, difficulty) => Math.min(rankFor(level), ITEM_LEVELS.findIndex((one) => one === DIFFICULTIES[difficulty].maxItem));
 var isDifficulty = (value) => DIFFICULTY_IDS.includes(value);
 var isBoss = (value) => BOSS_IDS.includes(value);
+var BODY = {
+  element: { hp: 1.5, atk: 0.8 },
+  lord: { hp: 5, atk: 0.19 }
+};
+var MIGHT = { easy: 0, hard: 0.5, inferno: 1 };
+var EXTRA = { fisico: "summon", fogo: "stun", gelo: "push", raio: "stun", terra: "push", luz: "summon", trevas: "stun" };
+var LORD_SKILLS = ["summon", "push", "stun", "silence"];
+function kitOf2(id, difficulty) {
+  const { element } = BOSSES[id];
+  return { skills: id === LORD ? LORD_SKILLS : [...ELEMENT_SKILLS[element], EXTRA[element]], might: MIGHT[difficulty], ...BODY[rankOfBoss(id)] };
+}
 function bossFoe(id, difficulty) {
   const { element, takes, defense, arena } = BOSSES[id];
   return {
@@ -2430,7 +2536,8 @@ function bossFoe(id, difficulty) {
     area: areaOf(id, element),
     pattern: HUNTS.indexOf(huntById(arena)),
     curve: { start: POWER[rankOfBoss(id)][difficulty] + (BOSSES[id].shift?.[difficulty] ?? 0), step: 0 },
-    pack: { small: id, brute: id, ranged: id }
+    pack: { small: huntById(arena).pack.small, brute: id, ranged: id },
+    boss: kitOf2(id, difficulty)
   };
 }
 var foeNow = ({ id, floor, summon }) => summon ? bossFoe(summon.boss, summon.difficulty) : foeOf(huntById(id), floor);
@@ -2476,7 +2583,7 @@ var strongest = (stock, use, element) => [2, 1, 0].map((size) => `${use}_${eleme
 var xpBoost = (buffs, building = 0) => 1 + building + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);
 
 // shared/state.ts
-var STATE_VERSION = 23;
+var STATE_VERSION = 24;
 var BOSSES_TO_CLIMB = 1;
 var BOSSES_AFTER_RETREAT = 3;
 var FALLS_TO_RETREAT = 3;
@@ -2561,6 +2668,7 @@ function newGame(cls, now, seed, ruler = null) {
     essence: 0,
     bag: emptyItems(),
     refined: [],
+    bossChests: [],
     materials: noMaterials(),
     elixirs: {},
     autoElixir: true,
@@ -2893,11 +3001,13 @@ var FUSION_BONUS = { from: 30, perLevel: 1, max: 20 };
 var PIECE_RECIPES = [
   { amounts: [4], gold: 20, level: 1, points: 4 },
   { amounts: [6, 4], gold: 100, level: 5, points: 10 },
-  { amounts: [13, 10, 9], gold: 600, level: 15, points: 32 },
-  { amounts: [42, 32, 26, 20], gold: 4e3, level: 30, points: 120 },
-  { amounts: [730, 570, 480, 400, 330], gold: 105e3, level: 40, points: 2500 },
+  { amounts: [13, 10, 9], gold: 600, level: 10, points: 32 },
+  { amounts: [42, 32, 26, 20], gold: 4e3, level: 18, points: 120 },
+  { amounts: [730, 570, 480, 400, 330], gold: 105e3, level: 28, points: 2500 },
   { amounts: [17e3, 13500, 11400, 9800, 8200, 7200], gold: 3e6, level: 55, points: 65e3 }
 ];
+var CRAFT_CAP = [0, 2, 3, 3, 4, 4, 5, 5, 5];
+var canCraft = (kind, tier) => rankOf(kind) >= FIRST_CRAFT_RANK && tier <= CRAFT_CAP[rankOf(kind)];
 function pieceRecipe(kind, tier) {
   const { amounts, gold, ...rest } = PIECE_RECIPES[tier];
   const { cls, slot } = PIECES[kind];
@@ -2932,6 +3042,8 @@ function pay(state, recipe, count, sign) {
 }
 function forge(state, { kind, tier, count }) {
   assertMakes(Number.isInteger(kind) && PIECES[kind] && Number.isInteger(tier) && PIECE_RECIPES[tier], count);
+  if (rankOf(kind) < FIRST_CRAFT_RANK) throw new RuleError("recipe", `Pe\xE7a de n\xEDvel ${PIECES[kind].level} n\xE3o se cria na forja.`);
+  if (!canCraft(kind, tier)) throw new RuleError("recipe", `Pe\xE7a de n\xEDvel ${PIECES[kind].level} s\xF3 se cria at\xE9 ${TIERS[CRAFT_CAP[rankOf(kind)]].name}.`);
   const recipe = pieceRecipe(kind, tier);
   if (state.work.skills.forge.level < recipe.level) throw new RuleError("level", `Precisa de n\xEDvel ${recipe.level} na forja.`);
   if (PIECES[kind].level > bestLevel(state)) throw new RuleError("level", `${PIECES[kind].name} exige um her\xF3i no n\xEDvel ${PIECES[kind].level}.`);
@@ -3005,7 +3117,9 @@ function learn(skill, points) {
 }
 
 // shared/items.ts
-var FUSE_PIECES = 5;
+var FUSE_PIECES = { early: 3, full: 5 };
+var EARLY_RANK = 1;
+var piecesToFuse = (kind) => rankOf(kind) <= EARLY_RANK ? FUSE_PIECES.early : FUSE_PIECES.full;
 var MAX_BOOST = 4;
 var COMMON_BOOST = [0, 8, 13, 20];
 var BOOST_SHARE = 0.1;
@@ -3104,7 +3218,7 @@ function assertFusible(state, kind, tier, boost, all) {
   assertItem(kind, tier);
   if (TIERS[tier].fuse === 0) throw new RuleError("fuse", "Celestial \xE9 a raridade m\xE1xima.");
   if (!isIndex(boost, maxBoost(tier) + 1)) throw new RuleError("boost", "Refor\xE7o de ess\xEAncia inv\xE1lido.");
-  if (state.bag[kind][tier] < FUSE_PIECES) throw new RuleError("count", `Junte ${FUSE_PIECES} pe\xE7as iguais para fundir.`);
+  if (state.bag[kind][tier] < piecesToFuse(kind)) throw new RuleError("count", `Junte ${piecesToFuse(kind)} pe\xE7as iguais para fundir.`);
   if (state.gold < fuseCost(kind, tier)) throw new RuleError("gold", "Falta ouro para esta fus\xE3o.");
   if (state.materials.scale < TIERS[tier].fuseScales) throw new RuleError("scale", `Esta fus\xE3o gasta ${TIERS[tier].fuseScales} escamas.`);
   if (state.essence < boostCost(tier, boost)) throw new RuleError("essence", "Falta ess\xEAncia para este refor\xE7o.");
@@ -3114,13 +3228,13 @@ function fuseOnce(state, kind, tier, boost) {
   state.gold -= fuseCost(kind, tier);
   state.materials.scale -= TIERS[tier].fuseScales;
   state.essence -= boostCost(tier, boost);
-  state.bag[kind][tier] -= FUSE_PIECES;
+  state.bag[kind][tier] -= piecesToFuse(kind);
   if (success) state.bag[kind][tier + 1]++;
   const pity = state.pity[rankOf(kind)];
   pity[tier] = success ? 0 : pity[tier] + PITY_POINTS;
   return success;
 }
-var canFuseAgain = (state, kind, tier, boost) => state.bag[kind][tier] >= FUSE_PIECES && state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales && state.essence >= boostCost(tier, boost);
+var canFuseAgain = (state, kind, tier, boost) => state.bag[kind][tier] >= piecesToFuse(kind) && state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales && state.essence >= boostCost(tier, boost);
 function fuse(state, kind, tier, boost, all) {
   assertFusible(state, kind, tier, boost, all);
   const result = { made: 0, failed: 0, spent: 0 };
@@ -3236,9 +3350,6 @@ function spendCharges(state, hero, seconds) {
   return used;
 }
 
-// server/src/services/gameService.ts
-import { randomInt } from "node:crypto";
-
 // shared/advance.ts
 var HOUR_MS = 36e5;
 var AWAY = { dungeon: 12 * HOUR_MS, training: 24 * HOUR_MS, wand: 7 * 24 * HOUR_MS };
@@ -3265,6 +3376,7 @@ var newReport = (floor) => ({
   keys: {},
   slain: 0,
   essence: 0,
+  chests: [],
   floorFrom: floor,
   floorTo: floor,
   bosses: 0,
@@ -3440,7 +3552,7 @@ function slayBoss(state, hunt, report) {
   state.essence += bossEssence(hunt);
   report.slain++;
   report.essence += bossEssence(hunt);
-  dropItem(state, hunt, report, "boss");
+  gainChest(state, report, { from: hunt.id, ...rollItem(state, dropOdds(hunt, "boss"), rankIn(hunt)) });
 }
 function winSummon(state, { boss, difficulty }, report) {
   const { essence, hearts } = prizeOf(boss, difficulty);
@@ -3452,7 +3564,7 @@ function winSummon(state, { boss, difficulty }, report) {
       state.materials.heart += hearts;
       report.materials.heart = (report.materials.heart ?? 0) + hearts;
     }
-    gainPiece(state, report, rollItem(state, oddsOf(boss, difficulty), pieceRank(bestLevel(state), difficulty)));
+    gainChest(state, report, { from: `${boss}:${difficulty}`, ...rollItem(state, oddsOf(boss, difficulty), pieceRank(bestLevel(state), difficulty)) });
   }
   if (boss !== LORD) markBeaten(state, boss, difficulty);
   winWand(state, boss, difficulty, report);
@@ -3524,8 +3636,14 @@ function dropMaterial(state, hunt, report, worth = 1) {
   const [, element] = hunt.wings[wingAt(state.hunt.floor)];
   roll(extractOf(element), extractChance(bonusOf(state, "gate")));
 }
-function dropItem(state, hunt, report, source = "hunt") {
-  gainPiece(state, report, rollItem(state, dropOdds(hunt, source), rankIn(hunt)));
+function dropItem(state, hunt, report) {
+  gainPiece(state, report, rollItem(state, dropOdds(hunt, "hunt"), rankIn(hunt)));
+}
+function gainChest(state, report, chest) {
+  state.bossChests.push(chest);
+  report.chests.push(chest.from);
+  const tally = tallyOf(state);
+  tally.chests = (tally.chests ?? 0) + 1;
 }
 function gainPiece(state, report, { kind, tier }) {
   state.bag[kind][tier]++;
@@ -3572,6 +3690,7 @@ function mergeReports(a, b) {
     keys: addCounts(a.keys, b.keys),
     slain: a.slain + b.slain,
     essence: a.essence + b.essence,
+    chests: [...a.chests, ...b.chests],
     floorFrom: a.floorFrom,
     floorTo: b.floorTo,
     bosses: a.bosses + b.bosses,
@@ -3588,6 +3707,19 @@ function mergeReports(a, b) {
     rested: a.rested || b.rested
   };
 }
+
+// shared/chests.ts
+var closed = ({ from, kind }) => ({ from, level: PIECES[kind].level });
+function openChests(state, { from, level, all }) {
+  const first = state.bossChests.findIndex((chest) => chest.from === from && closed(chest).level === level);
+  const opened = all === true ? state.bossChests.splice(0) : first < 0 ? [] : state.bossChests.splice(first, 1);
+  if (!opened.length) throw new RuleError("chest", "Voc\xEA n\xE3o tem esse ba\xFA.");
+  for (const { kind, tier } of opened) state.bag[kind][tier]++;
+  return opened.map(({ kind, tier }) => ({ kind, tier })).sort((a, b) => b.tier - a.tier || a.kind - b.kind);
+}
+
+// server/src/services/gameService.ts
+import { randomInt } from "node:crypto";
 
 // shared/upgrade.ts
 var oldWork = (clock2) => ({
@@ -3845,9 +3977,10 @@ function fromVersion21(old) {
 }
 function fromVersion22(old) {
   const { capped: _capped, ...chest } = old.chest ?? {};
-  return { ...old, version: STATE_VERSION, chest: old.chest && { ...chest, rested: false } };
+  return { ...old, version: 23, chest: old.chest && { ...chest, rested: false } };
 }
-var STEPS2 = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22 };
+var fromVersion23 = (old) => ({ ...old, version: STATE_VERSION, bossChests: [], chest: old.chest && { ...old.chest, chests: [] } });
+var STEPS2 = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23 };
 function upgrade(saved) {
   let state = saved;
   while (STEPS2[state.version]) state = STEPS2[state.version](state);
@@ -3856,8 +3989,8 @@ function upgrade(saved) {
 
 // shared/view.ts
 function toView(state) {
-  const { seed: _seed, brewSeed: _brewSeed, requests: _requests, ...visible } = state;
-  return { ...visible, nextUnlock: nextUnlock(state) };
+  const { seed: _seed, brewSeed: _brewSeed, requests: _requests, bossChests, ...visible } = state;
+  return { ...visible, bossChests: bossChests.map(closed), nextUnlock: nextUnlock(state) };
 }
 
 // server/src/services/gameService.ts
@@ -3958,6 +4091,7 @@ var actions = {
     if (from >= CONFIRM_BUILDING && confirm !== true) throw new HttpError(409, "Esta obra \xE9 cara. Confirme para continuar.", { code: "confirm" });
     build(state, id, from);
   },
+  open: (state, { from, level, all }) => openChests(state, { from, level, all }),
   chest: (state) => {
     state.chest = null;
   }

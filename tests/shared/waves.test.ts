@@ -39,7 +39,7 @@ test("the captain comes alone after the last wave, and the boss has its own figh
   assert.deepEqual(lineupOf(hunt, 7, stagesOn(hunt, 7)), ["captain"]);
   assert.deepEqual(lineupOf(hunt, 7, CAPTAIN_STAGE), ["captain"]);
   assert.deepEqual(lineupOf(hunt, 10, BOSS_STAGE), ["boss"]);
-  assert.deepEqual([ROLES.captain.worth, ROLES.boss.worth, ROLES.boss.hp, ROLES.boss.atk], [6, 0, 10, 4.2]);
+  assert.deepEqual([ROLES.captain.worth, ROLES.boss.worth, ROLES.boss.hp, ROLES.boss.atk], [6, 0, 20, 1.6]);
 });
 
 test("companions bring other monsters of the same dungeon to the waves", () => {

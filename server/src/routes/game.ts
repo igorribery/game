@@ -5,6 +5,7 @@ import { refine } from "../../../shared/refine.js";
 import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, summonBoss, unlockHero, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { build, CONFIRM_BUILDING } from "../../../shared/buildings.js";
+import { openChests } from "../../../shared/chests.js";
 import { cancelOrder, forge, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
 import { readGame, startGame, withGame } from "../services/gameService.js";
@@ -47,6 +48,7 @@ const actions: Record<string, Action> = {
     if (from >= CONFIRM_BUILDING && confirm !== true) throw new HttpError(409, "Esta obra é cara. Confirme para continuar.", { code: "confirm" });
     build(state, id, from);
   },
+  open: (state, { from, level, all }) => openChests(state, { from, level, all }),
   chest: (state) => {
     state.chest = null;
   },

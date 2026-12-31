@@ -1,8 +1,11 @@
 // Regras de andar pela vila: caminho, obstáculos e chegada aos prédios. Sem tela.
+import type { RoomId } from "./nav.js";
 import { MAP, OVALS, PLACE_SPOTS, SOLIDS, type Box, type Oval } from "./village-data.js";
 
 export type PlaceId = keyof typeof PLACE_SPOTS;
 export const PLACE_IDS = Object.keys(PLACE_SPOTS) as PlaceId[];
+/** A tela que cada prédio abre. A tela `depot` é a dos Heróis: o que se guarda no Depósito está no Inventário. */
+export const roomOf = (place: PlaceId): RoomId => (place === "depot" ? "inventory" : place);
 /** Desenho de cada prédio: o pequeno, o médio ou o grande. */
 export type Phases = Readonly<Record<PlaceId, 0 | 1 | 2>>;
 export const samePhases = (a: Phases, b: Phases): boolean => PLACE_IDS.every((id) => a[id] === b[id]);

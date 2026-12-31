@@ -73,7 +73,7 @@ test("a repeated request counts once", async () => {
   const second = await p.call("/fuse", body);
   assert.deepEqual([first.status, second.status], [200, 200]);
   assert.deepEqual(first.body.result, { made: 1, failed: 0, spent: 40 });
-  assert.equal(second.body.game.bag[0][0], 4);
+  assert.equal(second.body.game.bag[0][0], 6);
   assert.equal(second.body.game.gold, 960);
 });
 
@@ -243,11 +243,11 @@ test("coming back after a year is quick and brings a chest", async () => {
 
 test("a new player forges and wears a first piece", async () => {
   const p = await player("warrior");
-  await edit(p.userId, (s) => { s.gold = 60; s.materials.metal0 = 4; });
-  assert.equal((await p.call("/unequip", { cls: "warrior", slot: 0 })).body.game.bag[0][0], 1);
-  const { game: done } = (await p.call("/forge", { kind: 0, tier: 0, count: 1 })).body;
-  assert.deepEqual([done.materials.metal0, done.bag[0][0], done.work.skills.forge.points], [0, 2, 4]);
-  assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
+  await edit(p.userId, (s) => { s.gold = 60; s.materials.metal1 = 4; s.heroes[0].level = 10; });
+  assert.equal((await p.call("/forge", { kind: 0, tier: 0, count: 1 })).status, 400, "nível 1 não se cria");
+  const { game: done } = (await p.call("/forge", { kind: 1, tier: 0, count: 1 })).body;
+  assert.deepEqual([done.materials.metal1, done.bag[1][0], done.work.skills.forge.points], [0, 1, 4]);
+  assert.equal((await p.call("/equip", { cls: "warrior", kind: 1, tier: 0 })).body.game.heroes[0].gear[0].kind, 1);
 });
 
 test("the boss order needs a key, and a second click spends no other", async () => {
@@ -287,4 +287,17 @@ test("a building goes up once per request, and the dear ones ask to confirm", as
   assert.equal((await p.game()).buildings.depot, 7);
   assert.equal((await p.call("/build", { id: "depot", from: 7, confirm: true })).body.game.buildings.depot, 8);
   assert.equal((await p.call("/build", { id: "castle", from: 1 })).status, 400);
+});
+
+test("a boss chest hides its piece until opened, and the same request opens it once", async () => {
+  const p = await player();
+  await edit(p.userId, (state) => { state.bossChests = [{ from: "rats", kind: 0, tier: 2 }, { from: "rats", kind: 0, tier: 3 }]; });
+  const { bossChests: chests } = await p.game();
+  assert.deepEqual(chests, [{ from: "rats", level: 1 }, { from: "rats", level: 1 }]);
+  const order = { requestId: "open-one-chest", from: "rats", level: 1 };
+  const { body } = await p.call("/open", order);
+  assert.deepEqual(body.result, [{ kind: 0, tier: 2 }]);
+  assert.equal((await p.call("/open", order)).body.game.bossChests.length, 1);
+  assert.deepEqual((await p.call("/open", { all: true })).body.result, [{ kind: 0, tier: 3 }]);
+  assert.equal((await p.call("/open", { all: true })).status, 400);
 });

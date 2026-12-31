@@ -5,7 +5,7 @@ import { forceOf, mendingAt, mob, xpShare, type Fighter } from "../../shared/bal
 import { attackOf, CLASS_IDS, CLASSES, healthOf, ITEM_LEVELS, kindOf, masteryOf, PIECES, slotsOf, type ClassId } from "../../shared/catalog.js";
 import { clearFloor } from "../../shared/combat.js";
 import { floorWaves, FLOORS, foeOf, goldenName, HUNT_TYPES, HUNTS, powerOn, reachOf, type Hunt } from "../../shared/dungeons.js";
-import { elixirRecipe, pieceRecipe } from "../../shared/work.js";
+import { canCraft, elixirRecipe, pieceRecipe } from "../../shared/work.js";
 import { worthOf } from "../../shared/waves.js";
 
 const FRONT: readonly ClassId[] = ["warrior", "druid", "arbalist", "archer", "warlock", "mage", "priest"];
@@ -46,7 +46,7 @@ test("the dungeons of level 200 are still closed at the last floor for a trio th
 
 test("every dungeon drops at least one material that some piece or potion asks for", () => {
   const potions = Array.from({ length: 12 }, (_, i) => Object.keys(elixirRecipe(i + 1).materials)).flat();
-  const pieces = PIECES.flatMap((_, kind) => [0, 1, 2, 3, 4, 5].flatMap((tier) => Object.keys(pieceRecipe(kind, tier as 0).materials)));
+  const pieces = PIECES.flatMap((_, kind) => [0, 1, 2, 3, 4, 5].filter((tier) => canCraft(kind, tier as 0)).flatMap((tier) => Object.keys(pieceRecipe(kind, tier as 0).materials)));
   const asked = new Set([...potions, ...pieces]);
   for (const hunt of HUNTS) assert.ok(hunt.materials.some((id) => asked.has(id)), hunt.name);
 });

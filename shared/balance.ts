@@ -1,4 +1,5 @@
 // Fórmulas de combate e evolução. Funções puras, usadas pelo servidor e pela tela.
+import { SUMMONED, type BossKit } from "./boss-skills.js";
 import { CLASSES, ELEMENT_RULES, FRONT_ORDER, MAX_TEAM, SKILLS, type ClassId, type Curve, type Element, type Foe, type SkillId } from "./catalog.js";
 import { ABILITIES, isPassive, startingAbilities, type AbilityDef, type AbilityId, type Loadout } from "./abilities.js";
 import { PASSIVES, type PassiveDef, type PassiveId } from "./passives.js";
@@ -263,6 +264,7 @@ export interface Force {
   /** Sequência de ondas da masmorra. */
   pattern: number;
   curve: Curve;
+  boss?: BossKit;
 }
 
 const guardOf = (attack: Element | null, has: (cls: ClassId) => boolean): number =>
@@ -307,7 +309,7 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
       taken: shared * (attack === null || attack === "fisico" ? throughArmor(f, attack) : 1 - elementalDefense(f, attack)),
     };
   });
-  return { strikers, foeArea: foe.area, empty: MAX_TEAM - team.length, foeDefense: foe.defense, pattern: foe.pattern ?? 0, curve: foe.curve ?? PLAIN };
+  return { strikers, foeArea: foe.area, empty: MAX_TEAM - team.length, foeDefense: foe.defense, pattern: foe.pattern ?? 0, curve: foe.curve ?? PLAIN, boss: foe.boss };
 }
 
 /** Quem tem defesa tem menos vida, na mesma medida: a força do monstro depende só do andar. */
@@ -349,7 +351,16 @@ export const strengthAt = ({ start, step }: Curve, floor: number): number => sta
 export const calmAt = ({ start }: Curve, floor: number): boolean => start === PLAIN.start && floor <= CALM_FLOORS;
 
 /** Quem está na etapa `stage` do andar. */
-export function foesAt(floor: number, stage: number, { foeDefense, foeArea, pattern, curve }: Pick<Force, "foeDefense" | "foeArea" | "pattern" | "curve">): FoeUnit[] {
+export function foesAt(floor: number, stage: number, { foeDefense, foeArea, pattern, curve, boss }: Pick<Force, "foeDefense" | "foeArea" | "pattern" | "curve" | "boss">): FoeUnit[] {
   const { hp, atk } = mob(strengthAt(curve, floor), foeDefense);
-  return waveAt(floor, stage, pattern, foeArea > 0, calmAt(curve, floor)).map((role) => ({ role, hp: hp * ROLES[role].hp, atk: atk * ROLES[role].atk }));
+  return waveAt(floor, stage, pattern, foeArea > 0, calmAt(curve, floor)).map((role) => {
+    const kit = role === "boss" ? boss : undefined;
+    return { role, hp: hp * ROLES[role].hp * (kit?.hp ?? 1), atk: atk * ROLES[role].atk * (kit?.atk ?? 1) };
+  });
+}
+
+/** Os monstros que o boss chama: filhotes da força do andar. */
+export function summonedAt(floor: number, { foeDefense, curve }: Pick<Force, "foeDefense" | "curve">): FoeUnit[] {
+  const { hp, atk } = mob(strengthAt(curve, floor), foeDefense);
+  return Array.from({ length: SUMMONED }, () => ({ role: "small", hp: hp * ROLES.small.hp, atk: atk * ROLES.small.atk }));
 }

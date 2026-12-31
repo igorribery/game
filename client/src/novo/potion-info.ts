@@ -5,6 +5,7 @@ import { POTION_SECONDS, POTIONS, suits, type PotionId, type PotionUse } from ".
 import type { Hero } from "../../../shared/state.js";
 import { duration, percent } from "./format.js";
 import { flask } from "./icons.js";
+import { toggle } from "./ui.js";
 
 /** Ex.: "20% menos dano". */
 export const AIR_LOSS = `${percent(1 - HEAVY_AIR)} menos dano`;
@@ -38,7 +39,7 @@ export function buffRow(hero: Hero): string {
   const { cls, autoPotions } = hero;
   const { name } = CLASSES[cls];
   return `<div class="buffs"><ul aria-label="Poções de ${name}">${(["attack", "guard", "xp"] as const).map((use) => buffItem(hero, use)).join("")}</ul>
-    <button class="btn sm ${autoPotions ? "go" : ""}" data-key="auto-${cls}" data-do="auto-potions" data-cls="${cls}" data-on="${!autoPotions}" aria-pressed="${autoPotions}" aria-label="Poções automáticas: ${name}" title="${autoPotions ? "Ligado" : "Desligado"}. Ligado, ele bebe sozinho a poção mais forte que serve ao andar, uma de cada tipo, enquanto houver estoque">Auto</button></div>`;
+    ${toggle(autoPotions, "Auto", `auto-${cls}`, "auto-potions", `data-cls="${cls}" data-on="${!autoPotions}" aria-label="Poções automáticas: ${name}" title="${autoPotions ? "Ligado" : "Desligado"}. Ligado, ele bebe sozinho a poção mais forte que serve ao andar, uma de cada tipo, enquanto houver estoque"`, { size: "small" })}</div>`;
 }
 
 /** Os heróis da conta que aproveitam a poção. */

@@ -42,13 +42,14 @@ const MENU: readonly (readonly Entry[])[] = [
 /** Nome da tela, para o título da aba do navegador. */
 export const labelOf = (screen: Screen): string => MENU.flat().find((entry) => entry.screen === screen)!.label;
 
-const entryButton = ({ label, icon, screen }: Entry, current: Screen): string => screen
-  ? `<button data-key="menu-${screen}" data-do="open" data-screen="${screen}" ${screen === current ? 'aria-current="page"' : ""}>${art(icon)}<span>${label}</span></button>`
+/** `news`: quantos baús esperam para ser abertos, no Inventário. */
+const entryButton = ({ label, icon, screen }: Entry, current: Screen, news: number): string => screen
+  ? `<button data-key="menu-${screen}" data-do="open" data-screen="${screen}" ${screen === current ? 'aria-current="page"' : ""}>${art(icon)}<span>${label}</span>${news ? `<b class="news" title="Baús para abrir">${whole(news)}</b>` : ""}</button>`
   : `<button disabled title="${label}, em breve" aria-label="${label}, em breve">${art(icon)}<span>${label}</span></button>`;
 
 /** Um traço separa os grupos. */
-export function renderMenu(root: HTMLElement, current: Screen): void {
-  paint(root, MENU.map((entries) => entries.map((entry) => entryButton(entry, current)).join("")).join("<i></i>"));
+export function renderMenu(root: HTMLElement, current: Screen, chests = 0): void {
+  paint(root, MENU.map((entries) => entries.map((entry) => entryButton(entry, current, entry.screen === "inventory" ? chests : 0)).join("")).join("<i></i>"));
 }
 
 const coin = (icon: IconId, name: string, amount: number): string =>

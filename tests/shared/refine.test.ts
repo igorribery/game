@@ -76,9 +76,9 @@ test("refining refuses an empty place, the maximum and a missing price, changing
 
 test("a refined piece is stored apart, keeps its level and is not spent by the fusion", () => {
   const s = rich(5);
-  s.bag[SWORD][2] = 5;
+  s.bag[SWORD][2] = 3;
   unequip(s, "warrior", SWORD_SLOT);
-  assert.deepEqual([s.bag[SWORD][2], s.refined], [5, [{ kind: SWORD, tier: 2, plus: 5 }]]);
+  assert.deepEqual([s.bag[SWORD][2], s.refined], [3, [{ kind: SWORD, tier: 2, plus: 5 }]]);
   fuse(s, SWORD, 2, 0, true);
   assert.deepEqual([s.bag[SWORD][2], s.refined.length], [0, 1]);
   for (const plus of [4, -1, "5" as never]) refusesUnchanged(s, () => equip(s, "warrior", SWORD, 2, plus));

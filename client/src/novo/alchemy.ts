@@ -13,7 +13,7 @@ import { duration, whole } from "./format.js";
 import { flask } from "./icons.js";
 import { goTo } from "./nav.js";
 import { AIR_LOSS, amountOf, effectOf, POTION_TIME, potionIcon, takersOf, USES } from "./potion-info.js";
-import { portrait, say, screenTitle, send, toggle, type Tab, tags, emptyState } from "./ui.js";
+import { portrait, say, screenTitle, send, toggle, type Tab, tags, emptyState, button } from "./ui.js";
 import { handleWork, queueBoard, recipeSheet, resetCount, skillBar, typeCount } from "./workshop.js";
 
 type Shelf = "elixir" | PotionUse;
@@ -48,7 +48,7 @@ export const openGrade = (grade: number): void => openAt({ grade });
 export const openPotion = (potion: PotionId): void => openAt({ potion });
 
 const FRAME = `<section class="box brew-top"><div class="in">${screenTitle("Alquimia")}<div data-part="skill"></div></div></section>
-  <section class="box grades"><header><div class="row" role="group" aria-label="Tipo de poção" data-part="tabs"></div></header><div class="in"><div data-part="about"></div><div class="brew-rows" data-part="rows" data-scroll="brews"></div></div></section>
+  <section class="box grades"><header><div class="rail" role="group" aria-label="Tipo de poção" data-part="tabs"></div></header><div class="in"><div data-part="about"></div><div class="brew-rows" data-part="rows" data-scroll="brews"></div></div></section>
   <section class="box recipe"><header><h2 data-part="title"></h2></header><div class="in" data-part="recipe"></div></section>
   <section class="box work"><header><h2>Trabalho</h2></header><div class="in" data-part="board"></div></section>`;
 
@@ -122,7 +122,7 @@ function takers(view: GameView, id: PotionId): string {
   return `<h3>Dar a um herói</h3><div class="takers">${heroes.map(({ cls, buffs }) => {
     const now = buffs[use];
     const note = now?.id === id ? `Falta ${duration(now.left)}` : now ? `Troca ${amountOf(now.id)}` : "Beber agora";
-    return `<button class="btn" data-key="drink-${cls}" data-do="drink" data-cls="${cls}" ${!view.potions[id] || now?.id === id ? "disabled" : ""}>${portrait(cls)}<span><b>${CLASSES[cls].name}</b><small>${note}</small></span></button>`;
+    return button(`${portrait(cls)}<span><b>${CLASSES[cls].name}</b><small>${note}</small></span>`, `drink-${cls}`, "drink", { attrs: `data-cls="${cls}"`, off: !view.potions[id] || now?.id === id });
   }).join("")}</div>`;
 }
 

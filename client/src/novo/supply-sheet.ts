@@ -5,7 +5,7 @@ import { extractElement, MATERIALS, type MaterialId } from "../../../shared/mate
 import { POTIONS, type PotionId } from "../../../shared/potions.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { elixirRecipe, HORN_FROM_GRADE, LOT_DOSES, pieceRecipe, PIECE_RECIPES, type Recipe } from "../../../shared/work.js";
+import { canCraft, elixirRecipe, HORN_FROM_GRADE, LOT_DOSES, pieceRecipe, PIECE_RECIPES, type Recipe } from "../../../shared/work.js";
 import { MAX_GRADE, spotRow, spotsOf } from "./elixir-info.js";
 import { whole } from "./format.js";
 import { flask } from "./icons.js";
@@ -35,7 +35,7 @@ function pieceRows(view: GameView, id: MaterialId): string[] {
   const best = bestLevel(view);
   const found = PIECES.flatMap(({ cls, level }, kind) => {
     if (!team.has(cls)) return [];
-    const tier = PIECE_RECIPES.findIndex((_, one) => pieceRecipe(kind, one as Tier).materials[id]) as Tier | -1;
+    const tier = PIECE_RECIPES.findIndex((_, one) => canCraft(kind, one as Tier) && pieceRecipe(kind, one as Tier).materials[id]) as Tier | -1;
     return tier < 0 ? [] : [{ kind, tier: tier as Tier, level, need: pieceRecipe(kind, tier as Tier).materials[id]! }];
   });
   // Primeiro o que já dá para usar; dentro disso, a raridade mais baixa e o nível mais alto.
@@ -74,7 +74,7 @@ function materialUses(view: GameView, id: MaterialId): string[] {
   if (id === "slime") return [...elixirRows(view, id), potionRow(view, "guard_fogo_0", "1 muco + extrato", "Poções Menores"), potionRow(view, "guard_fogo_1", "1 muco + 2 extratos", "Poções Médias")];
   if (id === "horn") return [...elixirRows(view, id), potionRow(view, "guard_fogo_2", "1 pó + 3 extratos", "Poções Fortes")];
   if (id === "scale") {
-    return TIERS.flatMap(({ fuseScales }, tier) => (fuseScales ? [use(materialIcon(id), `Fusão para ${TIERS[tier + 1].name}`, `5 peças ${TIERS[tier].name}`,
+    return TIERS.flatMap(({ fuseScales }, tier) => (fuseScales ? [use(materialIcon(id), `Fusão para ${TIERS[tier + 1].name}`, `peças iguais, ${TIERS[tier].name}`,
       `${whole(view.materials.scale)} / ${whole(fuseScales)}`, view.materials.scale < fuseScales)] : []));
   }
   return pieceRows(view, id);

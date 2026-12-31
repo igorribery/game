@@ -1,4 +1,5 @@
 // Dados do jogo: vocações, maestrias, elementos, peças e raridades. Os materiais ficam em materials.ts. Os números vêm do desenho.
+import type { BossKit } from "./boss-skills.js";
 
 export type ClassId = "warrior" | "priest" | "mage" | "druid" | "warlock" | "archer" | "arbalist";
 export type SkillId = "attack" | "defense" | "resistance" | "healing" | "blessing" | "fire" | "lightning" | "ice" | "earth" | "dark" | "bow" | "holy" | "crossbow" | "penetration" | "lifesteal";
@@ -105,6 +106,8 @@ export const WAND_IDS = SKILL_IDS.filter((id): id is WandId => id !== "defense")
 
 /** Níveis em que há itens novos. O herói precisa ter o nível do item para usar. */
 export const ITEM_LEVELS = [1, 10, 25, 40, 55, 70, 100, 150, 250] as const;
+/** A primeira faixa que a forja cria. As peças de nível 1 só caem: o time sai dela em hora e meia. */
+export const FIRST_CRAFT_RANK = 1;
 /** Quanto o ouro da forja e da fusão cresce com o nível do item. */
 export const LEVEL_GOLD = [1, 1.5, 2.5, 4, 6, 8, 12, 14, 18] as const;
 
@@ -296,4 +299,6 @@ export interface Foe {
   area: number;
   /** Sequência de ondas da masmorra. */
   pattern?: number;
+  /** Habilidades, vida e ataque do boss. Só vale na luta dele. */
+  boss?: BossKit;
 }

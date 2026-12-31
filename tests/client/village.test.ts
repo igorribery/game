@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAP, OVALS, PLACE_SPOTS } from "../../client/src/novo/village-data.js";
-import { createVillage as openVillage, groundOf, PLACE_IDS, type Phases, type PlaceId, type Village } from "../../client/src/novo/village.js";
+import { createVillage as openVillage, groundOf, PLACE_IDS, roomOf, type Phases, type PlaceId, type Village } from "../../client/src/novo/village.js";
 
 const TICK = 1 / 60;
 const all = (phase: 0 | 1 | 2): Phases => Object.fromEntries(PLACE_IDS.map((id) => [id, phase])) as Record<PlaceId, 0 | 1 | 2>;
@@ -152,4 +152,8 @@ test("uma pausa longa da aba não joga o boneco para longe", () => {
   village.steer(-1, 0);
   village.tick(30);
   assert.ok(MAP.start[0] - village.walker.x < 30);
+});
+
+test("the depot opens the inventory, and every other building opens its own screen", () => {
+  assert.deepEqual(PLACE_IDS.map(roomOf), PLACE_IDS.map((id) => (id === "depot" ? "inventory" : id)));
 });

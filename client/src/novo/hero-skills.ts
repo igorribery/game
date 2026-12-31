@@ -9,7 +9,7 @@ import type { GameView } from "../../../shared/view.js";
 import { chargesOf, SECONDS_PER_CHARGE, trainerName, WAND_POINTS_PER_MINUTE, wandOf } from "../../../shared/wands.js";
 import { decimal, duration, percent, whole } from "./format.js";
 import { art, wandIcon } from "./icons.js";
-import { bar, elementIcon, toggle } from "./ui.js";
+import { bar, elementIcon, toggle, button } from "./ui.js";
 
 const PLAIN_ICONS: Readonly<Partial<Record<SkillId, Parameters<typeof art>[0]>>> = { blessing: "life", lifesteal: "life", penetration: "attack" };
 export const skillIcon = (id: SkillId): string => {
@@ -19,15 +19,15 @@ export const skillIcon = (id: SkillId): string => {
 
 function focusButton({ cls, focus }: Hero, id: SkillId): string {
   const on = focus === id;
-  return toggle(on, on ? "Focada" : "Focar", `focus-${id}`, "focus", `data-cls="${cls}" data-skill="${id}"`, `aria-label="Focar o treino em ${SKILLS[id].name}"`);
+  return toggle(on, on ? "Focada" : "Focar", `focus-${id}`, "focus", `data-cls="${cls}" data-skill="${id}" aria-label="Focar o treino em ${SKILLS[id].name}"`, { size: "small" });
 }
 
 /** Sem cargas, o botão leva à loja. */
 function wandButton({ cls, wand }: Hero, id: WandId, charges: number): string {
   const name = trainerName(id);
-  if (charges <= 0) return `<button class="btn sm" data-key="to-shop-${id}" data-do="shop" data-cls="${cls}" aria-label="Comprar ${name}">Comprar</button>`;
+  if (charges <= 0) return button("Comprar", `to-shop-${id}`, "shop", { size: "small", attrs: `data-cls="${cls}" aria-label="Comprar ${name}"` });
   const on = wand === id;
-  return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}"`, `aria-label="Usar ${name}"`);
+  return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}" aria-label="Usar ${name}"`, { size: "small" });
 }
 
 /** A passiva soma ao dano do time e tira do dano recebido a mesma parte; a Égide só protege. */
@@ -77,7 +77,7 @@ function skillInfo(view: GameView, hero: Hero, id: SkillId, action = ""): string
 
 /** Só para ver: o foco e as armas de treino ficam na tela Treino. */
 export const masteryList = (view: GameView, hero: Hero): string =>
-  `<ul class="skills">${CLASSES[hero.cls].skills.map((id) => `<li>${skillInfo(view, hero, id)}</li>`).join("")}</ul><button class="btn" data-key="to-training" data-do="to-training">Mudar o foco em Treino</button>`;
+  `<ul class="skills">${CLASSES[hero.cls].skills.map((id) => `<li>${skillInfo(view, hero, id)}</li>`).join("")}</ul>${button("Mudar o foco em Treino", "to-training", "to-training")}`;
 
 /** A arma que sobe a maestria, em um botão só. A Defesa não tem a sua: sobe com a do Ataque. */
 function wandSlot(hero: Hero, skill: SkillId, charges: number): string {
@@ -106,6 +106,6 @@ function trainingRow(view: GameView, hero: Hero, id: SkillId): string {
 }
 
 export function trainingSkills(view: GameView, hero: Hero): string {
-  const all = toggle(hero.focus === null, "Todas juntas", `all-${hero.cls}`, "all", `data-cls="${hero.cls}"`, 'title="Treinar todas juntas"');
+  const all = toggle(hero.focus === null, "Todas juntas", `all-${hero.cls}`, "all", `data-cls="${hero.cls}" title="Treinar todas juntas"`);
   return `<div class="row">${all}</div><ul class="train">${CLASSES[hero.cls].skills.map((id) => trainingRow(view, hero, id)).join("")}</ul>`;
 }

@@ -32,14 +32,14 @@ test("the eight bosses show their counters, and the invocation stays off without
   const html = await screen(state, "ignivar");
   assert.equal(html.match(/data-do="view"/g)!.length, 8);
   assert.match(html, /1\.500 de 2\.000 abates/);
-  assert.match(html, /data-do="summon" disabled/);
+  assert.match(html, /data-do="summon" data-main disabled/);
 });
 
 test("with the kills saved up the invocation opens, at the price of the difficulty", async () => {
   const state = kingdom();
   state.souls.fogo = 5200;
-  assert.match(await screen(state, "ignivar", "hard"), /data-do="summon" >Invocar \(5\.000 abates\)/);
-  assert.match(await screen(state, "ignivar", "inferno"), /data-do="summon" disabled/);
+  assert.match(await screen(state, "ignivar", "hard"), /data-do="summon" data-main>Invocar \(5\.000 abates\)/);
+  assert.match(await screen(state, "ignivar", "inferno"), /data-do="summon" data-main disabled/);
 });
 
 test("the Lord asks for the seven", async () => {
@@ -94,7 +94,7 @@ test("the invocation is off while the team fights a dungeon boss", async () => {
   const state = kingdom();
   state.souls.fogo = 5000;
   state.hunt.challenge = true;
-  assert.match(await screen(state, "ignivar"), /data-do="summon" disabled/);
+  assert.match(await screen(state, "ignivar"), /data-do="summon" data-main disabled/);
 });
 
 const faces = (html: string) => [...html.matchAll(/<button class="face( done)?"[^>]*data-id="(\w+)"/g)].map(([, done, id]) => ({ id, done: !!done }));

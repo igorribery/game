@@ -1,9 +1,11 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
 import type { ClassId, Tier } from "../../../shared/catalog.js";
+import type { ClosedChest } from "../../../shared/chests.js";
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
 import { resetGrade } from "./alchemy.js";
-import { openBagWith, resetBag, showHero } from "./bag.js";
+import { openBagWith, openBagWithChest, resetBag, showHero } from "./bag.js";
 import { setupChest } from "./chest.js";
+import { announceChests, setupLoot } from "./boss-loot.js";
 import { setupChoice } from "./choose.js";
 import { chosenRuler, forgetRuler, setupCrown } from "./crown.js";
 import { byId, focusFirst, onAction, showInside } from "./dom.js";
@@ -29,7 +31,7 @@ import { createStore, type Status } from "./store.js";
 import { setupTips } from "./tips.js";
 import { enterScreen, popIn } from "./transitions.js";
 import { openDialog, say, send, TITLE, type After } from "./ui.js";
-import { createVillage } from "./village.js";
+import { createVillage, roomOf } from "./village.js";
 import { createVillageScreen, phasesOf, type VillageScreen } from "./village-screen.js";
 import { busyAt, resetCount, tickWork } from "./workshop.js";
 
@@ -64,7 +66,7 @@ function pageOf(status: Status): string {
 // ---------- telas ----------
 function renderVillage(): void {
   const view = store.view!;
-  village ??= createVillageScreen(createVillage(busyAt(view), phasesOf(view)), calm, openScreen);
+  village ??= createVillageScreen(createVillage(busyAt(view), phasesOf(view)), calm, (place) => openScreen(roomOf(place)));
   village.show(view, isSaving());
   renderGroup(byId("group"), view);
   renderLive(view);
@@ -98,7 +100,8 @@ function renderGame(): void {
   byId("battle").hidden = screen !== "battle";
   panel.hidden = screen === "village" || screen === "battle";
   document.title = `${labelOf(screen)} · Ashoria`;
-  renderMenu(byId("menu"), screen);
+  renderMenu(byId("menu"), screen, store.view!.bossChests.length);
+  announceChests(store.report);
   renderProfile(store.view!);
   if (screen !== "village") village?.hide();
   if (screen === "village") renderVillage();
@@ -201,7 +204,6 @@ function render(): void {
   byId("signout").hidden = page !== "choose" && page !== "crown";
   for (const id of ["menu", "purse", "profile"]) byId(id).hidden = page !== "game";
   byId("energy").setAttribute("aria-pressed", String(isSaving()));
-  byId("energy").classList.toggle("go", isSaving());
   byId("energy").textContent = isSaving() ? "Ligado" : "Desligado";
   if (page === "login") setToken(null);
   if (page !== "crown") updateChest();
@@ -240,6 +242,10 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   if (action === "pick") {
     openBagWith(Number(data.kind), Number(data.tier) as Tier, Number(data.plus ?? 0));
     return openScreen("depot");
+  }
+  if (action === "pick-chest") {
+    openBagWithChest({ from: data.from as ClosedChest["from"], level: Number(data.level) });
+    return openScreen("inventory");
   }
   if (action === "fold") toggleFold();
   else if (action === "widen") toggleWide();
@@ -285,6 +291,7 @@ function signOut(): void {
 }
 
 const updateChest = setupChest(store);
+setupLoot(store);
 setNavigator(openScreen);
 onAction(byId("panel"), (action, data, keyboard) => void handlePanel(action, data, keyboard));
 for (const id of ["menu", "group", "live", "battle"]) onAction(byId(id), (action, data) => void handleGame(action, data));

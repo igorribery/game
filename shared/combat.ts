@@ -1,7 +1,8 @@
 // A luta golpe a golpe. O servidor usa o resultado, e a tela encena os mesmos acontecimentos.
 import { isChief, wavesOf } from "./waves.js";
 import { TRIGGER_LIFE, type AbilityId } from "./abilities.js";
-import { calmAt, foesAt, forceOf, HEAL_CAPS, NEUTRAL, type Fighter, type Force, type Power, type Striker } from "./balance.js";
+import { furyAt, MAX_SUMMONS, secondsOf, SKILL_EVERY, SKILL_FIRST, type BossKit, type BossSkillId } from "./boss-skills.js";
+import { calmAt, foesAt, forceOf, summonedAt, HEAL_CAPS, NEUTRAL, type Fighter, type Force, type Power, type Striker } from "./balance.js";
 import type { Foe } from "./catalog.js";
 
 /** Segundos entre os ataques dos monstros, e o momento do primeiro. */
@@ -63,6 +64,8 @@ export type CombatEvent = { at: number } & (
   | { type: "shots"; shots: { mob: number; hero: number; amount: number; life: number }[] }
   | { type: "heal"; hero: number; target: number; amount: number; life: number; ability?: AbilityId }
   | { type: "fall"; hero: number }
+  /** O boss usa uma habilidade: por quantos segundos pega cada herói, e quem ele chamou. */
+  | { type: "boss"; skill: BossSkillId; heroes: { hero: number; lasts: number }[]; called: { mob: number; hp: number }[] }
   /** O herói é mais lento que o da frente: entra na luta `seconds` depois. */
   | { type: "late"; hero: number; seconds: number }
   /** O Guerreiro anda até quem ataca de longe antes de bater. */
@@ -115,12 +118,15 @@ interface Actor {
   haste: Effect;
   guard: Effect;
   immuneUntil: number;
+  /** Atordoado ou jogado longe, e sem poder usar habilidades. */
+  heldUntil: number;
+  silencedUntil: number;
 }
 
 /** Sem `vital` é o começo do andar: vida cheia e habilidades prontas. */
 const newActor = (is: Striker, id: number, vital: Vital | undefined): Actor => ({
   id, is, hp: is.maxLife * (vital?.life ?? 1), nextHit: id * OPENING_GAP, ready: is.powers.map((power, slot) => vital?.ready[slot] ?? 0),
-  casting: -1, castEnd: 0, arriveAt: 0, busyUntil: 0, power: none(), mark: { ...none(), mob: -1 }, haste: none(), guard: none(), immuneUntil: 0,
+  casting: -1, castEnd: 0, arriveAt: 0, busyUntil: 0, power: none(), mark: { ...none(), mob: -1 }, haste: none(), guard: none(), immuneUntil: 0, heldUntil: 0, silencedUntil: 0,
 });
 
 /** Dano que segue depois do acerto, igual a cada segundo. */
@@ -140,6 +146,11 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   let now = 0;
   let mobAt = MOB_FIRST;
   let shotAt = foes.some(({ role }) => role === "shooter") ? SHOT_FIRST : Infinity;
+  const isBoss = foes[0].role === "boss";
+  const kit = isBoss ? force.boss : undefined;
+  let skillAt = kit?.skills.length ? SKILL_FIRST : Infinity;
+  let used = 0;
+  let calls = 0;
   let volleys = 0;
   let beats = 0;
   let healedAt = 0;
@@ -188,8 +199,23 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   /** Avisa quem acabou de cair e passa ao próximo vivo. */
   function buryDead(wounded: readonly { mob: number; hp: number }[]): void {
     for (const { mob, hp } of wounded) if (hp === 0) on?.({ at: now, type: "kill", mob });
-    while (target < mobs.length && mobs[target] === 0) target++;
+    if (isBoss) aimAtBoss();
+    else while (target < mobs.length && mobs[target] === 0) target++;
     closeIn();
+  }
+
+  /** Quem o boss chamou vem antes dele. Caindo o boss, eles caem junto e a luta acaba. */
+  function aimAtBoss(): void {
+    const next = mobs.findIndex((hp, mob) => mob > 0 && hp > 0);
+    if (mobs[0] > 0) {
+      target = Math.max(0, next);
+      return;
+    }
+    for (const mob of aliveMobs()) {
+      mobs[mob] = 0;
+      on?.({ at: now, type: "kill", mob });
+    }
+    target = mobs.length;
   }
 
   function strike(actor: Actor): void {
@@ -220,7 +246,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     const free = Math.max(now, actor.busyUntil);
     let at = Math.max(free, actor.nextHit);
     for (let slot = 0; slot < actor.ready.length; slot++) {
-      const ready = Math.max(free, actor.ready[slot]);
+      const ready = Math.max(free, actor.ready[slot], actor.silencedUntil);
       if (ready <= at && !actor.is.powers[slot].def.instant && isWanted(actor, actor.is.powers[slot])) at = ready;
     }
     return at;
@@ -228,7 +254,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
 
   function act(actor: Actor): void {
     if (actor.casting >= 0) return release(actor);
-    const slot = actor.ready.findIndex((ready, i) => ready <= now && !actor.is.powers[i].def.instant && isWanted(actor, actor.is.powers[i]));
+    const slot = actor.silencedUntil > now ? -1 : actor.ready.findIndex((ready, i) => ready <= now && !actor.is.powers[i].def.instant && isWanted(actor, actor.is.powers[i]));
     if (slot < 0) return strike(actor);
     startCast(actor, slot, now);
     if (actor.castEnd <= now) release(actor);
@@ -267,8 +293,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     const crit = critOf(is);
     const main = target;
     const hits: Wound[] = [], amounts: number[] = [];
-    for (let mob = main; mob < mobs.length; mob++) {
-      if (mobs[mob] <= 0) continue;
+    for (const mob of [main, ...aliveMobs().filter((other) => other !== main)]) {
       const boost = crit * boostOf(actor, mob);
       const finishing = def.execute && mobs[mob] < foes[mob].hp * def.execute.below ? def.execute.times : 1;
       const amount = (mob === main ? hit : splash) * boost * finishing;
@@ -376,7 +401,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   // ---------- monstros ----------
   const aliveMobs = (): number[] => foes.flatMap((_, mob) => (mobs[mob] > 0 ? [mob] : []));
   const awake = (mob: number): boolean => stunned[mob] < now;
-  const attackOf = (group: readonly number[]): number => group.reduce((sum, mob) => sum + foes[mob].atk * (1 - active(slowed[mob])), 0) * MOB_EVERY;
+  const attackOf = (group: readonly number[]): number => group.reduce((sum, mob) => sum + foes[mob].atk * (1 - active(slowed[mob])), 0) * MOB_EVERY * (isBoss ? furyAt(now) : 1);
 
   function hurt(actor: Actor, blow: number): { hero: number; amount: number; life: number } {
     const { lastStand, manaShield } = actor.is.passive;
@@ -397,7 +422,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     mobAt = now + MOB_EVERY;
     const alive = aliveMobs().filter(awake);
     const boss = isChief(foes[0].role);
-    const area = ++beats % AREA_EVERY === 0 && force.foeArea > 0 && (boss || alive.some((mob) => foes[mob].role === "caster"));
+    const area = ++beats % AREA_EVERY === 0 && force.foeArea > 0 && (boss ? alive.includes(0) : alive.some((mob) => foes[mob].role === "caster"));
     const close = alive.filter((mob) => foes[mob].role !== "shooter");
     if (!close.length) return;
     const blow = attackOf(close);
@@ -428,6 +453,50 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     countFallen(standing);
   }
 
+  /** A próxima habilidade do boss. Atordoado, ele espera acordar. */
+  function useSkill({ skills, might }: BossKit): void {
+    if (!awake(0)) {
+      skillAt = stunned[0] + SCRATCH;
+      return;
+    }
+    skillAt = now + SKILL_EVERY;
+    const skill = skills[used++ % skills.length];
+    if (skill === "summon") return call();
+    const seconds = secondsOf(skill, might);
+    const caught = present().filter(({ immuneUntil }) => immuneUntil <= now);
+    // Ninguém volta antes de quem está na frente.
+    const front = seconds * (caught[0]?.is.stride ?? 1);
+    const heroes = caught.map((actor) => {
+      const lasts = skill === "push" ? Math.max(front, seconds * actor.is.stride) : seconds;
+      actor.casting = -1; // a magia no meio se perde, e ele a começa de novo
+      if (skill === "silence") actor.silencedUntil = now + lasts;
+      else hold(actor, lasts);
+      if (skill === "push") actor.arriveAt = now + lasts;
+      return { hero: actor.id, lasts };
+    });
+    on?.({ at: now, type: "boss", skill, heroes, called: [] });
+  }
+
+  function hold(actor: Actor, seconds: number): void {
+    actor.heldUntil = now + seconds;
+    actor.busyUntil = Math.max(actor.busyUntil, actor.heldUntil);
+    actor.nextHit = Math.max(actor.nextHit, actor.busyUntil);
+  }
+
+  /** Só chama mais quando os anteriores já caíram. */
+  function call(): void {
+    if (calls >= MAX_SUMMONS || aliveMobs().length > 1) return;
+    calls++;
+    const called = summonedAt(floor, force).map((unit) => {
+      foes.push(unit);
+      stunned.push(0);
+      slowed.push(none());
+      return { mob: mobs.push(unit.hp) - 1, hp: unit.hp };
+    });
+    aimAtBoss();
+    on?.({ at: now, type: "boss", skill: "summon", heroes: [], called });
+  }
+
   function mostWounded(): Actor {
     let worst: Actor | null = null;
     for (const actor of present()) if ((!worst || actor.hp / actor.is.maxLife < worst.hp / worst.is.maxLife)) worst = actor;
@@ -446,6 +515,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     const span = now - healedAt;
     healedAt = now;
     for (const actor of present()) {
+      if (actor.heldUntil > now) continue;
       const { healing, mending, passive: { regen } } = actor.is;
       if (regen) mend(actor, actor, regen * actor.is.maxLife * span);
       if (healing) {
@@ -495,7 +565,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   }
 
   while (true) {
-    let at = Math.min(mobAt, shotAt, healedAt + HEAL_EVERY);
+    let at = Math.min(mobAt, shotAt, skillAt, healedAt + HEAL_EVERY);
     let actor: Actor | null = null;
     let burn: Burn | null = null;
     let instant = -1;
@@ -506,7 +576,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
       for (let slot = 0; slot < one.ready.length; slot++) {
         const power = one.is.powers[slot];
         if (!power.def.instant || !isWanted(one, power)) continue;
-        const ready = Math.max(now, one.ready[slot], one.arriveAt);
+        const ready = Math.max(now, one.ready[slot], one.arriveAt, one.heldUntil, one.silencedUntil);
         if (ready <= at) [at, actor, instant] = [ready, one, slot]; // passa na frente de quem agiria no mesmo instante
       }
     }
@@ -520,7 +590,8 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
       healWounded();
       return finish(true);
     }
-    if (now === mobAt) mobsAttack();
+    if (now === skillAt) useSkill(kit!);
+    else if (now === mobAt) mobsAttack();
     else if (now === shotAt) shoot();
     else healWounded();
     if (hopeless()) return finish(false);

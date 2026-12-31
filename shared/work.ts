@@ -1,7 +1,7 @@
 // O trabalho do rei: receitas, a forja, que entrega na hora, a fila da alquimia e a skill de cada lugar.
 import { mob } from "./balance.js";
 import { bonusOf } from "./buildings.js";
-import { LEVEL_GOLD, PIECES, placeOf, rankOf, type Kind, type Tier } from "./catalog.js";
+import { FIRST_CRAFT_RANK, LEVEL_GOLD, PIECES, placeOf, rankOf, TIERS, type Kind, type Tier } from "./catalog.js";
 import { MATERIALS, materialsOf, type MaterialId } from "./materials.js";
 import { isPotion, POTIONS } from "./potions.js";
 import { step } from "./rng.js";
@@ -41,11 +41,15 @@ interface TierRecipe extends Omit<Recipe, "materials"> {
 export const PIECE_RECIPES: readonly TierRecipe[] = [
   { amounts: [4], gold: 20, level: 1, points: 4 },
   { amounts: [6, 4], gold: 100, level: 5, points: 10 },
-  { amounts: [13, 10, 9], gold: 600, level: 15, points: 32 },
-  { amounts: [42, 32, 26, 20], gold: 4000, level: 30, points: 120 },
-  { amounts: [730, 570, 480, 400, 330], gold: 105_000, level: 40, points: 2500 },
+  { amounts: [13, 10, 9], gold: 600, level: 10, points: 32 },
+  { amounts: [42, 32, 26, 20], gold: 4000, level: 18, points: 120 },
+  { amounts: [730, 570, 480, 400, 330], gold: 105_000, level: 28, points: 2500 },
   { amounts: [17_000, 13_500, 11_400, 9800, 8200, 7200], gold: 3_000_000, level: 55, points: 65_000 },
 ];
+
+/** A maior raridade que a forja cria em cada nível de ITEM_LEVELS, a partir de FIRST_CRAFT_RANK. Acima dela a peça só vem de queda ou fusão: ninguém fica no nível baixo tempo bastante para pagar uma Mítica. */
+export const CRAFT_CAP: readonly Tier[] = [0, 2, 3, 3, 4, 4, 5, 5, 5];
+export const canCraft = (kind: Kind, tier: Tier): boolean => rankOf(kind) >= FIRST_CRAFT_RANK && tier <= CRAFT_CAP[rankOf(kind)];
 
 /** Os materiais são da faixa de nível da peça e da faixa logo antes. O nível também encarece o ouro. */
 export function pieceRecipe(kind: Kind, tier: Tier): Recipe {
@@ -96,6 +100,8 @@ function pay(state: GameState, recipe: Recipe, count: number, sign: 1 | -1): voi
 /** Faz as peças na hora: paga, entrega e dá os pontos de skill. */
 export function forge(state: GameState, { kind, tier, count }: PieceOrder): void {
   assertMakes(Number.isInteger(kind) && PIECES[kind] && Number.isInteger(tier) && PIECE_RECIPES[tier], count);
+  if (rankOf(kind) < FIRST_CRAFT_RANK) throw new RuleError("recipe", `Peça de nível ${PIECES[kind].level} não se cria na forja.`);
+  if (!canCraft(kind, tier)) throw new RuleError("recipe", `Peça de nível ${PIECES[kind].level} só se cria até ${TIERS[CRAFT_CAP[rankOf(kind)]].name}.`);
   const recipe = pieceRecipe(kind, tier);
   if (state.work.skills.forge.level < recipe.level) throw new RuleError("level", `Precisa de nível ${recipe.level} na forja.`);
   if (PIECES[kind].level > bestLevel(state)) throw new RuleError("level", `${PIECES[kind].name} exige um herói no nível ${PIECES[kind].level}.`);

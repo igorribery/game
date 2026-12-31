@@ -11,7 +11,7 @@ export type Light = readonly [x: number, y: number, radius: number, color: strin
 
 export const MAP = { width: 1632, height: 996, start: [730, 640] } as const;
 
-/** Porta, desenho e os nomes das três fases, na ordem de predios.jpg. */
+/** Porta, desenho e os nomes das três fases, da menor para a maior. */
 export const PLACE_SPOTS = {
   gate: { ...SPOTS.gate, names: ["Cerca", "Portão de pedra", "Fortaleza"] },
   temple: { ...SPOTS.temple, names: ["Pequeno", "Capela", "Grande templo"] },
@@ -20,9 +20,6 @@ export const PLACE_SPOTS = {
   alchemy: { ...SPOTS.alchemy, names: ["Cabana", "Laboratório", "Torre mágica"] },
   depot: { ...SPOTS.depot, names: ["Abrigo", "Armazém", "Cofre"] },
 } as const;
-/** Linhas de predios.jpg. */
-export const PHASE_ROWS = ["temple", "forge", "training", "alchemy", "depot", "gate"] as const;
-
 export const OVALS: readonly Oval[] = [
   [818, 968, 254, 92], // lago
   [850, 622, 96, 64], // fonte

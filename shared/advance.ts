@@ -9,7 +9,7 @@ import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
-import { bestLevel, drinkAll, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, startTraining, trainedSkills, trainingRate, wearPotions, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { bestLevel, drinkAll, emptyItems, fighters, nextHunt, nextRandom, openFloor, payOf, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -41,7 +41,7 @@ export const extractChance = (building = 0): number => EXTRACT_CHANCE * (1 + bui
 export const captainPieceChance = (hunt: HuntDef, building = 0): number => BOSS_PIECE_CHANCE * HUNT_TYPES[hunt.type].pieceBoost * (1 + building);
 
 export const newReport = (floor: number): Report => ({
-  seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
+  seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, chests: [], floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
   materials: {}, elixirs: 0, potions: 0, wands: {}, wandsWon: {}, work: {}, rested: false,
 });
 
@@ -221,7 +221,7 @@ function lootMob(state: GameState, hunt: HuntDef, baseGold: number, worth: numbe
   for (let i = 0; i < GOLDEN_PIECES; i++) dropItem(state, hunt, report);
 }
 
-/** O boss paga XP, ouro, essência e uma peça rara ou melhor. */
+/** O boss paga XP, ouro, essência e um baú com uma peça rara ou melhor. */
 function slayBoss(state: GameState, hunt: HuntDef, report: Report): void {
   countKill(state, hunt, report);
   const { xp, gold } = mob(powerOn(hunt, FLOORS)), pays = HUNT_TYPES[hunt.type], part = BOSS_WORTH * payOf(state);
@@ -231,10 +231,10 @@ function slayBoss(state: GameState, hunt: HuntDef, report: Report): void {
   state.essence += bossEssence(hunt);
   report.slain++;
   report.essence += bossEssence(hunt);
-  dropItem(state, hunt, report, "boss");
+  gainChest(state, report, { from: hunt.id, ...rollItem(state, dropOdds(hunt, "boss"), rankIn(hunt)) });
 }
 
-/** O chefe invocado paga essência e, quando vale por inteiro, peça e Coração Elemental. Sem XP e sem ouro: o ritmo não muda. */
+/** O chefe invocado paga essência e, quando vale por inteiro, baú e Coração Elemental. Sem XP e sem ouro: o ritmo não muda. */
 function winSummon(state: GameState, { boss, difficulty }: { boss: BossId; difficulty: Difficulty }, report: Report): void {
   const { essence, hearts } = prizeOf(boss, difficulty);
   state.essence += essence;
@@ -246,7 +246,7 @@ function winSummon(state: GameState, { boss, difficulty }: { boss: BossId; diffi
       state.materials.heart += hearts;
       report.materials.heart = (report.materials.heart ?? 0) + hearts;
     }
-    gainPiece(state, report, rollItem(state, oddsOf(boss, difficulty), pieceRank(bestLevel(state), difficulty)));
+    gainChest(state, report, { from: `${boss}:${difficulty}`, ...rollItem(state, oddsOf(boss, difficulty), pieceRank(bestLevel(state), difficulty)) });
   }
   if (boss !== LORD) markBeaten(state, boss, difficulty);
   winWand(state, boss, difficulty, report);
@@ -335,8 +335,16 @@ function dropMaterial(state: GameState, hunt: HuntDef, report: Report, worth = 1
   roll(extractOf(element), extractChance(bonusOf(state, "gate")));
 }
 
-function dropItem(state: GameState, hunt: HuntDef, report: Report, source: DropSource = "hunt"): void {
-  gainPiece(state, report, rollItem(state, dropOdds(hunt, source), rankIn(hunt)));
+function dropItem(state: GameState, hunt: HuntDef, report: Report): void {
+  gainPiece(state, report, rollItem(state, dropOdds(hunt, "hunt"), rankIn(hunt)));
+}
+
+/** A peça do boss fica no baú até o jogador abrir. */
+function gainChest(state: GameState, report: Report, chest: BossChest): void {
+  state.bossChests.push(chest);
+  report.chests.push(chest.from);
+  const tally = tallyOf(state);
+  tally.chests = (tally.chests ?? 0) + 1;
 }
 
 function gainPiece(state: GameState, report: Report, { kind, tier }: { kind: Kind; tier: Tier }): void {
@@ -397,6 +405,7 @@ export function mergeReports(a: Report | null, b: Report): Report {
     keys: addCounts(a.keys, b.keys),
     slain: a.slain + b.slain,
     essence: a.essence + b.essence,
+    chests: [...a.chests, ...b.chests],
     floorFrom: a.floorFrom,
     floorTo: b.floorTo,
     bosses: a.bosses + b.bosses,

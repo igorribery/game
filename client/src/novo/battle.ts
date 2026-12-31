@@ -3,6 +3,7 @@
 import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
 import { foesAt, forceOf, matchup, REST_SECONDS, type FoeUnit, type Striker } from "../../../shared/balance.js";
 import { fight, type CombatEvent, type FightResult, type HeroEffect, type MobEffect } from "../../../shared/combat.js";
+import { BOSS_SKILLS, type BossSkillId } from "../../../shared/boss-skills.js";
 import { SKILLS, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
 import { areaName, floorWaves, HUNT_TYPES, huntById, monsterIn, powerOn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
 import { elixirFor, fighters, nextHunt, type Hunt, type Report } from "../../../shared/state.js";
@@ -113,6 +114,8 @@ export interface BattleScene {
   /** Sem `ability`, é a cura contínua. */
   heal(from: ClassId, target: ClassId, amount: number, ability?: AbilityId): void;
   fall(cls: ClassId): void;
+  /** O boss usa uma habilidade: por quanto tempo ela pega cada herói, e quem ele chamou. */
+  bossSkill(skill: BossSkillId, boss: SceneMob, heroes: { cls: ClassId; lasts: number }[], called: SceneMob[]): void;
   kill(mob: SceneMob, drop: Drop | null): void;
   levelUp(cls: ClassId, level: number): void;
   banner(text: string, color: string): void;
@@ -185,6 +188,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const mobs = foesAt(floor, stageNow(), force).map((unit) => newMob(foe, unit));
     waves = stagesOn(def, floor);
     if (fresh || wave === 0) scene.prepare(spritesOn(foe, floorWaves(def, floor).flat()));
+    if (hunt.challenge) scene.prepare([{ sprite: spriteIn(foe, "small"), boss: false }]); // quem ele chama
 
     startedAt = now;
     endsAt = now + seconds;
@@ -194,13 +198,14 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
     // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
     if (!vitals.length) readyAt = {};
+    const present = [...mobs]; // quem o boss chama entra na lista, mas só aparece na hora do chamado
     const released = force.strikers.map(() => -Infinity);
     cues = [
       ...events.flatMap((event) => stage(event, force.strikers, mobs, foe, released)),
       { at: lasts, play: () => announceEnd(win) },
     ].sort((a, b) => a.at - b.at);
     const delays = Object.fromEntries(events.flatMap((event) => (event.type === "late" ? [[force.strikers[event.hero].cls, event.seconds]] : [])));
-    scene.wave(hunt.id, mobs, fresh, march, delays);
+    scene.wave(hunt.id, present, fresh, march, delays);
     if (boss) scene.banner(boss.name, "#ff8a7a");
     else scene.banner(wave ? `Onda ${wave + 1} de ${waves}` : place, "#fff");
   }
@@ -279,9 +284,10 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   const spritesOn = (foe: WingFoe, roles: readonly Role[]): { sprite: string; boss: boolean }[] =>
     [...new Set<Role>([...roles, "captain"])].map((role) => ({ sprite: spriteIn(foe, role), boss: isChief(role) }));
 
-  function newMob(foe: WingFoe, { role, hp }: FoeUnit): SceneMob {
+  /** `called`: veio pelo chamado do boss, e nunca é dourado. */
+  function newMob(foe: WingFoe, { role, hp }: Pick<FoeUnit, "role" | "hp">, called = false): SceneMob {
     const boss = isChief(role);
-    const isGolden = golden > 0 && !boss;
+    const isGolden = golden > 0 && !boss && !called;
     if (isGolden) golden--;
     return { sprite: isGolden ? `${monsterIn(foe, role)}-dourado` : spriteIn(foe, role), role, element: foe.element, golden: isGolden, boss, hp, max: hp };
   }
@@ -305,7 +311,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const { at } = event;
     if (event.type === "mobs") return mobsBlow(event, heroes, mobs, foe);
     if (event.type === "shots") return mobShots(event, heroes, mobs);
-    if (event.type === "kill") return [{ at, play: () => scene.kill(mobs[event.mob], drops.shift() ?? null) }];
+    if (event.type === "kill") return [{ at, play: () => scene.kill(mobs[event.mob], (boss && !mobs[event.mob].boss ? null : drops.shift()) ?? null) }];
+    if (event.type === "boss") return bossSkill(event, heroes, mobs, foe, released);
     const hero = heroes[event.hero];
     const { cls, skill } = hero;
     const edgeOf = (id: SkillId): number => matchup(SKILLS[id].element!, foe);
@@ -386,6 +393,17 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const chanting = attackers.map((mob) => mobs[mob]).filter(({ role }) => role === "caster" || isChief(role));
     const name = areaName(monsterIn(foe, chanting[0].role));
     return [{ at: at - WARNING_SECONDS, play: () => scene.warn(name, foe.element, chanting) }, gesture, blow];
+  }
+
+  /** O boss avisa antes, como no ataque em área. */
+  function bossSkill({ at, skill, heroes: caught, called }: Extract<CombatEvent, { type: "boss" }>, heroes: readonly Striker[], mobs: SceneMob[], foe: WingFoe, released: number[]): Cue[] {
+    for (const { hero, lasts } of caught) released[hero] = skill === "silence" ? at : at + lasts;
+    const arrived = called.map(({ hp }) => newMob(foe, { role: "small", hp }, true));
+    mobs.push(...arrived);
+    return [
+      { at: at - WARNING_SECONDS, play: () => scene.warn(BOSS_SKILLS[skill].name, foe.element, [mobs[0]]) },
+      { at, play: () => scene.bossSkill(skill, mobs[0], caught.map(({ hero, lasts }) => ({ cls: heroes[hero].cls, lasts })), arrived) },
+    ];
   }
 
   /** Cada atirador solta o tiro antes, para todos chegarem juntos. */

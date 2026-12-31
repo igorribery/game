@@ -71,7 +71,7 @@ test("the piece follows the strongest hero up to the limit of the difficulty", (
   s.souls.fogo = 2000;
   summonBoss(s, "ignivar", "easy", 0);
   fightOut(s);
-  assert.equal(ITEM_LEVELS[rankOf(s.bag.findIndex((row) => row.some(Boolean)))], 40);
+  assert.equal(ITEM_LEVELS[rankOf(s.bossChests[0].kind)], 40);
 });
 
 test("a team that was training goes back to training after the boss", () => {
@@ -129,7 +129,8 @@ test("leaving for a dungeon gives up the invocation", () => {
   assert.deepEqual([s.hunt.summon, s.souls.fogo], [undefined, 0]);
 });
 
-const pieces = (s: GameState): number[] => s.bag[0].map((_, tier) => s.bag.reduce((sum, row) => sum + row[tier], 0));
+/** As peças ganhas, por raridade: ficam nos baús até o jogador abrir. */
+const pieces = (s: GameState): number[] => s.bag[0].map((_, tier) => s.bossChests.filter((chest) => chest.tier === tier).length);
 
 test("a beaten boss pays essence, pieces and hearts, and no XP or gold", () => {
   const s = ready();

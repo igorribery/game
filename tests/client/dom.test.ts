@@ -330,7 +330,7 @@ test("a dungeon above the hero's level shows its monsters but cannot be entered"
   assert.match(closed, /data-label="Vida">[\d.]+</);
   assert.match(closed, /data-label="Defesa">40%/);
   assert.match(closed, /fechada, exige nível 80/);
-  assert.match(closed, /data-do="enter" data-id="eternalPeak" disabled>/);
+  assert.match(closed, /data-do="enter" data-main data-id="eternalPeak" disabled>/);
   await gateTab.handle("view", { id: "rats" }, storeOf(state));
   assert.match(sheetOf(state), /data-do="watch"/);
 });
@@ -362,9 +362,9 @@ test("the boss sheet shows what it asks and what it pays, and the order needs a 
   state.cleared = { rats: 10 };
   await gateTab.handle("boss", { id: "rats" }, storeOf(state));
   assert.match(sheetOf(state), /<b>Essência<\/b><small>20</);
-  assert.match(sheetOf(state), /data-do="challenge" data-id="rats" disabled>Enfrentar o boss \(1 chave\)/);
+  assert.match(sheetOf(state), /data-do="challenge" data-main data-id="rats" disabled>Enfrentar o boss \(1 chave\)/);
   state.keys = { rats: 1 };
-  assert.match(sheetOf(state), /data-do="challenge" data-id="rats" >/);
+  assert.match(sheetOf(state), /data-do="challenge" data-main data-id="rats">/);
   resetGate();
 });
 
@@ -392,7 +392,7 @@ test("picking a creature shows its chances in percent, and a closed floor cannot
   await gateTab.handle("floor", { floor: "7" }, storeOf(state));
   assert.doesNotMatch(sheetOf(state), /está fechado/);
   assert.match(sheetOf(state), porao);
-  assert.match(sheetOf(state), /data-do="enter" data-id="rats" disabled/);
+  assert.match(sheetOf(state), /data-do="enter" data-main data-id="rats" disabled/);
   resetGate();
 });
 
@@ -440,7 +440,8 @@ test("the forge says what is missing and sends the chosen piece", async () => {
   const { fake, root } = newRoot();
   const state = newGame("warrior", 0, 1);
   state.ruler = { look: "king", name: "Teste" };
-  const kind = piece("warrior", "helmet");
+  state.heroes[0].level = 10;
+  const kind = piece("warrior", "helmet", 1);
   await forgeTab.handle("kind", { kind: String(kind) }, storeOf(state));
   forgeTab.render(root, storeOf(state));
   assert.match(fake.shown, /class="missing">Falta /);
@@ -506,21 +507,41 @@ test("Celestial is only shown as a goal of the fusion, which warns that failing 
   await forgeTab.handle("mode", { mode: "make" }, storeOf(state));
   await forgeTab.handle("tier", { tier: "6" }, storeOf(state));
   forgeTab.render(root, storeOf(state));
-  assert.match(fake.shown, /Peças <b[^>]*>Celestiais<\/b> não se fazem na forja/);
+  assert.match(fake.shown, /<b[^>]*>Celestial<\/b> de nível \d+: <b>só fundindo<\/b>/);
   assert.doesNotMatch(fake.shown, /data-do="(make|fuse)"/);
   await forgeTab.handle("mode", { mode: "fuse" }, storeOf(state));
   forgeTab.render(root, storeOf(state));
-  assert.doesNotMatch(fake.shown, /não se fazem na forja/, "na aba Fusão a frase é outra");
-  assert.match(fake.shown, /funda <b>5 peças iguais de raridade Divino<\/b>/);
+  assert.doesNotMatch(fake.shown, /só fundindo/, "na aba Fusão a frase é outra");
+  assert.match(fake.shown, /funda <b>3 peças iguais de raridade Divino<\/b>/);
   await forgeTab.handle("to-fuse", {}, storeOf(state));
   forgeTab.render(root, storeOf(state));
-  assert.match(fake.shown, /class="alert"[^>]*>.*Se falhar, você perde as 5 peças.*<h3>Custo/s);
+  assert.match(fake.shown, /class="alert"[^>]*>.*Se falhar, você perde as 3 peças.*<h3>Custo/s);
   assert.match(fake.shown, /class="pity".*Garantia.*<output>0\/25<\/output>/s);
   assert.match(fake.shown, /Mais 25 erros e vem <b[^>]*>CELESTIAL<\/b> garantido/);
   await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
 });
 
-test("the forge offers every item level and blocks those no hero can use", async () => {
+test("a rarity the level does not make is dimmed and shows the way through fusion", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  state.ruler = { look: "king", name: "Teste" };
+  await forgeTab.handle("mode", { mode: "make" }, storeOf(state));
+  await forgeTab.handle("kind", { kind: String(piece("warrior", "weapon", 1)) }, storeOf(state));
+  await forgeTab.handle("tier", { tier: "3" }, storeOf(state));
+  forgeTab.render(root, storeOf(state));
+  const dimmed = [...fake.shown.matchAll(/data-tier="(\d)" data-far/g)].map(([, one]) => one);
+  assert.deepEqual(dimmed, ["3", "4", "5", "6"]);
+  assert.match(fake.shown, /Nível 10 cria até Raro/);
+  assert.doesNotMatch(fake.shown, /data-do="make"/);
+  await forgeTab.handle("to-fuse", {}, storeOf(state));
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, /vem <b[^>]*>LENDÁRIO<\/b> garantido/);
+  assert.doesNotMatch(fake.shown, /data-far[^>]*data-do="tier"|data-tier="\d" data-far/);
+  await forgeTab.handle("mode", { mode: "make" }, storeOf(state));
+  await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
+});
+
+test("the forge offers every item level it makes and blocks those no hero can use", async () => {
   const { fake, root } = newRoot();
   const state = newGame("warrior", 0, 1);
   state.ruler = { look: "king", name: "Teste" };
@@ -529,7 +550,7 @@ test("the forge offers every item level and blocks those no hero can use", async
   await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
   await forgeTab.handle("kind", { kind: String(piece("warrior", "weapon", 6)) }, storeOf(state));
   forgeTab.render(root, storeOf(state));
-  assert.equal(fake.shown.match(/data-key="level-/g)!.length, ITEM_LEVELS.length);
+  assert.equal(fake.shown.match(/data-key="level-/g)!.length, ITEM_LEVELS.length - 1, "a de nível 1 não se cria");
   assert.match(fake.shown, /Precisa de um herói no nível 100/);
   assert.match(fake.shown, /data-do="make" disabled/);
 });
@@ -663,7 +684,7 @@ test("a material is shown in the side panel, and only its button leaves the scre
   assert.match(fake.shown, /Onde cai/);
   assert.match(fake.shown, /O que você cria com ele/);
   assert.doesNotMatch(fake.shown, /Você tem/);
-  assert.match(fake.shown, /data-do="go-supply">Ir para a Forja</);
+  assert.match(fake.shown, /data-do="go-supply" data-main>Ir para a Forja</);
 
   await bagTab.handle("shelf", { tab: "items" }, store);
   bagTab.render(root, store);

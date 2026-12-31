@@ -71,7 +71,7 @@ export const cardParts = (view: GameView): Record<string, string> =>
 /** A moldura muda com o personagem: é isso que faz a ficha entrar de novo na tela. */
 const sheetFrame = (cls: ClassId): string => `<div class="open-sheet from-${side}" data-hero="${cls}">
   <div class="body-side"><div class="hero-line"><div data-part="xp"></div><div class="row" data-part="team"></div></div><div class="doll"><div class="col left" data-part="left"></div><div class="body" data-part="body"></div><div class="col right" data-part="right"></div></div><div class="nums" data-part="nums"></div></div>
-  <div class="page-side"><div class="tabs" role="group" aria-label="Informações de ${CLASSES[cls].name}" data-part="pages"></div><div class="fill" data-part="page"></div></div></div>`;
+  <div class="page-side"><div class="rail" role="group" aria-label="Informações de ${CLASSES[cls].name}" data-part="pages"></div><div class="fill" data-part="page"></div></div></div>`;
 const pageFrame = (cls: ClassId, shown: Page): string => `<div class="page ${shown}" tabindex="0" role="group" aria-label="${PAGES[shown]}" data-scroll="page-${cls}-${shown}" data-part="content"></div>`;
 
 function pageBody(view: GameView, cls: ClassId, hero: Hero | undefined, shown: Page): string {

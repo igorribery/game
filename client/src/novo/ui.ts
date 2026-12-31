@@ -23,8 +23,8 @@ export interface Tab {
   input?(key: string, value: string, store: Store): boolean;
 }
 
-/** Título da caixa que dá nome à tela: recebe o foco quando ela abre. */
-export const screenTitle = (text: string, label = text): string => `<h2 data-key="title" tabindex="-1" aria-label="${label}">${text}</h2>`;
+/** O título que recebe o foco ao abrir a tela. O menu já mostra o nome, então só aparece o que diz outra coisa. */
+export const screenTitle = (text: string, label = text, shown = false): string => `<h2 ${shown ? "" : 'class="hush" '}data-key="title" tabindex="-1" aria-label="${label}">${text}</h2>`;
 export const TITLE = '[data-key="title"]';
 
 /** Ordem do desenho public/assets/novo/materiais.png, gerado por prototipo/tools/materials_art.py: uma linha por família e uma coluna por faixa. O extrato é desenhado aqui mesmo. */
@@ -42,17 +42,44 @@ const fill = (part: number): number => Math.max(0, Math.min(100, Math.floor(part
 /** Barra cheia até `part`, de 0 a 1. */
 export const bar = (part: number, color: string, more = ""): string => `<span class="bar" style="--v:${fill(part)}%;--c:var(${color})" ${more}><i></i></span>`;
 
-/** Botão que liga e desliga. Ligado, fica dourado. */
-export const toggle = (on: boolean, label: string, key: string, action: string, data = "", more = ""): string =>
-  `<button class="btn sm ${on ? "go" : ""}" data-key="${key}" data-do="${action}" ${data} aria-pressed="${on}" ${more}>${label}</button>`;
+// ---------- botões ----------
+export interface ButtonLook {
+  /** `main`: a ação principal do quadro, dourada. `danger`: sair ou perder algo. Sem nada, o botão comum. */
+  kind?: "main" | "danger";
+  /** `big` para a ação principal da tela, `small` dentro de listas. */
+  size?: "big" | "small";
+  /** Ocupa a linha toda e quebra o texto. */
+  wide?: boolean;
+  /** Só para escolhas: diz se esta é a escolhida. */
+  on?: boolean;
+  off?: boolean;
+  /** Outros atributos: dados, dica e nome para o leitor de tela. */
+  attrs?: string;
+}
+
+/** O botão do jogo. Toda tela usa este; as cores e medidas ficam em `.btn`, em novo.css. */
+export function button(label: string, key: string, action: string, { kind, size, wide, on, off, attrs }: ButtonLook = {}): string {
+  const looks = ["btn", kind, size, wide && "wide"].filter(Boolean).join(" ");
+  const state = [attrs, on === undefined ? "" : `aria-pressed="${on}"`, off ? "disabled" : ""].filter(Boolean).join(" ");
+  return `<button class="${looks}" data-key="${key}" data-do="${action}"${state && ` ${state}`}>${label}</button>`;
+}
+
+/** Uma opção que se liga ou escolhe. A escolhida fica clara; várias juntas vão dentro de um `.rail`. */
+export const toggle = (on: boolean, label: string, key: string, action: string, attrs = "", look: ButtonLook = {}): string =>
+  button(label, key, action, { ...look, attrs, on });
+
+/** Lista de escolha com cara de botão. Clara quando filtra. */
+export const picker = (key: string, title: string, value: string | null, options: readonly [string, string][]): string =>
+  `<select class="btn ${value ? "on" : ""}" data-key="${key}" aria-label="Filtrar por ${title.toLowerCase()}"><option value="">${title}</option>${options.map(([id, label]) =>
+    `<option value="${id}" ${id === value ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 
 /** Quantidade com os botões de menos e mais, no lugar das setinhas do navegador. */
 export const stepper = (id: string, key: string, value: number, max: number): string =>
-  `<span class="stepper"><button class="btn sm" data-key="less" data-do="less" aria-label="Menos um">−</button><input id="${id}" class="count" data-key="${key}" type="number" inputmode="numeric" min="1" max="${max}" value="${value}"><button class="btn sm" data-key="more" data-do="more" aria-label="Mais um">+</button></span>`;
+  `<span class="stepper">${button("−", "less", "less", { attrs: 'aria-label="Menos um"' })}<input id="${id}" class="count" data-key="${key}" type="number" inputmode="numeric" min="1" max="${max}" value="${value}">${button("+", "more", "more", { attrs: 'aria-label="Mais um"' })}</span>`;
 
 /** Vale para o time inteiro, e o texto do botão não diz isso. */
-export const bestButton = (small = false): string =>
-  `<button class="btn go ${small ? "sm" : ""}" data-key="best" data-do="best" title="Vale para todos os heróis" aria-label="Equipar os melhores em todos os heróis">${art("bag", true)}Equipar os melhores</button>`;
+export const bestButton = (): string =>
+  button(`${art("bag", true)}Equipar os melhores`, "best", "best", { kind: "main", attrs: 'title="Vale para todos os heróis" aria-label="Equipar os melhores em todos os heróis"' });
 
 // ---------- avisos ----------
 const MESSAGE_MS = { good: 5000, bad: 8000 };

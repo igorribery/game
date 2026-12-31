@@ -26,7 +26,7 @@ Object.assign(globalThis, {
 });
 
 /** Onde o Guerreiro está no mundo em cada quadro. A camada da frente diz onde a câmera está. */
-function walkOf(team: ClassId[], seconds: number): number[] {
+function walkOf(team: ClassId[], seconds: number, boss = false): number[] {
   const state = newGame(team[0], 0, 1);
   state.heroes = team.map((cls) => newGame(cls, 0, 1).heroes[0]);
   for (const hero of state.heroes) {
@@ -34,7 +34,7 @@ function walkOf(team: ClassId[], seconds: number): number[] {
     for (const skill of Object.values(hero.skills)) skill.level = 40;
   }
   state.team = team;
-  state.hunt = newHunt("rats", 1);
+  state.hunt = boss ? { ...newHunt("rats", 10), challenge: true } : newHunt("rats", 1);
 
   const path: number[] = [];
   let eye = 0;
@@ -99,4 +99,16 @@ test("a slow hero trails behind without leaving the screen, and still never drag
   } finally {
     Painter.prototype.cel = cel;
   }
+});
+
+test("the boss throws the warrior back, and it runs to its place again without leaving the screen", () => {
+  const path = walkOf(["warrior", "mage", "priest"], 40, true);
+  let top = -Infinity, back = 0, lowest = 0;
+  path.forEach((x, i) => {
+    top = Math.max(top, x);
+    if (top - x > back) [back, lowest] = [top - x, i];
+  });
+  assert.ok(back > 100 && back < 260, `recuo de ${back}`);
+  assert.ok(Math.max(...path.slice(lowest)) > path[lowest] + back - 25, "volta ao lugar");
+  for (let i = 1; i < path.length; i++) assert.ok(Math.abs(path[i] - path[i - 1]) < 40, `salto de ${path[i] - path[i - 1]}`);
 });

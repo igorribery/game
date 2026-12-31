@@ -55,7 +55,7 @@ test("the last level shows only the bonus, and what is missing turns the button 
   poor.gold = 999;
   const gate = cardOf(screen(poor), "Masmorras");
   assert.match(gate, /class="short"[^>]*>.*Ouro/s);
-  assert.match(gate, /data-id="gate" disabled/);
+  assert.match(gate, /data-id="gate"[^>]* disabled/);
   assert.match(gate, /Falta ouro/);
 });
 
@@ -156,5 +156,5 @@ test("kills with a fraction show rounded down", async () => {
   await bossTab.handle("view", { id: "ignivar" }, storeOf(state));
   bossTab.render(root, storeOf(state));
   assert.match(fake.shown, /1\.999 de 2\.000 abates/);
-  assert.match(fake.shown, /data-do="summon" disabled/);
+  assert.match(fake.shown, /data-do="summon" data-main disabled/);
 });

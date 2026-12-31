@@ -50,7 +50,7 @@ test("giving a potion sends the hero and the potion", async () => {
   const state = kingdom(), sent: unknown[] = [];
   state.potions.attack_fisico_0 = 1;
   const html = await screen(state, "attack", { potion: "attack_fisico_0" });
-  assert.match(html, /data-key="drink-warrior"[^>]*data-cls="warrior" >/);
+  assert.match(html, /data-key="drink-warrior"[^>]*data-cls="warrior">/);
   await alchemyTab.handle("drink", { cls: "warrior" }, storeOf(state, (async (path: string, body: object) => { sent.push([path, body]); return null; }) as never));
   assert.deepEqual(sent, [["/drink", { cls: "warrior", potion: "attack_fisico_0" }]]);
   resetGrade();
@@ -61,7 +61,7 @@ test("each hero of the hunt shows the potions in effect and the automatic switch
   state.heroes[0].buffs.attack = { id: "attack_fisico_1", left: 4800 };
   const html = huntDock(toView(state));
   assert.match(html, /<b>\+8%<\/b><small>1h20<\/small>/);
-  assert.match(html, /data-do="auto-potions" data-cls="warrior" data-on="true" aria-pressed="false"/);
+  assert.match(html, /data-do="auto-potions" data-cls="warrior" data-on="true"[^>]*aria-pressed="false"/);
 });
 
 test("the elixir switch appears only where the air is heavy", () => {

@@ -51,10 +51,10 @@ força(masmorra, andar) = início da faixa + passo × (andar − 1)
 | 1 | 1 | 1,7 | 16,3 | +11% | 2,6× |
 | 8 | 13 | 2,2 | 32,8 | +15% | 3,5× |
 | 20 | 32 | 2,2 | 51,8 | +15% | 3,5× |
-| 35 | 48 | 2,2 | 67,8 | +15% | 3,5× |
-| 50 | 59 | 2,2 | 78,8 | +15% | 3,5× |
-| 65 | 67 | 2,2 | 86,8 | +15% | 3,5× |
-| 80 | 74 | 2,6 | 97,4 | +18% | 4,4× |
+| 35 | 48 | 1,5 | 61,5 | +15% | 3,5× |
+| 50 | 59 | 1,3 | 70,7 | +15% | 3,5× |
+| 65 | 67 | 1,3 | 78,7 | +15% | 3,5× |
+| 80 | 74 | 1,6 | 88,4 | +18% | 4,4× |
 
 - A primeira faixa sobe mais devagar porque o jogador começa com um herói só. A última sobe
   mais, porque é onde os heróis mais altos vão ficar.

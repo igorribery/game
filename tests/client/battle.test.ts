@@ -30,7 +30,7 @@ function viewOf(team: ClassId[], level: number, floor: number, id = "rats" as co
 }
 
 function reportWith(change: (r: Report) => void): Report {
-  const report: Report = { seconds: 15, kills: 3, gold: 3, losses: 0, golden: 0, floorFrom: 1, floorTo: 1, bosses: 0, keys: {}, slain: 0, essence: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(), materials: {}, elixirs: 0, potions: 0, wands: {}, work: {}, rested: false };
+  const report: Report = { seconds: 15, kills: 3, gold: 3, losses: 0, golden: 0, floorFrom: 1, floorTo: 1, bosses: 0, keys: {}, slain: 0, essence: 0, chests: [], trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(), materials: {}, elixirs: 0, potions: 0, wands: {}, work: {}, rested: false };
   change(report);
   return report;
 }
@@ -373,4 +373,19 @@ test("a new floor shows every ability ready while the group still walks to it", 
   assert.ok(t.battle.shown()!.waits.mage!.some((wait) => wait > 0), "já usou e está recarregando");
   t.battle.jump(viewOf(["mage"], 50, 9, "ossuary"));
   assert.ok((t.battle.shown()!.waits.mage ?? []).every((wait) => wait === 0), String(t.battle.shown()!.waits.mage));
+});
+
+test("the scene warns before each boss skill, shows whom it caught and brings the called monsters", () => {
+  const t = setup();
+  const view = viewOf(["warrior", "mage", "archer"], 60, 10, "emberNest", { challenge: true });
+  t.battle.setView(view, null);
+  t.run(60);
+  const skills = t.of("bossSkill"), [first] = skills;
+  assert.deepEqual([...new Set(skills.map((c) => c.args[0]))].sort(), ["push", "summon"]);
+  assert.ok(t.of("warn").some((c) => c.args[0] === "Chamado da Horda" && Math.abs(first.at - c.at - 0.9) <= 0.11));
+  assert.equal(t.of("wave")[0].args[1].length, 1);
+  const [, boss, , called] = first.args;
+  assert.ok(boss.boss && called.length === 3 && called.every((mob: { boss: boolean; golden: boolean }) => !mob.boss && !mob.golden));
+  assert.ok(called.every((mob: unknown) => t.of("kill").some((c) => c.args[0] === mob)));
+  assert.ok(skills.some((c) => c.args[0] === "push" && c.args[2].length === 3));
 });

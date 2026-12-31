@@ -1,15 +1,16 @@
 // Jogador simulado, para medir o ritmo e o ouro com o motor real.
 import { advance } from "../../shared/advance.js";
 import { build, buildCost, BUILDING_IDS, materialsFor, missingToBuild, type BuildCost, type BuildingId } from "../../shared/buildings.js";
-import { CLASSES, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
+import { CLASSES, FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, PIECES, slotsOf, TIERS, WAND_IDS, type ClassId, type Kind, type Slot, type Tier, type WandId } from "../../shared/catalog.js";
 import type { MaterialId } from "../../shared/materials.js";
 import { FLOORS, foeOf, HUNT_TYPES, HUNTS, huntById, powerOn, reachOf, type HuntType } from "../../shared/dungeons.js";
-import { equipBest, fuse, FUSE_PIECES, fuseCost, worthOf } from "../../shared/items.js";
+import { equipBest, fuse, fuseCost, piecesToFuse, worthOf } from "../../shared/items.js";
 import { MAX_PLUS, refine, refineCost } from "../../shared/refine.js";
+import { openChests } from "../../shared/chests.js";
 import { bestLevel, challengeBoss, elixirFor, fighters, newGame, nextUnlock, openFloor, setHunt, setTeam, startTraining, unlockHero, type GameState, type Hero } from "../../shared/state.js";
 import { buyWand, chargesOf, SECONDS_PER_CHARGE, setWand, WAND_SIZES, wandPrice } from "../../shared/wands.js";
 import { elementsOf, POTION_SIZES, POTIONS, type PotionId, type PotionSize } from "../../shared/potions.js";
-import { elixirRecipe, FLOORS_PER_GRADE, forge, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
+import { canCraft, CRAFT_CAP, elixirRecipe, FLOORS_PER_GRADE, forge, LOT_DOSES, missingFor, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
 const HALF_HOUR = 30 * 60_000;
 const DAY = 24 * 3_600_000;
@@ -70,6 +71,7 @@ function fightBosses(state: GameState, now: number): number {
     while (state.keys[id] && (state.cleared[id] ?? 0) >= FLOORS) {
       challengeBoss(state, id, now);
       advance(state, (now += BOSS_TIME));
+      if (state.bossChests.length) openChests(state, { all: true });
       state.chest = null;
     }
   }
@@ -102,9 +104,10 @@ function nextToTrain({ cls, skills }: Hero): WandId {
 }
 const RARE_BEHIND = 15;
 
-const bestTier = (state: GameState): Tier => PIECE_RECIPES.findLastIndex(({ level }) => level <= state.work.skills.forge.level) as Tier;
-/** O nível de item mais alto que o herói mais forte usa. */
-const bestRank = (state: GameState): number => ITEM_LEVELS.findLastIndex((level) => level <= bestLevel(state));
+/** O nível de item mais alto que o herói mais forte usa e a forja cria. */
+const bestRank = (state: GameState): number => Math.max(FIRST_CRAFT_RANK, ITEM_LEVELS.findLastIndex((level) => level <= bestLevel(state)));
+/** A raridade mais alta que o rei já sabe fazer nesse nível de item. */
+const bestTier = (state: GameState): Tier => Math.min(CRAFT_CAP[bestRank(state)], PIECE_RECIPES.findLastIndex(({ level }) => level <= state.work.skills.forge.level)) as Tier;
 const bestRecipe = (state: GameState) => pieceRecipe(bestRank(state), bestTier(state));
 
 const elixirNow = (state: GameState) => elixirRecipe(Math.ceil(state.record / FLOORS_PER_GRADE));
@@ -123,13 +126,14 @@ function wishes(state: GameState, tier: Tier): { kind: Kind; gain: number }[] {
   return state.heroes.flatMap(({ cls, level }) => slotsOf(cls).map((slot) => {
     const kind = kindOf(slot, usableRank(level));
     return { kind, gain: worthOf({ kind, tier }) / wornWorth(state, slot)! };
-  })).sort((a, b) => b.gain - a.gain || state.bag[b.kind][tier] - state.bag[a.kind][tier]);
+  })).filter(({ kind }) => canCraft(kind, tier)).sort((a, b) => b.gain - a.gain || state.bag[b.kind][tier] - state.bag[a.kind][tier]);
 }
 
 /** Materiais que faltam para a peça mais desejada, para o elixir e para fundir. */
 function missingMaterials(state: GameState): MaterialId[] {
-  const needs: [MaterialId, number][] = [...Object.entries(pieceRecipe(wishes(state, bestTier(state))[0].kind, bestTier(state)).materials), ...Object.entries(elixirNow(state).materials)] as [MaterialId, number][];
-  if (state.bag.some((row) => row[3] >= FUSE_PIECES)) needs.push(["scale", TIERS[3].fuseScales]);
+  const [wanted] = wishes(state, bestTier(state));
+  const needs: [MaterialId, number][] = [...(wanted ? Object.entries(pieceRecipe(wanted.kind, bestTier(state)).materials) : []), ...Object.entries(elixirNow(state).materials)] as [MaterialId, number][];
+  if (state.bag.some((row, kind) => row[3] >= piecesToFuse(kind))) needs.push(["scale", TIERS[3].fuseScales]);
   // Do que mais falta ao que menos falta, em proporção ao que a receita pede.
   const short = needs.filter(([id, need]) => state.materials[id] < 2 * need).sort((a, b) => state.materials[a[0]] / a[1] - state.materials[b[0]] / b[1]);
   return [...new Set(short.map(([id]) => id))];
@@ -184,7 +188,7 @@ function manage(state: GameState, classes: ClassId[], refining: boolean): void {
 function fuseAll(state: GameState): void {
   for (let tier = 0 as Tier; tier < 6; tier++) {
     state.bag.forEach((row, kind) => {
-      while (row[tier] >= FUSE_PIECES && improves(state, kind, (tier + 1) as Tier) && state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales) fuse(state, kind, tier, 0, false);
+      while (row[tier] >= piecesToFuse(kind) && improves(state, kind, (tier + 1) as Tier) && state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales) fuse(state, kind, tier, 0, false);
     });
   }
 }

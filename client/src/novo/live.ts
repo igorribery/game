@@ -10,7 +10,7 @@ import type { Lives } from "./battle.js";
 import { byId, paint } from "./dom.js";
 import { isSaving } from "./energy.js";
 import { art, figure } from "./icons.js";
-import { bar, portrait } from "./ui.js";
+import { bar, portrait, button } from "./ui.js";
 
 let folded = false;
 export const isFolded = (): boolean => folded;
@@ -55,11 +55,11 @@ export function renderLive(view: GameView): void {
   const title = training ? "Treinando" : view.hunt.summon ? `Chefe: ${foeNow(view.hunt).name}` : `${name}, ${view.hunt.challenge ? "boss" : `andar ${view.hunt.floor}`}`;
   byId("live").classList.toggle("folded", folded);
   paint(byId("live-head"), `<h2>${title}</h2>
-    <button class="btn sm" data-key="fold" data-do="fold" aria-expanded="${!folded}">${folded ? "Abrir" : "Recolher"}</button>`);
+    ${button(folded ? "Abrir" : "Recolher", "fold", "fold", { size: "small", attrs: `aria-expanded="${!folded}"` })}`);
   byId("live-view").hidden = folded || training || isSaving();
   byId("live-body").hidden = folded;
   if (folded) return;
   paint(byId("live-body"), training
-    ? `${trainingList(view, 0.62)}<div class="row"><button class="btn go" data-key="live-hunt" data-do="return">${art("dungeon")}Ir para a masmorra</button><button class="btn" data-key="live-watch" data-do="watch">Ver o treino</button></div>`
-    : `${isSaving() ? dungeonNumbers(view) : ""}<div class="row"><button class="btn go" data-key="live-watch" data-do="watch">${art("battle")}Ver a caçada</button><button class="btn" data-key="live-train" data-do="train">Sair da masmorra</button></div>`);
+    ? `${trainingList(view, 0.62)}<div class="row">${button(`${art("dungeon")}Ir para a masmorra`, "live-hunt", "return", { kind: "main" })}${button("Ver o treino", "live-watch", "watch")}</div>`
+    : `${isSaving() ? dungeonNumbers(view) : ""}<div class="row">${button(`${art("battle")}Ver a caçada`, "live-watch", "watch", { kind: "main" })}${button("Sair da masmorra", "live-train", "train", { kind: "danger" })}</div>`);
 }

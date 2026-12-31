@@ -4,11 +4,11 @@ import { alchemyGrade, resetGrade } from "../../client/src/novo/alchemy.js";
 import { forgeFor, fusionFor, useSupply } from "../../client/src/novo/supply-use.js";
 import { stockList } from "../../client/src/novo/bag-stock.js";
 import { setNavigator, type Screen } from "../../client/src/novo/nav.js";
-import { ITEM_LEVELS, kindOf, PIECES, rankOf, slotAt, TIERS } from "../../shared/catalog.js";
+import { FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, PIECES, rankOf, slotAt, TIERS } from "../../shared/catalog.js";
 import { FAMILIES, materialOf } from "../../shared/materials.js";
 import { newGame } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
-import { pieceRecipe } from "../../shared/work.js";
+import { canCraft, pieceRecipe } from "../../shared/work.js";
 
 const view = () => toView(newGame("warrior", 0, 1));
 const opened = (action: string, data: Record<string, string>): Screen[] => {
@@ -23,7 +23,8 @@ test("every forge material leads to a piece whose recipe takes it", () => {
     ITEM_LEVELS.forEach((_, rank) => {
       const id = materialOf(family, rank);
       const { kind, tier } = forgeFor(view(), id);
-      assert.equal(rankOf(kind), rank, id);
+      assert.equal(rankOf(kind), Math.max(FIRST_CRAFT_RANK, rank), id);
+      assert.ok(canCraft(kind, tier), id);
       assert.ok(id in pieceRecipe(kind, tier).materials, id);
     });
   }

@@ -112,6 +112,6 @@ test("each level band has its own strength, and the next one starts below the pr
   const bands = HUNTS.filter((hunt, i) => HUNTS.findIndex(({ level }) => level === hunt.level) === i);
   const at = (floor: number) => bands.map((hunt) => Math.round(powerOn(hunt, floor) * 10) / 10);
   assert.deepEqual(at(1), [1, 13, 32, 48, 59, 67, 74, 77, 90]);
-  assert.deepEqual(at(10), [16.3, 32.8, 51.8, 67.8, 78.8, 86.8, 97.4, 100.4, 118.8]);
+  assert.deepEqual(at(10), [16.3, 32.8, 51.8, 61.5, 70.7, 78.7, 88.4, 100.4, 118.8]);
   bands.slice(1).forEach((hunt, i) => assert.ok(powerOn(hunt, 1) < powerOn(bands[i], 10), hunt.name));
 });

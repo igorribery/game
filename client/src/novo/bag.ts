@@ -1,9 +1,11 @@
 // Telas Heróis e Inventário. As duas têm o inventário em abas e a peça escolhida; só a Heróis tem os personagens.
 import { CLASS_IDS, CLASSES, PIECES, PLACE_IDS, placeName, type ClassId, type Place, type Tier } from "../../../shared/catalog.js";
 import { ownedOf } from "../../../shared/items.js";
+import type { ClosedChest } from "../../../shared/chests.js";
 import type { Worn } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { chosenPiece, clampCount, goldFor, meltLabel, meltYield, sellLabel, type Chosen } from "./bag-piece.js";
+import { chestSheet, chestSlots, handleChest, sameChest } from "./boss-loot.js";
 import { bagTabs, placeFor, stockList, type BagTabId, type Shelf } from "./bag-stock.js";
 import { useSupply } from "./supply-use.js";
 import { useAbility } from "./abilities.js";
@@ -20,7 +22,7 @@ import { stacksOf, type PieceFilter } from "./pieces.js";
 import { itemName, stackKey, stackSlot } from "./slots.js";
 import type { Store } from "./store.js";
 import { callHero, changeTeam, teamNote } from "./team.js";
-import { bestButton, say, screenTitle, sendItem, toggle, type After, type Tab, emptyState } from "./ui.js";
+import { bestButton, say, screenTitle, sendItem, toggle, type After, type Tab, emptyState, button, picker } from "./ui.js";
 
 const EVERYTHING: PieceFilter = { cls: null, place: null };
 type Where = "heroes" | "inventory";
@@ -32,6 +34,8 @@ const openTabs: Record<Where, BagTabId> = { heroes: "items", inventory: "items" 
 let at: Where = "heroes";
 let chosen: Chosen | null = null;
 let count = 1;
+/** Baú de boss escolhido. */
+let chest: ClosedChest | null = null;
 /** Material, elixir ou poção escolhido: a ficha aparece no painel, com o botão que leva ao lugar. */
 let supply: { action: string; data: DOMStringMap } | null = null;
 
@@ -39,7 +43,7 @@ let supply: { action: string; data: DOMStringMap } | null = null;
 const PLACE_LABELS = Object.fromEntries(PLACE_IDS.map((place) => [place, place === "off" ? "Escudo/Orbe" : placeName("warrior", place)])) as Record<Place, string>;
 
 const FILTERS = '<div class="row" role="group" aria-label="Filtros" data-part="filters"></div>';
-const TABS = '<div class="tabs" role="group" aria-label="Inventário" data-part="tabs"></div>';
+const TABS = '<div class="rail" role="group" aria-label="Inventário" data-part="tabs"></div>';
 const CONTENT = '<div class="in"><div class="fill" data-part="bag"></div></div>';
 const CHOSEN = '<section class="box chosen"><header><h2 data-part="chosen-title"></h2></header><div class="in" data-part="chosen"></div></section>';
 const FRAME = `<section class="box cast"><header>${screenTitle("Heróis")}<div class="row" data-part="cast-actions"></div></header>
@@ -49,12 +53,8 @@ const FRAME = `<section class="box cast"><header>${screenTitle("Heróis")}<div c
 const INVENTORY_FRAME = `<section class="box stored"><header>${screenTitle("Inventário")}${TABS}${FILTERS}</header>${CONTENT}</section>
   ${CHOSEN}`;
 
-const castActions = (): string => `${openedHero() ? '<button class="btn sm" data-key="all-heroes" data-do="all-heroes">Ver todos</button>' : ""}${bestButton(true)}`;
+const castActions = (): string => `${openedHero() ? button("Ver todos", "all-heroes", "all-heroes") : ""}${bestButton()}`;
 
-/** Lista de escolha com cara de botão. Dourada quando filtra. */
-const picker = (key: string, title: string, value: string | null, options: [string, string][]): string =>
-  `<select class="btn sm ${value ? "go" : ""}" data-key="${key}" aria-label="Filtrar por ${title.toLowerCase()}"><option value="">${title}</option>${options.map(([id, label]) =>
-    `<option value="${id}" ${id === value ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 const filterRow = (filter = filters[at]): string => toggle(!filter.cls && !filter.place, "Todas", "filter-none", "everything")
   + picker("filter-cls", "Vocação", filter.cls, CLASS_IDS.map((cls) => [cls, CLASSES[cls].name]))
   + picker("filter-place", "Espaço", filter.place, PLACE_IDS.map((place) => [place, PLACE_LABELS[place]]));
@@ -62,11 +62,13 @@ const filterRow = (filter = filters[at]): string => toggle(!filter.cls && !filte
 function storedGrid(view: GameView): string {
   const filter = filters[at];
   const stacks = stacksOf(view.bag, filter, view.refined);
-  if (!stacks.length) {
+  // Os baús não são de uma vocação: os filtros os escondem.
+  const chests = filter.cls || filter.place ? "" : chestSlots(view, chest);
+  if (!stacks.length && !chests) {
     return filter.cls || filter.place ? emptyState("Nenhuma peça com esse filtro") : emptyState("Nenhuma peça guardada", "Junte material nas masmorras", "Crie a primeira na Forja");
   }
   const isChosen = (kind: number, tier: Tier, plus = 0): boolean => chosen !== null && "kind" in chosen && chosen.kind === kind && chosen.tier === tier && (chosen.plus ?? 0) === plus;
-  return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus)).join("")}</div>`;
+  return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${chests}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus)).join("")}</div>`;
 }
 
 /** Outra conta começa sem filtro e sem escolha. */
@@ -91,10 +93,19 @@ export function openBagWith(kind: number, tier: Tier, plus = 0): void {
   choose({ kind, tier, plus });
 }
 
+/** Abre o Inventário já com este baú escolhido. */
+export function openBagWithChest(picked: ClosedChest): void {
+  filters.inventory = EVERYTHING;
+  openTabs.inventory = "items";
+  choose(null);
+  chest = picked;
+}
+
 /** A escolha e a quantidade não passam para outra peça. */
 function choose(next: Chosen | null): void {
   chosen = next;
   supply = null;
+  chest = null;
   count = 1;
 }
 
@@ -140,8 +151,10 @@ function panel(view: GameView, open: BagTabId): { title: string; body: string } 
   if (supply && !inStock(view, supply)) supply = null;
   if (supply) {
     const title = supply.action === "use-material" ? "Material escolhido" : "Poção escolhida";
-    return { title, body: `${supplySheet(view, supply.data)}<button class="btn go wide" data-key="go-supply" data-main data-do="go-supply">${destination(supply)}</button>` };
+    return { title, body: `${supplySheet(view, supply.data)}${button(destination(supply), "go-supply", "go-supply", { kind: "main", wide: true, attrs: "data-main" })}` };
   }
+  if (chest && !view.bossChests.some((one) => sameChest(one, chest!))) chest = null;
+  if (chest) return { title: "Baú escolhido", body: chestSheet(view, chest) };
   const empty = !chosen && NOTHING[open];
   return empty ? { title: empty[0], body: emptyState(empty[1]) } : { title: "Peça escolhida", body: chosenPiece(view, chosen, count) };
 }
@@ -153,8 +166,8 @@ function shelfParts(view: GameView): Record<string, string> {
   const { open, tabs } = bagTabs(view, openTabs[at], "shelf");
   // Os filtros são das peças: nas outras abas eles somem.
   const items = open === "items";
-  const bag = items ? storedGrid(view) : stockList(view, open as Shelf, `stock-${open}`, supply?.data.key ?? null);
   const { title, body } = panel(view, open);
+  const bag = items ? storedGrid(view) : stockList(view, open as Shelf, `stock-${open}`, supply?.data.key ?? null);
   return { tabs, filters: items ? filterRow() : "", bag, "chosen-title": title, chosen: body };
 }
 
@@ -202,6 +215,12 @@ export const bagTab: Tab = {
       choose({ cls, place });
       return PICKED;
     }
+    if (action === "pick-chest") {
+      choose(null);
+      chest = { from: data.from as ClosedChest["from"], level: Number(data.level) };
+      return { focus: ['[data-key="open-chest"]'], reveal: ".chosen" };
+    }
+    if (action === "open-chest" || action === "open-chests") return handleChest(store, action === "open-chests" ? null : chest);
     if (action === "pick") {
       choose({ kind: Number(data.kind), tier: Number(data.tier) as Tier, plus: Number(data.plus ?? 0) });
       return PICKED;

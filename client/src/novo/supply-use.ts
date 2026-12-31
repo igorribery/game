@@ -1,8 +1,8 @@
 // Clicar em um material ou elixir leva ao lugar que o usa: Forja, Fusão ou Alquimia.
-import { CLASS_IDS, ITEM_LEVELS, kindOf, slotAt, TIERS, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
+import { CLASS_IDS, FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, slotAt, TIERS, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
 import { extractElement, materialsOf, type ForgeMaterial, type MaterialId } from "../../../shared/materials.js";
 import type { GameView } from "../../../shared/view.js";
-import { PIECE_RECIPES } from "../../../shared/work.js";
+import { CRAFT_CAP, PIECE_RECIPES } from "../../../shared/work.js";
 import type { PotionId } from "../../../shared/potions.js";
 import { openAlchemy, openGrade, openPotion } from "./alchemy.js";
 import { heroIn } from "./classes.js";
@@ -14,11 +14,11 @@ export interface PieceRef { kind: Kind; tier: Tier }
 /** Os heróis do time vêm primeiro. */
 const classesFor = (view: GameView): ClassId[] => [...view.team, ...CLASS_IDS.filter((cls) => !view.team.includes(cls))];
 
-/** Uma peça do nível do material cuja receita o leva: a raridade mais baixa que o usa. */
+/** Uma peça do nível do material, ou do primeiro que a forja cria, cuja receita o leva: a raridade mais baixa que o usa. */
 export function forgeFor(view: GameView, id: ForgeMaterial): PieceRef {
-  const rank = Number(id.at(-1));
+  const rank = Math.max(FIRST_CRAFT_RANK, Number(id.at(-1)));
   for (const cls of classesFor(view)) {
-    for (const [tier, { amounts }] of PIECE_RECIPES.entries()) {
+    for (const [tier, { amounts }] of PIECE_RECIPES.slice(0, CRAFT_CAP[rank] + 1).entries()) {
       const place = placesOf(cls).find((one) => materialsOf(cls, one, rank, amounts.length).includes(id));
       if (place) return { kind: kindOf(slotAt(cls, place)!, rank), tier: tier as Tier };
     }

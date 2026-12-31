@@ -1,5 +1,6 @@
 // As masmorras: tipo, nível, materiais, a força dos 10 andares e as alas, que trocam de monstro e de elemento.
 import { calmAt, forceOf, strengthAt, type Fighter } from "./balance.js";
+import { ELEMENT_SKILLS, type BossKit } from "./boss-skills.js";
 import { clearFloor } from "./combat.js";
 import { waveAt, wavesOf, type Role, type Wave } from "./waves.js";
 import { type Curve, type Element, type Foe, type Rank, type Tier } from "./catalog.js";
@@ -193,8 +194,8 @@ export const GOLDEN_RATE = 1 / 2000;
 export const FLOORS = 10;
 /** Força de cada faixa de nível, na ordem delas: a do andar 1 e quanto cada andar soma. */
 const CURVES: readonly Curve[] = [
-  { start: 1, step: 1.7 }, { start: 13, step: 2.2 }, { start: 32, step: 2.2 }, { start: 48, step: 2.2 },
-  { start: 59, step: 2.2 }, { start: 67, step: 2.2 }, { start: 74, step: 2.6 },
+  { start: 1, step: 1.7 }, { start: 13, step: 2.2 }, { start: 32, step: 2.2 }, { start: 48, step: 1.5 },
+  { start: 59, step: 1.3 }, { start: 67, step: 1.3 }, { start: 74, step: 1.6 },
   { start: 77, step: 2.6 }, { start: 90, step: 3.2 },
 ];
 /** Essência que o boss paga, na ordem das faixas. */
@@ -271,9 +272,12 @@ export const goldenName = (monster: MonsterId): string => `${MONSTERS[monster]} 
 export const WING_STARTS = [1, 4, 7] as const;
 export const wingAt = (floor: number): number => WING_STARTS.findLastIndex((first) => floor >= first);
 
+/** O boss usa as duas habilidades do elemento, e elas duram mais nas masmorras altas. */
+const kitOf = (hunt: HuntDef, element: Element): BossKit => ({ skills: ELEMENT_SKILLS[element], might: rankIn(hunt) / (HUNT_LEVELS.length - 1), hp: 1, atk: 1 });
+
 export function wingFoe(hunt: HuntDef, wing: number): WingFoe {
   const [monster, element] = hunt.wings[wing];
-  return { monster, element, name: MONSTERS[monster], attack: element, takes: defensesOf(monster, element), defense: hunt.defense, area: areaOf(monster, element), pattern: HUNTS.indexOf(hunt), curve: curveOf(hunt), pack: hunt.pack };
+  return { monster, element, name: MONSTERS[monster], attack: element, takes: defensesOf(monster, element), defense: hunt.defense, area: areaOf(monster, element), pattern: HUNTS.indexOf(hunt), curve: curveOf(hunt), pack: hunt.pack, boss: kitOf(hunt, element) };
 }
 
 /** Todas as alas, na ordem dos andares. */

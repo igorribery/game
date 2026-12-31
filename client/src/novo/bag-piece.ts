@@ -9,7 +9,7 @@ import { equipButton, takeOffButton } from "./gear.js";
 import { art } from "./icons.js";
 import { pieceHead, pieceStats } from "./piece-info.js";
 import { emptySlot } from "./slots.js";
-import { stepper, emptyState } from "./ui.js";
+import { stepper, emptyState, button } from "./ui.js";
 
 export type Chosen = { kind: Kind; tier: Tier; plus?: number } | { cls: ClassId; place: Place };
 
@@ -25,21 +25,21 @@ function storedPiece(view: GameView, { kind, tier, plus = 0 }: Worn, count: numb
   const owned = ownedOf(view, { kind, tier, plus });
   const amount = clampCount(count, owned);
   return `${pieceHead(kind, tier, `<br><span class="tag">Só ${CLASSES[cls].name}</span> <span class="tag">Guardadas: ${whole(owned)}</span>`, plus)}
-    ${pieceStats({ kind, tier, plus }, heroIn(view, cls))}${equipButton(view, { kind, tier, plus }, "wide")}
-    ${TIERS[tier].fuse && !plus ? `<button class="btn wide" data-key="forge" data-do="forge">${art("forge", true)}Levar à forja</button>` : ""}
+    ${pieceStats({ kind, tier, plus }, heroIn(view, cls))}${equipButton(view, { kind, tier, plus }, true)}
+    ${TIERS[tier].fuse && !plus ? button(`${art("forge", true)}Levar à forja`, "forge", "forge", { wide: true }) : ""}
     <div class="row"><label for="count">Quantidade</label>${stepper("count", "count", amount, owned)}
-      <button class="btn sm" data-key="all" data-do="all">Todas</button></div>
-    <button class="btn wide" data-key="sell" data-do="sell">${art("gold", true)}<span id="sell">${sellLabel(tier, amount)}</span></button>
-    <button class="btn wide" data-key="melt" data-do="melt">${art("essence", true)}<span id="melt">${meltLabel(view, tier, amount)}</span></button>`;
+      ${button("Todas", "all", "all")}</div>
+    ${button(`${art("gold", true)}<span id="sell">${sellLabel(tier, amount)}</span>`, "sell", "sell", { wide: true })}
+    ${button(`${art("essence", true)}<span id="melt">${meltLabel(view, tier, amount)}</span>`, "melt", "melt", { wide: true })}`;
 }
 
 function wornPiece(view: GameView, cls: ClassId, place: Place): string {
   const worn = heroIn(view, cls)!.gear[slotAt(cls, place)!];
   const owner = CLASSES[cls].name;
   if (worn) return `${pieceHead(worn.kind, worn.tier, `<br><span class="tag">Em uso: ${owner}</span>`, worn.plus)}${pieceStats(worn)}
-    <button class="btn go wide" data-key="to-refine" data-main data-do="to-refine" data-cls="${cls}" data-place="${place}">${art("forge", true)}Refinar</button>${takeOffButton(cls, place, "wide")}`;
+    ${button(`${art("forge", true)}Refinar`, "to-refine", "to-refine", { kind: "main", wide: true, attrs: `data-main data-cls="${cls}" data-place="${place}"` })}${takeOffButton(cls, place, true)}`;
   return `<div class="piece-head">${emptySlot(cls, place)}<div><b>${placeName(cls, place)} de ${owner}</b><br><span class="tag">Vazio</span></div></div>
-    <button class="btn wide" data-key="see" data-main data-do="see" data-cls="${cls}" data-place="${place}">Ver peças</button>`;
+    ${button("Ver peças", "see", "see", { wide: true, attrs: `data-main data-cls="${cls}" data-place="${place}"` })}`;
 }
 
 /** Nada é escolhido sozinho: um clique repetido em "Vender" não pode cair em outra peça. */

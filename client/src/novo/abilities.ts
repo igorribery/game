@@ -84,7 +84,7 @@ const slotButtons = (hero: Hero, id: ChoiceId, locked: boolean): string => Array
   const on = hero.abilities[slot] === id;
   const { name } = choiceInfo(id);
   const label = on ? `${name} está no lugar ${slot + 1}` : `Usar ${name} no lugar ${slot + 1}, que hoje é de ${choiceInfo(hero.abilities[slot]).name}`;
-  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}"`, `aria-label="${label}" title="${locked ? LOCKED : label}" ${locked ? "disabled" : ""}`);
+  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}" aria-label="${label}" title="${locked ? LOCKED : label}"`, { size: "small", off: locked });
 }).join("");
 
 /** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `locked`: ele está na masmorra. */
@@ -93,7 +93,7 @@ export function abilityList(cls: ClassId, hero?: Hero, locked = false): string {
   return `${locked ? tags(LOCKED) : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
     const { name, about } = choiceInfo(id);
     return `<li class="${hero?.abilities.includes(id) ? "on" : ""}">${abilityIcon(id)}<div><div class="row apart"><b>${name}</b>${kindTag(id)}</div>
-      <small>${about}</small>${factsLine(factsOf(id, fighter))}</div>${hero ? `<div class="use" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;
+      <small>${about}</small>${factsLine(factsOf(id, fighter))}</div>${hero ? `<div class="use rail" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;
   }).join("")}</ul>`;
 }
 

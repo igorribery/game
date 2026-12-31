@@ -11,7 +11,7 @@ import { floorMap } from "./floor-map.js";
 import { times } from "./foes.js";
 import { decimal, whole } from "./format.js";
 import { canChallenge, homeFloor, isFighting, isOpen, isThere, pickedChoice, type Choice } from "./hunts.js";
-import { elementIcon, materialIcon, toggle } from "./ui.js";
+import { elementIcon, materialIcon, toggle, button } from "./ui.js";
 
 /** O que a ficha mostra: o escolhido no mapa, a luta em curso, o andar do time ou, na masmorra fechada, o primeiro. */
 export const choiceShown = (hunt: HuntDef, view: GameView): Choice =>
@@ -28,13 +28,13 @@ export function dungeonBanner(hunt: HuntDef, view: GameView, choice: Choice): st
 // ---------- alas ----------
 /** Uma aba por ala: o elemento muda de uma para outra. */
 function wingTabs(hunt: HuntDef, floor: number, view: GameView): string {
-  return `<div class="row wing-tabs" role="group" aria-label="Alas">${hunt.wings.map((_, wing) => {
+  return `<div class="row wing-tabs"><div class="rail" role="group" aria-label="Alas">${hunt.wings.map((_, wing) => {
     const first = WING_STARTS[wing], last = (WING_STARTS[wing + 1] ?? FLOORS + 1) - 1;
     const { element } = wingFoe(hunt, wing);
-    const tab = toggle(wing === wingAt(floor), `${elementIcon(element)} Andares ${first} a ${last}`, `wing-${wing}`, "floor", `data-floor="${first}"`, `aria-label="Andares ${first} a ${last}, ${ELEMENTS[element].name}"`);
+    const tab = toggle(wing === wingAt(floor), `${elementIcon(element)} Andares ${first} a ${last}`, `wing-${wing}`, "floor", `data-floor="${first}" aria-label="Andares ${first} a ${last}, ${ELEMENTS[element].name}"`);
     const gap = airGap(view, hunt, first, last);
     return `<span class="wing">${tab}${gap ? airWarning(view, hunt, gap, `wing-${wing}`) : ""}</span>`;
-  }).join("")}${airLabel(view, hunt, floor, WING_STARTS[wingAt(floor)], (WING_STARTS[wingAt(floor) + 1] ?? FLOORS + 1) - 1)}</div>`;
+  }).join("")}</div>${airLabel(view, hunt, floor, WING_STARTS[wingAt(floor)], (WING_STARTS[wingAt(floor) + 1] ?? FLOORS + 1) - 1)}</div>`;
 }
 
 // ---------- andar ----------
@@ -55,7 +55,7 @@ export function bossPanel(hunt: HuntDef, view: GameView): string {
 /** O botão da entrada. Com `gap`, o "!" fica no canto direito dele. */
 function goButton(view: GameView, hunt: HuntDef, action: string, label: string, off = false, tip = ""): string {
   const gap = airGap(view, hunt, 1, FLOORS);
-  return `<span class="go-wrap"><button class="btn go" data-key="enter-go" data-main data-do="${action}" data-id="${hunt.id}" ${off ? "disabled" : ""}${tip ? ` title="${tip}"` : ""}>${label}</button>${gap ? `<span class="wing">${airWarning(view, hunt, gap, "enter")}</span>` : ""}</span>`;
+  return `<span class="go-wrap">${button(label, "enter-go", action, { kind: "main", size: "big", off, attrs: `data-main data-id="${hunt.id}"${tip ? ` title="${tip}"` : ""}` })}${gap ? `<span class="wing">${airWarning(view, hunt, gap, "enter")}</span>` : ""}</span>`;
 }
 
 /** Sem frases embaixo: o botão apagado e o cadeado no mapa já dizem que está fechado. */

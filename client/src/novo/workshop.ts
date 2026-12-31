@@ -12,7 +12,7 @@ import { art, flask } from "./icons.js";
 import { potionIcon } from "./potion-info.js";
 import type { Store } from "./store.js";
 import { itemName } from "./slots.js";
-import { bar, materialIcon, pay, say, send, stepper, emptyState, tags } from "./ui.js";
+import { bar, materialIcon, pay, say, send, stepper, emptyState, tags, button } from "./ui.js";
 
 export const SHOPS: Readonly<Record<Workshop, { name: string; at: string }>> = {
   forge: { name: "Forja", at: "na forja" },
@@ -72,7 +72,7 @@ function queueRow(order: Order, index: number): string {
   const running = index === 0;
   const time = running ? `<small>Próxima em <b data-clock></b></small>${bar(0, "--gold", "data-progress")}` : `<small class="mut">${duration(seconds * order.count)}</small>`;
   return `<li class="${running ? "running" : ""}">${orderIcon(order)}<div><b>${orderName(order)}</b><small class="mut">${amountOf(order)}</small>${time}</div>
-    <button class="btn sm" data-key="cancel-${index}" data-do="cancel" data-index="${index}" ${what} aria-label="Cancelar ${orderName(order)}">Cancelar</button></li>`;
+    ${button("Cancelar", `cancel-${index}`, "cancel", { size: "small", attrs: `data-index="${index}" ${what} aria-label="Cancelar ${orderName(order)}"` })}</li>`;
 }
 
 export const boardTitle = (view: GameView, place: Workshop): string => `${SHOPS[place].name}, nível ${view.work.skills[place].level}`;
@@ -136,8 +136,8 @@ export function recipeSheet(view: GameView, order: Making, label: string, frame 
     <p>${time} <b>${whole(recipe.points * count)}</b> pontos ${SHOPS[place].at}.</p>
     ${place === "alchemy" ? tags(`Chance de sair em dobro: ${percent(bonusOf(view, "alchemy"))}`) : ""}
     <div class="row"><label for="make-count">${label}</label>${stepper("make-count", "make", count, MAX_COUNT)}
-      <button class="btn" data-key="most" data-do="most" data-most="${most}" ${most > 1 ? "" : "disabled"}>Máximo</button></div>`)}
-    <div class="row"><button class="btn go" data-key="make-go" data-do="make" ${missing ? "disabled" : ""}>${art(place, true)}Criar</button><span class="missing">${missing ?? ""}</span></div>`;
+      ${button("Máximo", "most", "most", { off: most <= 1, attrs: `data-most="${most}"` })}</div>`)}
+    <div class="row">${button(`${art(place, true)}Criar`, "make-go", "make", { kind: "main", size: "big", off: !!missing })}<span class="missing">${missing ?? ""}</span></div>`;
 }
 
 /** Ações da fila e da receita. Devolve se cuidou da ação. */

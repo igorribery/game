@@ -1,5 +1,6 @@
 // Os chefes da aba Chefes: os 7 de elemento e o Final Lord, com força, prêmios e a luta deles.
 import { areaOf, foeOf, HUNTS, huntById, MONSTERS, rankFor, type BossId, type HuntId, type WingFoe } from "./dungeons.js";
+import { ELEMENT_SKILLS, type BossKit, type BossSkillId } from "./boss-skills.js";
 import { ELEMENTS, ITEM_LEVELS, type Element, type Rank, type Tier } from "./catalog.js";
 
 export type { BossId };
@@ -94,12 +95,28 @@ export const pieceRank = (level: number, difficulty: Difficulty): Rank =>
 export const isDifficulty = (value: unknown): value is Difficulty => DIFFICULTY_IDS.includes(value as Difficulty);
 export const isBoss = (value: unknown): value is BossId => BOSS_IDS.includes(value as BossId);
 
-/** O boss como a luta o vê: sozinho, com a mesma força em qualquer andar. */
+/** Vida e ataque, em bosses de masmorra: muita vida e golpe mais leve, para a luta durar sem ficar mais difícil. */
+const BODY: Readonly<Record<"element" | "lord", Pick<BossKit, "hp" | "atk">>> = {
+  element: { hp: 1.5, atk: 0.8 },
+  lord: { hp: 5, atk: 0.19 },
+};
+const MIGHT: Readonly<Record<Difficulty, number>> = { easy: 0, hard: 0.5, inferno: 1 };
+/** A terceira habilidade de cada um dos 7. O Final Lord tem as quatro. */
+const EXTRA: Readonly<Record<Element, BossSkillId>> = { fisico: "summon", fogo: "stun", gelo: "push", raio: "stun", terra: "push", luz: "summon", trevas: "stun" };
+const LORD_SKILLS: readonly BossSkillId[] = ["summon", "push", "stun", "silence"];
+
+function kitOf(id: BossId, difficulty: Difficulty): BossKit {
+  const { element } = BOSSES[id];
+  return { skills: id === LORD ? LORD_SKILLS : [...ELEMENT_SKILLS[element], EXTRA[element]], might: MIGHT[difficulty], ...BODY[rankOfBoss(id)] };
+}
+
+/** O boss como a luta o vê, com a mesma força em qualquer andar. Quem ele chama é o filhote da masmorra do elemento dele. */
 export function bossFoe(id: BossId, difficulty: Difficulty): WingFoe {
   const { element, takes, defense, arena } = BOSSES[id];
   return {
     monster: id, element, name: MONSTERS[id], attack: element, takes,
-    defense, area: areaOf(id, element), pattern: HUNTS.indexOf(huntById(arena)), curve: { start: POWER[rankOfBoss(id)][difficulty] + (BOSSES[id].shift?.[difficulty] ?? 0), step: 0 }, pack: { small: id, brute: id, ranged: id },
+    defense, area: areaOf(id, element), pattern: HUNTS.indexOf(huntById(arena)), curve: { start: POWER[rankOfBoss(id)][difficulty] + (BOSSES[id].shift?.[difficulty] ?? 0), step: 0 }, pack: { small: huntById(arena).pack.small, brute: id, ranged: id },
+    boss: kitOf(id, difficulty),
   };
 }
 

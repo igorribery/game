@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance } from "../../shared/advance.js";
-import { PIECES, placeOf, rankOf, TIERS } from "../../shared/catalog.js";
+import { FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, PIECES, placeOf, rankOf, TIERS } from "../../shared/catalog.js";
 import { familiesOf, FAMILIES, MATERIAL_IDS, MATERIALS } from "../../shared/materials.js";
 import { HUNTS, rankIn } from "../../shared/dungeons.js";
 import { fuseCost, melt, PITY_POINTS, sell } from "../../shared/items.js";
 import { newGame, RuleError, startTraining, type GameState } from "../../shared/state.js";
-import { cancelOrder, elixirRecipe, forge, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
+import { canCraft, cancelOrder, CRAFT_CAP, elixirRecipe, forge, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 /** Tempo de um lote de elixir. */
 const LOT = elixirRecipe(1).seconds * 1000;
+
+/** A espada de nível 10, o primeiro que a forja cria. */
+const LEVEL10 = 1;
 
 /** Conta com o time treinando: só o rei muda o estoque. */
 function rich(): GameState {
@@ -28,12 +31,13 @@ const refusesUnchanged = (s: GameState, fn: () => void) => {
 
 test("the forge delivers at once, for the price and the points of each piece", () => {
   const s = rich();
-  forge(s, { kind: 0, tier: 0, count: 23 });
-  assert.deepEqual([s.gold, s.materials.metal0, s.bag[0][0]], [1e6 - 460, 9908, 23]);
+  s.heroes[0].level = 10;
+  forge(s, { kind: LEVEL10, tier: 0, count: 23 });
+  assert.deepEqual([s.gold, s.materials.metal1, s.bag[LEVEL10][0]], [1e6 - 690, 9908, 23]);
   assert.deepEqual([s.work.skills.forge, s.work.skills.alchemy.level], [{ level: 2, points: 2 }, 1]);
-  s.materials.metal0 = 4 * 999;
-  forge(s, { kind: 0, tier: 0, count: 999 });
-  assert.deepEqual([s.materials.metal0, s.bag[0][0]], [0, 1022]);
+  s.materials.metal1 = 4 * 999;
+  forge(s, { kind: LEVEL10, tier: 0, count: 999 });
+  assert.deepEqual([s.materials.metal1, s.bag[LEVEL10][0]], [0, 1022]);
   assert.ok(s.work.skills.forge.level > 10, "um pedido grande sobe vários níveis");
 });
 
@@ -64,29 +68,47 @@ test("canceling gives back exactly what was not made", () => {
 
 test("the ruler refuses what cannot be made and changes nothing", () => {
   const s = rich();
+  s.heroes[0].level = 10;
   const pieces = [
-    { kind: 0, tier: 1, count: 1 }, { kind: 0, tier: 6, count: 1 }, { kind: PIECES.length, tier: 0, count: 1 }, { kind: "0", tier: 0, count: 1 }, { kind: "__proto__", tier: 0, count: 1 },
-    { kind: 0, tier: 0, count: 0 }, { kind: 0, tier: 0, count: -5 }, { kind: 0, tier: 0, count: 1.5 }, { kind: 0, tier: 0, count: 1000 }, { kind: 0, tier: 0 }, { grade: 1, count: 1 },
+    { kind: 0, tier: 0, count: 1 },
+    { kind: LEVEL10, tier: 1, count: 1 }, { kind: LEVEL10, tier: 6, count: 1 }, { kind: PIECES.length, tier: 0, count: 1 }, { kind: "0", tier: 0, count: 1 }, { kind: "__proto__", tier: 0, count: 1 },
+    { kind: LEVEL10, tier: 0, count: 0 }, { kind: LEVEL10, tier: 0, count: -5 }, { kind: LEVEL10, tier: 0, count: 1.5 }, { kind: LEVEL10, tier: 0, count: 1000 }, { kind: LEVEL10, tier: 0 }, { grade: 1, count: 1 },
   ];
   for (const wanted of pieces) refusesUnchanged(s, () => forge(s, wanted as never));
-  const brews = [{ grade: 2, count: 1 }, { grade: 0, count: 1 }, { grade: 1.5, count: 1 }, { grade: undefined, count: 1 }, { grade: 1, count: NaN }, { kind: 0, tier: 0, count: 1 }];
+  const brews = [{ grade: 2, count: 1 }, { grade: 0, count: 1 }, { grade: 1.5, count: 1 }, { grade: undefined, count: 1 }, { grade: 1, count: NaN }, { kind: LEVEL10, tier: 0, count: 1 }];
   for (const wanted of brews) refusesUnchanged(s, () => order(s, wanted as never));
-  s.materials.metal0 = 3;
-  refusesUnchanged(s, () => forge(s, { kind: 0, tier: 0, count: 1 }));
-  s.materials.metal0 = 4;
-  s.gold = 19;
-  refusesUnchanged(s, () => forge(s, { kind: 0, tier: 0, count: 1 }));
+  s.materials.metal1 = 3;
+  refusesUnchanged(s, () => forge(s, { kind: LEVEL10, tier: 0, count: 1 }));
+  s.materials.metal1 = 4;
+  s.gold = 29;
+  refusesUnchanged(s, () => forge(s, { kind: LEVEL10, tier: 0, count: 1 }));
 });
 
 test("a higher item level costs more gold, the main material of its band, and needs a hero of that level", () => {
   const s = rich();
-  const level10 = 1;
   s.heroes[0].level = 9;
-  refusesUnchanged(s, () => forge(s, { kind: level10, tier: 0, count: 1 }));
+  refusesUnchanged(s, () => forge(s, { kind: LEVEL10, tier: 0, count: 1 }));
   s.heroes[0].level = 10;
-  forge(s, { kind: level10, tier: 0, count: 1 });
+  forge(s, { kind: LEVEL10, tier: 0, count: 1 });
   assert.deepEqual([s.gold, s.materials.metal0, s.materials.metal1], [1e6 - 30, 10_000, 9996]);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((rank) => pieceRecipe(rank, 0).gold), [20, 30, 50, 80, 120, 160, 240]);
+});
+
+test("each item level is only made up to its rarity, and the rest is left to drops and fusion", () => {
+  const made = ITEM_LEVELS.slice(FIRST_CRAFT_RANK);
+  assert.deepEqual(made.map((level, i) => `${level}: ${TIERS[CRAFT_CAP[i + FIRST_CRAFT_RANK]].name}`), [
+    "10: Raro", "25: Lendário", "40: Lendário", "55: Mítico", "70: Mítico", "100: Divino", "150: Divino", "250: Divino"]);
+  made.forEach((level, i) => {
+    const rank = i + FIRST_CRAFT_RANK;
+    const s = rich(), kind = kindOf(0, rank);
+    s.heroes[0].level = level;
+    s.work.skills.forge.level = 99;
+    s.gold = 1e9;
+    for (const id of Object.keys(s.materials) as (keyof GameState["materials"])[]) s.materials[id] = 1e6;
+    forge(s, { kind, tier: CRAFT_CAP[rank], count: 1 });
+    assert.equal(s.bag[kind][CRAFT_CAP[rank]], 1);
+    refusesUnchanged(s, () => forge(s, { kind, tier: (CRAFT_CAP[rank] + 1) as 0, count: 1 }));
+  });
 });
 
 test("the elixir gets dearer with the floors and changes material at grade 9", () => {
@@ -130,10 +152,10 @@ test("each rarity asks for one more material, only of the item's band and of the
 });
 
 test("each forge material says the two item levels that use it, and every one is used up to legendary", () => {
-  assert.equal(MATERIALS.metal0.use, "Peças de nível 1 e 10");
+  assert.equal(MATERIALS.metal0.use, "Peças de nível 10");
   assert.equal(MATERIALS.gem3.use, "Peças de nível 40 e 55");
   assert.equal(MATERIALS.bone8.use, "Peças de nível 250");
-  const used = new Set(PIECES.flatMap((_, kind) => [0, 1, 2, 3].flatMap((tier) => wantedBy(kind, tier) as string[])));
+  const used = new Set(PIECES.flatMap((_, kind) => [0, 1, 2, 3].filter((tier) => canCraft(kind, tier as 0)).flatMap((tier) => wantedBy(kind, tier) as string[])));
   assert.deepEqual(MATERIAL_IDS.filter((id) => /\d$/.test(id) && !used.has(id)), []);
 });
 

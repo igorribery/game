@@ -595,6 +595,24 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
     low.restore();
   }
 
+  /** Balão riscado sobre quem está sem voz. */
+  function muted(at: Point, left: number): void {
+    const { low } = painter;
+    const x = painter.snap(onScreen(at.x)), y = painter.snap(at.y - 122 + (calm ? 0 : Math.sin(now * 3) * 1.5));
+    low.globalAlpha = Math.min(1, left * 3);
+    low.fillStyle = "#2a1846";
+    low.fillRect(x - 11, y - 9, 22, 16);
+    low.fillRect(x - 3, y + 7, 6, 4);
+    low.fillStyle = "#e9dcff";
+    low.fillRect(x - 9, y - 7, 18, 12);
+    low.fillStyle = "#c2313f";
+    for (let i = -4; i <= 4; i++) {
+      low.fillRect(x + i - 1, y - 1 + i, 3, 2);
+      low.fillRect(x + i - 1, y - 1 - i, 3, 2);
+    }
+    low.globalAlpha = 1;
+  }
+
   /** Marca no chão de quem vai ser atingido. */
   function dangerMark(target: Point, color: string): void {
     add(0.9, (p) => {
@@ -624,7 +642,7 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
   }
 
   return {
-    add, burst, embers, show, flare, ring, shoot, mobShoot, approach, special, splash, touch, arc, pillar, engulf, circle, auraRing, dome, stars, reticle, dangerMark, stream,
+    add, burst, embers, show, flare, ring, shoot, mobShoot, approach, special, splash, touch, arc, pillar, engulf, circle, auraRing, dome, stars, muted, reticle, dangerMark, stream,
     /** O corte comum acompanha quem golpeia. */
     swing(hero: Point, strong: boolean, wait: number): void {
       const name: SpellArt = strong ? "giro" : "corte";

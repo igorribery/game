@@ -19,12 +19,16 @@ export const firstWand = (firstWins: GameView["firstWins"], boss: BossId, diffic
   return firstWins[difficulty]?.includes(boss) ? null : { icon: wandIcon("fire", size), size: WAND_SIZES[size].name };
 };
 
+/** A chance de cada raridade que pode vir. */
+export function rarityRows(weights: readonly number[]): string {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return TIERS.map((tier, i) => (weights[i] ? row(`<span class="tier" style="--c:${tier.color}">${tier.name}</span>`, odds(weights[i] / total)) : "")).join("");
+}
+
 export function bossChestCard(view: GameView, boss: BossId, difficulty: Difficulty): string {
   const { essence, hearts } = prizeOf(boss, difficulty);
   const wand = firstWand(view.firstWins, boss, difficulty);
-  const weights = oddsOf(boss, difficulty);
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  const rarities = TIERS.map((tier, i) => (weights[i] ? row(`<span class="tier" style="--c:${tier.color}">${tier.name}</span>`, odds(weights[i] / total)) : "")).join("");
+  const rarities = rarityRows(oddsOf(boss, difficulty));
   return `<div class="piece-head">${art("chest")}<div><b>Baú: ${MONSTERS[boss]}</b><br><small>1 peça de nível ${ITEM_LEVELS[pieceRank(bestLevel(view), difficulty)]}</small></div></div>
     <ul class="chest-odds">${rarities}</ul>
     <ul class="chest-odds">${row(`${art("essence")}<span>Essência</span>`, whole(essence))}${hearts ? row(`${materialIcon("heart")}<span>${MATERIALS.heart.name}</span>`, whole(hearts)) : ""}${wand ? row(`${wand.icon}<span>${FIRST_WANDS} varinhas ${wand.size}</span>`, "1ª vitória") : ""}</ul>`;

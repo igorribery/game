@@ -7,7 +7,7 @@ import type { Lives, Shown } from "./battle.js";
 import { whole } from "./format.js";
 import { abilityIcon } from "./icons.js";
 import { buffRow } from "./potion-info.js";
-import { bar, portrait } from "./ui.js";
+import { bar, portrait, button } from "./ui.js";
 
 const READY = "Pronta";
 
@@ -29,7 +29,10 @@ function kit({ cls, abilities }: Hero, training: boolean): string {
 /** O número da posição e os botões que trocam o herói de lugar. Sozinho no time, não há o que trocar. */
 function place({ cls }: Hero, rank: number, size: number, stacked: boolean): string {
   if (size < 2) return "";
-  const move = (step: number, label: string, arrow: string): string => `<button class="btn sm" data-key="move-${cls}-${step}" data-do="move" data-cls="${cls}" data-step="${step}" aria-label="${label}: ${CLASSES[cls].name}" ${rank + step < 0 || rank + step >= size ? "disabled data-edge" : ""}>${arrow}</button>`;
+  const move = (step: number, label: string, arrow: string): string => {
+    const edge = rank + step < 0 || rank + step >= size;
+    return button(arrow, `move-${cls}-${step}`, "move", { size: "small", off: edge, attrs: `data-cls="${cls}" data-step="${step}" aria-label="${label}: ${CLASSES[cls].name}"${edge ? " data-edge" : ""}` });
+  };
   const back = move(1, "Mover para trás", stacked ? "▼" : "▶"), ahead = move(-1, "Mover para a frente", stacked ? "▲" : "◀");
   return `<div class="place"><small data-wait></small><b title="${rank ? `${rank + 1}º da fila` : "Vai na frente"}">${rank + 1}º</b>${ahead}${back}</div>`;
 }

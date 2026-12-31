@@ -17,7 +17,6 @@ def flat(name, color):
 
 
 flat("mapa.png", (32, 50, 58)).save(novo / "vila/mapa.jpg", quality=91, optimize=True)
-flat("predios.png", (32, 50, 58)).save(novo / "vila/predios.jpg", quality=90, optimize=True)  # fundo de .phases em novo.css
 Image.open(art / "frente.png").save(novo / "vila/frente.png", optimize=True)
 for drawing in sorted(art.glob("predio-*-?.png")):  # os prédios da vila, um por fase
     Image.open(drawing).save(novo / f"vila/{drawing.stem}.webp", quality=90, method=6)

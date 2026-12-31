@@ -27,9 +27,10 @@ export const workLines = ({ elixirs, potions, work }: Report): string[] => [
 ];
 
 /** Chaves achadas e bosses vencidos, para o baú e os acontecimentos. */
-export const bossLines = ({ keys, slain, essence, wandsWon }: Report): string[] => [
+export const bossLines = ({ keys, slain, essence, chests, wandsWon }: Report): string[] => [
   ...(Object.entries(keys) as [HuntId, number][]).map(([id, count]) => `<b>${count === 1 ? "Chave" : `${count} chaves`}</b> do boss: ${huntById(id).name}`),
   ...(slain ? [`<b>${whole(slain)}</b> ${slain === 1 ? "boss vencido" : "bosses vencidos"}: +${whole(essence)} de essência`] : []),
+  ...(chests.length ? [`<b>${whole(chests.length)}</b> ${chests.length === 1 ? "baú de boss" : "baús de boss"} para abrir no Inventário`] : []),
   ...Object.entries(wandsWon).map(([key, count]) => {
     const [id, size] = key.split(":");
     return `<b>${whole(count!)}×</b> ${wandName(id as WandId, Number(size))}`;

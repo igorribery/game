@@ -10,7 +10,7 @@ import { compared, pieceHead } from "./piece-info.js";
 import { DOLL, placesOf } from "./pieces.js";
 import { stillSlot, wornSlot } from "./slots.js";
 import type { Store } from "./store.js";
-import { portrait, say, screenTitle, send, tags, emptyState } from "./ui.js";
+import { portrait, say, screenTitle, send, tags, emptyState, button } from "./ui.js";
 import { costTile, goldTile } from "./workshop.js";
 
 /** Um nível soma só 1%: com uma casa o ganho sumiria. */
@@ -30,7 +30,7 @@ export function pickRefine(cls: ClassId, place: Place): void {
   pickedPlace = place;
 }
 
-export const REFINE_FRAME = `<section class="box pieces"><header>${screenTitle("Peça", "Forja: refino")}<div class="row" role="group" aria-label="O que fazer" data-part="modes"></div></header>
+export const REFINE_FRAME = `<section class="box pieces"><header>${screenTitle("Peça", "Forja: refino", true)}<div class="rail" role="group" aria-label="O que fazer" data-part="modes"></div></header>
     <div class="in"><div class="tile"><h3>Herói</h3><div class="classes" role="group" aria-label="Herói" data-part="refine-heroes"></div></div>
       <div class="tile"><h3>Peça em uso</h3><div class="places" role="group" aria-label="Peça em uso" data-part="worn"></div></div>
       <div class="tile fill" data-part="refine-about"></div></div></section>
@@ -70,7 +70,7 @@ function panel(view: GameView, worn: Worn | undefined): string {
   return `<div class="tile"><div class="fuse ${effect}">${stillSlot(kind, tier, undefined, plus)}<span class="arrow" aria-hidden="true">›</span>${stillSlot(kind, tier, undefined, plus + 1)}</div>${steps}
       <p><span class="chance">${whole(chance)}%</span> de chegar ao +${plus + 1}</p></div>
     <div class="tile"><h3>Custo</h3><ul class="cost">${goldTile(view.gold, gold)}${essence ? costTile(art("essence"), "Essência", view.essence, essence) : ""}</ul></div>
-    <div class="tile"><div class="row"><button class="btn go" data-key="refine" data-do="refine" ${lacks ? "disabled" : ""}>${art("forge", true)}Refinar</button><span class="missing">${lacks}</span></div>
+    <div class="tile"><div class="row">${button(`${art("forge", true)}Refinar`, "refine", "refine", { kind: "main", size: "big", off: !!lacks })}<span class="missing">${lacks}</span></div>
       <div title="Cada nível soma 1% ao ataque, à vida e aos atributos da peça. Trocar de peça não leva o refino junto.">${chance < 100 ? tags(failNote(plus), "A peça nunca se perde") : ""}</div></div>`;
 }
 

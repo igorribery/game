@@ -296,12 +296,15 @@ function fromVersion21(old: any): any {
 }
 
 /** Versão 22: longe do jogo, o time parava em 12 horas, sem ir treinar. */
-function fromVersion22(old: any): GameState {
+function fromVersion22(old: any): any {
   const { capped: _capped, ...chest } = old.chest ?? {};
-  return { ...old, version: STATE_VERSION, chest: old.chest && { ...chest, rested: false } };
+  return { ...old, version: 23, chest: old.chest && { ...chest, rested: false } };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22 };
+/** Versão 23: a peça do boss ia direto para o inventário, sem baú. */
+const fromVersion23 = (old: any): GameState => ({ ...old, version: STATE_VERSION, bossChests: [], chest: old.chest && { ...old.chest, chests: [] } });
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23 };
 
 export function upgrade(saved: any): GameState {
   let state = saved;
