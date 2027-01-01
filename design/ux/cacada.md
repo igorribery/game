@@ -18,6 +18,7 @@ Ver quanto a caçada rende e decidir quem vai na frente, sem sair da luta.
 
 ## Regras
 - O analisador conta só a sessão atual: zera ao sair para a vila, ao mudar o time, ao entrar em outra masmorra e no botão Zerar. Subir de andar e trocar a ordem não zeram.
+- Na luta com um boss ou chefe, o quadro é outro: ver `analisador-chefe.md`.
 - Dano (total e parte do time, sem contar o que passa da morte), XP/h, o XP que falta e o tempo para o próximo nível aparecem por herói (antes do nível 20 o bônus de XP muda o ritmo de cada um). Ouro/h e Abates/h são do grupo.
 - O número 1 vai na frente; o cartão dele fica à esquerda (na luta desenhada ele continua do lado dos monstros).
 - Cartões compactos: as habilidades são só ícones, com o nome na dica.

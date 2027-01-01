@@ -15,7 +15,7 @@ test("the sheet shows the hero's totals, not only the bonus of the pieces", () =
 
   assert.equal(rowOf(html, "Vida"), whole(life(toFighter(who))));
   assert.equal(rowOf(html, "Dano por segundo"), whole(damage(toFighter(who))));
-  for (const name of ["Dano por golpe", "Golpes por segundo", "Ataque das peças", "Velocidade", "Proteção física"]) assert.ok(rowOf(html, name), name);
+  for (const name of ["Dano por golpe", "Golpes por segundo", "Dano base das peças", "Parte dos golpes", "Parte das habilidades", "Velocidade", "Proteção física"]) assert.ok(rowOf(html, name), name);
 });
 
 test("the critical rows count what every hero has without pieces", () => {
@@ -32,7 +32,8 @@ test("the defence against each of the six elements is listed, even at zero", () 
   assert.doesNotMatch(html, /−/);
 });
 
-test("healing rows appear only for who heals", () => {
-  assert.equal(rowOf(statSheet(hero()), "Cura por segundo"), "");
-  assert.ok(rowOf(statSheet(hero("priest")), "Cura por segundo"));
+test("the healing bonus appears only for who heals, and nobody heals without an ability", () => {
+  assert.equal(rowOf(statSheet(hero()), "Cura"), "");
+  assert.ok(rowOf(statSheet(hero("priest")), "Cura"));
+  assert.equal(rowOf(statSheet(hero("priest")), "Cura por segundo"), "");
 });

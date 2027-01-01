@@ -88,12 +88,34 @@ test("area blows hurt the waiting monsters, and a single target blow does not", 
 
 test("the scene shows the element that fits the monster and the auras of the group", () => {
   const t = setup();
-  t.battle.setView(viewOf(["warrior", "priest", "mage"], 20, 3, "rats", {}, { warrior: ["ironAura", "warAura"] }), null);
+  const hurt = { life: 0.5, ready: { ironAura: 0, warAura: 0 } };
+  t.battle.setView(viewOf(["warrior", "priest", "mage"], 20, 3, "rats", { vitals: [hurt, hurt, hurt] }, { warrior: ["ironAura", "warAura"], priest: ["mending", "lightTouch"] }), null);
   t.run(25);
   assert.ok(t.of("attack").some((c) => c.args[0] === "mage" && c.args[1] === "lightning"));
   assert.ok(t.of("hit").some((c) => c.args[1] === "lightning" && c.args[3].edge > 1));
   assert.deepEqual(t.of("aura").slice(0, 2).map((c) => [c.args[0], c.args[1], c.args[3].length]), [["warrior", "ironAura", 1], ["warrior", "warAura", 1]]);
   assert.ok(t.of("heal").length > 0 && t.of("heal").every((c) => c.args[0] === "priest"));
+});
+
+test("only a boss fight has a meter, and it counts exactly what the scene shows", () => {
+  const waves = setup();
+  waves.battle.setView(viewOf(["warrior"], 20, 3), null);
+  waves.run(4);
+  assert.equal(waves.battle.shown()!.duel, null);
+
+  const t = setup();
+  t.battle.setView(viewOf(["warrior", "priest", "warlock"], 60, 10, "rats", { challenge: true }, { priest: ["judgment", "mending"] }), null);
+  t.run(1);
+  assert.equal(t.battle.shown()!.duel!.seconds, 0, "a caminhada não conta");
+  t.run(12);
+  const { seconds, hp, max, heroes } = t.battle.shown()!.duel!;
+  const total = (deed: "damage" | "taken" | "healed") => Object.values(heroes).reduce((sum, h) => sum + h[deed], 0);
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, b), `${a} != ${b}`);
+  assert.ok(seconds > 0 && hp < max);
+  near(total("damage"), max - hp);
+  assert.ok(total("taken") > 0);
+  near(total("taken"), t.of("mobAttack").flatMap((c) => c.args[1]).reduce((sum: number, h: any) => sum + h.amount, 0));
+  near(total("healed"), t.of("heal").reduce((sum, c) => sum + c.args[2], 0));
 });
 
 test("the scene plays every event of the fight, at its time, with the lives the rules give", () => {

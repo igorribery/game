@@ -83,7 +83,7 @@ export const SKILLS: Readonly<Record<SkillId, SkillDef>> = {
   attack: { name: "Ataque", about: "Vale nos golpes e nas habilidades de ataque.", element: "fisico" },
   defense: { name: "Defesa", about: "Reduz os golpes físicos que ele recebe.", element: null },
   resistance: { name: "Defesa Elemental", about: "Reduz os golpes de elemento que ele recebe.", element: null },
-  healing: { name: "Luz", about: "Aumenta o dano dos golpes e magias de luz e todas as curas de luz do Sacerdote.", element: "luz" },
+  healing: { name: "Luz", about: "Aumenta o dano dos golpes e magias de luz e a cura das habilidades do Sacerdote.", element: "luz" },
   blessing: { name: "Bênção", about: "Fortalece a passiva Bênção e a Égide Sagrada. Cresce com o nível e a maestria.", element: null },
   fire: { name: "Fogo", about: "Vale só nos golpes e magias de fogo.", element: "fogo" },
   lightning: { name: "Raio", about: "Vale só nos golpes e magias de raio.", element: "raio" },
@@ -256,22 +256,25 @@ export interface ClassDef {
   speed: number;
   /** Passo na caminhada: quem tem menos chega depois na luta. */
   pace: number;
-  /** Parte do dano que sai nos golpes comuns. O resto vem das habilidades. */
+  /** Parte do dano que sai nos golpes comuns. O resto vem das habilidades.
+   * Nos quatro que usam magia é pouco: um golpe deles fere menos que uma flecha do Arqueiro, o golpe mais leve dos que lutam com arma. */
   hits: number;
   skills: readonly SkillId[];
 }
 
 export const CLASSES: Readonly<Record<ClassId, ClassDef>> = {
   warrior: { name: "Guerreiro", damage: 1.05, life: 1.12, speed: 0.8, pace: 1, hits: 0.75, skills: ["attack", "defense", "resistance"] },
-  priest: { name: "Sacerdote", damage: 0.99, life: 0.95, speed: 0.6, pace: 0.9, hits: 0.76, skills: ["healing", "blessing"] },
-  mage: { name: "Mago", damage: 1.02, life: 0.98, speed: 0.5, pace: 0.9, hits: 0.45, skills: ["fire", "lightning"] },
-  druid: { name: "Druida", damage: 0.99, life: 1.1, speed: 0.6, pace: 0.95, hits: 0.55, skills: ["ice", "earth"] },
-  warlock: { name: "Mago das Trevas", damage: 1.12, life: 0.9, speed: 0.6, pace: 0.95, hits: 0.45, skills: ["dark", "lifesteal"] },
-  archer: { name: "Arqueiro", damage: 0.82, life: 1.1, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
+  priest: { name: "Sacerdote", damage: 0.99, life: 0.95, speed: 0.6, pace: 0.9, hits: 0.18, skills: ["healing", "blessing"] },
+  mage: { name: "Mago", damage: 1.02, life: 0.98, speed: 0.5, pace: 0.9, hits: 0.14, skills: ["fire", "lightning"] },
+  druid: { name: "Druida", damage: 0.99, life: 1.1, speed: 0.6, pace: 0.95, hits: 0.18, skills: ["ice", "earth"] },
+  warlock: { name: "Mago das Trevas", damage: 1.12, life: 0.9, speed: 0.6, pace: 0.95, hits: 0.16, skills: ["dark", "lifesteal"] },
+  archer: { name: "Arqueiro", damage: 0.86, life: 1.1, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
   arbalist: { name: "Besteiro", damage: 1.18, life: 1.05, speed: 0.5, pace: 0.95, hits: 0.55, skills: ["crossbow", "penetration"] },
 };
 /** Só o tank treina defesa. A das outras classes vem dos itens. */
 export const GUARD_SKILLS: readonly SkillId[] = ["defense", "resistance"];
+/** As maestrias que atacam: só elas ganham os pontos de maestria das peças. */
+export const attackSkills = (cls: ClassId): readonly SkillId[] => CLASSES[cls].skills.filter((id) => SKILLS[id].element);
 export const CLASS_IDS: readonly ClassId[] = ["warrior", "priest", "mage", "druid", "warlock", "archer", "arbalist"];
 /** Quem está mais à esquerda segura os golpes. Se cair, o próximo assume. */
 export const FRONT_ORDER: readonly ClassId[] = ["warrior", "archer", "arbalist", "druid", "priest", "mage", "warlock"];

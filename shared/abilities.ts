@@ -79,25 +79,25 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   warAura: { name: "Aura de Guerra", about: "Ele causa muito mais dano.", cls: "warrior", skill: "attack", cooldown: 21, cast: 0, ownDamage: { part: 0.9, seconds: 8 } },
   bulwark: { name: "Muralha Viva", about: "Com menos de metade da vida, fica imune a tudo.", cls: "warrior", skill: "resistance", cooldown: 52, cast: 0, trigger: "hurt", immune: 5.6 },
 
-  judgment: { name: "Julgamento", about: "Uma coluna de luz cai sobre o alvo.", cls: "priest", skill: "healing", cooldown: 9, cast: 1, hit: 4 },
-  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 18, cast: 0, trigger: "wounded", healAll: 0.35 },
+  judgment: { name: "Julgamento", about: "Uma coluna de luz cai sobre o alvo.", cls: "priest", skill: "healing", cooldown: 6, cast: 1, hit: 7.8 },
+  mending: { name: "Luz Curativa", about: "Cura o time inteiro quando alguém está ferido.", cls: "priest", skill: "healing", cooldown: 15, cast: 0, trigger: "wounded", healAll: 0.55 },
   aegis: { name: "Égide Sagrada", about: "Um escudo de luz protege o time inteiro.", cls: "priest", skill: "blessing", cooldown: 27, cast: 0.5, teamGuard: { part: 0.6, seconds: 6 } },
   resurrection: { name: "Ressurreição", about: "Levanta um herói que caiu.", cls: "priest", skill: "healing", cooldown: 115, cast: 2, trigger: "fallen", revive: 1.5 },
 
-  meteor: { name: "Meteoro", about: "Demora a lançar, mas começa de longe. Esmaga e queima a onda toda.", cls: "mage", skill: "fire", cooldown: 18, cast: 3, far: true, hit: 7.4, splash: 4.7 },
-  thunderbolt: { name: "Relâmpago", about: "Um raio forte em um alvo só.", cls: "mage", skill: "lightning", cooldown: 8, cast: 1.2, hit: 4.6, splash: 0.5 },
-  combustion: { name: "Combustão", about: "Bate pouco, mas deixa todos queimando.", cls: "mage", skill: "fire", cooldown: 12, cast: 1, hit: 0.8, splash: 0.4, burn: { hit: 1, splash: 0.6, seconds: 6 } },
-  chain: { name: "Corrente de Raios", about: "O raio salta de um monstro para o outro.", cls: "mage", skill: "lightning", cooldown: 10, cast: 0.8, hit: 2.95, splash: 1.95 },
+  meteor: { name: "Meteoro", about: "Demora a lançar, mas começa de longe. Esmaga e queima a onda toda.", cls: "mage", skill: "fire", cooldown: 18, cast: 3, far: true, hit: 8.8, splash: 5.4 },
+  thunderbolt: { name: "Relâmpago", about: "Um raio forte em um alvo só.", cls: "mage", skill: "lightning", cooldown: 8, cast: 1.2, hit: 6.2, splash: 1.2 },
+  combustion: { name: "Combustão", about: "Bate pouco, mas deixa todos queimando.", cls: "mage", skill: "fire", cooldown: 12, cast: 1, hit: 1.2, splash: 0.7, burn: { hit: 1.3, splash: 0.85, seconds: 6 } },
+  chain: { name: "Corrente de Raios", about: "O raio salta de um monstro para o outro.", cls: "mage", skill: "lightning", cooldown: 10, cast: 0.8, hit: 4, splash: 2.7 },
 
-  iceLances: { name: "Lanças de Gelo", about: "Estacas de gelo atravessam o alvo.", cls: "druid", skill: "ice", cooldown: 8, cast: 1.2, hit: 3.8, splash: 0.5 },
-  spikes: { name: "Espinhos de Pedra", about: "O chão se abre sob todos os monstros.", cls: "druid", skill: "earth", cooldown: 13, cast: 2, hit: 4.5, splash: 3 },
-  blizzard: { name: "Nevasca", about: "Fere todos e deixa os monstros lentos.", cls: "druid", skill: "ice", cooldown: 16, cast: 1.5, hit: 2.1, splash: 1.55, slow: { part: 0.4, seconds: 6 } },
-  quake: { name: "Terremoto", about: "Atordoa a onda inteira. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 1.8, splash: 1.3, stun: { seconds: 4.6, all: true } },
+  iceLances: { name: "Lanças de Gelo", about: "Estacas de gelo atravessam o alvo.", cls: "druid", skill: "ice", cooldown: 8, cast: 1.2, hit: 5.6, splash: 1 },
+  spikes: { name: "Espinhos de Pedra", about: "O chão se abre sob todos os monstros.", cls: "druid", skill: "earth", cooldown: 13, cast: 2, hit: 6.6, splash: 3.9 },
+  blizzard: { name: "Nevasca", about: "Fere todos e deixa os monstros lentos.", cls: "druid", skill: "ice", cooldown: 16, cast: 1.5, hit: 3.6, splash: 2.2, slow: { part: 0.4, seconds: 6 } },
+  quake: { name: "Terremoto", about: "Atordoa a onda inteira. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 3.8, splash: 2.2, stun: { seconds: 4.6, all: true } },
 
-  siphon: { name: "Dreno Sombrio", about: "Fere todos e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1.5, hit: 2.6, splash: 1.3, drain: 0.065 },
-  plague: { name: "Praga", about: "Uma doença consome todos os monstros aos poucos.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1.2, hit: 0.4, splash: 0.4, burn: { hit: 0.72, splash: 0.5, seconds: 8 } },
-  weakness: { name: "Maldição da Fraqueza", about: "Os monstros amaldiçoados batem mais fraco.", cls: "warlock", skill: "dark", cooldown: 17, cast: 1, hit: 1.8, splash: 1, slow: { part: 0.4, seconds: 7 } },
-  bloodPact: { name: "Pacto de Sangue", about: "Paga com a própria vida para causar muito mais dano.", cls: "warlock", skill: "dark", cooldown: 21, cast: 0, trigger: "healthy", cost: 0.04, ownDamage: { part: 1.7, seconds: 8 } },
+  siphon: { name: "Dreno Sombrio", about: "Fere todos e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1.5, hit: 4.2, splash: 2, drain: 0.065 },
+  plague: { name: "Praga", about: "Uma doença consome todos os monstros aos poucos.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1.2, hit: 0.8, splash: 0.7, burn: { hit: 1.1, splash: 0.72, seconds: 8 } },
+  weakness: { name: "Maldição da Fraqueza", about: "Os monstros amaldiçoados batem mais fraco.", cls: "warlock", skill: "dark", cooldown: 17, cast: 1, hit: 3.4, splash: 1.8, slow: { part: 0.4, seconds: 7 } },
+  bloodPact: { name: "Pacto de Sangue", about: "Paga com a própria vida para causar muito mais dano.", cls: "warlock", skill: "dark", cooldown: 21, cast: 0, trigger: "healthy", cost: 0.04, ownDamage: { part: 2.4, seconds: 8 } },
 
   arrowRain: { name: "Chuva de Flechas", about: "Flechas caem sobre todos os monstros.", cls: "archer", skill: "bow", cooldown: 13, cast: 0.8, hit: 3.3, splash: 2.55 },
   lightArrow: { name: "Flecha de Luz", about: "Magia dos elfos: um tiro de luz em um alvo.", cls: "archer", skill: "holy", cooldown: 9, cast: 0.8, hit: 3.8, splash: 0.5 },
@@ -110,7 +110,7 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   stunBolt: { name: "Virote Atordoante", about: "Fere e atordoa o alvo. Atordoado não ataca.", cls: "arbalist", skill: "crossbow", cooldown: 14, cast: 0.8, hit: 2.45, stun: { seconds: 4.4, all: false } },
 
   // No fim, para as duas iniciais da Sacerdote não mudarem.
-  lightTouch: { name: "Toque de Luz", about: "Cura na hora quem apanhou, primeiro o da frente.", cls: "priest", skill: "healing", cooldown: 5, cast: 0, trigger: "scratched", instant: true, healOne: 0.15 },
+  lightTouch: { name: "Toque de Luz", about: "Cura na hora quem apanhou, primeiro o da frente.", cls: "priest", skill: "healing", cooldown: 5, cast: 0, trigger: "scratched", instant: true, healOne: 0.25 },
 };
 
 /** O que ocupa um lugar do herói: habilidade ou passiva. */

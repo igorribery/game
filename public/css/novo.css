@@ -773,6 +773,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:0;padding:8px 10px}
 .rates div{background:var(--slot);border:1px solid var(--line);padding:4px 6px;border-radius:var(--r2)}
 .rates dt{font-size:12px;color:var(--mut)}.rates dd{margin:0;font-weight:700;color:var(--title)}
+.duel-life{padding:0 10px 8px;font-size:13px}.duel-life b{color:var(--title);font-variant-numeric:tabular-nums}.rates.duel dd,.duel~.hero-rates td{font-variant-numeric:tabular-nums}.rates .down{color:var(--bad)}
 .analyzer h3{margin:0;padding:0 10px}.analyzer>p{margin:0;padding:8px 10px}
 .hero-rates{margin:0 10px 8px;border-collapse:collapse;font-size:13px;text-align:right}
 .hero-rates th,.hero-rates td{padding:3px 0 3px 8px;border-bottom:1px solid var(--line)}

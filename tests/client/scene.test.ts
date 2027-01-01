@@ -77,7 +77,7 @@ test("a slow hero trails behind without leaving the screen, and still never drag
   try {
     const scene = createScene(fakeCanvas(), false);
     const lives = { warrior: 1, mage: 1 };
-    const hud = { team: ["warrior", "mage"] as ClassId[], lives, place: "", floor: 1, stage: 0, waves: 3, boss: null };
+    const hud = { team: ["warrior", "mage"] as ClassId[], lives, place: "", floor: 1, stage: 0, waves: 3, boss: null, hunt: newHunt("rats", 1) };
     let time = 0;
     const play = (seconds: number) => {
       for (let frame = 0; frame < seconds * 60; frame++) {

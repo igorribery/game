@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardFor } from "../../client/src/novo/item-card.js";
-import { kindOf, PIECES, slotAt, WAND_IDS } from "../../shared/catalog.js";
+import { pieceStats } from "../../client/src/novo/piece-info.js";
+import { ABILITIES } from "../../shared/abilities.js";
+import { CLASSES, kindOf, PIECES, SKILLS, slotAt, TIERS, WAND_IDS } from "../../shared/catalog.js";
 import { newGame } from "../../shared/state.js";
+import { statsOf, type StatId } from "../../shared/stats.js";
 import { toView } from "../../shared/view.js";
 
 const view = () => toView(newGame("warrior", 0, 1));
@@ -12,7 +15,7 @@ test("a stored piece card shows its stats compared with what the hero wears", ()
   const card = cardFor(view(), { item: `${sword}:1` })!;
 
   assert.match(card, new RegExp(PIECES[sword].name));
-  assert.match(card, /Ataque/);
+  assert.match(card, /Dano base/);
   assert.match(card, /Guardadas: 0/);
   assert.match(card, /Comparado com/);
   assert.doesNotMatch(card, /class="mut"/);
@@ -76,4 +79,29 @@ test("a training weapon card shows its charges and the mastery it trains", () =>
 
 test("an element that is not an item has no card", () => {
   assert.equal(cardFor(view(), { tip: "Ouro" }), null);
+});
+
+test("every piece names the masteries its own hero trains, and never the word attack", () => {
+  for (const [kind, { cls, slot }] of PIECES.entries()) {
+    const card = pieceStats({ kind, tier: 0 });
+    assert.doesNotMatch(card, /ataque \+|Maestria de ataque/i);
+    const shown = /<span>Maestrias?: ([^<]*)<\/span>/.exec(card)?.[1].split(" e ");
+    if (!shown) continue;
+    const own = CLASSES[cls].skills.map((id) => SKILLS[id].name);
+    assert.ok(shown.every((name) => own.includes(name)), `${cls} ${slot}: ${shown}`);
+  }
+  const skull = PIECES.findIndex(({ name }) => name === "Crânio do Ocultista");
+  assert.match(pieceStats({ kind: skull, tier: 4 }), /Maestrias?: [^<]*Escuridão/);
+});
+
+test("every attribute of every piece does something for the hero who wears it", () => {
+  for (const [kind, { cls, name }] of PIECES.entries()) {
+    const own = Object.values(ABILITIES).filter((ability) => ability.cls === cls);
+    const useful: Partial<Record<StatId, boolean>> = {
+      cast: own.some(({ cast }) => cast > 0),
+      heal: own.some(({ healOne, healAll }) => healOne || healAll),
+      drain: own.some(({ drain }) => drain),
+    };
+    for (const id of Object.keys(statsOf(kind, TIERS.length - 1)) as StatId[]) assert.ok(useful[id] ?? true, `${name}: ${id}`);
+  }
 });

@@ -668,23 +668,23 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   }
 
   /** Refaz as contas do canto só de tempos em tempos: os números param de tremer e o quadro fica leve. */
-  function countStats(weakened: boolean): void {
+  function countStats(weakened: boolean, duel: boolean): void {
     if (now - stats.at < STATS_EVERY) return;
     damageLog = damageLog.filter((d) => now - d.at < 5);
     killLog = killLog.filter((at) => now - at < 30);
     const perSecond = damageLog.reduce((sum, d) => sum + d.amount, 0) / Math.min(5, Math.max(1, now));
     const perMinute = (killLog.length * 60) / Math.min(30, Math.max(5, now));
-    stats = { at: now, texts: fightStats(perSecond, perMinute, weakened) };
+    stats = { at: now, texts: fightStats(perSecond, duel ? null : perMinute, weakened) };
   }
 
-  function drawStats({ place: where, stage, waves, boss, weakened }: Hud): void {
+  function drawStats({ place: where, stage, waves, boss, weakened, hunt }: Hud): void {
     if (frames === null) {
       painter.box(12, 12, Math.max(painter.textWidth(where, 28), 118) + 28, 58, "#b98a4a");
       painter.text(where, 26, 38, 28, "#ffe9c0", "left", 3);
       if (stage <= waves) drawStages(stage, waves, 33, 56); // o boss não tem ondas
     }
     if (boss && boss.mob.hp > 0) drawBossBar(boss); // caiu, a barra some junto
-    countStats(weakened);
+    countStats(weakened, hunt.challenge);
     const widths = stats.texts.map((text) => painter.textWidth(text, 24)), y = VIEW_HEIGHT * SCALE - 46;
     painter.box(12, y, widths.reduce((sum, width) => sum + width + 18, 10), 34, "#3a2f48");
     let x = 26;
@@ -959,7 +959,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       // O Toque de Luz sai no meio de qualquer coisa: não interrompe a magia que ela lança.
       const instant = ability !== undefined && ABILITIES[ability].instant === true;
       if (!drains) {
-        // A cura contínua não interrompe quem está lançando.
+        // A cura de uma passiva não interrompe quem está lançando.
         if (instant && now >= healer.chantUntil) callOut(healer, ability);
         if ((ability && !instant) || now >= healer.chantUntil) beginBlow(healer, undefined, 0.2, ability !== undefined && !instant);
         magic.show("cura", spot, { lasts: 0.9, scale: ability ? 1.2 : 1 });

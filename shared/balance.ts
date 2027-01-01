@@ -53,10 +53,8 @@ export const NEUTRAL: Foe = { attack: null, takes: {}, defense: 0, area: 0 };
 export const GUARD = { without: 1.5, with: 0.7 };
 /** Dano de quem respira o ar pesado sem elixir. */
 export const HEAVY_AIR = 0.8;
-/** Cura contínua do Sacerdote por segundo, em relação à força de cura dele. */
-const MENDING_PER_SECOND = 0.035;
 /** Tetos de cada cura, em parte da vida de quem a recebe: maestria alta não deixa o time imortal. */
-export const HEAL_CAPS = { second: 0.02, one: 0.075, all: 0.17, revive: 0.8 };
+export const HEAL_CAPS = { one: 0.075, all: 0.17, revive: 0.8 };
 /** Teto do que a maestria Penetração ignora. */
 const PENETRATION_LIMIT = 0.5;
 /** A maestria pesa ao quadrado e é a maior parte do dano. O nível entra pela raiz: nunca para de somar, e nunca passa a maestria. */
@@ -116,8 +114,6 @@ const HIGH_LEVEL = 100;
 const highHealing = (level: number): number => HEAL_PER_HIGH_LEVEL * Math.max(0, level - HIGH_LEVEL);
 /** Força de cura: cresce com o nível, a maestria e o ataque das peças, como o dano. Só quem tem a maestria de Luz. */
 const healPower = (f: Fighter): number => (CLASSES[f.cls].skills.includes("healing") ? forceIn(f, "healing") + highHealing(f.level) : 0);
-/** Cura contínua por segundo do Sacerdote, antes da arma e das peças. */
-export const mendingAt = (level: number, skill: number): number => MENDING_PER_SECOND * (powerAt(level, skill) * CLASSES.priest.damage + highHealing(level));
 
 /** Força de golpe com que um efeito chega à metade do máximo: perto de nível 20 e maestria 60. */
 const HALF_EFFECT = 320;
@@ -217,6 +213,13 @@ export function rhythmOf(f: Fighter, id: SkillId, foe: Foe = NEUTRAL): Rhythm {
 
 /** Dano médio por segundo em um alvo, com golpes e habilidades, sem ajuda do grupo nem efeitos. */
 export function damage(f: Fighter, foe: Foe = NEUTRAL): number {
+  const { plain, spells } = damageParts(f, foe);
+  return plain + spells;
+}
+/** A parte de `damage` que vem dos golpes comuns. */
+export const plainDamage = (f: Fighter, foe: Foe = NEUTRAL): number => damageParts(f, foe).plain;
+
+function damageParts(f: Fighter, foe: Foe): { plain: number; spells: number } {
   const { hit, every, crit, critPower } = rhythmOf(f, bestSkill(f, foe), foe);
   let busy = 0, spells = 0;
   for (const { useless, cooldown, cast, hit: blow, burn, def } of powersOf(f, foe)) {
@@ -224,7 +227,8 @@ export function damage(f: Fighter, foe: Foe = NEUTRAL): number {
     busy += cast / (cooldown + cast);
     spells += (blow + burn * (def.burn?.seconds ?? 0)) / (cooldown + cast);
   }
-  return ((hit / every) * (1 - busy) + spells) * (1 + crit * (critPower - 1));
+  const luck = 1 + crit * (critPower - 1);
+  return { plain: (hit / every) * (1 - busy) * luck, spells: spells * luck };
 }
 export const life = (f: Fighter): number => (150 + f.level * 15 + f.health) * CLASSES[f.cls].life;
 
@@ -241,8 +245,6 @@ export interface Striker extends Rhythm {
   taken: number;
   /** Parte da vida do ferido que ele devolve por segundo, pelo Toque Vampírico. */
   healing: number;
-  /** Vida que ele devolve por segundo ao mais ferido, pela maestria de Luz. */
-  mending: number;
   /** Bônus de cura e de dreno dos itens, para as habilidades que devolvem vida. */
   care: number;
   /** Quanto o tempo de andar dele vale: `(1 − Velocidade) ÷ passo`. */
@@ -303,7 +305,7 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
     return {
       ...rhythm, hit: rhythm.hit * boostOf(f, skill),
       stride, walk: REST_SECONDS * stride,
-      cls: f.cls, skill, passive: passiveOf(f), maxLife: life(f), healing: healingOf(f), mending: MENDING_PER_SECOND * healPower(f) * (1 + statOf(f, "heal")), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
+      cls: f.cls, skill, passive: passiveOf(f), maxLife: life(f), healing: healingOf(f), care: 1 + statOf(f, f.cls === "warlock" ? "drain" : "heal"),
       powers: powersOf(f, foe).map((power) => {
         const boost = boostOf(f, power.def.skill);
         return { ...power, hit: power.hit * boost, splash: power.splash * boost, burn: power.burn * boost, burnSplash: power.burnSplash * boost };

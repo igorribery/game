@@ -147,12 +147,12 @@ test("a fallen hero stays down for the next fight of the floor", () => {
   assert.ok(only(events, "hit").every(({ hero }) => hero === 1));
 });
 
-test("continuous healing goes to the most wounded and never brings back the fallen", () => {
-  const team = [fighter("warrior"), fighter("priest"), fighter("mage")], force = forceOf(team);
+test("the passive healing goes to the most wounded and never brings back the fallen", () => {
+  const team = [fighter("warrior"), armed("warlock", "vampiricTouch", "plague"), fighter("mage")], force = forceOf(team);
   const heals: number[] = [];
   const start = arriving(team, [{ life: 0.9, ready: [9, 9] }, { life: 0, ready: [9, 9] }, { life: 0.3, ready: [9, 9] }]);
   fight(force, 40, CAPTAIN_STAGE, { vitals: start, on: (e) => { if (e.type === "heal") heals.push(e.target); } });
-  assert.deepEqual(heals, [], "o Sacerdote caiu e não cura");
+  assert.deepEqual(heals, [], "o Mago das Trevas caiu e não cura");
   start[1].life = 1;
   fight(force, 20, CAPTAIN_STAGE, { vitals: start, on: (e) => { if (e.type === "heal") heals.push(e.target); } });
   assert.equal(heals[0], 2);
@@ -488,18 +488,5 @@ test("every floor starts with all heroes at full life and every ability ready", 
   // assert
   assert.equal(opening.length, 6);
   assert.deepEqual(opening.map(({ seconds }) => seconds), [0, 0, 0, 0, 0, 0]);
-});
-
-test("however high the healing mastery, the continuous heal stays under its limit", () => {
-  // arrange: maestria absurda e o Guerreiro muito ferido
-  const priest = { ...armed("priest", "blessing", "lightTouch"), skills: { healing: 1e4, blessing: 60 } };
-  const tank = fighter("warrior");
-  const events: CombatEvent[] = [];
-  // act
-  fight(forceOf([tank, priest]), 20, 0, { vitals: arriving([tank, priest], [{ life: 0.1, ready: [999, 999] }, { life: 1, ready: [999, 999] }]), on: (event) => events.push(event) });
-  const heals = only(events, "heal").filter(({ ability }) => !ability);
-  // assert: de uma cura contínua para a outra passam no máximo 2 segundos
-  assert.ok(heals.length > 0);
-  assert.ok(heals.every(({ amount }) => amount <= life(tank) * 0.03 * 2 + 1e-6), String(Math.max(...heals.map(({ amount }) => amount))));
 });
 

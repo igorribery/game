@@ -100,8 +100,8 @@ test("the team changes once a minute in the dungeon, order and heroes together, 
 
 test("swapping the order keeps the life of that moment, not of the start of the wave", () => {
   const s = hurt();
-  const before = rightNow(s), started = s.hunt.vitals[0].life;
-  assert.ok(before[0].life !== started);
+  while (rightNow(s)[0].life === s.hunt.vitals[0]?.life) advance(s, s.seenAt + 200); // até o da frente apanhar nesta onda
+  const before = rightNow(s);
   setOrder(s, ["mage", "priest", "warrior"], s.seenAt);
   assert.deepEqual(s.hunt.vitals.map(({ life }) => life), [before[2].life, before[1].life, before[0].life]);
 });

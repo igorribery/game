@@ -1,5 +1,5 @@
 // A aba Atributos: o valor atual de cada número do herói, somando nível, maestrias e peças.
-import { CRIT, damage, elementalDefense, forceOf, life, bestSkill, penetrationAt, rhythmOf, throughGuard } from "../../../shared/balance.js";
+import { CRIT, damage, elementalDefense, life, bestSkill, penetrationAt, plainDamage, rhythmOf, throughGuard } from "../../../shared/balance.js";
 import { CLASSES, ELEMENTS } from "../../../shared/catalog.js";
 import { toFighter, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT, guardAgainst, STAT_LIMITS, STATS, type ResistId, type StatId } from "../../../shared/stats.js";
@@ -20,11 +20,15 @@ export function statSheet(hero: Hero): string {
   const bonus = (id: StatId, sign = "", name = STATS[id].name): string => row(name, (of(id) ? sign : "") + percent(of(id)), STATS[id].about, STAT_LIMITS[id]);
   const pierced = skills.includes("penetration") ? penetrationAt(fighter.level, fighter.skills.penetration ?? 0) : 0;
 
+  const total = damage(fighter), blows = plainDamage(fighter);
+
   const attack = [
-    row("Dano por segundo", whole(damage(fighter)), "Golpes e habilidades em um alvo sem defesa."),
+    row("Dano por segundo", whole(total), "Golpes e habilidades em um alvo sem defesa."),
+    row("Parte dos golpes", percent(blows / total), "Quanto do dano por segundo vem dos golpes comuns."),
+    row("Parte das habilidades", percent(1 - blows / total), "Quanto do dano por segundo vem das habilidades levadas."),
     row("Dano por golpe", whole(hit), "Um golpe comum, sem crítico."),
     row("Golpes por segundo", decimal(1 / every), STATS.attackSpeed.about),
-    row("Ataque das peças", decimal(fighter.attack), "Já está somado no dano."),
+    row("Dano base das peças", decimal(fighter.attack), "Já está somado no dano."),
     row("Chance de crítico", percent(crit), STATS.crit.about, CRIT.chance + STAT_LIMITS.crit),
     row("Dano do crítico", percent(critPower), "Quanto o crítico vale do golpe comum.", 1 + CRIT.bonus + STAT_LIMITS.critDamage),
     bonus("attackSpeed", "+"),
@@ -32,7 +36,7 @@ export function statSheet(hero: Hero): string {
     bonus("cooldown", "", "Redução de recarga"),
     bonus("cast", "", "Redução de lançamento"),
   ];
-  if (skills.includes("healing")) attack.push(row("Cura por segundo", whole(forceOf([fighter]).strikers[0].mending), "A Luz cura o mais ferido sem parar."), bonus("heal", "+"));
+  if (skills.includes("healing")) attack.push(bonus("heal", "+"));
   if (skills.includes("lifesteal")) attack.push(bonus("drain", "+"));
 
   const physical = 1 - throughGuard(fighter.skills.defense ?? 0) * (1 - guardAgainst(fighter.stats ?? {}, "fisico"));

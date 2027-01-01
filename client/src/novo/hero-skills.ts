@@ -1,13 +1,13 @@
 // Maestrias do herói: nível, o que elas valem, foco do treino e arma de treino.
 import { ABILITIES } from "../../../shared/abilities.js";
-import { mendingAt, passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard, throughResistance } from "../../../shared/balance.js";
+import { passiveAt, penetrationAt, powerAt, skillCost, steadyEffectAt, throughGuard, throughResistance } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type SkillId, type WandId } from "../../../shared/catalog.js";
 import { bonusOf } from "../../../shared/buildings.js";
 import { extraMastery, HUNT_TRAINING, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
 import type { GameView } from "../../../shared/view.js";
 import { chargesOf, SECONDS_PER_CHARGE, trainerName, WAND_POINTS_PER_MINUTE, wandOf } from "../../../shared/wands.js";
-import { decimal, duration, percent, whole } from "./format.js";
+import { duration, percent, whole } from "./format.js";
 import { art, wandIcon } from "./icons.js";
 import { bar, elementIcon, toggle, button } from "./ui.js";
 
@@ -43,7 +43,6 @@ function worth({ level }: Hero, id: SkillId, skill: number): string {
   if (id === "defense") return `Segura <b>${percent(1 - throughGuard(skill))}</b>.`;
   if (id === "penetration") return `Ignora <b>${percent(penetrationAt(level, skill))}</b>.`;
   if (id === "lifesteal") return `Com a passiva, devolve <b>${percent(passiveAt("vampiricTouch", level, skill).drain!)}</b> da vida por segundo.`;
-  if (id === "healing") return `Cura contínua <b>${decimal(mendingAt(level, skill))}</b> de vida por segundo (no próximo nível <b>${decimal(mendingAt(level, skill + 1))}</b>). Dano base <b>${whole(powerAt(level, skill))}</b>.`;
   if (id === "blessing") return blessingWorth(level, skill);
   return `Dano base <b>${whole(powerAt(level, skill))}</b>, no próximo nível <b>${whole(powerAt(level, skill + 1))}</b>.`;
 }

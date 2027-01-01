@@ -1,7 +1,7 @@
 // Acima do nível 100: as faixas 8 e 9 com masmorras, peças e heróis de verdade.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forceOf, mendingAt, mob, xpShare, type Fighter } from "../../shared/balance.js";
+import { forceOf, mob, xpShare, type Fighter } from "../../shared/balance.js";
 import { attackOf, CLASS_IDS, CLASSES, healthOf, ITEM_LEVELS, kindOf, masteryOf, PIECES, slotsOf, type ClassId } from "../../shared/catalog.js";
 import { clearFloor } from "../../shared/combat.js";
 import { floorWaves, FLOORS, foeOf, goldenName, HUNT_TYPES, HUNTS, powerOn, reachOf, type Hunt } from "../../shared/dungeons.js";
@@ -49,15 +49,6 @@ test("every dungeon drops at least one material that some piece or potion asks f
   const pieces = PIECES.flatMap((_, kind) => [0, 1, 2, 3, 4, 5].filter((tier) => canCraft(kind, tier as 0)).flatMap((tier) => Object.keys(pieceRecipe(kind, tier as 0).materials)));
   const asked = new Set([...potions, ...pieces]);
   for (const hunt of HUNTS) assert.ok(hunt.materials.some((id) => asked.has(id)), hunt.name);
-});
-
-test("the healing shown on the hero screen is the one used in the fight, above level 100 too", () => {
-  for (const level of [40, 100, 180, 300]) {
-    const priest: Fighter = { cls: "priest", level, attack: 0, health: 0, skills: { healing: 90, blessing: 60 } };
-    const foe = foeOf(HUNTS[0], 1);
-    const used = forceOf([priest], foe).strikers[0].mending;
-    assert.ok(Math.abs(mendingAt(level, 90) - used) < 1e-9 * used, `${level}: ${mendingAt(level, 90)} != ${used}`);
-  }
 });
 
 test("the golden creature is named in the gender of its monster", () => {

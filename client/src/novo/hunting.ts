@@ -9,6 +9,7 @@ import { BOSS_STAGE } from "../../../shared/waves.js";
 import type { Hud, Shown } from "./battle.js";
 import { byId, paint } from "./dom.js";
 import { analyzer } from "./analyzer.js";
+import { bossAnalyzer } from "./boss-analyzer.js";
 import { backdrop } from "./foes.js";
 import { huntBag } from "./hunt-bag.js";
 import { heroCard, showHeroes, writeText } from "./hunt-heroes.js";
@@ -113,10 +114,19 @@ function paintFrame(view: GameView, staged: Shown | null): void {
   paint(byId("hunt-controls"), huntControls(seen, isPastBoss(view, staged)));
 }
 
+/** Na luta com um boss ou chefe o analisador conta aquela luta; no resto, a caçada inteira. */
+function paintAnalyzer(view: GameView, staged: Shown | null): void {
+  const seen = onScene(view, staged);
+  paint(byId("analyzer"), seen.activity === "dungeon" && seen.hunt.challenge ? bossAnalyzer(seen, staged?.duel ?? null) : analyzer(seen));
+}
+
 /** Escreve a vida, as recargas e a onda da luta encenada; sem ela, as que o servidor mandou. Só mexe no que mudou. */
 export function showVitals(view: GameView, staged: Shown | null): void {
   if (view.activity !== "dungeon") return;
-  if (staged) paintFrame(view, staged); // antes do texto da onda, que é escrito dentro do quadro
+  if (staged) {
+    paintFrame(view, staged); // antes do texto da onda, que é escrito dentro do quadro
+    paintAnalyzer(view, staged);
+  }
   writeText(byId("hunt-frame").querySelector("[data-stage]"), staged ? stageOf(staged) : view.hunt.challenge ? "Boss" : `Andar ${view.hunt.floor} de ${FLOORS} · ${stageName(view.hunt).toLowerCase()}`);
   showHeroes(byId("dock"), staged?.lives ?? livesOf(view), staged?.waits, staged?.mutes);
 }
@@ -133,5 +143,5 @@ export function renderHunting(store: Store, still: boolean, staged: Shown | null
   paintFrame(view, still ? null : staged);
   paint(byId("dock"), huntDock(view));
   huntBag(byId("hunt-bag"), view);
-  paint(byId("analyzer"), analyzer(view));
+  paintAnalyzer(view, still ? null : staged);
 }

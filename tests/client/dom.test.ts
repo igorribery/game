@@ -202,7 +202,7 @@ test("a piece shows its level, its attributes and how it compares with the one i
   bagTab.render(root, storeOf(state));
   assert.match(fake.shown, /Exige nível <b>40<\/b>/);
   assert.doesNotMatch(fake.shown, /data-do="equip"/);
-  assert.match(fake.shown, /Ataque<\/span><b>\+[\d,]+ <em class="up">▲ /);
+  assert.match(fake.shown, /Dano base<\/span><b>\+[\d,]+ <em class="up">▲ /);
   state.heroes[0].level = 40;
   bagTab.render(root, storeOf(state));
   assert.match(fake.shown, /data-do="equip"/);

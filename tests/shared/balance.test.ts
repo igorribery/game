@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CAPTAIN_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
-import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, teamPay, xpShare, xpToNext, type Fighter , groupPassives, effectAt, passiveAt, penetrationAt, steadyEffectAt } from "../../shared/balance.js";
+import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, teamPay, xpShare, xpToNext, type Fighter , groupPassives, effectAt, passiveAt, penetrationAt, rhythmOf, steadyEffectAt } from "../../shared/balance.js";
 import { choicesOf, type ChoiceId } from "../../shared/abilities.js";
 import { CLASS_IDS, CLASSES, ELEMENT_RULES, ELEMENTS, attackOf, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
 import { clearFloor, maxFloor } from "../../shared/combat.js";
@@ -79,6 +79,18 @@ test("a weakness adds damage, a monster is immune to its own element and only re
   assert.ok(!powerIn(fighter("warrior"), "ironAura", troll).useless);
 });
 
+test("a plain blow of a caster is weaker than one of any hero with a weapon, and the abilities carry the damage", () => {
+  const casters: ClassId[] = ["priest", "mage", "druid", "warlock"], armed: ClassId[] = ["warrior", "archer", "arbalist"];
+  for (const [level, skill] of [[1, 10], [14, 32], [50, 60], [120, 90]]) {
+    const blow = (cls: ClassId) => rhythmOf(fighter(cls, level, skill), CLASSES[cls].skills[0]).hit;
+    assert.ok(Math.max(...casters.map(blow)) < Math.min(...armed.map(blow)), `${level}`);
+  }
+  for (const cls of casters) {
+    const one = fighter(cls), { hit, every } = rhythmOf(one, CLASSES[cls].skills[0]);
+    assert.ok(hit / every < 0.25 * damage(one), cls);
+  }
+});
+
 test("casters pick the element that hurts the monster most", () => {
   assert.equal(bestSkill(fighter("mage"), foe("raio", "fogo")), "lightning");
   assert.equal(bestSkill(fighter("mage"), foe("fogo", "raio")), "fire");
@@ -103,8 +115,8 @@ test("each vocation helps the group in its own way", () => {
   const slowed = strikerOf([fighter("warrior"), using("archer", "barbedTips", "lightArrow")], "warrior");
   near(slowed.taken, alone.taken * (1 - 0.13 * steadyEffectAt(50, 60)));
   near(slowed.hit, alone.hit * (1 + 0.105 * steadyEffectAt(50, 60)));
-  const healing = forceOf([fighter("warrior"), fighter("priest"), using("warlock", "vampiricTouch", "siphon")]).strikers.map((s) => s.healing + s.mending > 0);
-  assert.deepEqual(healing, [false, true, true]);
+  const healing = forceOf([fighter("warrior"), fighter("priest"), using("warlock", "vampiricTouch", "siphon")]).strikers.map((s) => s.healing > 0);
+  assert.deepEqual(healing, [false, false, true], "sem passiva de cura, ninguém cura sem lançar");
 });
 
 test("damage bonuses add up instead of multiplying", () => {
@@ -362,7 +374,9 @@ test("no pair is a trap, with or without the passive: the best and the worst of 
     const all = choicesOf(cls);
     const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b]));
     const floors = pairs.map((abilities) => maxFloor([{ ...fighter(cls), abilities }, ...others.map((one) => fighter(one))], { ...NEUTRAL, area: 0.2 }));
-    assert.ok(Math.max(...floors) - Math.min(...floors) <= 5, `${cls} ${floors}`);
+    const gap = (heals: boolean) => { const own = floors.filter((_, i) => !heals || pairs[i].some((id) => id === "mending" || id === "lightTouch")); return Math.max(...own) - Math.min(...own); };
+    // A Sacerdote só cura com as habilidades: sem nenhuma das duas, o time dura menos, e isso é escolha.
+    assert.ok(gap(cls === "priest") <= 5 && gap(false) <= (cls === "priest" ? 8 : 5), `${cls} ${floors}`);
   }
 });
 
@@ -390,7 +404,6 @@ test("the priest heals as much as the healing mastery is worth, like damage", ()
   near(powerIn(high, "mending").healAll / powerIn(low, "mending").healAll, grown);
   near(powerIn(high, "lightTouch").healOne / powerIn(low, "lightTouch").healOne, grown);
   near(powerIn(priestWith(60, powerAt(50, 60)), "lightTouch").healOne, powerIn(low, "lightTouch").healOne * 2);
-  near(strikerOf([high], "priest").mending / strikerOf([low], "priest").mending, grown);
 });
 
 test("the Priest's blessing grows with level and mastery, on the passive and on the Holy Aegis, and never passes its maximum", () => {

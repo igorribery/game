@@ -21,4 +21,5 @@ test("durations are easy to read", () => {
 test("the corner of the fight counts damage and kills per minute, and warns when the air takes damage", () => {
   assert.deepEqual(fightStats(10, 33.4, false), ["Dano/min 600", "33 abates/min"]);
   assert.deepEqual(fightStats(10, 33.4, true), ["Dano/min 600", "33 abates/min", "−20% sem elixir"]);
+  assert.deepEqual(fightStats(10, null, false), ["Dano/min 600"], "contra um boss não há abates por minuto");
 });

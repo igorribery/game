@@ -88,7 +88,21 @@ export type Recharges = Partial<Record<AbilityId, number>>;
 /** O que os painéis mostram além da cena: segundos que faltam para cada habilidade, também as que ele acabou de deixar. */
 export type Mutes = Partial<Record<ClassId, number>>;
 
+/** O que um herói fez na luta em curso. */
+export interface Deeds { damage: number; taken: number; healed: number }
+/** A luta com um boss ou chefe até este instante. */
+export interface Duel {
+  /** Desde o primeiro golpe, sem a caminhada. */
+  seconds: number;
+  /** Vida do boss agora e no começo. */
+  hp: number;
+  max: number;
+  heroes: Partial<Record<ClassId, Deeds>>;
+}
+
 export interface Shown extends Hud {
+  /** Nulo nas ondas e no capitão: ali a conta é a da caçada. */
+  duel: Duel | null;
   waits: Partial<Record<ClassId, Recharges>>;
   /** Segundos de silêncio que faltam a cada herói atingido. */
   mutes: Mutes;
@@ -132,7 +146,7 @@ export interface BattleScene {
   mobShoot(mob: SceneMob, target: ClassId, delay: number): void;
   /** `sweep`: elemento do ataque em área, ou nulo no golpe comum. */
   mobAttack(mobs: SceneMob[], hits: { cls: ClassId; amount: number }[], sweep: Element | null): void;
-  /** Sem `ability`, é a cura contínua. */
+  /** Sem `ability`, é a cura de uma passiva. */
   heal(from: ClassId, target: ClassId, amount: number, ability?: AbilityId): void;
   fall(cls: ClassId): void;
   /** O boss usa uma habilidade: por quanto tempo ela pega cada herói, e quem ele chamou. */
@@ -184,6 +198,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let place = "";
   let waves = 0;
   let boss: Hud["boss"] = null;
+  let deeds: Duel["heroes"] = {};
   let drops: Drop[] = [];
   let golden = 0;
   let pin = 1;
@@ -230,6 +245,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
     if (!vitals.length) readyAt = {};
     mutedUntil = {};
+    deeds = {};
     for (const [i, { cls, powers }] of force.strikers.entries()) {
       for (const [id, left] of Object.entries(vitals[i]?.ready ?? {}) as [AbilityId, number][]) {
         // A luta não fala das que ficaram de fora. Na cena nova, também as levadas já chegam recarregando.
@@ -269,6 +285,21 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   const waits = (): Shown["waits"] =>
     Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, Object.fromEntries(Object.entries(times).map(([id, at]) => [id, Math.max(0, at - now)]))]));
+
+  const note = (cls: ClassId, deed: keyof Deeds, amount: number): void => {
+    (deeds[cls] ??= { damage: 0, taken: 0, healed: 0 })[deed] += amount;
+  };
+  /** O que o golpe tira de verdade: o que passa da morte não conta, como no servidor. */
+  function wound(cls: ClassId, mob: SceneMob, hp: number): void {
+    note(cls, "damage", mob.hp - hp);
+    mob.hp = hp;
+  }
+
+  const duel = (): Duel | null => {
+    if (!hunt.challenge || !boss) return null;
+    const seconds = Math.min(result.seconds - result.rest, Math.max(0, now - startedAt - march));
+    return { seconds, hp: boss.mob.hp, max: boss.mob.max, heroes: deeds };
+  };
 
   const mutes = (): Mutes => Object.fromEntries(Object.entries(mutedUntil).filter(([, until]) => until > now).map(([cls, until]) => [cls, until - now]));
 
@@ -372,7 +403,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       case "hit": {
         const mob = mobs[event.mob];
         return [gesture(at, hero, mob, at - released[event.hero]), { at, play: () => {
-          mob.hp = event.hp;
+          wound(cls, mob, event.hp);
           scene.hit(mob, skill, event.amount, { crit: event.crit, ability: null, edge: edgeOf(skill) });
           holdHit(event.crit, false);
         } }];
@@ -383,7 +414,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         released[event.hero] = at;
         return [unleash(at, hero, ability, mobs[event.mob]), { at, play: () => {
           for (const { mob, amount, hp } of event.hits) {
-            mobs[mob].hp = hp;
+            wound(cls, mobs[mob], hp);
             if (mob === event.mob) scene.hit(mobs[mob], used, amount, { crit: event.crit, ability, edge: edgeOf(used) });
             else scene.splash(mobs[mob], ability, amount);
           }
@@ -393,7 +424,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       case "burn":
         return [{ at, play: () => {
           for (const { mob, amount, hp } of event.hits) {
-            mobs[mob].hp = hp;
+            wound(cls, mobs[mob], hp);
             scene.burn(mobs[mob], event.ability, amount);
           }
         } }];
@@ -418,6 +449,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         return [{ at, play: () => {
           const target = heroes[event.target].cls;
           lives[target] = event.life;
+          note(cls, "healed", event.amount);
           scene.heal(cls, target, event.amount, event.ability);
         } }];
       case "recharge":
@@ -430,10 +462,15 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     }
   }
 
+  function suffer(cls: ClassId, amount: number, life: number): void {
+    lives[cls] = life;
+    note(cls, "taken", amount);
+  }
+
   /** Os monstros atacam juntos. O ataque em área avisa antes. */
   function mobsBlow({ at, mobs: attackers, area, hits }: Extract<CombatEvent, { type: "mobs" }>, heroes: readonly Striker[], mobs: SceneMob[], foe: WingFoe): Cue[] {
     const blow: Cue = { at, play: () => {
-      for (const { hero, life } of hits) lives[heroes[hero].cls] = life;
+      for (const { hero, amount, life } of hits) suffer(heroes[hero].cls, amount, life);
       scene.mobAttack(attackers.map((mob) => mobs[mob]), hits.map(({ hero, amount }) => ({ cls: heroes[hero].cls, amount })), area ? foe.element : null);
     } };
     const delay = Math.min(at + LEAD, MOB_REACH);
@@ -462,7 +499,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   function mobShots({ at, shots }: Extract<CombatEvent, { type: "shots" }>, heroes: readonly Striker[], mobs: SceneMob[]): Cue[] {
     const gestures = shots.map(({ mob, hero }): Cue => ({ at: at - MOB_SHOT, play: () => scene.mobShoot(mobs[mob], heroes[hero].cls, MOB_SHOT) }));
     return [...gestures, { at, play: () => {
-      for (const { hero, life } of shots) lives[heroes[hero].cls] = life;
+      for (const { hero, amount, life } of shots) suffer(heroes[hero].cls, amount, life);
       scene.mobAttack(shots.map(({ mob }) => mobs[mob]), shots.map(({ hero, amount }) => ({ cls: heroes[hero].cls, amount })), null);
     } }];
   }
@@ -505,7 +542,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
     },
-    shown: () => view && { ...hud(), waits: waits(), mutes: mutes() },
+    shown: () => view && { ...hud(), waits: waits(), mutes: mutes(), duel: duel() },
     reset() {
       view = null;
       cues = [];

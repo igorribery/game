@@ -1,5 +1,5 @@
 // O que uma peça dá: força, atributos e a diferença para a que está em uso.
-import { masteryOf, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
+import { attackSkills, masteryOf, PIECES, SKILLS, type Kind, type Tier } from "../../../shared/catalog.js";
 import { wornAttack, wornHealth, type Hero, type Worn } from "../../../shared/state.js";
 import { STAT_IDS, STATS, wornStats, type Points, type StatId, type Stats } from "../../../shared/stats.js";
 import { decimal } from "./format.js";
@@ -7,11 +7,17 @@ import { plusText, stillSlot } from "./slots.js";
 import { tierName } from "./ui.js";
 
 
+/** A maestria que a peça fortalece, com o nome que o dono dela conhece. Em quem ataca com duas, as duas ganham. */
+function masteryName(kind: Kind): string {
+  const names = attackSkills(PIECES[kind].cls).map((id) => SKILLS[id].name);
+  return `${names.length > 1 ? "Maestrias" : "Maestria"}: ${names.join(" e ")}`;
+}
+
 /** Os valores fixos da peça, que somam ao herói. */
-const FLAT: readonly { name: string; about: string; of(worn: Worn): number }[] = [
-  { name: "Ataque", about: "Soma ao dano base dos golpes, das habilidades e da cura.", of: wornAttack },
+const FLAT: readonly { name: string | ((kind: Kind) => string); about: string; of(worn: Worn): number }[] = [
+  { name: "Dano base", about: "Soma ao dano base dos golpes, das habilidades e da cura.", of: wornAttack },
   { name: "Vida", about: "Soma à vida do herói.", of: wornHealth },
-  { name: "Maestria de ataque", about: "Soma às maestrias que atacam, além do que foi treinado. Não encarece o treino.", of: ({ kind, tier }) => masteryOf(kind, tier) },
+  { name: masteryName, about: "Soma à maestria, além do que foi treinado. Não encarece o treino.", of: ({ kind, tier }) => masteryOf(kind, tier) },
 ];
 
 /** Ganho em verde, perda em vermelho. */
@@ -40,7 +46,7 @@ export function compared(piece: Worn, versus: boolean, worn?: Worn, show = decim
   const now: Points = worn ? wornStats(worn) : {};
   const flat = FLAT.flatMap(({ name, about, of }) => {
     const value = of(piece), before = worn ? of(worn) : 0;
-    return value || (versus && before) ? [`<li title="${about}"><span>${name}</span><b>+${show(of(shown))} ${fromRefine(of(shown) - of(plain))}${versus ? change(value - before, show) : ""}</b></li>`] : [];
+    return value || (versus && before) ? [`<li title="${about}"><span>${typeof name === "string" ? name : name(piece.kind)}</span><b>+${show(of(shown))} ${fromRefine(of(shown) - of(plain))}${versus ? change(value - before, show) : ""}</b></li>`] : [];
   });
   return `<ul class="stats">${flat.join("")}
     ${listed(stats).map((id) => statRow(id, `+${show(written[id]!)} <small>pts</small> ${fromRefine(written[id]! - (base[id] ?? 0))}`, versus ? change(stats[id]! - (now[id] ?? 0), show) : "")).join("")}</ul>`;

@@ -522,15 +522,11 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     healedAt = now;
     for (const actor of present()) {
       if (actor.heldUntil > now) continue;
-      const { healing, mending, passive: { regen } } = actor.is;
+      const { healing, passive: { regen } } = actor.is;
       if (regen) mend(actor, actor, regen * actor.is.maxLife * span);
       if (healing) {
         const to = mostWounded();
         mend(actor, to, healing * to.is.maxLife * span);
-      }
-      if (mending) {
-        const to = mostWounded();
-        mend(actor, to, Math.min(mending, HEAL_CAPS.second * to.is.maxLife) * span);
       }
     }
   }
