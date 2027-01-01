@@ -34,9 +34,9 @@ Hoje o ouro sobra. No simulador, o trio chega ao dia 25 com 5,7 milhões parados
 
 | Tipo | Por faixa de nível | XP | Ouro | Peças prontas |
 |---|---|---|---|---|
-| **Itens** | 2 | ×1 | ×0,5 | Todas as raridades que já caem |
-| **Ouro** | 1 | ×0,4 | ×3 | No máximo Incomum |
-| **XP** | 1 | ×1,8 | ×0,2 | Todas as raridades que já caem |
+| **Itens** | 2 | ×1 | ×0,7 | Todas as raridades que já caem |
+| **Ouro** | 1 | ×0,6 | ×1,7 | No máximo Incomum |
+| **XP** | 1 | ×1,8 | ×0,4 | Todas as raridades que já caem |
 
 São 7 faixas de 4 masmorras, 28 no total. As faixas abrem nos níveis 1, 8, 20, 35, 50, 65 e 80, os mesmos que liberam cada herói novo. Assim, cada herói chega junto com masmorras que pedem por ele. Depois do 80, novas faixas entram pela mesma regra.
 

@@ -236,7 +236,7 @@ test("each type of dungeon pays its own way", () => {
     return { gold: s.gold / s.kills, xp: (totalXp(s.heroes[0]) - before) / s.kills };
   };
   const items = run("rats"), gold = run("rotworms");
-  assert.ok(gold.gold > items.gold * 4);
+  assert.ok(gold.gold > items.gold * 1.5); // por abate: os monstros do Porão valem mais cada um
   assert.ok(gold.xp < items.xp);
 });
 
