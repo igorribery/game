@@ -10,12 +10,15 @@ import { announceChests, setupLoot } from "./boss-loot.js";
 import { setupCrown } from "./crown.js";
 import { byId, focusFirst, onAction, showInside } from "./dom.js";
 import { isSaving, toggleSaving } from "./energy.js";
+import { showChief } from "./bosses.js";
+import { MONSTERS } from "../../../shared/dungeons.js";
+import type { GameView } from "../../../shared/view.js";
 import { createFightView } from "./fight-view.js";
 import { createHallScene } from "./hall-scene.js";
 import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { renderGroup } from "./hud.js";
-import { isPastBoss, ONE_COLUMN, renderHunting, showVitals, toggleWide } from "./hunting.js";
+import { isPastBoss, leftChief, ONE_COLUMN, renderHunting, showVitals, toggleWide } from "./hunting.js";
 import { followFloorOrders, orderHunt } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
@@ -54,6 +57,8 @@ let screen: Screen = screenAt(location.pathname);
 history.replaceState(null, "", pathOf(screen));
 let shownPage = "";
 let village: VillageScreen | null = null;
+/** A visão desenhada por último, para notar o que mudou na nova. */
+let lastView: GameView | null = null;
 
 /** A luta só é desenhada quando alguém pode vê-la: na Caçada ou no quadro da vila. */
 function showsBattle(): boolean {
@@ -208,8 +213,18 @@ function followPage(page: string): void {
   else byId(`${page}-title`).focus({ preventScroll: true });
 }
 
+/** Acabou a luta com um chefe e o time não estava caçando: a tela da luta dá lugar à dos Chefes. */
+function backToChiefs(before: GameView): void {
+  const { boss, difficulty } = before.hunt.summon!;
+  showChief(boss, difficulty);
+  openScreen("bosses");
+  if (store.report?.losses) say(`O time perdeu para ${MONSTERS[boss]}. A invocação não foi gasta.`, "bad");
+}
+
 function render(): void {
   const page = pageOf(store.status);
+  const before = lastView;
+  lastView = store.view;
   for (const id of ["login", "crown", "game", "loading"]) byId(id).hidden = id !== page;
   document.body.dataset.page = page;
   hall.show(page === "login");
@@ -225,6 +240,7 @@ function render(): void {
   // Enquanto carrega não há o que esquecer: a tela do endereço espera o jogo chegar.
   if (page === "login" || page === "crown") goHome();
   if (!store.view) forgetAccount();
+  else if (page === "game" && screen === "battle" && leftChief(before, store.view)) backToChiefs(before!);
   else if (page === "game") renderGame();
   followPage(page);
 }
@@ -326,7 +342,7 @@ setInterval(() => { if (!document.hidden) tickOrder(); }, 1000);
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
 // A luta com o boss acabou na cena: o que ela rendeu aparece logo, sem esperar a próxima sincronização.
-setInterval(() => { if (!document.hidden && store.view && (isPastBoss(store.view, fight.shown()) || fight.shown()?.foreseen)) void store.sync(); }, BOSS_SYNC_MS);
+setInterval(() => { if (!document.hidden && store.view && (isPastBoss(store.view, fight.shown()) || fight.shown()?.foreseen || fight.shown()?.over)) void store.sync(); }, BOSS_SYNC_MS);
 setupTips(() => store.view, (data) => void equipPiece(store, data).then(() => { if (store.view) renderGame(); }));
 setupLogin(signIn);
 setupCrown(store);

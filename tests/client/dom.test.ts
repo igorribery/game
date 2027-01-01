@@ -925,6 +925,24 @@ test("the shop buys pieces and materials for the price on the button", async () 
   assert.equal(shopTab.layout, "shop");
 });
 
+test("with a wand in use only it is marked, and the other choices are off until it ends", () => {
+  const state = newGame("warrior", 0, 1);
+  state.activity = "training";
+  const button = (key: string): string => {
+    const { fake, root } = newRoot();
+    trainingTab.render(root, storeOf(state));
+    return fake.shown.match(new RegExp(`<button[^>]*data-key="${key}"[^>]*>`))?.[0] ?? "";
+  };
+  assert.match(button("all-warrior"), /aria-pressed="true"/);
+  assert.equal(button("next-warrior"), "");
+  state.wands.attack = [1, 0, 0];
+  state.wands.resistance = [1, 0, 0];
+  state.heroes[0].wand = "resistance";
+  for (const key of ["all-warrior", "focus-attack", "focus-defense", "focus-resistance", "wand-attack"]) assert.match(button(key), /aria-pressed="false"[^>]* disabled/, key);
+  assert.match(button("wand-resistance"), /aria-pressed="true"(?![^>]* disabled)/);
+  assert.match(button("next-warrior"), /data-on="true"/);
+});
+
 test("the analyzer adds the sale value of the loot to the gold of the hunt", () => {
   const state = newGame("warrior", 0, 1);
   const items = emptyItems();

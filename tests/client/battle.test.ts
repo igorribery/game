@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createBattle, type BattleScene } from "../../client/src/novo/battle.js";
-import { huntControls, huntFrame, isPastBoss, onScene } from "../../client/src/novo/hunting.js";
+import { huntControls, huntFrame, isPastBoss, leftChief, onScene } from "../../client/src/novo/hunting.js";
 import { forceOf, powerIn } from "../../shared/balance.js";
 import { fight, maxFloor, type CombatEvent } from "../../shared/combat.js";
 import type { AbilityId } from "../../shared/abilities.js";
@@ -528,4 +528,22 @@ test("a silenced hero shows the seconds left, and the silence does not reach the
   for (const { cls, lasts } of caught) assert.ok(Math.abs(t.battle.shown()!.mutes[cls]! - lasts) < 0.2);
   t.battle.jump(viewOf(["warrior", "mage", "archer"], 60, 9, "sewer"));
   assert.deepEqual(t.battle.shown()!.mutes, {});
+});
+
+test("after a chief, a team that was training waits for the server instead of starting a hunt that does not exist", () => {
+  const back = newHunt("rats", 1);
+  const chief = (training: boolean) => viewOf(["mage"], 1, 10, "rats", { challenge: true, shielded: true, summon: { boss: "voltharion", difficulty: "easy", back, ...(training && { training }) } });
+  const trained = setup(), hunted = setup();
+  trained.battle.setView(chief(true), null);
+  hunted.battle.setView(chief(false), null);
+  for (const one of [trained, hunted]) one.run(600);
+  const shown = trained.battle.shown()!;
+  assert.deepEqual([shown.over, shown.hunt.summon?.boss, trained.of("wave").length], [true, "voltharion", 1]);
+  assert.ok(hunted.of("wave").length > 1 && !hunted.battle.shown()!.over, "quem caçava volta à caçada");
+});
+
+test("only a chief fight that ends in training sends the player back to the Chefes screen", () => {
+  const chief = viewOf(["mage"], 1, 10, "rats", { summon: { boss: "voltharion", difficulty: "easy", back: newHunt("rats", 1), training: true } });
+  const hunting = viewOf(["mage"], 1, 1), training = { ...hunting, activity: "training" as const };
+  assert.deepEqual([leftChief(chief, training), leftChief(chief, hunting), leftChief(hunting, training), leftChief(null, training), leftChief(chief, chief)], [true, false, false, false, false]);
 });

@@ -267,7 +267,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassDef>> = {
   priest: { name: "Sacerdote", damage: 0.99, life: 0.95, speed: 0.6, pace: 0.9, hits: 0.18, skills: ["healing", "blessing"] },
   mage: { name: "Mago", damage: 1.02, life: 0.98, speed: 0.5, pace: 0.9, hits: 0.14, skills: ["fire", "lightning"] },
   druid: { name: "Druida", damage: 0.99, life: 1.1, speed: 0.6, pace: 0.95, hits: 0.18, skills: ["ice", "earth"] },
-  warlock: { name: "Mago das Trevas", damage: 1.12, life: 0.9, speed: 0.6, pace: 0.95, hits: 0.16, skills: ["dark", "lifesteal"] },
+  warlock: { name: "Mago das Trevas", damage: 1.07, life: 0.9, speed: 0.6, pace: 0.95, hits: 0.16, skills: ["dark", "lifesteal"] },
   archer: { name: "Arqueiro", damage: 0.86, life: 1.1, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
   arbalist: { name: "Besteiro", damage: 1.18, life: 1.05, speed: 0.5, pace: 0.95, hits: 0.55, skills: ["crossbow", "penetration"] },
 };

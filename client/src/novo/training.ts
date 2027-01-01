@@ -60,6 +60,10 @@ async function useWand(store: Store, cls: ClassId, id: WandId): Promise<void> {
   if (await send(store, "/wand", { cls, skill: next })) say(next ? `${name} vai treinar ${trainedBy(next).map((skill) => SKILLS[skill].name).join(" e ")} com ${trainerName(next)}.` : `${name} guardou a arma de treino com as cargas que sobraram.`, "good");
 }
 
+async function chooseNext(store: Store, cls: ClassId, on: boolean): Promise<void> {
+  if (await send(store, "/next-wand", { cls, on })) say(`Quando a varinha acabar, ${CLASSES[cls].name} ${on ? "pega a próxima que tiver" : "treina todas as maestrias juntas"}.`, "good");
+}
+
 export const trainingTab: Tab = {
   layout: "training",
   render(root, store) {
@@ -71,6 +75,7 @@ export const trainingTab: Tab = {
     if (action === "focus") await focusOn(store, cls, skill);
     else if (action === "all") await trainAll(store, cls);
     else if (action === "wand") await useWand(store, cls, data.skill as WandId);
+    else if (action === "next-wand") await chooseNext(store, cls, data.on === "true");
     else if (action === "shop") {
       showCustomer(cls);
       goTo("shop");

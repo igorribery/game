@@ -4,9 +4,9 @@ import { CAPTAIN_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
 import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, teamPay, xpShare, xpToNext, type Fighter , groupPassives, effectAt, passiveAt, penetrationAt, rhythmOf, steadyEffectAt } from "../../shared/balance.js";
 import { choicesOf, type ChoiceId } from "../../shared/abilities.js";
 import { CLASS_IDS, CLASSES, ELEMENT_RULES, ELEMENTS, attackOf, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
-import { clearFloor, maxFloor } from "../../shared/combat.js";
+import { clearFloor, fight, maxFloor, type Vital } from "../../shared/combat.js";
 import { defensesOf, weaknessOf } from "../../shared/defenses.js";
-import { HUNTS } from "../../shared/dungeons.js";
+import { FLOORS, foeOf, HUNTS, stagesOn } from "../../shared/dungeons.js";
 import { effectsOf, statsOf } from "../../shared/stats.js";
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6 * Math.max(1, expected), `${actual} != ${expected}`);
@@ -415,4 +415,19 @@ test("the Priest's blessing grows with level and mastery, on the passive and on 
     assert.ok(worth(20, 90) > worth(20, 60), "sobe com a maestria");
   }
   assert.ok(passive(1e6, 1e6) <= 0.2 && aegis(1e6, 1e6) <= 1);
+});
+
+test("the warlock keeps up in real waves, where monsters fall in seconds", () => {
+  const hunt = HUNTS.find(({ id }) => id === "bugs")!;
+  const at = (cls: ClassId, skill: number, ...abilities: ChoiceId[]): Fighter => ({ ...fighter(cls, 15, skill, 1), abilities });
+  const force = forceOf([at("archer", 46, "arrowRain", "rapidFire"), at("druid", 46, "iceLances", "blizzard"), at("warlock", 46, "siphon", "plague")], { ...foeOf(hunt, FLOORS), takes: {} });
+  const dealt = [0, 0, 0];
+  let vitals: Vital[] = [];
+  for (let stage = 0; stage <= stagesOn(hunt, FLOORS); stage++) {
+    const result = fight(force, FLOORS, stage, { vitals });
+    result.damage.forEach((damage, i) => { dealt[i] += damage; });
+    vitals = result.vitals;
+  }
+  const share = dealt[2] / dealt.reduce((a, b) => a + b, 0);
+  assert.ok(share > 0.25 && share < 0.42, `${share}`);
 });

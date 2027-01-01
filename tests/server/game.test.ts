@@ -216,7 +216,7 @@ test("a player goes from first item to a bigger group", async () => {
 test("the group leaves the dungeon to train and goes back", async () => {
   const p = await player();
   assert.equal((await p.call("/train", {})).body.game.activity, "training");
-  assert.equal((await p.call("/train", {})).status, 400);
+  assert.equal((await p.call("/train", {})).status, 200, "pedir de novo não é erro");
   now += HOUR;
   const { game, report } = (await p.call("")).body;
   assert.deepEqual([game.kills, game.gold, report.trainingSeconds], [0, 0, 3600]);

@@ -56,6 +56,10 @@ export function onScene(view: GameView, staged: Shown | null): GameView {
   return { ...view, hunt: { ...staged.hunt, floor: staged.pin }, cleared: { ...view.cleared, [id]: cleared } };
 }
 
+/** A luta com um chefe acabou, ou o jogador saiu dela, e o time não tem caçada para onde voltar. */
+export const leftChief = (before: GameView | null, now: GameView): boolean =>
+  before?.activity === "dungeon" && !!before.hunt.summon && now.activity === "training";
+
 /** A cena já voltou do boss e o servidor ainda não contou o fim da luta. */
 export const isPastBoss = (view: GameView, staged: Shown | null): boolean =>
   staged !== null && view.activity === "dungeon" && view.hunt.challenge && !staged.hunt.challenge;

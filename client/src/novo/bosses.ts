@@ -17,6 +17,11 @@ import { bar, elementIcon, materialIcon, screenTitle, send, toggle, type Tab, ta
 
 let viewed: BossId = BOSS_IDS[0];
 let difficulty: Difficulty = "easy";
+/** Deixa a aba no chefe e na dificuldade de uma luta. */
+export function showChief(id: BossId, level: Difficulty): void {
+  viewed = id;
+  difficulty = level;
+}
 
 /** O que há e o que pede: abates do elemento, ou vitórias sobre os 7 para o Lord. */
 function progress(view: GameView, id: BossId): { have: number; need: number; ready: boolean; text: string } {

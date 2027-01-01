@@ -94,8 +94,8 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   blizzard: { name: "Nevasca", about: "Fere todos e deixa os monstros lentos.", cls: "druid", skill: "ice", cooldown: 16, cast: 1.5, hit: 3.6, splash: 2.2, slow: { part: 0.4, seconds: 6 } },
   quake: { name: "Terremoto", about: "Atordoa a onda inteira. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 3.8, splash: 2.2, stun: { seconds: 4.6, all: true } },
 
-  siphon: { name: "Dreno Sombrio", about: "Fere todos e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1.5, hit: 4.2, splash: 2, drain: 0.065 },
-  plague: { name: "Praga", about: "Uma doença consome todos os monstros aos poucos.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1.2, hit: 0.8, splash: 0.7, burn: { hit: 1.1, splash: 0.72, seconds: 8 } },
+  siphon: { name: "Dreno Sombrio", about: "Fere todos e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1, hit: 3.9, splash: 2, drain: 0.054 },
+  plague: { name: "Praga", about: "Uma doença consome todos os monstros aos poucos.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1, hit: 2.6, splash: 1.8, burn: { hit: 1.75, splash: 1.1, seconds: 4 } },
   weakness: { name: "Maldição da Fraqueza", about: "Os monstros amaldiçoados batem mais fraco.", cls: "warlock", skill: "dark", cooldown: 17, cast: 1, hit: 3.4, splash: 1.8, slow: { part: 0.4, seconds: 7 } },
   bloodPact: { name: "Pacto de Sangue", about: "Paga com a própria vida para causar muito mais dano.", cls: "warlock", skill: "dark", cooldown: 21, cast: 0, trigger: "healthy", cost: 0.04, ownDamage: { part: 2.4, seconds: 8 } },
 

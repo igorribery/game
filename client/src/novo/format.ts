@@ -23,6 +23,17 @@ export const whole = (n: number): string => (n < 1e7 ? Math.floor(n + ROUNDING).
 /** Parte de 1 em porcentagem, com uma casa. Ex.: 7,1%. */
 export const percent = (part: number): string => `${decimal(part * 100)}%`;
 export const decimal = (n: number): string => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+/** A fatia de cada um em porcentagem inteira. Juntas dão sempre 100: o que o arredondamento deixa vai para as maiores sobras. */
+export function shares(amounts: readonly number[]): number[] {
+  const total = amounts.reduce((sum, amount) => sum + amount, 0);
+  if (total <= 0) return amounts.map(() => 0);
+  const exact = amounts.map((amount) => (amount * 100) / total);
+  const parts = exact.map(Math.floor);
+  const missing = 100 - parts.reduce((sum, part) => sum + part, 0);
+  const byRest = exact.map((_, i) => i).sort((a, b) => exact[b] - parts[b] - (exact[a] - parts[a]));
+  for (const i of byRest.slice(0, missing)) parts[i]++;
+  return parts;
+}
 /** Chance de queda, de 0 a 1, com dois algarismos. Ex.: 26% e 0,029%. */
 export const odds = (part: number): string => `${(part * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 })}%`;
 

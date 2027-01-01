@@ -159,7 +159,9 @@ test("the group trains or hunts, one at a time", () => {
   assert.equal(s.activity, "dungeon");
   startTraining(s, NOW);
   assert.equal(s.activity, "training");
-  refuses(() => startTraining(s, NOW));
+  const before = structuredClone(s);
+  startTraining(s, NOW + 500);
+  assert.deepEqual(s, before, "sair quando a luta já acabou não é erro e não muda nada");
   setHunt(s, "rats", 1, false, NOW);
   assert.equal(s.activity, "dungeon");
 });

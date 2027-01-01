@@ -9,7 +9,7 @@ import { MATERIALS } from "../../../shared/materials.js";
 import { payOf } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import type { Duel } from "./battle.js";
-import { percent, whole } from "./format.js";
+import { percent, shares, whole } from "./format.js";
 import { art } from "./icons.js";
 import { teamOf } from "./live.js";
 import { bar, materialIcon, portrait, tags } from "./ui.js";
@@ -47,11 +47,11 @@ function numbers(duel: Duel): string {
 function perHero(view: GameView, duel: Duel): string {
   const team = teamOf(view);
   const of = (cls: (typeof team)[number]["cls"]) => duel.heroes[cls] ?? { damage: 0, taken: 0, healed: 0 };
-  const total = team.reduce((sum, { cls }) => sum + of(cls).damage, 0);
-  const rows = team.map(({ cls, level }) => {
+  const parts = shares(team.map(({ cls }) => of(cls).damage));
+  const rows = team.map(({ cls, level }, i) => {
     const { damage, taken, healed } = of(cls);
     const perSecond = duel.seconds >= 1 ? whole(damage / duel.seconds) : NOTHING;
-    return `<tr><th scope="row">${portrait(cls)}${CLASSES[cls].name} <small>${level}</small></th><td>${whole(damage)} <small>${total ? Math.round((damage * 100) / total) : 0}%</small></td><td>${perSecond}</td><td>${whole(taken)}</td><td>${whole(healed)}</td></tr>`;
+    return `<tr><th scope="row">${portrait(cls)}${CLASSES[cls].name} <small>${level}</small></th><td>${whole(damage)} <small>${parts[i]}%</small></td><td>${perSecond}</td><td>${whole(taken)}</td><td>${whole(healed)}</td></tr>`;
   });
   return `<table class="hero-rates"><thead><tr><th scope="col">Herói</th><th scope="col">Dano</th><th scope="col">Dano/s</th><th scope="col">Recebido</th><th scope="col">Curou</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 }

@@ -79,6 +79,8 @@ export interface Hero {
   focus: SkillId | null;
   /** Arma de treino em uso. Nulo: nenhuma. */
   wand: WandId | null;
+  /** Quando as cargas da arma em uso acabam, ele pega a próxima que tiver. Ausente: volta a treinar todas juntas. */
+  nextWand?: boolean;
   /** Cargas que sobraram nas armas de treino já abertas. */
   charges: Partial<Record<WandId, number>>;
   gear: Partial<Record<Slot, Worn>>;
@@ -652,9 +654,9 @@ export function setOrder(state: GameState, order: ClassId[], now: number): void 
   state.orderedAt = now;
 }
 
-/** Traz o grupo de volta para a vila. */
+/** Traz o grupo de volta para a vila. Quem já treina segue como está: a luta pode ter acabado enquanto o jogador clicava em Sair. */
 export function startTraining(state: GameState, now: number): void {
-  if (state.activity === "training") throw new RuleError("activity", "O grupo já está treinando.");
+  if (state.activity === "training") return;
   state.activity = "training";
   restartFloor(state, now);
 }

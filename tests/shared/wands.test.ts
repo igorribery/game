@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { advance } from "../../shared/advance.js";
 import { skillCost } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, WAND_IDS } from "../../shared/catalog.js";
-import { RuleError, setHunt, setTeam, startTraining, trainingRate, addHero, type GameState, type Training } from "../../shared/state.js";
+import { RuleError, setHunt, setTeam, setFocus, startTraining, trainingRate, addHero, type GameState, type Training } from "../../shared/state.js";
 import { newGame } from "./plain.js";
-import { buyWand, chargesOf, setWand, trainedBy, WAND_POINTS_PER_MINUTE, WAND_SIZES, wandName, wandPrice } from "../../shared/wands.js";
+import { buyWand, chargesOf, setNextWand, setWand, trainedBy, WAND_POINTS_PER_MINUTE, WAND_SIZES, wandName, wandPrice } from "../../shared/wands.js";
 
 const HOUR = 3_600_000;
 const refuses = (work: () => unknown) => assert.throws(work, RuleError);
@@ -190,4 +190,27 @@ test("one large wand a day takes a focused skill far past free training by day 2
   const [without, bought] = [levelAt(false), levelAt(true)];
   assert.ok(without >= 65 && without <= 69, `sem varinha: ${without}`);
   assert.ok(bought >= 86 && bought <= 90, `com varinha: ${bought}`);
+});
+
+test("when a wand ends the hero takes the next one he has, in the middle of the step, and then trains everything", () => {
+  const play = (stepMs: number, next: boolean) => {
+    const s = rich();
+    buyWand(s, "lightning", 0, 1);
+    buyWand(s, "fire", 0, 1);
+    s.wands.lightning[0] = 0;
+    s.heroes[0].charges.lightning = 0.5; // acaba no meio de um trecho
+    setFocus(s, "mage", "fire");
+    setWand(s, "mage", "lightning");
+    setNextWand(s, "mage", next);
+    startTraining(s, 0);
+    for (let now = stepMs; now <= 2 * HOUR; now += stepMs) advance(s, now);
+    return s;
+  };
+  const chained = play(2 * HOUR, true), stopped = play(2 * HOUR, false);
+  assert.deepEqual([chained.heroes[0].wand, chained.heroes[0].focus, chargesOf(chained, chained.heroes[0], "fire")], [null, null, 0]);
+  near(pointsOf(chained.heroes[0].skills.fire!), 17.5 * 120 + 500 * 30);
+  near(pointsOf(chained.heroes[0].skills.lightning!), 17.5 * 120 + 0.5 * 30);
+  assert.deepEqual([stopped.heroes[0].wand, stopped.heroes[0].focus, stopped.wands.fire], [null, null, [1, 0, 0]]);
+  const open = play(15_000, true);
+  assert.deepEqual([open.heroes, open.wands], [chained.heroes, chained.wands], "aberto ou fechado dá no mesmo");
 });

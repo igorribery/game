@@ -17,9 +17,10 @@ export const skillIcon = (id: SkillId): string => {
   return element ? elementIcon(element) : art(PLAIN_ICONS[id] ?? "defense", true);
 };
 
-function focusButton({ cls, focus }: Hero, id: SkillId): string {
-  const on = focus === id;
-  return toggle(on, on ? "Focada" : "Focar", `focus-${id}`, "focus", `data-cls="${cls}" data-skill="${id}" aria-label="Focar o treino em ${SKILLS[id].name}"`, { size: "small" });
+/** Com a arma de treino em uso, só ela fica marcada: as outras escolhas apagam até ela acabar ou ser guardada. */
+function focusButton({ cls, focus, wand }: Hero, id: SkillId): string {
+  const on = !wand && focus === id;
+  return toggle(on, on ? "Focada" : "Focar", `focus-${id}`, "focus", `data-cls="${cls}" data-skill="${id}" aria-label="Focar o treino em ${SKILLS[id].name}"`, { size: "small", off: !!wand });
 }
 
 /** Sem cargas, o botão leva à loja. */
@@ -27,7 +28,7 @@ function wandButton({ cls, wand }: Hero, id: WandId, charges: number): string {
   const name = trainerName(id);
   if (charges <= 0) return button("Comprar", `to-shop-${id}`, "shop", { size: "small", attrs: `data-cls="${cls}" aria-label="Comprar ${name}"` });
   const on = wand === id;
-  return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}" aria-label="Usar ${name}"`, { size: "small" });
+  return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}" aria-label="Usar ${name}"`, { size: "small", off: !!wand && !on });
 }
 
 /** A passiva soma ao dano do time e tira do dano recebido a mesma parte; a Égide só protege. */
@@ -106,7 +107,12 @@ function trainingRow(view: GameView, hero: Hero, id: SkillId): string {
     <div class="progress">${bar(part, "--skill")}<small><b>${Math.floor(part * 100)}%</b> · ${left}</small></div></li>`;
 }
 
+/** O que ele faz quando a arma de treino acabar. */
+const nextButton = ({ cls, nextWand }: Hero): string =>
+  toggle(!!nextWand, `Ao acabar: ${nextWand ? "próxima varinha" : "todas juntas"}`, `next-${cls}`, "next-wand", `data-cls="${cls}" data-on="${!nextWand}" title="Ligado: pega a próxima varinha que tiver. Sem outra, treina todas juntas"`);
+
 export function trainingSkills(view: GameView, hero: Hero): string {
-  const all = toggle(hero.focus === null, "Todas juntas", `all-${hero.cls}`, "all", `data-cls="${hero.cls}" title="Treinar todas juntas"`);
-  return `<div class="row">${all}</div><ul class="train">${CLASSES[hero.cls].skills.map((id) => trainingRow(view, hero, id)).join("")}</ul>`;
+  const { cls, focus, wand } = hero;
+  const all = toggle(!wand && focus === null, "Todas juntas", `all-${cls}`, "all", `data-cls="${cls}" title="Treinar todas juntas"`, { off: !!wand });
+  return `<div class="row">${all}${wand ? nextButton(hero) : ""}</div><ul class="train">${CLASSES[hero.cls].skills.map((id) => trainingRow(view, hero, id)).join("")}</ul>`;
 }

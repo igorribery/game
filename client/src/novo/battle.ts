@@ -108,6 +108,8 @@ export interface Shown extends Hud {
   mutes: Mutes;
   /** A cena já começou a próxima luta do boss em sequência, e o servidor ainda não contou a anterior. */
   foreseen: boolean;
+  /** A luta com o chefe acabou e o time não caçava antes dela: a cena espera o servidor, sem inventar outra luta. */
+  over: boolean;
 }
 
 export interface Impact {
@@ -214,6 +216,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let pausedAt = -9;
   /** A cena já começou a próxima luta do boss em sequência, antes de o servidor contar. */
   let foreseen = false;
+  let over = false;
 
   /** A etapa em curso: a onda do andar ou o boss. */
   const stageNow = (): number => (hunt.challenge ? BOSS_STAGE : hunt.wave);
@@ -221,6 +224,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   /** `swapped`: as trocas de habilidade pedidas na luta anterior já valem nesta. */
   function startFight(fresh: boolean, swapped = false): void {
     const { floor, wave, vitals } = hunt;
+    over = false;
     pin = floor;
     const def = huntById(hunt.id);
     const foe = foeNow(hunt);
@@ -339,6 +343,12 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       foreseen = true;
       hunt = { ...hunt, vitals: [] };
       return startFight(true, true);
+    }
+    // Ele treinava antes do chefe e volta ao treino: não há próxima luta.
+    if (!ahead && hunt.summon?.training) {
+      over = true;
+      endsAt = Infinity;
+      return;
     }
     const { win, vitals } = result;
     const sequel = !!ahead?.challenge; // o servidor já começou a próxima luta do boss
@@ -569,7 +579,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
     },
-    shown: () => view && { ...hud(), waits: waits(), mutes: mutes(), duel: duel(), foreseen },
+    shown: () => view && { ...hud(), waits: waits(), mutes: mutes(), duel: duel(), foreseen, over },
     reset() {
       view = null;
       foreseen = false;

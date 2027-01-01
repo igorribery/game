@@ -1,4 +1,4 @@
-import { fightStats } from "../../client/src/novo/format.js";
+import { shares, fightStats } from "../../client/src/novo/format.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { duration, short, whole } from "../../client/src/novo/format.js";
@@ -22,4 +22,10 @@ test("the corner of the fight counts damage and kills per minute, and warns when
   assert.deepEqual(fightStats(10, 33.4, false), ["Dano/min 600", "33 abates/min"]);
   assert.deepEqual(fightStats(10, 33.4, true), ["Dano/min 600", "33 abates/min", "−20% sem elixir"]);
   assert.deepEqual(fightStats(10, null, false), ["Dano/min 600"], "contra um boss não há abates por minuto");
+});
+
+test("the shares of a team always add up to 100", () => {
+  assert.deepEqual(shares([110_705, 108_180, 54_208]), [40, 40, 20]);
+  assert.deepEqual([shares([1, 1, 1]), shares([0, 0]), shares([5]), shares([])], [[34, 33, 33], [0, 0], [100], []]);
+  for (let a = 0; a < 40; a++) for (let b = 1; b < 40; b++) assert.equal(shares([a, b, 17]).reduce((sum, part) => sum + part, 0), 100);
 });

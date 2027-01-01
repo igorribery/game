@@ -8,7 +8,7 @@ import { huntById } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { lootValue, materialPrice, piecePrice } from "../../../shared/prices.js";
 import type { GameView } from "../../../shared/view.js";
-import { duration, whole } from "./format.js";
+import { duration, shares, whole } from "./format.js";
 import { art, keyIcon } from "./icons.js";
 import { teamOf } from "./live.js";
 import { itemIcon } from "./slots.js";
@@ -43,15 +43,14 @@ function perHero(view: GameView): string {
   const boost = team.reduce((sum, hero) => sum + ownXp(view, hero), 0) / team.length;
   const seconds = view.tally?.seconds ?? 0;
   const damageOf = (cls: (typeof team)[number]["cls"]): number => view.tally?.damage?.[cls] ?? 0;
-  const total = team.reduce((sum, { cls }) => sum + damageOf(cls), 0);
-  const rows = team.map((hero) => {
+  const parts = shares(team.map(({ cls }) => damageOf(cls)));
+  const rows = team.map((hero, i) => {
     const { cls, level, xp } = hero;
     const gained = ((view.tally?.xp ?? 0) * ownXp(view, hero)) / boost;
     const rate = seconds ? gained / seconds : 0;
     const left = xpToNext(level) - xp;
     const eta = rate ? duration(Math.ceil(left / rate)) : "—";
-    const share = total ? Math.round((damageOf(cls) * 100) / total) : 0;
-    return `<tr><th scope="row">${portrait(cls)}${CLASSES[cls].name} <small>${level}</small></th><td>${whole(Math.round(damageOf(cls)))} <small>${share}%</small></td><td>${whole(Math.round(gained))}</td><td>${whole(Math.round(rate * 3600))}</td><td><small>falta ${whole(Math.ceil(left))}</small> ${eta}</td></tr>`;
+    return `<tr><th scope="row">${portrait(cls)}${CLASSES[cls].name} <small>${level}</small></th><td>${whole(Math.round(damageOf(cls)))} <small>${parts[i]}%</small></td><td>${whole(Math.round(gained))}</td><td>${whole(Math.round(rate * 3600))}</td><td><small>falta ${whole(Math.ceil(left))}</small> ${eta}</td></tr>`;
   });
   return `<table class="hero-rates"><thead><tr><th scope="col">Herói</th><th scope="col">Dano</th><th scope="col">XP ganha</th><th scope="col">XP/h</th><th scope="col">Próximo nível</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 }

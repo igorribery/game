@@ -77,12 +77,27 @@ export function buyWand(state: GameState, id: WandId, size: number, count: numbe
   return gold;
 }
 
-/** Escolhe a arma de treino em uso, uma por vez. Nulo guarda a arma com as cargas que sobraram. */
+/** Escolhe a arma de treino em uso, uma por vez. Ela toma o lugar do foco. Nulo guarda a arma com as cargas que sobraram, e ele treina todas juntas. */
 export function setWand(state: GameState, cls: ClassId, id: WandId | null): void {
   const hero = heroOf(state, cls);
   if (id !== null && !(WAND_IDS.includes(id) && CLASSES[hero.cls].skills.includes(id))) throw new RuleError("skill", `${CLASSES[hero.cls].name} não treina com essa arma.`);
   if (id !== null && chargesOf(state, hero, id) <= 0) throw new RuleError("wand", `Compre ${WANDS[id].name} na loja primeiro.`);
   hero.wand = id;
+  hero.focus = null;
+}
+
+/** Ao acabar a arma em uso: pegar a próxima que o herói tiver, ou voltar a treinar todas juntas. */
+export function setNextWand(state: GameState, cls: ClassId, on: boolean): void {
+  const hero = heroOf(state, cls);
+  if (on === true) hero.nextWand = true;
+  else delete hero.nextWand;
+}
+
+/** A arma seguinte com cargas, na ordem das maestrias da vocação a partir da que acabou. */
+function wandAfter(state: GameState, hero: Hero, id: WandId): WandId | null {
+  const all = CLASSES[hero.cls].skills.filter((skill): skill is WandId => wandOf(skill) === skill);
+  const from = all.indexOf(id) + 1;
+  return [...all.slice(from), ...all.slice(0, from)].find((other) => chargesOf(state, hero, other) > 0) ?? null;
 }
 
 /** Tira a menor arma guardada e devolve as cargas dela. */
@@ -94,7 +109,7 @@ function openNext(state: GameState, id: WandId): number {
   return WAND_SIZES[size].charges;
 }
 
-/** Gasta o tempo de treino em cargas e devolve quantas usou. Sem mais nenhuma, a arma para. */
+/** Gasta o tempo de treino em cargas da arma em uso e devolve quantas usou. Sem mais nenhuma, entra a próxima ou ela para. */
 export function spendCharges(state: GameState, hero: Hero, seconds: number): number {
   const id = hero.wand;
   if (!id) return 0;
@@ -111,6 +126,9 @@ export function spendCharges(state: GameState, hero: Hero, seconds: number): num
   }
   if (open) hero.charges[id] = open;
   else delete hero.charges[id];
-  if (chargesOf(state, hero, id) <= 0) hero.wand = null;
+  if (chargesOf(state, hero, id) <= 0) {
+    hero.wand = hero.nextWand ? wandAfter(state, hero, id) : null;
+    hero.focus = null;
+  }
   return used;
 }

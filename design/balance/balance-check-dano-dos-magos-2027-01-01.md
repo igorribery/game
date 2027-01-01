@@ -48,3 +48,22 @@ Nenhuma. Do melhor ao pior trio a diferença é de 1,21, 1,35 e 1,30 vez no come
 | Andar do recorde no dia 25, com varinha | 88,3 | 88,4 | 80 a 98 |
 
 O nível 8 ficou no piso do limite: qualquer força a mais no começo passa dele.
+
+# Mago das Trevas nas ondas (issue 30)
+
+## Causa
+Em um alvo só ele empatava com os outros magos, e foi assim que o primeiro estudo mediu. Na caçada a onda cai em 2 a 3 segundos de luta: a Praga levava 8 s para render e o Dreno Sombrio passava 1,5 s sendo lançado. O dano chegava tarde.
+
+## Mudança
+| O que | Antes | Agora |
+|---|---|---|
+| Praga, na hora (alvo / outros) | 0,8 / 0,7 | 2,6 / 1,8 |
+| Praga, por segundo (alvo / outros) | 1,1 / 0,72 por 8 s | 1,75 / 1,1 por 4 s |
+| Praga, lançamento | 1,2 s | 1 s |
+| Dreno Sombrio, lançamento | 1,5 s | 1 s |
+| Dreno Sombrio, dano no alvo | 4,2 | 3,9 |
+| Dreno Sombrio, cura | 6,5% | 5,4% |
+| Dano da vocação | 1,12 | 1,07 |
+| Força do Brakkar Fácil | −6 | −7 |
+
+O total da Praga no alvo é o mesmo (9,6). O dano da vocação e a cura baixaram para nenhum trio passar de 1,35 vez o pior.

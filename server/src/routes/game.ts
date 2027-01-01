@@ -5,7 +5,7 @@ import { mix, MIX_CONFIRM_TIER } from "../../../shared/mix.js";
 import { isPrecious, sellMaterial } from "../../../shared/prices.js";
 import { refine, refineStored } from "../../../shared/refine.js";
 import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setRepeat, setTeam, startTraining, summonBoss, type GameState } from "../../../shared/state.js";
-import { buyWand, setWand } from "../../../shared/wands.js";
+import { buyWand, setNextWand, setWand } from "../../../shared/wands.js";
 import { build, CONFIRM_BUILDING } from "../../../shared/buildings.js";
 import { openChests, openWandChest } from "../../../shared/chests.js";
 import { cancelOrder, forge, order } from "../../../shared/work.js";
@@ -42,6 +42,7 @@ const actions: Record<string, Action> = {
   cancel: (state, { index, grade, potion }) => cancelOrder(state, index, potion === undefined ? { grade, count: 1 } : { potion, count: 1 }),
   buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
   wand: (state, { cls, skill }) => setWand(state, cls, skill),
+  "next-wand": (state, { cls, on }) => setNextWand(state, cls, on),
   sell: confirmed((state, { kind, tier, count, plus }) => sell(state, kind, tier, count, plus)),
   "sell-material": (state, { id, count, confirm }) => {
     if (isPrecious(id)) assertConfirmed(confirm);

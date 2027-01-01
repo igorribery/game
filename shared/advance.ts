@@ -9,7 +9,7 @@ import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
 import { bestLevel, drinkAll, emptyItems, faceAgain, fightNow, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleFight, spendCall, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type ChestSource, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
-import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
+import { POINTS_PER_CHARGE, SECONDS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
 const HOUR_MS = 3_600_000;
@@ -32,6 +32,8 @@ const DROP_FALLOFF = 1.06;
 export const GOLDEN_GOLD = 10;
 /** O treino anda em trechos iguais, para render o mesmo com o jogo aberto ou fechado. */
 const TRAINING_STEP_SECONDS = 10;
+/** Sobra de arredondamento: menos que isto de treino não gasta carga. */
+const SPARE_SECONDS = 1e-4;
 
 /** As chances do tipo da masmorra: a de Itens solta mais. `building`: o bônus do prédio das Masmorras. A ficha mostra as mesmas. */
 export const materialChance = (hunt: HuntDef, building = 0): number => MATERIAL_CHANCE * HUNT_TYPES[hunt.type].materialBoost * (1 + building);
@@ -185,11 +187,14 @@ function trainHeroes(state: GameState, heroes: readonly Hero[], seconds: number,
 
 /** A arma de treino soma com o treino normal, só nas maestrias dela. `worth`: quanto cada ponto rende com o Centro de Treinamento. */
 function trainWithWand(state: GameState, hero: Hero, seconds: number, worth: number, report: Report): void {
-  const { wand } = hero;
-  if (!wand) return;
-  const used = spendCharges(state, hero, seconds);
-  report.wands[hero.cls] = (report.wands[hero.cls] ?? 0) + used;
-  for (const id of trainedBy(wand)) gain(hero, id, used * POINTS_PER_CHARGE * worth, report);
+  // Acabando uma arma no meio do trecho, a próxima usa o tempo que sobrou.
+  for (let left = seconds; hero.wand && left > SPARE_SECONDS; ) {
+    const { wand } = hero;
+    const used = spendCharges(state, hero, left);
+    left -= used * SECONDS_PER_CHARGE;
+    report.wands[hero.cls] = (report.wands[hero.cls] ?? 0) + used;
+    for (const id of trainedBy(wand)) gain(hero, id, used * POINTS_PER_CHARGE * worth, report);
+  }
 }
 
 /** Sem foco, todas sobem no mesmo ritmo. Em foco, uma só recebe o treino inteiro. */
