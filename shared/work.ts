@@ -14,8 +14,8 @@ export const FLOORS_PER_GRADE = 10;
 export const HORN_FROM_GRADE = 9;
 const LOT_MATERIAL = 5;
 /** Pontos de um lote, vezes o grau: a skill acompanha a subida do time. */
-const LOT_POINTS = 10;
-const LOT_SECONDS = 300;
+const LOT_POINTS = 6;
+const LOT_SECONDS = 180;
 /** Quantos monstros comuns pagam uma dose, no último andar do grau. */
 const DOSE_IN_MOBS = 12;
 const FUSION_BONUS = { from: 30, perLevel: 1, max: 20 };

@@ -117,7 +117,7 @@ test("on floor 1 a loss just tries again", () => {
   const s = newGame("mage", 0, 1);
   s.heroes[0].skills = { fire: { level: 1, points: 0 }, lightning: { level: 1, points: 0 } };
   s.heroes[0].gear = {};
-  s.hunt.vitals = [{ life: 0.001, ready: 5 }];
+  s.hunt.vitals = [{ life: 0.001, ready: {} }];
   assert.equal(advance(s, MINUTE).losses > 0, true);
   assert.equal(s.hunt.floor, 1);
 });

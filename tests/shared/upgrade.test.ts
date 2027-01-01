@@ -292,3 +292,18 @@ test("what was queued at the forge comes out ready, with its points, and the alc
   assert.equal(upgrade(state), state);
   assert.ok(advance(state, 3_600_000).kills > 0);
 });
+
+test("the recharges kept by place go to the abilities in those places, without counting the passive", () => {
+  const game: any = newGame("warrior", 0, 9);
+  game.heroes[0].abilities = ["lastStand", "whirl"];
+  Object.assign(game, { version: 26, hunt: { ...game.hunt, wave: 2, vitals: [{ life: 0.5, ready: [4] }] } });
+  const state = upgrade(structuredClone(game));
+  assert.deepEqual([state.version, state.hunt.vitals], [STATE_VERSION, [{ life: 0.5, ready: { whirl: 4 } }]]);
+});
+
+test("an account from just before the seven heroes also gets the building fix of the next version", () => {
+  const game: any = newGame("warrior", 0, 9);
+  Object.assign(game, { version: 24, buildings: Object.fromEntries(Object.keys(game.buildings).map((id) => [id, 3])) });
+  const state = upgrade(structuredClone(game));
+  assert.ok(Object.values(state.buildings).every((level) => level === 2));
+});

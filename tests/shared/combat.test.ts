@@ -13,6 +13,12 @@ const gearOf = (level: number, gear: number) => ({ attack: 6 * Math.sqrt(level) 
 const fighter = (cls: ClassId, stats: Stats = {}, level = 50, skill = 60, gear = 1.45): Fighter => ({
   cls, level, ...gearOf(level, gear), stats, skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, skill])),
 });
+/** Como os heróis chegam, com as recargas na ordem das habilidades que eles lançam. */
+interface Start { life: number; ready: number[] }
+const arriving = (team: readonly Fighter[], starts: readonly Start[]): Vital[] => starts.map(({ life: part, ready }, i) => {
+  const cast = (team[i].abilities ?? startingAbilities(team[i].cls)).filter((id) => !isPassive(id));
+  return { life: part, ready: Object.fromEntries(cast.map((id, slot) => [id, ready[slot] ?? 0])) };
+});
 const AREA: Foe = { ...NEUTRAL, area: 0.35 };
 const near = (actual: number, expected: number, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) <= tolerance * Math.abs(expected), `${actual} != ${expected}`);
 function eventsOf(team: Fighter[], floor: number, foe = NEUTRAL, stage = 0, roll?: () => number): CombatEvent[] {
@@ -94,7 +100,7 @@ test("a fast hero never passes the front one", () => {
 test("monsters ignore who has not arrived, even with the front one down", () => {
   const events: CombatEvent[] = [];
   const team = [fighter("warrior"), fighter("mage", { speed: -3 })];
-  const result = fight(forceOf(team), 60, CAPTAIN_STAGE, { vitals: [{ life: 0.001, ready: READY }, { life: 1, ready: READY }], on: (e) => events.push(e) });
+  const result = fight(forceOf(team), 60, CAPTAIN_STAGE, { vitals: arriving(team, [{ life: 0.001, ready: READY }, { life: 1, ready: READY }]), on: (e) => events.push(e) });
   const [{ seconds }] = only(events, "late");
   assert.ok(only(events, "fall").some((e) => e.hero === 0 && e.at < seconds));
   assert.ok(only(events, "mobs").every((e) => e.at >= seconds || e.hits[0].hero === 0));
@@ -134,17 +140,17 @@ test("when the front falls the next hero takes its place, and the fight ends wit
 });
 
 test("a fallen hero stays down for the next fight of the floor", () => {
-  const force = forceOf([fighter("warrior"), fighter("mage")]);
+  const team = [fighter("warrior"), fighter("mage")], force = forceOf(team);
   const events: CombatEvent[] = [];
-  const { vitals } = fight(force, 10, 1, { vitals: [{ life: 0, ready: [0, 0] }, { life: 1, ready: [0, 0] }], on: (e) => events.push(e) });
+  const { vitals } = fight(force, 10, 1, { vitals: arriving(team, [{ life: 0, ready: [0, 0] }, { life: 1, ready: [0, 0] }]), on: (e) => events.push(e) });
   assert.equal(vitals[0].life, 0);
   assert.ok(only(events, "hit").every(({ hero }) => hero === 1));
 });
 
 test("continuous healing goes to the most wounded and never brings back the fallen", () => {
-  const force = forceOf([fighter("warrior"), fighter("priest"), fighter("mage")]);
+  const team = [fighter("warrior"), fighter("priest"), fighter("mage")], force = forceOf(team);
   const heals: number[] = [];
-  const start: Vital[] = [{ life: 0.9, ready: [9, 9] }, { life: 0, ready: [9, 9] }, { life: 0.3, ready: [9, 9] }];
+  const start = arriving(team, [{ life: 0.9, ready: [9, 9] }, { life: 0, ready: [9, 9] }, { life: 0.3, ready: [9, 9] }]);
   fight(force, 40, CAPTAIN_STAGE, { vitals: start, on: (e) => { if (e.type === "heal") heals.push(e.target); } });
   assert.deepEqual(heals, [], "o Sacerdote caiu e não cura");
   start[1].life = 1;
@@ -153,7 +159,7 @@ test("continuous healing goes to the most wounded and never brings back the fall
 });
 
 test("life and recharge carry over between the fights of a floor", () => {
-  const force = forceOf([fighter("warrior")]);
+  const team = [fighter("warrior")], force = forceOf(team);
   let vitals: Vital[] = [];
   let life = 1;
   for (let stage = 0; stage <= wavesOf(30).length; stage++) {
@@ -162,7 +168,7 @@ test("life and recharge carry over between the fights of a floor", () => {
     life = vitals[0].life;
   }
   assert.ok(life < 1, "o dano de uma luta chega na seguinte");
-  assert.ok(fight(force, 30, 0, { vitals: [{ life: 1, ready: [0, 0] }] }).seconds < fight(force, 30, 0, { vitals: [{ life: 1, ready: [60, 60] }] }).seconds);
+  assert.ok(fight(force, 30, 0, { vitals: arriving(team, [{ life: 1, ready: [0, 0] }]) }).seconds < fight(force, 30, 0, { vitals: arriving(team, [{ life: 1, ready: [60, 60] }]) }).seconds);
 });
 
 test("criticals happen as often as the chance says, and the average matches", () => {
@@ -228,9 +234,9 @@ test("monsters keep the life and the strength of their role", () => {
 const armed = (cls: ClassId, ...abilities: ChoiceId[]): Fighter => ({ ...fighter(cls), abilities: abilities as Loadout });
 /** As recargas prontas ou longe de ficar: só a habilidade testada entra na luta. */
 const READY = [0, 999];
-const run = (team: Fighter[], floor: number, stage: number, vitals: Vital[], foe = NEUTRAL) => {
+const run = (team: Fighter[], floor: number, stage: number, starts: Start[], foe = NEUTRAL) => {
   const events: CombatEvent[] = [];
-  const result = fight(forceOf(team, foe), floor, stage, { vitals, on: (e) => events.push(e) });
+  const result = fight(forceOf(team, foe), floor, stage, { vitals: arriving(team, starts), on: (e) => events.push(e) });
   return { ...result, events };
 };
 /** A parte da força cheia no herói dos testes: nível 50, maestria 60. */
@@ -357,11 +363,11 @@ test("the mark makes only the archer hurt the target more", () => {
 });
 
 test("the meteor starts during the walk and lands early", () => {
-  const force = forceOf([armed("mage", "meteor", "chain")]);
-  const { vitals } = fight(force, 20, 0, { vitals: [{ life: 1, ready: [0.5, 999] }] });
-  assert.ok(vitals[0].ready[0] > 0, "acabou de ser usado");
+  const team = [armed("mage", "meteor", "chain")], force = forceOf(team);
+  const { vitals } = fight(force, 20, 0, { vitals: arriving(team, [{ life: 1, ready: [0.5, 999] }]) });
+  assert.ok(vitals[0].ready.meteor! > 0, "acabou de ser usado");
   const casts: number[] = [];
-  fight(force, 20, 1, { vitals: [{ life: 1, ready: [-1.8, 999] }], on: (e) => { if (e.type === "spell" && e.ability === "meteor") casts.push(e.at); } });
+  fight(force, 20, 1, { vitals: arriving(team, [{ life: 1, ready: [-1.8, 999] }]), on: (e) => { if (e.type === "spell" && e.ability === "meteor") casts.push(e.at); } });
   near(casts[0], ABILITIES.meteor.cast - 1.8);
 });
 
@@ -425,7 +431,7 @@ test("ranged heroes do not walk to anyone", () => {
 /** Sacerdote pronta para curar, atrás de um Guerreiro que não usa nada. */
 const healed = (vitals: Vital[], priest = armed("priest", "lightTouch", "blessing"), tank = armed("warrior", "lastStand")) => {
   const events: CombatEvent[] = [];
-  fight(forceOf([tank, priest]), 60, CAPTAIN_STAGE, { vitals, on: (e) => events.push(e) });
+  fight(forceOf([tank, priest]), 60, CAPTAIN_STAGE, { vitals: arriving([tank, priest], vitals), on: (e) => events.push(e) });
   return events;
 };
 const touches = (events: CombatEvent[]) => only(events, "heal").filter((e) => e.ability === "lightTouch");
@@ -490,7 +496,7 @@ test("however high the healing mastery, the continuous heal stays under its limi
   const tank = fighter("warrior");
   const events: CombatEvent[] = [];
   // act
-  fight(forceOf([tank, priest]), 20, 0, { vitals: [{ life: 0.1, ready: [999, 999] }, { life: 1, ready: [999, 999] }], on: (event) => events.push(event) });
+  fight(forceOf([tank, priest]), 20, 0, { vitals: arriving([tank, priest], [{ life: 0.1, ready: [999, 999] }, { life: 1, ready: [999, 999] }]), on: (event) => events.push(event) });
   const heals = only(events, "heal").filter(({ ability }) => !ability);
   // assert: de uma cura contínua para a outra passam no máximo 2 segundos
   assert.ok(heals.length > 0);

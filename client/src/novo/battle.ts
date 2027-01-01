@@ -6,7 +6,7 @@ import { fight, type CombatEvent, type FightResult, type HeroEffect, type MobEff
 import { BOSS_SKILLS, type BossSkillId } from "../../../shared/boss-skills.js";
 import { SKILLS, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
 import { areaName, floorWaves, HUNT_TYPES, huntById, monsterIn, powerOn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
-import { elixirFor, fighters, nextHunt, type Hunt, type Report } from "../../../shared/state.js";
+import { elixirFor, fighters, nextHunt, withChosen, type Hunt, type Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { DIFFICULTIES, foeNow } from "../../../shared/bosses.js";
 import { step as roll } from "../../../shared/rng.js";
@@ -81,9 +81,11 @@ export interface Hud {
   weakened: boolean;
 }
 
-/** O que os painéis mostram além da cena: segundos que faltam para cada habilidade levada, na ordem dos lugares. */
+export type Recharges = Partial<Record<AbilityId, number>>;
+
+/** O que os painéis mostram além da cena: segundos que faltam para cada habilidade, também as que ele acabou de deixar. */
 export interface Shown extends Hud {
-  waits: Partial<Record<ClassId, number[]>>;
+  waits: Partial<Record<ClassId, Recharges>>;
 }
 
 export interface Impact {
@@ -170,7 +172,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let march = MARCH_SECONDS;
   let lives: Lives = {};
   /** Momento em que cada habilidade fica pronta. */
-  let readyAt: Partial<Record<ClassId, number[]>> = {};
+  let readyAt: Partial<Record<ClassId, Recharges>> = {};
   let place = "";
   let waves = 0;
   let boss: Hud["boss"] = null;
@@ -189,12 +191,13 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   /** A etapa em curso: a onda do andar ou o boss. */
   const stageNow = (): number => (hunt.challenge ? BOSS_STAGE : hunt.wave);
 
-  function startFight(fresh: boolean): void {
+  /** `swapped`: as trocas de habilidade pedidas na luta anterior já valem nesta. */
+  function startFight(fresh: boolean, swapped = false): void {
     const { floor, wave, vitals } = hunt;
     pin = floor;
     const def = huntById(hunt.id);
     const foe = foeNow(hunt);
-    const force = forceOf(fighters(view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
+    const force = forceOf(fighters(swapped ? { team: view!.team, heroes: view!.heroes.map(withChosen) } : view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
     const events: CombatEvent[] = [];
     // A luta com o boss é longa: quem sai da tela e volta encontra a mesma, golpe por golpe.
     const dice = hunt.challenge ? diceOf(view!.clock) : random;
@@ -215,6 +218,11 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
     // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
     if (!vitals.length) readyAt = {};
+    for (const [i, { cls, powers }] of force.strikers.entries()) {
+      for (const [id, left] of Object.entries(vitals[i]?.ready ?? {}) as [AbilityId, number][]) {
+        if (!powers.some((power) => power.id === id)) (readyAt[cls] ??= {})[id] = now + march + left; // a luta não fala de quem ficou de fora
+      }
+    }
     const present = [...mobs]; // quem o boss chama entra na lista, mas só aparece na hora do chamado
     const released = force.strikers.map(() => -Infinity);
     cues = [
@@ -247,7 +255,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss, pin, beaten, weakened: HUNT_TYPES[huntById(hunt.id).type].heavyAir && !hunt.shielded });
 
   const waits = (): Shown["waits"] =>
-    Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, times.map((at) => Math.max(0, at - now))]));
+    Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, Object.fromEntries(Object.entries(times).map(([id, at]) => [id, Math.max(0, at - now)]))]));
 
   function advance(): void {
     now += STEP;
@@ -275,10 +283,11 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   function nextFight(): void {
     const { win, vitals } = result;
+    const swapped = !ahead; // a caçada do servidor já vem com os heróis dela
     hunt = ahead ?? nextHunt(hunt, win, vitals);
     ahead = null;
     if (hunt.wave === 0) hunt = { ...hunt, shielded: drinks(hunt) };
-    startFight(!win);
+    startFight(!win, swapped);
   }
 
   /** Encena a dose bebida no começo do andar. Quem gasta o estoque é o servidor. */
@@ -397,7 +406,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
           scene.heal(cls, target, event.amount, event.ability);
         } }];
       case "recharge":
-        return [{ at, play: () => { (readyAt[cls] ??= [])[event.slot] = now + event.seconds; } }];
+        return [{ at, play: () => { (readyAt[cls] ??= {})[event.ability] = now + event.seconds; } }];
       case "fall":
         return [{ at, play: () => scene.fall(cls) }];
       case "late":

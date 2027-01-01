@@ -1,11 +1,11 @@
 // Traz jogos gravados em versões antigas para o formato atual.
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
-import { startingAbilities } from "./abilities.js";
+import { isPassive, startingAbilities, type ChoiceId } from "./abilities.js";
 import { mob, STARTING_SKILL } from "./balance.js";
 import { newBuildings } from "./buildings.js";
 import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
 import { familiesOf, materialOf, type Family, type MaterialId } from "./materials.js";
-import { bestLevel, addHero, brewSeedOf, emptyItems, newHunt, openFloor, noMaterials, noWands, STATE_VERSION, type GameState } from "./state.js";
+import { bestLevel, addHero, brewSeedOf, emptyItems, newHunt, openFloor, noMaterials, noWands, type GameState } from "./state.js";
 import { learn, PIECE_RECIPES } from "./work.js";
 
 /** O trabalho do rei até a versão 21: uma fila por lugar. */
@@ -309,11 +309,20 @@ const fromVersion25 = (old: any): any => ({
   ...old, version: 26, buildings: Object.fromEntries(Object.entries(old.buildings as Record<string, number>).map(([id, level]) => [id, Math.max(0, level - 1)])),
 });
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25 };
+/** Versão 26: a recarga era guardada pelo lugar da habilidade, sem contar a passiva. */
+function fromVersion26(old: any): any {
+  const vitals = old.hunt.vitals.map(({ life, ready }: any, i: number) => {
+    const cast = old.heroes.find((hero: any) => hero.cls === old.team[i]).abilities.filter((id: ChoiceId) => !isPassive(id));
+    return { life, ready: Object.fromEntries(cast.map((id: ChoiceId, slot: number) => [id, ready[slot] ?? 0])) };
+  });
+  return { ...old, version: 27, hunt: { ...old.hunt, vitals } };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26 };
 
 /** As sete vocações passaram a chegar juntas: quem faltava entra na reserva. */
 function fromVersion24(old: any): GameState {
-  const state: GameState = { ...old, version: STATE_VERSION, heroes: [...old.heroes] };
+  const state: GameState = { ...old, version: 25, heroes: [...old.heroes] };
   const owned = new Set(state.heroes.map((hero) => hero.cls));
   for (const cls of CLASS_IDS) if (!owned.has(cls)) addHero(state, cls);
   return state;

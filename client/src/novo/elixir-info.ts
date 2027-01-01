@@ -10,23 +10,25 @@ export const gradeFor = (power: number): number => Math.ceil(power / FLOORS_PER_
 const HEAVY = HUNTS.filter((def) => HUNT_TYPES[def.type].heavyAir);
 export const MAX_GRADE = Math.max(...HEAVY.map((def) => gradeFor(powerOn(def, FLOORS))));
 
-/** Os andares de ar pesado que pedem este grau, nas masmorras abertas; sem nenhuma, na primeira que pede. */
-export function floorsOf(view: GameView, grade: number): { hunt: HuntDef; floors: number[] }[] {
-  const all = HEAVY.map((hunt) => ({ hunt, floors: Array.from({ length: FLOORS }, (_, i) => i + 1).filter((floor) => gradeFor(powerOn(hunt, floor)) === grade) }))
-    .filter(({ floors }) => floors.length);
-  const open = all.filter(({ hunt }) => hunt.level <= bestLevel(view));
-  return open.length ? open : all.slice(0, 1);
-}
+interface Spot { hunt: HuntDef; floors: number[]; open: boolean }
+
+/** Todos os andares de ar pesado que pedem este grau. `open`: o melhor herói já tem nível para a masmorra. */
+export const floorsOf = (view: GameView, grade: number): Spot[] => HEAVY
+  .map((hunt) => ({ hunt, open: hunt.level <= bestLevel(view), floors: Array.from({ length: FLOORS }, (_, i) => i + 1).filter((floor) => gradeFor(powerOn(hunt, floor)) === grade) }))
+  .filter(({ floors }) => floors.length);
 
 const range = (floors: readonly number[]): string => (floors.length > 1 ? `${floors[0]} a ${floors.at(-1)}` : String(floors[0]));
 
-export const usedIn = (view: GameView, grade: number): string => floorsOf(view, grade).map(({ hunt, floors }) =>
-  `${hunt.name} ${range(floors)}`).join(", ");
+export const usedIn = (view: GameView, grade: number): string => floorsOf(view, grade).map(({ hunt, floors, open }) =>
+  `${hunt.name} ${range(floors)}${open ? "" : ` (exige nível ${hunt.level})`}`).join(", ");
 
-/** Masmorras lado a lado: o cenário de cada uma ao fundo, com o nome e uma linha por cima. */
-export const spotRow = (spots: readonly { id: HuntId; name: string; note: string }[]): string => `<span class="spots">${spots.map(({ id, name, note }, index) =>
-  `<span class="spot"><i style="--i:${index};--n:${spots.length};${backdrop(id)}"></i><em>${name}</em><small>${note}</small></span>`).join("")}</span>`;
+/** Masmorras lado a lado: o cenário de cada uma ao fundo, com o nome e uma linha por cima. `needs`: o nível que a abre, nas fechadas. `listed`: uma linha por masmorra, onde não há largura para todas. */
+export const spotRow = (spots: readonly { id: HuntId; name: string; note: string; needs?: number }[], listed = false): string => `<span class="spots${listed ? " listed" : ""}${spots.length > 2 ? " many" : ""}">${spots.map(({ id, name, note, needs }, index) =>
+  `<span class="spot${needs ? " shut" : ""}"><i style="--i:${index};--n:${spots.length};${backdrop(id)}"></i><em>${name}</em><small>${note}</small>${needs ? `<small class="needs">Nível ${needs}</small>` : ""}</span>`).join("")}</span>`;
 
-/** As masmorras em que o grau serve, com os andares. */
-export const spotsOf = (view: GameView, grade: number): string => spotRow(floorsOf(view, grade).map(({ hunt, floors }) =>
-  ({ id: hunt.id, name: hunt.name, note: `${floors.length > 1 ? "andares" : "andar"} ${range(floors)}` })));
+/** As masmorras em que o grau serve, com os andares, também as que ainda estão fechadas. `card`: no cartão, que é estreito. */
+export function spotsOf(view: GameView, grade: number, card = false): string {
+  const all = floorsOf(view, grade), listed = card && all.length > 1;
+  return spotRow(all.map(({ hunt, floors, open }) =>
+    ({ id: hunt.id, name: hunt.name, note: `${listed ? "" : floors.length > 1 ? "andares " : "andar "}${range(floors)}`, ...(!open && { needs: hunt.level }) })), listed);
+}

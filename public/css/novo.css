@@ -430,12 +430,15 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .dock [data-xp]{height:5px}
 .fallen img{filter:grayscale(1) brightness(.6)}.fallen [data-vital]{color:var(--bad);font-weight:700}
 /* as habilidades são só ícones: o nome fica na dica e na leitura de tela */
-.kit{grid-column:1/-1;display:flex;gap:4px;--a:28px}
-.kit li{display:block;position:relative;padding:2px;line-height:0;border:1px solid var(--line)}
-.kit li>span:last-child{position:absolute;inset:0;display:grid;place-content:center;line-height:1}
-.kit b,.kit li:not(.charging) small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.kit .on{border-color:var(--pick);background:#2f2a1c}
-.kit .off{border-style:dashed}.kit .off .ability{filter:grayscale(1);opacity:.45}
+.kit{grid-column:1/-1;display:flex;gap:6px;--a:28px}
+.kit li{display:block;line-height:0}
+.kit button{display:block;position:relative;min-width:0;min-height:0;margin:0;padding:2px;line-height:0;background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.kit button>span:last-child{position:absolute;inset:0;display:grid;place-content:center;line-height:1}
+.kit b,.kit button:not(.charging) small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kit .on button{border-color:var(--pick);background:#2f2a1c}
+.kit .off button{border-style:dashed}.kit .coming button{border-color:var(--good)}.kit .leaving button{border-color:var(--bad)}
+.kit button:hover{filter:brightness(1.25)}.kit button[aria-pressed=true]{outline:2px solid var(--title);outline-offset:1px}
+.kit .off:not(.coming) .ability{filter:grayscale(1);opacity:.45}
 .kit .charging .ability{filter:brightness(.45)}.kit .charging small{font-weight:700;font-size:12px;color:#fff;white-space:nowrap}
 .free{border-style:dashed;color:var(--mut)}
 .trainees{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px}
@@ -525,7 +528,10 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .queue{display:grid;gap:6px}
 .flask{display:inline-block;flex:none;width:36px;height:36px;background:url(/assets/novo/pocoes.png) calc(var(--x)*100%/6) calc(var(--y)*100%/8)/700% 900% no-repeat;image-rendering:pixelated}
 .brew .flask{width:44px;height:44px}
-.spots{display:flex;justify-content:center;width:100%}.spot{flex:1 1 0;min-width:0;display:grid;justify-items:center;line-height:1.15;text-shadow:0 1px 2px #000,0 0 4px #000}.spot i{position:absolute;z-index:-1;top:0;bottom:0;left:calc(var(--i)*100%/var(--n));width:calc(100%/var(--n));background-position:center 70%;background-size:cover}.spot i::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(9,12,20,.25),rgba(9,12,20,.72))}.spot em{font-style:normal;font-weight:700;font-size:14px;color:#fff}.spot small{font-size:12.5px;color:#dfe5f2}
+.spots{display:flex;justify-content:center;width:100%}.spot{flex:1 1 0;min-width:0;display:grid;justify-items:center;line-height:1.15;text-shadow:0 1px 2px #000,0 0 4px #000}.spot i{position:absolute;z-index:-1;top:0;bottom:0;left:calc(var(--i)*100%/var(--n));width:calc(100%/var(--n));background-position:center 70%;background-size:cover}.spot i::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(9,12,20,.25),rgba(9,12,20,.72))}.spot em{font-style:normal;font-weight:700;font-size:14px;color:#fff}.spot small{font-size:12.5px;color:#dfe5f2}.spot.shut i{filter:saturate(.3) brightness(.6)}.spot .needs{color:#ffb4a8}
+/* cartão estreito: uma linha por masmorra, com o cenário de cada uma ainda lado a lado atrás */
+.spots.listed{flex-direction:column;gap:1px}.brew .listed .spot{display:flex;flex-wrap:wrap;justify-content:center;column-gap:5px}.brew .listed .spot em{font-size:12px}.brew .listed .spot small{font-size:11.5px}
+.scene-sheet .many .spot{text-align:center;padding-inline:3px}.scene-sheet .many .spot em{font-size:15px}.scene-sheet .many .spot small{font-size:13px}
 /* cartão de elixir: o cenário cobre o cartão todo, atrás do frasco e do texto */
 .brew:has(.spot){isolation:isolate;overflow:hidden}.brew:has(.spot)>b,.brew:has(.spot)>small{text-shadow:0 1px 2px #000,0 0 4px #000}.brew:has(.spot)>small{color:#dfe5f2}.brew:has(.spot)[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--pick)}
 /* ficha do elixir: o cenário vai do topo até depois do botão Fazer */
@@ -590,7 +596,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .chest .mat{width:26px;height:26px}
 
 /* acabamento: tudo o que é cartão, linha ou quadro tem os mesmos cantos */
-.lv,.card,.doll,.nums div,.skills li,.train li,.abilities li,.trainers>li,.stock-item,.queue li,.cost li,.grade-list button,.classes button,.shelves>li,.offers li,.phases section,.facts div,.looks button,.dock .m,.free,.kit li,.trainees li,.stage,.hero-card,.hud,.still-view>*,.group button,.list button,#swap-body .btn{justify-content:flex-start;padding:5px 16px 5px 6px;gap:10px;border-radius:var(--r2);text-align:left}
+.lv,.card,.doll,.nums div,.skills li,.train li,.abilities li,.trainers>li,.stock-item,.queue li,.cost li,.grade-list button,.classes button,.shelves>li,.offers li,.phases section,.facts div,.looks button,.dock .m,.free,.trainees li,.stage,.hero-card,.hud,.still-view>*,.group button,.list button,#swap-body .btn{justify-content:flex-start;padding:5px 16px 5px 6px;gap:10px;border-radius:var(--r2);text-align:left}
 /* quadrados em pé: desenho, nome e número no meio */
 .cost li,.classes button{justify-content:center;justify-items:center;padding:8px 4px;gap:5px;text-align:center}
 .stage,.dock .m,.free{border-radius:var(--r)}
@@ -638,7 +644,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .card b{font-size:13px}.card .what{padding:4px 6px;gap:2px}.here{left:6px;bottom:3px}.card .figure{right:3px;bottom:3px}
   .banner{--high:200px;--drop:20px}.banner h2{font-size:21px}.banner .t{gap:3px;padding:5px 10px}.land{height:144px}.lair{width:96px}.lair .figure{--u:min(.7px,44px/var(--tall),76px/var(--body))}.den .figure{--u:min(.6px,40px/var(--tall),60px/var(--body))}
   .enter{padding:6px 8px}.enter .btn{height:42px;font-size:17px}
-  .dock,.side{gap:6px;padding:6px}.dock .m,.free{padding:6px 8px}.side{--s:46px;--ic:42px}.kit{gap:3px;--a:24px}.kit li{padding:1px}
+  .dock,.side{gap:6px;padding:6px}.dock .m,.free{padding:6px 8px}.side{--s:46px;--ic:42px}.kit{gap:3px;--a:24px}.kit button{padding:1px}
   .dock .m{gap:3px 8px}
   .craft{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 300px}
   .places{gap:6px}
@@ -647,7 +653,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
   .sign{min-height:30px;font-size:14px}.sign .art{width:22px;height:22px}
 }
 @media(max-width:1250px){
-  .brew .flask{width:30px;height:30px}.brew{min-height:0}.brew .spot em{font-size:11px;letter-spacing:-.3px}.brew .spot small{font-size:10.5px}.scene-sheet .spot em{font-size:16px}.scene-sheet .spot small{font-size:13px}.brew-rows .lv small{font-size:8.5px;letter-spacing:-.2px}
+  .brew .flask{width:30px;height:30px}.brew{min-height:0}.brew .spot em,.brew .listed .spot em{font-size:11px;letter-spacing:-.3px}.brew .spot small{font-size:10.5px}.scene-sheet .spot em{font-size:16px}.scene-sheet .spot small{font-size:13px}.brew-rows .lv small{font-size:8.5px;letter-spacing:-.2px}
   .brew-rows>div{grid-template-columns:38px repeat(max(4,var(--n)),minmax(0,1fr));gap:3px}.brew{padding-inline:1px}.brew b{font-size:12.5px;letter-spacing:-.2px}.dock .m>.buffs{gap:3px}.buffs ul{gap:2px}.buffs li{padding-right:3px;gap:1px;font-size:11.5px}.buffs .flask{width:16px;height:16px}
   .top nav button{padding:0 5px}
   .hero-card .what b{font-size:12px;letter-spacing:-.3px}

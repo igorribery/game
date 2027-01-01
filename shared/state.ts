@@ -12,7 +12,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 26;
+export const STATE_VERSION = 27;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -79,6 +79,8 @@ export interface Hero {
   gear: Partial<Record<Slot, Worn>>;
   /** As habilidades que ele leva para a luta, e a passiva se ele a escolheu. A primeira é usada antes, se as duas estiverem prontas. */
   abilities: ChoiceId[];
+  /** A escolha feita durante uma luta. Passa a valer na seguinte. */
+  nextAbilities?: ChoiceId[];
   /** Poções em efeito. O tempo só corre na masmorra. */
   buffs: Buffs;
   /** Bebe sozinho a poção que serve ao andar, quando a dele acaba. */
@@ -385,16 +387,35 @@ export function setFocus(state: GameState, cls: ClassId, skill: SkillId | null):
 /** O herói está na masmorra agora, e não na vila. */
 export const isInDungeon = ({ team, activity }: Pick<GameState, "team" | "activity">, cls: ClassId): boolean => activity === "dungeon" && team.includes(cls);
 
-/** Põe uma habilidade ou a passiva em um dos lugares, só com o herói na vila. Se ela já está no outro, as duas trocam. */
+/** As que o jogador escolheu, mesmo que a luta em curso ainda use as antigas. */
+export const chosenAbilities = ({ abilities, nextAbilities }: Hero): readonly ChoiceId[] => nextAbilities ?? abilities;
+
+/** O herói como entra na próxima luta. */
+export const withChosen = (hero: Hero): Hero => (hero.nextAbilities ? { ...hero, abilities: hero.nextAbilities } : hero);
+
+/** A luta acabou ou foi abandonada: as trocas pedidas durante ela passam a valer. */
+export function settleAbilities(state: Pick<GameState, "heroes">): void {
+  for (const hero of state.heroes) {
+    if (!hero.nextAbilities) continue;
+    hero.abilities = hero.nextAbilities;
+    delete hero.nextAbilities;
+  }
+}
+
+/** Põe uma habilidade ou a passiva em um dos lugares. Se ela já está no outro, as duas trocam.
+ * Na masmorra a luta em curso não muda: a troca espera a próxima. */
 export function setAbility(state: GameState, cls: ClassId, slot: number, ability: ChoiceId): void {
   const hero = heroOf(state, cls);
   if (!Number.isInteger(slot) || slot < 0 || slot >= ABILITY_SLOTS) throw new RuleError("slot", `Cada herói leva ${ABILITY_SLOTS} habilidades.`);
   if (!choicesOf(cls).includes(ability)) throw new RuleError("ability", `${CLASSES[hero.cls].name} não tem essa habilidade.`);
-  if (isInDungeon(state, cls)) throw new RuleError("activity", "Saia da masmorra para trocar as habilidades.");
-  const other = hero.abilities.indexOf(ability);
+  const chosen = [...chosenAbilities(hero)];
+  const other = chosen.indexOf(ability);
   if (other === slot) return;
-  if (other >= 0) hero.abilities[other] = hero.abilities[slot];
-  hero.abilities[slot] = ability;
+  if (other >= 0) chosen[other] = chosen[slot];
+  chosen[slot] = ability;
+  delete hero.nextAbilities;
+  if (!isInDungeon(state, cls)) hero.abilities = chosen;
+  else if (chosen.some((id, i) => id !== hero.abilities[i])) hero.nextAbilities = chosen; // desfeita antes da hora, a troca some
 }
 
 /** Grau do elixir que este estoque oferece para a força: o menor que serve. */
@@ -489,6 +510,7 @@ function restartFloor(state: GameState, now: number): void {
   delete state.tally; // o analisador conta só a sessão: o mesmo time, sem sair da masmorra
   state.hunt = state.hunt.summon?.back ?? state.hunt;
   state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
+  settleAbilities(state);
   drinkAll(state);
 }
 
@@ -570,6 +592,7 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
   if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, floor, locked === true), shielded: samePlace && last.shielded };
+  settleAbilities(state);
   state.clock = now;
   drinkAll(state);
 }
@@ -588,6 +611,7 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
   if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
+  settleAbilities(state);
   state.clock = now;
   drinkAll(state);
 }
@@ -605,6 +629,7 @@ export function summonBoss(state: GameState, id: BossId, difficulty: Difficulty,
   state.activity = "dungeon";
   // `shielded`: o ar pesado não vale na luta de um chefe, e nenhum elixir é gasto.
   state.hunt = { ...newHunt(arena, FLOORS), challenge: true, shielded: true, summon: { boss: id, difficulty, back, ...(training && { training }) } };
+  settleAbilities(state);
   state.clock = now;
   refillPotions(state);
 }

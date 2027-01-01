@@ -1,6 +1,8 @@
 import { dropsBody } from "../../client/src/novo/drops.js";
 import { slotsOf } from "../../shared/catalog.js";
 import { existsSync } from "node:fs";
+import { abilityList, pickAbility } from "../../client/src/novo/abilities.js";
+import { cardFor } from "../../client/src/novo/item-card.js";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { bagTab, inventoryTab, resetBag, showHero } from "../../client/src/novo/bag.js";
@@ -20,7 +22,7 @@ import { PASSIVES } from "../../shared/passives.js";
 import { mob } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
 import { HUNTS, huntById, powerOn } from "../../shared/dungeons.js";
-import { addHero, emptyItems, newGame, type GameState } from "../../shared/state.js";
+import { addHero, emptyItems, newGame, setAbility, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 import { FakeElement, newRoot, page } from "./fake-dom.js";
 
@@ -255,9 +257,31 @@ test("the dock has three places: the team and the free ones", () => {
   assert.equal(html.match(/<li class="off"/g)!.length, 3);
   const calm = newGame("warrior", 0, 1);
   calm.heroes[0].abilities = ["lastStand", "whirl"];
-  const slots = huntDock(toView(calm)).match(/data-slot="\d"/g);
-  assert.deepEqual(slots, ['data-slot="0"'], "a passiva não recarrega, e a recarga da outra é a primeira da luta");
-  assert.doesNotMatch(html, /data-do="ability"/, "na masmorra não se troca habilidade");
+  assert.doesNotMatch(huntDock(toView(calm)), /data-ability="lastStand"[^>]*data-note/, "a passiva não recarrega");
+  setAbility(calm, "warrior", 1, "bulwark");
+  const pending = huntDock(toView(calm));
+  assert.match(pending, /<li class="on leaving"><button[^>]*data-ability="whirl"/);
+  assert.match(pending, /<li class="off coming"><button[^>]*data-ability="bulwark"/);
+});
+
+test("two clicks on the hunt swap two abilities, and the tip shows the same sheet as the Heroes tab", async () => {
+  const state = newGame("mage", 0, 1);
+  const asked: unknown[] = [];
+  const store = { view: toView(state), act: async (path: string, body: object) => { asked.push([path, body]); } } as unknown as Store;
+  const click = (ability: string) => pickAbility(store, { cls: "mage", ability });
+  await click("chain");
+  assert.match(huntDock(toView(state)), /data-ability="chain" aria-pressed="true"/);
+  await click("combustion"); // as duas estão de fora: só muda a escolhida
+  await click("meteor");
+  await click("meteor");
+  await click("meteor"); // clicar de novo na mesma desfaz a escolha
+  await click("thunderbolt");
+  await click("chain");
+  assert.deepEqual(asked, [["/ability", { cls: "mage", slot: 0, ability: "combustion" }], ["/ability", { cls: "mage", slot: 1, ability: "chain" }]]);
+  const card = cardFor(toView(state), { kit: "mage:meteor" })!;
+  const facts = /<small class="facts-line">.*?<\/small>/.exec(card)![0];
+  assert.match(facts, /de dano.*Recarga.*Lança em/);
+  assert.ok(abilityList("mage", state.heroes[0]).includes(facts));
 });
 
 test("the analyzer shows each hero's own xp per hour and time to the next level", () => {
@@ -431,7 +455,7 @@ test("without elixir an XP dungeon warns, on the sheet and during the hunt", asy
   await gateTab.handle("floor", { floor: "1" }, storeOf(state));
   // Com elixir para todos os andares, o cartão continua dizendo que a masmorra precisa dele.
   state.elixirs[2] = 10;
-  assert.match(sheetOf(state), /data-id="bugs"[^]*?<i class="air-mark" title="Precisa do Elixir de Proteção de grau 1 a 2\./);
+  assert.match(sheetOf(state), /data-id="bugs"[^]*?<i class="air-mark" title="Precisa do Elixir de Proteção de graus 1 e 2\./);
   assert.doesNotMatch(sheetOf(state), /air-label bad|data-key="air-enter"/);
   state.hunt.id = "bugs";
   assert.match(huntFrame(toView(state)), /20% menos dano/);

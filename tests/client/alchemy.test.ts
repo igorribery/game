@@ -1,5 +1,8 @@
 import { stockList } from "../../client/src/novo/bag-stock.js";
 // A tela de Alquimia e as poções na Caçada.
+import { gradeFor as gradeOn } from "../../client/src/novo/air-warning.js";
+import { floorsOf, spotsOf } from "../../client/src/novo/elixir-info.js";
+import { FLOORS, HUNT_TYPES, huntById, HUNTS } from "../../shared/dungeons.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alchemyTab, resetGrade } from "../../client/src/novo/alchemy.js";
@@ -95,6 +98,21 @@ test("each elixir grade shows the dungeons and floors where it works", async () 
   const html = await screen(kingdom(), "elixir");
   assert.match(html, /data-key="grade-1".*?class="spot"><i style="--i:0;--n:\d;background-image:url\([^)]+\)".*?<small>andares 1 a \d+<\/small>/);
   resetGrade();
+});
+
+test("every grade a dungeon asks for shows that dungeon, closed ones with the level they need", () => {
+  const view = toView(kingdom());
+  for (const hunt of HUNTS.filter((one) => HUNT_TYPES[one.type].heavyAir)) {
+    for (let floor = 1; floor <= FLOORS; floor++) {
+      const grade = gradeOn(hunt, floor);
+      const spot = floorsOf(view, grade).find((one) => one.hunt.id === hunt.id);
+      assert.ok(spot?.floors.includes(floor), `${hunt.name} ${floor}`);
+      assert.ok(spotsOf(view, grade).includes(`<em>${hunt.name}</em>`));
+    }
+  }
+  const grade = gradeOn(huntById("bugs"), FLOORS);
+  view.heroes.forEach((hero) => { hero.level = 1; });
+  assert.match(spotsOf(view, grade), /class="spot shut".*?<small class="needs">Nível \d+</);
 });
 
 test("the elixir button tells the doses left and the damage lost without it", () => {

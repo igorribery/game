@@ -56,9 +56,10 @@ const FRAME = `<section class="box brew-top"><div class="in">${screenTitle("Alqu
 const gradeNow = (view: GameView): number => gradeFor(powerOn(huntById(view.hunt.id), view.hunt.floor));
 const GRADES_PER_ROW = 4;
 
-/** Quanto tempo as doses duram com este time, no andar mais forte que pede o grau. */
+/** Quanto tempo as doses duram com este time, no andar mais forte que pede o grau, entre as masmorras abertas se houver. */
 function stockTime(view: GameView, grade: number): number {
-  const { hunt, floors } = floorsOf(view, grade).at(-1)!;
+  const spots = floorsOf(view, grade);
+  const { hunt, floors } = spots.findLast(({ open }) => open) ?? spots[0];
   const floor = floors.at(-1)!;
   return (view.elixirs[grade] ?? 0) * clearFloor(forceOf(fighters(view), foeOf(hunt, floor)), floor).seconds;
 }
@@ -85,7 +86,7 @@ function elixirRows(view: GameView, chosenGrade: number): string {
   const cards = Array.from({ length: MAX_GRADE }, (_, i) => i + 1).map((grade) => {
     const doses = view.elixirs[grade] ?? 0;
     return brewCard(view, {
-      key: `grade-${grade}`, data: `data-grade="${grade}" data-elixir="${grade}"`, icon: flask(null, "elixir", grade), name: `Grau ${grade}`, about: spotsOf(view, grade), level: elixirRecipe(grade).level,
+      key: `grade-${grade}`, data: `data-grade="${grade}" data-elixir="${grade}"`, icon: flask(null, "elixir", grade), name: `Grau ${grade}`, about: spotsOf(view, grade, true), level: elixirRecipe(grade).level,
       stock: `${whole(doses)} doses`, label: `Elixir de grau ${grade}, ${usedIn(view, grade)}, ${whole(doses)} doses`, mark: grade === gradeNow(view) ? '<em class="tag on">Do seu andar</em>' : "",
     }, grade === chosenGrade);
   });

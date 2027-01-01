@@ -189,9 +189,9 @@ test("a player goes from first item to a bigger group", async () => {
   assert.equal((await p.call("/equip", { best: true })).body.game.heroes[0].gear[0].tier, 2);
   assert.equal((await p.call("/focus", { cls: "warrior", skill: "defense" })).body.game.heroes[0].focus, "defense");
   assert.equal((await p.call("/equip", { cls: "warrior", kind: 0, tier: 0 })).body.game.heroes[0].gear[0].tier, 0);
-  assert.equal((await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).status, 400, "na masmorra não troca");
-  await p.call("/train", {});
-  assert.deepEqual((await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).body.game.heroes[0].abilities, ["bulwark", "ironAura"]);
+  const waiting = (await p.call("/ability", { cls: "warrior", slot: 0, ability: "bulwark" })).body.game.heroes[0];
+  assert.deepEqual([waiting.abilities, waiting.nextAbilities], [["whirl", "ironAura"], ["bulwark", "ironAura"]], "na masmorra espera a próxima luta");
+  assert.deepEqual((await p.call("/train", {})).body.game.heroes[0].abilities, ["bulwark", "ironAura"]);
   assert.deepEqual((await p.call("/team", { team: ["mage", "warrior"] })).body.game.team, ["warrior", "mage"]);
   assert.equal((await p.call("/hunt", { id: "bugs", floor: 1, locked: true })).body.game.hunt.id, "bugs");
 });

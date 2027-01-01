@@ -203,14 +203,14 @@ test("the waves of the floor lead to a lone boss, and life carries over until it
 
 test("the scene starts where the server is, and only catches up when it is far behind", () => {
   const t = setup();
-  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { wave: 2, vitals: [{ life: 0.5, ready: [3, 3] }] }), null);
+  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { wave: 2, vitals: [{ life: 0.5, ready: { whirl: 3, ironAura: 3 } }] }), null);
   t.run(0.1);
   const hud = () => t.of("draw").at(-1)!.args[2];
   assert.deepEqual([hud().stage, hud().lives.warrior], [2, 0.5]);
-  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { wave: 3, vitals: [{ life: 0.5, ready: [3, 3] }] }), null);
+  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { wave: 3, vitals: [{ life: 0.5, ready: { whirl: 3, ironAura: 3 } }] }), null);
   while (t.of("wave").length < 2) t.run(1);
   assert.equal(hud().stage, 3);
-  t.battle.setView(viewOf(["warrior"], 100, 8, "rats", { wave: 4, vitals: [{ life: 0.3, ready: [3, 3] }] }), null);
+  t.battle.setView(viewOf(["warrior"], 100, 8, "rats", { wave: 4, vitals: [{ life: 0.3, ready: { whirl: 3, ironAura: 3 } }] }), null);
   while (t.of("wave").length < 3) t.run(1);
   t.run(0.1);
   assert.deepEqual([hud().stage, hud().lives.warrior, hud().place], [4, 0.3, "Porão · Andar 8"]);
@@ -297,15 +297,16 @@ test("the panel counts down each ability from its last use", () => {
   const { battle, of, run } = setup();
   battle.setView(view, null);
   run(2.2);
-  const { cooldown } = powerIn(fighters(view)[0], view.heroes[0].abilities[0]);
-  for (let i = 0; i < 400 && !((battle.shown()!.waits.mage?.[0] ?? 0) > 0); i++) run(TICK);
+  const used = view.heroes[0].abilities[0] as AbilityId;
+  const { cooldown } = powerIn(fighters(view)[0], used);
+  for (let i = 0; i < 400 && !((battle.shown()!.waits.mage?.[used] ?? 0) > 0); i++) run(TICK);
   const first = battle.shown()!.waits.mage!;
-  assert.equal(first.length, 2);
-  assert.ok(first[0] > 0 && first[0] <= cooldown, "depois do primeiro uso, recarrega");
+  assert.equal(Object.keys(first).length, 2);
+  assert.ok(first[used]! > 0 && first[used]! <= cooldown, "depois do primeiro uso, recarrega");
   run(1);
-  assert.ok(Math.abs(first[0] - 1 - battle.shown()!.waits.mage![0]) < 0.06);
+  assert.ok(Math.abs(first[used]! - 1 - battle.shown()!.waits.mage![used]) < 0.06);
   let peak = 0;
-  for (let i = 0; i < 400; i++) { run(TICK); peak = Math.max(peak, battle.shown()!.waits.mage![0]); }
+  for (let i = 0; i < 400; i++) { run(TICK); peak = Math.max(peak, battle.shown()!.waits.mage![used]!); }
   assert.ok(of("unleash").length > 0);
   assert.ok(peak > cooldown * 0.9 && peak <= cooldown + 1e-9, "volta ao começo depois do uso");
 });
@@ -391,9 +392,9 @@ test("a new floor shows every ability ready while the group still walks to it", 
   const t = setup();
   t.battle.setView(viewOf(["mage"], 50, 10, "ossuary"), null);
   t.run(5);
-  assert.ok(t.battle.shown()!.waits.mage!.some((wait) => wait > 0), "já usou e está recarregando");
+  assert.ok(Object.values(t.battle.shown()!.waits.mage!).some((wait) => wait > 0), "já usou e está recarregando");
   t.battle.jump(viewOf(["mage"], 50, 9, "ossuary"));
-  assert.ok((t.battle.shown()!.waits.mage ?? []).every((wait) => wait === 0), String(t.battle.shown()!.waits.mage));
+  assert.ok(Object.values(t.battle.shown()!.waits.mage ?? {}).every((wait) => wait === 0), JSON.stringify(t.battle.shown()!.waits.mage));
 });
 
 test("the scene warns before each boss skill, shows whom it caught and brings the called monsters", () => {

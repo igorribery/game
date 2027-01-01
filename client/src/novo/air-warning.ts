@@ -4,7 +4,7 @@ import { clearFloor } from "../../../shared/combat.js";
 import { FLOORS, foeOf, powerOn, type HuntDef } from "../../../shared/dungeons.js";
 import { elixirFor, fighters } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { FLOORS_PER_GRADE } from "../../../shared/work.js";
+import { gradeFor as gradeOfPower } from "./elixir-info.js";
 import { whole } from "./format.js";
 import { hasHeavyAir, isThere } from "./hunts.js";
 import { flask } from "./icons.js";
@@ -23,12 +23,18 @@ export function airGap(view: GameView, hunt: HuntDef, first: number, last = firs
 }
 
 const floorsText = ({ first, last }: AirGap): string => (first === last ? `no andar ${first}` : `nos andares ${first} a ${last}`);
-export const gradeFor = (hunt: HuntDef, floor: number): number => Math.ceil(powerOn(hunt, Math.min(floor, FLOORS)) / FLOORS_PER_GRADE);
+export const gradeFor = (hunt: HuntDef, floor: number): number => gradeOfPower(powerOn(hunt, Math.min(floor, FLOORS)));
+
+/** Os graus que os andares sem elixir pedem, como a Alquimia os mostra. */
+function gradesText(hunt: HuntDef, { first, last }: AirGap): string {
+  const low = gradeFor(hunt, first), high = gradeFor(hunt, last);
+  return low === high ? `grau ${low}` : `graus ${low} ${high - low > 1 ? "a" : "e"} ${high}`;
+}
 
 /** A frase curta, para o balão do cartão e o leitor de tela. */
 export function airSummary(view: GameView, hunt: HuntDef, gap: AirGap): string {
   const fix = !view.autoElixir && elixirFor(view.elixirs, powerOn(hunt, gap.first)) !== null
-    ? "O elixir automático está desligado." : `Falta o Elixir de Proteção de grau ${gradeFor(hunt, gap.last)}.`;
+    ? "O elixir automático está desligado." : `Falta o Elixir de Proteção de ${gradesText(hunt, gap)}.`;
   return `Ar pesado ${floorsText(gap)}: o time causa ${AIR_LOSS}. ${fix}`;
 }
 
@@ -53,7 +59,7 @@ export function airNeed(view: GameView, hunt: HuntDef): string {
   const gap = airGap(view, hunt, 1, FLOORS);
   if (gap) return airSummary(view, hunt, gap);
   const [low, high] = [gradeFor(hunt, 1), gradeFor(hunt, FLOORS)];
-  return `Precisa do Elixir de Proteção ${low === high ? `de grau ${low}` : `de grau ${low} a ${high}`}. Você tem o que os andares pedem.`;
+  return `Precisa do Elixir de Proteção ${low === high ? `de grau ${low}` : `de ${gradesText(hunt, { first: 1, last: FLOORS })}`}. Você tem o que os andares pedem.`;
 }
 
 /** O "!" com a janelinha. */
@@ -76,7 +82,7 @@ export function airLabel(view: GameView, hunt: HuntDef, floor: number, first = f
   const gap = airGap(view, hunt, first, last);
   if (gap) {
     const off = !view.autoElixir && elixirFor(view.elixirs, powerOn(hunt, gap.first)) !== null;
-    return `<span class="wing"><button type="button" class="air-label bad" data-key="air-label" aria-label="${airSummary(view, hunt, gap)}">${off ? "Elixir desligado" : `Falta elixir grau ${gradeFor(hunt, gap.last)}`}</button>${gapPopover(view, hunt, gap, "label")}</span>`;
+    return `<span class="wing"><button type="button" class="air-label bad" data-key="air-label" aria-label="${airSummary(view, hunt, gap)}">${off ? "Elixir desligado" : `Falta elixir ${gradesText(hunt, gap)}`}</button>${gapPopover(view, hunt, gap, "label")}</span>`;
   }
   const grade = elixirFor(view.elixirs, powerOn(hunt, floor));
   if (grade === null) return "";

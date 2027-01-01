@@ -117,6 +117,22 @@ test("the elixir gets dearer with the floors and changes material at grade 9", (
   assert.deepEqual([elixirRecipe(8).materials, elixirRecipe(9).materials], [{ slime: 5 }, { horn: 5 }]);
 });
 
+test("a lot takes 3 minutes, and the mastery climbs at the same pace as when it took 5", () => {
+  const { seconds, points } = elixirRecipe(4);
+  assert.deepEqual([seconds, points], [180, 24]);
+  assert.equal((points * 3600) / seconds, 120 * 4);
+});
+
+test("a lot started under the longer time ends at once, and the extra time counts for the next", () => {
+  const s = rich();
+  order(s, { grade: 1, count: 3 });
+  s.work.elapsed = 4 * MINUTE; // passou dos 3 min de agora
+  advance(s, 2 * MINUTE);
+  assert.deepEqual([s.elixirs[1], s.work.queue[0].count, s.work.elapsed], [20, 1, 0]);
+  advance(s, 5 * MINUTE);
+  assert.deepEqual([s.elixirs[1], s.work.queue.length], [30, 0]);
+});
+
 test("making a piece to sell or melt always loses, and so does fusing it", () => {
   PIECE_RECIPES.forEach((recipe, tier) => {
     const s = rich();

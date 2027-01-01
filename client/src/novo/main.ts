@@ -2,6 +2,7 @@
 import type { ClassId, Tier } from "../../../shared/catalog.js";
 import type { ClosedChest } from "../../../shared/chests.js";
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
+import { pickAbility, resetPick } from "./abilities.js";
 import { resetGrade } from "./alchemy.js";
 import { openBagWith, openBagWithChest, resetBag, showHero } from "./bag.js";
 import { setupChest } from "./chest.js";
@@ -163,6 +164,7 @@ function showScreen(next: Screen): void {
   screen = next;
   say("");
   resetGate();
+  resetPick();
   resetGrade();
   resetCount();
   renderGame();
@@ -262,6 +264,7 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
   if (action === "fold") toggleFold();
   else if (action === "widen") toggleWide();
   else if (action === "hunt-tab") showHuntTab(data.tab!);
+  else if (action === "kit") await pickAbility(store, data);
   else if (action === "tally") await send(store, "/tally", {});
   else if (action === "auto-potions") await send(store, "/auto", { cls: data.cls, on: data.on === "true" });
   else if (action === "auto-elixir") await send(store, "/elixir", { on: data.on === "true" });

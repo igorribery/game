@@ -3,7 +3,7 @@ import { ABILITIES, ABILITY_SLOTS, choiceInfo, choicesOf, isPassive, type Abilit
 import { passiveAt, powerIn, type Fighter } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type ClassId } from "../../../shared/catalog.js";
 import { PASSIVES, type PassiveId } from "../../../shared/passives.js";
-import { toFighter, type Hero } from "../../../shared/state.js";
+import { chosenAbilities, isInDungeon, toFighter, type Hero } from "../../../shared/state.js";
 import { heroIn } from "./classes.js";
 import { decimal, percent, whole } from "./format.js";
 import { skillIcon } from "./hero-skills.js";
@@ -61,7 +61,7 @@ function passiveFacts(id: PassiveId, { level, skills }: Fighter): string[] {
   ].filter((fact): fact is string => Boolean(fact));
 }
 
-const LOCKED = "Saia da masmorra para trocar as habilidades.";
+const HUNTING = ["Na masmorra, a troca vale na próxima luta", "Quem entra começa recarregando"];
 const factsLine = (facts: readonly string[]): string => `<small class="facts-line">${facts.map((fact) => `<span>${fact}</span>`).join("")}</small>`;
 
 const factsOf = (id: ChoiceId, fighter?: Fighter): string[] => {
@@ -79,21 +79,34 @@ function kindTag(id: ChoiceId): string {
   return `<small class="mut" title="Fica mais forte com o nível e a maestria ${SKILLS[skill].name}">${skillIcon(skill)} ${SKILLS[skill].name}</small>`;
 }
 
-/** Um botão por lugar. O ligado mostra onde a habilidade está. Na masmorra eles só informam. */
-const slotButtons = (hero: Hero, id: ChoiceId, locked: boolean): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
-  const on = hero.abilities[slot] === id;
+/** A ficha da habilidade: a mesma na aba Heróis e no balão da Caçada. */
+function abilitySheet(id: ChoiceId, fighter?: Fighter): string {
+  const { name, about } = choiceInfo(id);
+  return `<div class="row apart"><b>${name}</b>${kindTag(id)}</div>
+      <small>${about}</small>${factsLine(factsOf(id, fighter))}`;
+}
+
+/** O balão da habilidade no quadro do herói. */
+export function abilityCard(hero: Hero, id: ChoiceId, hunting: boolean): string {
+  const carried = chosenAbilities(hero).includes(id);
+  return `<div class="piece-head">${abilityIcon(id)}<div>${abilitySheet(id, toFighter(hero))}</div></div>
+    ${tags(carried ? "Clique nela e na que entra no lugar" : "Clique nela e na que sai", ...(hunting ? HUNTING : []))}`;
+}
+
+/** Um botão por lugar. O ligado mostra onde a habilidade está. */
+const slotButtons = (hero: Hero, id: ChoiceId): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
+  const chosen = chosenAbilities(hero), on = chosen[slot] === id;
   const { name } = choiceInfo(id);
-  const label = on ? `${name} está no lugar ${slot + 1}` : `Usar ${name} no lugar ${slot + 1}, que hoje é de ${choiceInfo(hero.abilities[slot]).name}`;
-  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}" aria-label="${label}" title="${locked ? LOCKED : label}"`, { size: "small", off: locked });
+  const label = on ? `${name} está no lugar ${slot + 1}` : `Usar ${name} no lugar ${slot + 1}, que hoje é de ${choiceInfo(chosen[slot]).name}`;
+  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}" aria-label="${label}" title="${label}"`, { size: "small" });
 }).join("");
 
-/** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `locked`: ele está na masmorra. */
-export function abilityList(cls: ClassId, hero?: Hero, locked = false): string {
+/** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `hunting`: ele está na masmorra. */
+export function abilityList(cls: ClassId, hero?: Hero, hunting = false): string {
   const fighter = hero && toFighter(hero);
-  return `${locked ? tags(LOCKED) : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
-    const { name, about } = choiceInfo(id);
-    return `<li class="${hero?.abilities.includes(id) ? "on" : ""}">${abilityIcon(id)}<div><div class="row apart"><b>${name}</b>${kindTag(id)}</div>
-      <small>${about}</small>${factsLine(factsOf(id, fighter))}</div>${hero ? `<div class="use rail" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id, locked)}</div>` : ""}</li>`;
+  return `${hunting ? tags(...HUNTING) : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
+    const { name } = choiceInfo(id);
+    return `<li class="${hero && chosenAbilities(hero).includes(id) ? "on" : ""}">${abilityIcon(id)}<div>${abilitySheet(id, fighter)}</div>${hero ? `<div class="use rail" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id)}</div>` : ""}</li>`;
   }).join("")}</ul>`;
 }
 
@@ -101,7 +114,29 @@ export function abilityList(cls: ClassId, hero?: Hero, locked = false): string {
 export async function useAbility(store: Store, { cls, ability, slot }: DOMStringMap): Promise<void> {
   const hero = heroIn(store.view!, cls as ClassId)!;
   const id = ability as ChoiceId, place = Number(slot);
-  const old = hero.abilities[place];
+  const old = chosenAbilities(hero)[place];
   if (old === id) return;
-  if (await send(store, "/ability", { cls, slot: place, ability: id })) say(`${CLASSES[hero.cls].name} usa ${choiceInfo(id).name} no lugar ${place + 1}, onde estava ${choiceInfo(old).name}.`, "good");
+  const waits = isInDungeon(store.view!, hero.cls);
+  if (await send(store, "/ability", { cls, slot: place, ability: id })) say(`${CLASSES[hero.cls].name}${waits ? ", na próxima luta," : ""} usa ${choiceInfo(id).name} no lugar ${place + 1}, onde estava ${choiceInfo(old).name}.`, "good");
+}
+
+/** A primeira habilidade clicada no quadro do herói, à espera da que troca com ela. */
+let picked: { cls: ClassId; id: ChoiceId } | null = null;
+export const isPicked = (cls: ClassId, id: ChoiceId): boolean => picked?.cls === cls && picked.id === id;
+export function resetPick(): void {
+  picked = null;
+}
+
+/** Dois cliques trocam duas habilidades de lugar. Entre duas que ficaram de fora não há troca: a última clicada vale. */
+export async function pickAbility(store: Store, { cls, ability }: DOMStringMap): Promise<void> {
+  const last = picked, next = { cls: cls as ClassId, id: ability as ChoiceId };
+  picked = null;
+  if (last?.cls === next.cls && last.id === next.id) return;
+  const chosen = chosenAbilities(heroIn(store.view!, next.cls)!);
+  const [from, to] = [last?.cls === next.cls ? chosen.indexOf(last.id) : -1, chosen.indexOf(next.id)];
+  if (last?.cls !== next.cls || (from < 0 && to < 0)) {
+    picked = next;
+    return;
+  }
+  await useAbility(store, from < 0 ? { cls, ability: last.id, slot: String(to) } : { cls, ability, slot: String(from) });
 }

@@ -88,18 +88,17 @@ test("a hero takes two among its four abilities and its passive, never the same 
   assert.deepEqual(hero.abilities, ["warAura", "whirl"]);
 });
 
-test("abilities only change with the hero in the village", () => {
+test("in the dungeon the swap is only noted for the next fight", () => {
   const s = start();
   s.heroes[0].level = 35;
   addHero(s, "mage");
-  refuses(() => setAbility(s, "warrior", 0, "bulwark"));
-  assert.deepEqual(s.heroes[0].abilities, ["whirl", "ironAura"]);
+  setAbility(s, "warrior", 0, "bulwark");
+  assert.deepEqual([s.heroes[0].abilities, s.heroes[0].nextAbilities], [["whirl", "ironAura"], ["bulwark", "ironAura"]]);
   const spare = (Object.keys(ABILITIES) as AbilityId[]).find((id) => ABILITIES[id].cls === "mage" && !s.heroes[1].abilities.includes(id))!;
-  setAbility(s, "mage", 0, spare); // quem ficou na vila pode trocar
+  setAbility(s, "mage", 0, spare); // quem ficou na vila troca na hora
   assert.equal(s.heroes[1].abilities[0], spare);
   startTraining(s, NOW);
-  setAbility(s, "warrior", 0, "bulwark");
-  assert.deepEqual(s.heroes[0].abilities, ["bulwark", "ironAura"]);
+  assert.deepEqual([s.heroes[0].abilities, s.heroes[0].nextAbilities], [["bulwark", "ironAura"], undefined]);
 });
 
 test("the team has one to three different unlocked heroes", () => {
@@ -140,7 +139,7 @@ test("changing the team, the hunt or the activity restarts the floor", () => {
     (s: ReturnType<typeof start>) => startTraining(s, NOW + 7000),
   ]) {
     const s = start();
-    Object.assign(s.hunt, { wave: 3, vitals: [{ life: 0.4, ready: 2 }], wins: 2, need: 3, falls: 1 });
+    Object.assign(s.hunt, { wave: 3, vitals: [{ life: 0.4, ready: {} }], wins: 2, need: 3, falls: 1 });
     change(s);
     assert.equal(s.clock, NOW + 7000);
     assert.deepEqual(s.hunt, newHunt("rats", 1));
@@ -166,7 +165,7 @@ test("the group trains or hunts, one at a time", () => {
   assert.equal(s.activity, "dungeon");
 });
 
-const HURT = [{ life: 0.5, ready: 1 }];
+const HURT = [{ life: 0.5, ready: {} }];
 const play = (hunt: Hunt, ...results: boolean[]): Hunt => results.reduce((now, win) => nextHunt(now, win, HURT), hunt);
 /** Vence as ondas e o capitão do andar em que o grupo estiver. */
 const clear = (hunt: Hunt, times = 1): Hunt => {
@@ -216,7 +215,7 @@ test("the player picks who goes in front, once a minute, and life follows each h
   addHero(s, "mage");
   setTeam(s, ["mage", "warrior"], NOW);
   assert.deepEqual(s.team, ["warrior", "mage"]);
-  s.hunt.vitals = [{ life: 0.9, ready: [] }, { life: 0.4, ready: [] }];
+  s.hunt.vitals = [{ life: 0.9, ready: {} }, { life: 0.4, ready: {} }];
   setOrder(s, ["mage", "warrior"], NOW + 1000);
   assert.deepEqual(s.team, ["mage", "warrior"]);
   assert.deepEqual(s.hunt.vitals.map(({ life }) => life), [0.4, 0.9]);

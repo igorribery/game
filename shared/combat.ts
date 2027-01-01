@@ -41,10 +41,11 @@ const BOSS_STUN = 0.5;
 /** As proteções das auras e da passiva somadas não passam daqui. */
 const GUARD_LIMIT = 0.7;
 
-/** Como um herói chega à luta: vida de 0 a 1 e segundos que faltam para cada habilidade. Negativo: já a lança de longe. */
+/** Como um herói chega à luta: vida de 0 a 1 e segundos que faltam para cada habilidade, também as que ele deixou de levar.
+ * Negativo: já a lança de longe. Sem tempo anotado, ela acabou de entrar e começa com a recarga cheia. */
 export interface Vital {
   life: number;
-  ready: number[];
+  ready: Partial<Record<AbilityId, number>>;
 }
 
 /** Efeito que dura: nos monstros ou nos heróis. */
@@ -72,8 +73,8 @@ export type CombatEvent = { at: number } & (
   | { type: "late"; hero: number; seconds: number }
   /** O Guerreiro anda até quem ataca de longe antes de bater. */
   | { type: "approach"; hero: number; mob: number; seconds: number }
-  /** Faltam `seconds` para a habilidade deste lugar. Sai no começo da luta e a cada uso. */
-  | { type: "recharge"; hero: number; slot: number; seconds: number }
+  /** Faltam `seconds` para esta habilidade. Sai no começo da luta e a cada uso. */
+  | { type: "recharge"; hero: number; ability: AbilityId; seconds: number }
 );
 
 export interface FightOptions {
@@ -127,7 +128,7 @@ interface Actor {
 
 /** Sem `vital` é o começo do andar: vida cheia e habilidades prontas. */
 const newActor = (is: Striker, id: number, vital: Vital | undefined): Actor => ({
-  id, is, hp: is.maxLife * (vital?.life ?? 1), nextHit: id * OPENING_GAP, ready: is.powers.map((power, slot) => vital?.ready[slot] ?? 0),
+  id, is, hp: is.maxLife * (vital?.life ?? 1), nextHit: id * OPENING_GAP, ready: is.powers.map(({ id: ability, cooldown }) => (vital ? vital.ready[ability] ?? cooldown : 0)),
   casting: -1, castEnd: 0, arriveAt: 0, busyUntil: 0, power: none(), mark: { ...none(), mob: -1 }, haste: none(), guard: none(), immuneUntil: 0, heldUntil: 0, silencedUntil: 0,
 });
 
@@ -267,7 +268,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   function touch(actor: Actor, slot: number): void {
     const { id: ability, cooldown, healOne } = actor.is.powers[slot];
     actor.ready[slot] = now + cooldown;
-    on?.({ at: now, type: "recharge", hero: actor.id, slot, seconds: cooldown });
+    on?.({ at: now, type: "recharge", hero: actor.id, ability, seconds: cooldown });
     const front = present()[0];
     restore(actor, front.hp < front.is.maxLife * (1 - SCRATCH) ? front : mostWounded(), healOne, HEAL_CAPS.one, ability);
   }
@@ -282,7 +283,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   function release(actor: Actor): void {
     const power = actor.is.powers[actor.casting];
     actor.ready[actor.casting] = now + power.cooldown;
-    on?.({ at: now, type: "recharge", hero: actor.id, slot: actor.casting, seconds: power.cooldown });
+    on?.({ at: now, type: "recharge", hero: actor.id, ability: power.id, seconds: power.cooldown });
     actor.nextHit = Math.max(actor.nextHit + power.cast, now); // parado lançando, o golpe seguinte espera o mesmo tempo
     actor.casting = -1;
     help(actor, power);
@@ -536,21 +537,23 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   const hopeless = (): boolean => !actors.some(({ hp, is }) => hp > 0 && is.hit > 0);
 
   /** Segundos que faltam na próxima luta. Quem lança de longe aproveita o fim da caminhada. */
-  const readyNext = ({ is, ready, casting }: Actor): number[] => ready.map((at, slot) => {
-    const { def, cast } = is.powers[slot];
+  const readyNext = ({ is, ready, casting }: Actor): Vital["ready"] => Object.fromEntries(ready.map((at, slot) => {
+    const { id, def, cast } = is.powers[slot];
     const { walk } = lead().is;
     const head = def.far ? Math.min(cast, walk * FAR_WALK) : 0;
-    return casting === slot ? -head : Math.max(-head, at - now - walk);
-  });
+    return [id, casting === slot ? -head : Math.max(-head, at - now - walk)];
+  }));
+  /** As que ele deixou de levar seguem recarregando: se voltarem, falta só o resto. */
+  const benched = (hero: number): Vital["ready"] => Object.fromEntries(Object.entries(vitals[hero]?.ready ?? {}).map(([id, left]) => [id, Math.max(0, left - now - lead().is.walk)]));
   const finish = (win: boolean): FightResult => ({
     win,
     seconds: now + lead().is.walk,
     rest: lead().is.walk,
     damage: dealt,
-    vitals: actors.map((actor) => ({ life: actor.hp / actor.is.maxLife, ready: readyNext(actor) })),
+    vitals: actors.map((actor) => ({ life: actor.hp / actor.is.maxLife, ready: { ...benched(actor.id), ...readyNext(actor) } })),
   });
 
-  for (const { id: hero, ready } of actors) ready.forEach((at, slot) => on?.({ at: 0, type: "recharge", hero, slot, seconds: Math.max(0, at) }));
+  for (const { id: hero, is, ready } of actors) ready.forEach((at, slot) => on?.({ at: 0, type: "recharge", hero, ability: is.powers[slot].id, seconds: Math.max(0, at) }));
   // Quem é mais lento que o da frente chega depois.
   const ahead = lead().is.walk;
   for (const actor of actors) {

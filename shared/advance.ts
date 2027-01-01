@@ -9,7 +9,7 @@ import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
-import { bestLevel, drinkAll, emptyItems, fighters, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { bestLevel, drinkAll, emptyItems, fighters, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleAbilities, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -135,6 +135,7 @@ function playFight(state: GameState, end: number, report: Report): boolean {
   else collectRewards(state, report);
   wearPotions(state, result.seconds);
   state.hunt = nextHunt(hunt, result.win, result.vitals);
+  settleAbilities(state);
   if (hunt.summon?.training) state.activity = "training";
   if (state.hunt.wave === 0) {
     advanceWork(state, finishedAt, report); // só conta o elixir que ficou pronto antes do andar
