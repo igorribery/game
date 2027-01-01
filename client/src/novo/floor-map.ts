@@ -47,7 +47,7 @@ function floorStop({ view, hunt, chosen, cleared, open, frozen }: MapState, floo
 }
 
 /** Na ficha o boss sempre pode ser visto. Na Caçada o covil é a própria ordem, e só liga quando dá para enfrentar. */
-function lair({ view, hunt, chosen, cleared }: MapState, sheet: boolean): string {
+function lair({ view, hunt, chosen, cleared, frozen }: MapState, sheet: boolean): string {
   const keys = view.keys[hunt.id] ?? 0;
   const fighting = isFighting(hunt, view);
   const missing = fighting ? "Em luta" : cleared < FLOORS ? `Vença o andar ${FLOORS}` : keys ? "" : "Falta a chave";
@@ -55,7 +55,7 @@ function lair({ view, hunt, chosen, cleared }: MapState, sheet: boolean): string
   const note = sheet ? [missing, keys ? keyCount(keys) : ""].filter(Boolean).join(" · ") : missing || `Gasta 1 chave (tem ${keys})`;
   const look = `lair${view.slain[hunt.id] ? " done" : ""}${chosen === "boss" ? " now" : ""}${missing && !fighting ? " shut" : ""}`;
   const foe = foeOf(hunt, FLOORS);
-  return `<button class="${look}" ${place(WIDE.stops[FLOORS], TALL.stops[FLOORS])} data-key="step-boss" data-do="boss" data-id="${hunt.id}" ${sheet ? `aria-pressed="${chosen === "boss"}"` : missing ? "disabled" : ""}><b>${label}</b><small>${note}</small>${figure(monsterIn(foe, "boss"), null, "still", elementVariant(monsterIn(foe, "boss"), foe.element))}${fighting ? pin(view) : ""}</button>`;
+  return `<button class="${look}" ${place(WIDE.stops[FLOORS], TALL.stops[FLOORS])} data-key="step-boss" data-do="boss" data-id="${hunt.id}" ${sheet ? `aria-pressed="${chosen === "boss"}"` : missing || frozen ? "disabled" : ""}><b>${label}</b><small>${note}</small>${figure(monsterIn(foe, "boss"), null, "still", elementVariant(monsterIn(foe, "boss"), foe.element))}${fighting ? pin(view) : ""}</button>`;
 }
 
 /** O monstro de cada ala, parado em cima do trecho dele. */
@@ -65,12 +65,12 @@ const dens = (hunt: HuntDef): string => WING_STARTS.map((first, wing) => {
   return `<span class="den" ${place(WIDE.dens[wing], TALL.dens[wing])} title="${foe.name}: andares ${first} a ${last}">${figure(foe.monster, null, "still", elementVariant(foe.monster, foe.element))}</span>`;
 }).join("");
 
-/** `sheet`: o mapa da ficha só escolhe o que ver; o da Caçada manda o grupo. */
-export function floorMap(view: GameView, hunt: HuntDef, chosen: Choice, sheet = false): string {
+/** `sheet`: o mapa da ficha só escolhe o que ver; o da Caçada manda o grupo. `frozen`: nenhuma ordem por enquanto. */
+export function floorMap(view: GameView, hunt: HuntDef, chosen: Choice, { sheet = false, frozen = false } = {}): string {
   const open = isOpen(hunt, view) ? openFloor(view, hunt.id) : 0;
   const cleared = view.cleared[hunt.id] ?? 0;
   // Na Caçada, um clique em um andar durante o boss desistiria da luta e perderia a chave.
-  const state: MapState = { view, hunt, chosen, cleared, open, frozen: !sheet && isFighting(hunt, view) };
+  const state: MapState = { view, hunt, chosen, cleared, open, frozen: frozen || (!sheet && isFighting(hunt, view)) };
   const walked = view.slain[hunt.id] ? FLOORS + 1 : cleared;
   const stops = Array.from({ length: FLOORS }, (_, i) => floorStop(state, i + 1)).join("");
   return `<div class="map${sheet ? "" : " mini"}" role="group" aria-label="Mapa dos andares"${sheet ? "" : ` style="${backdrop(hunt.id)}"`}>

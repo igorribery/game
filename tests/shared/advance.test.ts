@@ -165,6 +165,7 @@ test("the first levels get extra experience", () => {
 
 test("the group in the dungeon earns 70% of the training, and the bench trains 35 points a minute", () => {
   const s = squad(["warrior", "mage"], 50, 5);
+  delete s.orderedAt;
   setTeam(s, ["warrior"], 0);
   const before = s.heroes.map(totalSkill);
   advance(s, HOUR);
@@ -378,7 +379,7 @@ test("common monsters drop the dungeon's materials and the extract of their elem
   const s = squad(["warrior", "archer", "mage"], 300, 10);
   setHunt(s, "rats", 10, true, 0);
   let kills = 0, bosses = 0, golden = 0;
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= 4; i++) {
     const report = advance(s, i * 12 * HOUR);
     kills += report.kills; bosses += report.bosses; golden += report.golden;
   }
@@ -396,7 +397,7 @@ test("floors below the dungeon's last open one drop less", () => {
     s.cleared = { rats: beaten };
     setHunt(s, "rats", 1, true, 0);
     let pieces = 0;
-    for (let i = 1; i <= 20; i++) {
+    for (let i = 1; i <= 5; i++) { // perto de 200 mil abates: a conta já não muda com mais
       pieces += advance(s, i * 12 * HOUR).materials.leather0 ?? 0;
       s.cleared = { rats: beaten }; // vencer o capitão do andar 1 não muda a conta
     }

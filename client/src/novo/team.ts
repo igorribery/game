@@ -5,7 +5,7 @@ import type { GameView } from "../../../shared/view.js";
 import { percent } from "./format.js";
 import type { Store } from "./store.js";
 import { askSwap } from "./swap.js";
-import { say, send } from "./ui.js";
+import { confirmed, say, send } from "./ui.js";
 
 /** Quantos estão no time e o que a vaga vazia custa. */
 export function teamNote(view: GameView): string {
@@ -17,6 +17,9 @@ export function teamNote(view: GameView): string {
 export async function changeTeam(store: Store, cls: ClassId): Promise<void> {
   const view = store.view!;
   const { team } = view;
+  const { activity, hunt } = view;
+  const loses = hunt.summon ? "a invocação" : "a chave";
+  if (activity === "dungeon" && hunt.challenge && !(await confirmed(`O time está em luta. Mudar o time agora abandona a luta e perde ${loses}. Mudar?`, "Abandonar o boss"))) return;
   let next: ClassId[];
   if (team.includes(cls)) next = team.filter((one) => one !== cls);
   else if (team.length < MAX_TEAM) next = [...team, cls];
@@ -25,5 +28,5 @@ export async function changeTeam(store: Store, cls: ClassId): Promise<void> {
     if (!out) return;
     next = team.map((one) => (one === out ? cls : one));
   }
-  if (await send(store, "/team", { team: next })) say("");
+  if (await send(store, "/team", { team: next })) say(activity === "dungeon" ? "Time trocado. A próxima mudança libera em 60 s." : "", "good");
 }

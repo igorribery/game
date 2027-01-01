@@ -1,15 +1,16 @@
 // Estado do jogo de uma conta, com criação, liberação de heróis, grupo e hunt.
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
-import { bestSkill, byFrontOrder, STARTING_SKILL, teamPay, type Fighter } from "./balance.js";
+import { bestSkill, byFrontOrder, STARTING_SKILL, teamPay, forceOf, MARCH_PART, type Fighter } from "./balance.js";
 import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
-import type { Vital } from "./combat.js";
+import { fight, type FightResult, type Vital } from "./combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
 import { step } from "./rng.js";
+import { BOSS_STAGE } from "./waves.js";
 import { newBuildings, type Buildings } from "./buildings.js";
 import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, type Difficulty } from "./bosses.js";
-import { effectsOf, refined, wornStats } from "./stats.js";
+import { effectsOf, refined, wornStats, type Stats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
 export const STATE_VERSION = 27;
@@ -39,6 +40,8 @@ export interface Hunt {
   wave: number;
   /** Vida e recarga de cada herói ao começar a luta atual, com quem está na frente primeiro. Vazio: começo do andar. */
   vitals: Vital[];
+  /** Vida de quem saiu do time neste andar: se voltar, volta com ela. */
+  bench?: Partial<Record<ClassId, number>>;
   /** Capitães vencidos neste andar, de `need` para subir. */
   wins: number;
   need: number;
@@ -180,7 +183,9 @@ export interface GameState {
   activity: Activity;
   /** Ausente em contas que ainda não lutaram desde que o analisador chegou. */
   tally?: Tally;
-  /** Última troca de ordem, em ms. */
+  /** O time como começou a luta em curso, quando o jogador mudou algo no meio dela. Peça, poção e elixir valem na próxima. */
+  held?: { fighters: Fighter[]; shielded: boolean; seed: number };
+  /** Última troca de ordem ou de herói na masmorra, em ms. */
   orderedAt?: number;
   hunt: Hunt;
   /** Maior força com o capitão vencido. */
@@ -393,9 +398,16 @@ export const chosenAbilities = ({ abilities, nextAbilities }: Hero): readonly Ch
 /** O herói como entra na próxima luta. */
 export const withChosen = (hero: Hero): Hero => (hero.nextAbilities ? { ...hero, abilities: hero.nextAbilities } : hero);
 
+/** Antes de mudar o que um herói leva ou de gastar um sorteio: a luta em curso segue como começou. */
+export function holdFight(state: GameState): void {
+  if (!state.held && state.activity === "dungeon") state.held = { fighters: fighters(state), shielded: state.hunt.shielded, seed: state.seed };
+}
+
 /** A luta acabou ou foi abandonada: as trocas pedidas durante ela passam a valer. */
-export function settleAbilities(state: Pick<GameState, "heroes">): void {
+export function settleFight(state: Pick<GameState, "heroes" | "held">): void {
+  delete state.held;
   for (const hero of state.heroes) {
+    for (const buff of Object.values(hero.buffs)) delete buff.waits;
     if (!hero.nextAbilities) continue;
     hero.abilities = hero.nextAbilities;
     delete hero.nextAbilities;
@@ -434,11 +446,12 @@ export function drinkElixir(state: GameState): void {
   hunt.shielded = true;
 }
 
-/** Tira uma do estoque e troca a que estava em efeito naquele uso. */
-function takePotion(state: GameState, hero: Hero, id: PotionId): void {
+/** Tira uma do estoque e troca a que estava em efeito naquele uso. `during`: no meio de uma luta. */
+function takePotion(state: GameState, hero: Hero, id: PotionId, during: boolean): void {
+  if (during) holdFight(state);
   if (--state.potions[id]! === 0) delete state.potions[id];
   const { use } = POTIONS[id];
-  hero.buffs[use] = { id, left: POTION_SECONDS };
+  hero.buffs[use] = { id, left: POTION_SECONDS, ...(during && { waits: true }) };
   if (use === "xp") hero.xpPotionAt = state.clock;
 }
 
@@ -453,11 +466,11 @@ export function drinkPotion(state: GameState, cls: ClassId, id: PotionId): void 
   if (!suits(id, cls)) throw new RuleError("potion", `${CLASSES[cls].name} não usa golpes de ${ELEMENTS[element!].name}.`);
   if (hero.buffs[use]?.id === id) throw new RuleError("potion", `${CLASSES[cls].name} já está com a ${name}.`);
   if (use === "xp" && !xpPotionReady(hero, state.clock)) throw new RuleError("potion", "Cada herói bebe uma Poção de XP por dia.");
-  takePotion(state, hero, id);
+  takePotion(state, hero, id, isInDungeon(state, cls));
 }
 
 /** No começo do andar, quem está no automático repõe o que acabou: o elemento que ele mais usa ali, o elemento do monstro e a XP. */
-export function refillPotions(state: GameState): void {
+export function refillPotions(state: GameState, during = false): void {
   if (state.activity !== "dungeon") return;
   const thirsty = state.team.map((cls) => heroOf(state, cls)).filter(({ autoPotions }) => autoPotions);
   if (!thirsty.length || !Object.keys(state.potions).length) return;
@@ -470,7 +483,7 @@ export function refillPotions(state: GameState): void {
     };
     for (const use of POTION_USES) {
       const id = hero.buffs[use] ? null : wanted[use]();
-      if (id) takePotion(state, hero, id);
+      if (id) takePotion(state, hero, id, during);
     }
   }
 }
@@ -481,7 +494,7 @@ export function wearPotions(state: GameState, seconds: number): void {
     const { buffs } = heroOf(state, cls);
     for (const use of POTION_USES) {
       const buff = buffs[use];
-      if (buff && (buff.left -= seconds) <= 0) delete buffs[use];
+      if (buff && !buff.waits && (buff.left -= seconds) <= 0) delete buffs[use];
     }
   }
 }
@@ -489,12 +502,15 @@ export function wearPotions(state: GameState, seconds: number): void {
 /** Liga ou desliga o automático do herói. Ligado na masmorra, ele já bebe. */
 export function setAutoPotions(state: GameState, cls: ClassId, on: boolean): void {
   heroOf(state, cls).autoPotions = on === true;
-  refillPotions(state);
+  refillPotions(state, true);
 }
 
-/** Liga ou desliga o elixir automático do time. */
+/** Liga ou desliga o elixir automático do time. A dose vale da próxima luta em diante: na última do andar, ele espera o seguinte. */
 export function setAutoElixir(state: GameState, on: boolean): void {
   state.autoElixir = on === true;
+  const { challenge, id, floor, wave } = state.hunt;
+  if (challenge || wave >= stagesOn(huntById(id), floor)) return;
+  holdFight(state);
   drinkElixir(state);
 }
 
@@ -504,23 +520,25 @@ export function drinkAll(state: GameState): void {
   refillPotions(state);
 }
 
+/** A caçada no começo do andar dela: vida cheia e magias prontas, e ninguém lembra de quem saiu. */
+const fromStart = ({ bench: _bench, ...hunt }: Hunt): Hunt => ({ ...hunt, wave: 0, vitals: [] });
+
 /** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. Um boss em andamento é abandonado. */
 function restartFloor(state: GameState, now: number): void {
   state.clock = now;
   delete state.tally; // o analisador conta só a sessão: o mesmo time, sem sair da masmorra
-  state.hunt = state.hunt.summon?.back ?? state.hunt;
-  state.hunt = { ...state.hunt, wave: 0, vitals: [], wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
-  settleAbilities(state);
+  state.hunt = { ...fromStart(state.hunt.summon?.back ?? state.hunt), wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
+  settleFight(state);
   drinkAll(state);
 }
 
 /** O que vem depois de uma luta. Não altera a caçada recebida. */
 export function nextHunt(hunt: Hunt, win: boolean, vitals: Vital[]): Hunt {
   // Vencendo ou não o boss, o grupo volta ao andar de onde saiu, do começo.
-  if (hunt.summon) return { ...hunt.summon.back, wave: 0, vitals: [] };
-  if (hunt.challenge) return { ...hunt, challenge: false, wave: 0, vitals: [], shielded: false, wins: 0, falls: 0 };
+  if (hunt.summon) return fromStart(hunt.summon.back);
+  if (hunt.challenge) return { ...fromStart(hunt), challenge: false, shielded: false, wins: 0, falls: 0 };
   if (win && hunt.wave < stagesOn(huntById(hunt.id), hunt.floor)) return { ...hunt, wave: hunt.wave + 1, vitals };
-  return { ...hunt, wave: 0, vitals: [], shielded: false, ...(win ? afterBoss(hunt) : afterFall(hunt)) };
+  return { ...fromStart(hunt), shielded: false, ...(win ? afterBoss(hunt) : afterFall(hunt)) };
 }
 
 function afterBoss({ floor, home, locked, wins, need }: Hunt): Partial<Hunt> {
@@ -535,6 +553,63 @@ function afterFall({ floor, falls }: Hunt): Partial<Hunt> {
   return { floor: floor - 1, wins: 0, need: BOSSES_AFTER_RETREAT, falls: 0 };
 }
 
+const LUCK_SPREAD = 0.05;
+
+/** A luta em curso, com a sorte que a semente guarda para ela. Não altera o estado. `until`: só até este segundo dela. */
+export function fightNow(state: GameState, until?: number): FightResult {
+  const { hunt, held } = state;
+  const shielded = held?.shielded ?? hunt.shielded;
+  const force = forceOf(held?.fighters ?? fighters(state), foeNow(hunt), HUNT_TYPES[huntById(hunt.id).type].heavyAir && !shielded);
+  const luck = step(held?.seed ?? state.seed);
+  // Os críticos saem de uma semente própria: a luta inteira gasta um sorteio só.
+  let crits = luck.seed;
+  const roll = (): number => {
+    const next = step(crits);
+    crits = next.seed;
+    return next.value;
+  };
+  return fight(force, hunt.floor, hunt.challenge ? BOSS_STAGE : hunt.wave, { luck: 1 + (luck.value * 2 - 1) * LUCK_SPREAD, roll, vitals: hunt.vitals, until });
+}
+
+/** Segundo que vem antes de qualquer golpe. */
+const BEFORE_FIGHT = -1;
+
+/** Vida e recargas de cada herói do time neste instante da luta. */
+function vitalsNow(state: GameState, now: number): Vital[] {
+  const march = fightNow(state, BEFORE_FIGHT).rest * MARCH_PART;
+  return fightNow(state, (now - state.clock) / 1000 - march).vitals;
+}
+
+/** O time continua o andar de outro jeito: a onda recomeça, e ninguém ganha vida nem recarga.
+ * Quem entra traz a vida com que saiu deste andar, ou cheia, e todas as magias em recarga. */
+function continueFloor(state: GameState, order: ClassId[], now: number): void {
+  const vitals = new Map(vitalsNow(state, now).map((vital, i) => [state.team[i], vital]));
+  const bench = { ...state.hunt.bench };
+  for (const [cls, { life }] of vitals) if (!order.includes(cls)) bench[cls] = life;
+  settleFight(state);
+  const entering = (cls: ClassId): Vital => ({ life: bench[cls] ?? 1, ready: {} });
+  state.hunt = { ...state.hunt, vitals: order.map((cls) => vitals.get(cls) ?? entering(cls)) };
+  for (const cls of order) delete bench[cls];
+  if (Object.keys(bench).length) state.hunt.bench = bench;
+  else delete state.hunt.bench;
+  state.team = order;
+  state.clock = now;
+  state.hunt.vitals = fightNow(state, BEFORE_FIGHT).vitals; // escreve a recarga cheia de quem entrou
+}
+
+/** Na masmorra, o time muda uma vez a cada 60 s: a ordem ou um herói. Na vila não há espera. */
+export const ORDER_WAIT_MS = 60_000;
+
+/** Milissegundos até a próxima mudança do time. */
+export const orderWait = ({ orderedAt, activity }: Pick<GameState, "orderedAt" | "activity">, now: number): number =>
+  (activity === "dungeon" && orderedAt !== undefined ? Math.max(0, orderedAt + ORDER_WAIT_MS - now) : 0);
+
+function assertRested(state: GameState, now: number): void {
+  const wait = orderWait(state, now);
+  if (wait > 0) throw new RuleError("order", `Mude o time de novo em ${Math.ceil(wait / 1000)} s.`);
+}
+
+/** Troca quem luta. Na masmorra o time continua a onda em que está; um boss em andamento é abandonado, com a chave. */
 export function setTeam(state: GameState, team: ClassId[], now: number): void {
   if (!Array.isArray(team) || team.length < 1 || team.length > MAX_TEAM) throw new RuleError("team", "Leve de 1 a 3 heróis.");
   if (new Set(team).size !== team.length) throw new RuleError("team", "Cada herói só pode ir uma vez.");
@@ -546,27 +621,30 @@ export function setTeam(state: GameState, team: ClassId[], now: number): void {
     const behind = order.findIndex((other) => FRONT_ORDER.indexOf(other) > FRONT_ORDER.indexOf(cls));
     order.splice(behind < 0 ? order.length : behind, 0, cls);
   }
-  state.team = order;
-  restartFloor(state, now);
+  if (order.length === state.team.length && order.every((cls, i) => state.team[i] === cls)) return;
+  assertRested(state, now);
+  if (state.activity !== "dungeon" || state.hunt.challenge) {
+    state.team = order;
+    restartFloor(state, now);
+  } else {
+    continueFloor(state, order, now);
+    delete state.tally; // o analisador conta só a sessão do mesmo time
+  }
+  if (state.activity === "dungeon") state.orderedAt = now;
 }
 
-export const ORDER_WAIT_MS = 60_000;
-
-/** Milissegundos até a próxima troca de ordem. */
-export const orderWait = ({ orderedAt }: Pick<GameState, "orderedAt">, now: number): number => Math.max(0, (orderedAt ?? -ORDER_WAIT_MS) + ORDER_WAIT_MS - now);
-
-/** O primeiro vai na frente. A onda atual recomeça, e a vida e as recargas acompanham cada herói. */
+/** O primeiro vai na frente. A luta atual recomeça, e a vida e as recargas de agora acompanham cada herói. */
 export function setOrder(state: GameState, order: ClassId[], now: number): void {
   const same = Array.isArray(order) && order.length === state.team.length && state.team.every((cls) => order.includes(cls));
   if (!same) throw new RuleError("team", "A ordem precisa ter os mesmos heróis do time.");
   if (order.every((cls, i) => state.team[i] === cls)) return;
-  const wait = orderWait(state, now);
-  if (wait > 0) throw new RuleError("order", `Troque a ordem de novo em ${Math.ceil(wait / 1000)} s.`);
-  const { vitals } = state.hunt;
-  if (vitals.length) state.hunt = { ...state.hunt, vitals: order.map((cls) => vitals[state.team.indexOf(cls)]) };
-  state.team = [...order];
+  assertRested(state, now);
+  if (state.activity !== "dungeon") {
+    state.team = [...order];
+    return;
+  }
+  continueFloor(state, [...order], now);
   state.orderedAt = now;
-  if (state.activity === "dungeon") state.clock = now;
 }
 
 /** Traz o grupo de volta para a vila. */
@@ -579,7 +657,7 @@ export function startTraining(state: GameState, now: number): void {
 /** Andar mais alto em que o grupo pode entrar: o seguinte ao último vencido. */
 export const openFloor = ({ cleared }: Pick<GameState, "cleared">, id: HuntId): number => Math.min(FLOORS, (cleared[id] ?? 0) + 1);
 
-/** Leva o grupo para a masmorra. */
+/** Leva o grupo para a masmorra, do começo do andar. Travar ou soltar o andar em que ele já está não mexe na luta. */
 export function setHunt(state: GameState, id: HuntId, floor: number, locked: boolean, now: number): void {
   const hunt = HUNTS.find((h) => h.id === id);
   if (!hunt) throw new RuleError("hunt", "Masmorra desconhecida.");
@@ -589,10 +667,14 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
   if (!Number.isInteger(floor) || floor < 1 || floor > open) throw new RuleError("floor", `Escolha um andar de 1 a ${open}.`);
   const { hunt: last } = state;
   const samePlace = last.id === id && last.floor === floor;
+  if (samePlace && state.activity === "dungeon" && !last.challenge && last.locked !== (locked === true)) {
+    state.hunt = { ...last, home: floor, locked: locked === true };
+    return;
+  }
   if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, floor, locked === true), shielded: samePlace && last.shielded };
-  settleAbilities(state);
+  settleFight(state);
   state.clock = now;
   drinkAll(state);
 }
@@ -611,7 +693,7 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
   if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
-  settleAbilities(state);
+  settleFight(state);
   state.clock = now;
   drinkAll(state);
 }
@@ -624,12 +706,12 @@ export function summonBoss(state: GameState, id: BossId, difficulty: Difficulty,
   spendCall(state, id, difficulty);
   const training = state.activity === "training";
   const { arena } = BOSSES[id];
-  const back = state.hunt.summon?.back ?? { ...state.hunt, wave: 0, vitals: [], challenge: false };
+  const back = state.hunt.summon?.back ?? { ...fromStart(state.hunt), challenge: false };
   delete state.tally;
   state.activity = "dungeon";
   // `shielded`: o ar pesado não vale na luta de um chefe, e nenhum elixir é gasto.
   state.hunt = { ...newHunt(arena, FLOORS), challenge: true, shielded: true, summon: { boss: id, difficulty, back, ...(training && { training }) } };
-  settleAbilities(state);
+  settleFight(state);
   state.clock = now;
   refillPotions(state);
 }
@@ -651,7 +733,7 @@ const sumOf = (worn: readonly Worn[], part: (worn: Worn) => number): number => w
 export const wornAttack = ({ kind, tier, plus }: Worn): number => attackOf(kind, tier) * refined(plus);
 export const wornHealth = ({ kind, tier, plus }: Worn): number => healthOf(kind, tier) * refined(plus);
 /** Pontos que as peças somam a uma maestria treinada. Só as que atacam ganham. */
-export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? sumOf(wornBy(hero), ({ kind, tier }) => masteryOf(kind, tier)) : 0);
+export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? outfitOf(hero).mastery : 0);
 
 /** O efeito da poção que o herói bebeu, para a luta. */
 function doseOf({ buffs }: Hero, use: "attack" | "guard"): { element: Element; part: number } | undefined {
@@ -659,17 +741,38 @@ function doseOf({ buffs }: Hero, use: "attack" | "guard"): { element: Element; p
   return buff && { element: POTIONS[buff.id].element!, part: POTIONS[buff.id].part };
 }
 
-export function toFighter(hero: Hero): Fighter {
+/** O que as peças vestidas somam, todas juntas. */
+interface Outfit { attack: number; health: number; mastery: number; stats: Readonly<Stats> }
+/** Cada luta pergunta pelos mesmos conjuntos: a conta só é refeita quando uma peça muda. */
+const KNOWN_OUTFITS = new Map<string, Outfit>();
+const OUTFITS_KEPT = 1000;
+function outfitOf(hero: Hero): Outfit {
   const worn = wornBy(hero);
+  const key = worn.map(({ kind, tier, plus }) => `${kind}.${tier}.${plus ?? 0}`).join();
+  const known = KNOWN_OUTFITS.get(key);
+  if (known) return known;
+  const outfit: Outfit = {
+    attack: sumOf(worn, wornAttack),
+    health: sumOf(worn, wornHealth),
+    mastery: sumOf(worn, ({ kind, tier }) => masteryOf(kind, tier)),
+    stats: Object.freeze(effectsOf(worn.map(wornStats))),
+  };
+  if (KNOWN_OUTFITS.size >= OUTFITS_KEPT) KNOWN_OUTFITS.clear();
+  KNOWN_OUTFITS.set(key, outfit);
+  return outfit;
+}
+
+export function toFighter(hero: Hero): Fighter {
+  const { attack, health, mastery, stats } = outfitOf(hero);
   return {
     cls: hero.cls,
     level: hero.level,
-    skills: Object.fromEntries((Object.entries(hero.skills) as [SkillId, Training][]).map(([id, { level }]) => [id, level + extraMastery(hero, id)])),
-    attack: sumOf(worn, wornAttack),
-    health: sumOf(worn, wornHealth),
+    skills: Object.fromEntries((Object.entries(hero.skills) as [SkillId, Training][]).map(([id, { level }]) => [id, level + (SKILLS[id].element ? mastery : 0)])),
+    attack,
+    health,
     abilities: hero.abilities,
     ...(hero.buffs.attack || hero.buffs.guard ? { potions: { attack: doseOf(hero, "attack"), guard: doseOf(hero, "guard") } } : {}),
-    stats: effectsOf(worn.map(wornStats)),
+    stats,
   };
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createBattle, type BattleScene } from "../../client/src/novo/battle.js";
+import { huntControls, huntFrame, isPastBoss, onScene } from "../../client/src/novo/hunting.js";
 import { forceOf, powerIn } from "../../shared/balance.js";
 import { fight, maxFloor, type CombatEvent } from "../../shared/combat.js";
 import type { AbilityId } from "../../shared/abilities.js";
@@ -338,6 +339,47 @@ test("ordering the boss starts its fight at once, and the scene goes back to flo
   while (t.of("wave").length === staged) t.run(1);
   assert.ok(t.of("banner").some((c) => c.args[0] === "Boss derrotado"));
   assert.equal(t.of("wave").at(-1)!.args[1][0].boss, false);
+});
+
+test("the map leaves the boss together with the scene, without waiting for the server", () => {
+  const t = setup();
+  const boss = viewOf(["warrior"], 100, 10, "rats", { challenge: true });
+  const map = (view: GameView) => huntControls(onScene(view, t.battle.shown()), isPastBoss(view, t.battle.shown()));
+  t.battle.setView(boss, null);
+  assert.match(map(boss), /Em luta/);
+  assert.equal(isPastBoss(boss, t.battle.shown()), false);
+  const staged = t.of("wave").length;
+  while (t.of("wave").length === staged) t.run(1);
+  // O servidor ainda diz boss: o mapa já mostra o andar 10, mas nenhum clique pode gastar a chave.
+  assert.equal(isPastBoss(boss, t.battle.shown()), true);
+  assert.doesNotMatch(map(boss), /Em luta/);
+  assert.match(map(boss), /aria-label="Andar 10[^"]*o time está aqui/);
+  assert.doesNotMatch(huntFrame(onScene(boss, t.battle.shown())), /Luta com o boss/);
+  assert.equal(map(boss).match(/data-do="floor"[^>]*disabled/g)!.length, 10);
+  assert.match(map(boss), /data-do="boss"[^>]*disabled/);
+  const back = viewOf(["warrior"], 100, 10, "rats");
+  t.battle.setView(back, null);
+  assert.equal(isPastBoss(back, t.battle.shown()), false);
+  assert.doesNotMatch(map(back), /data-floor="1"[^>]*disabled/);
+});
+
+test("while the scene still plays the boss, the map stays on it even if the server is done", () => {
+  const t = setup();
+  t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { challenge: true }), null);
+  const done = viewOf(["warrior"], 100, 10, "rats");
+  t.battle.setView(done, null);
+  assert.match(huntControls(onScene(done, t.battle.shown())), /Em luta/);
+});
+
+test("a hero who enters mid-floor shows the recharge at once, and the hurt one the life they had", () => {
+  const t = setup();
+  const view = viewOf(["warrior", "mage"], 100, 10, "rats", { wave: 2 });
+  t.battle.setView(view, null);
+  t.battle.setView(viewOf(["warrior", "druid"], 100, 10, "rats", { wave: 2, vitals: [{ life: 0.3, ready: { whirl: 4, ironAura: 2 } }, { life: 1, ready: { frostWave: 9 } }] } as Partial<Hunt>), null);
+  const { lives, waits } = t.battle.shown()!;
+  assert.equal(lives.warrior, 0.3);
+  assert.ok((waits.warrior as Record<string, number>).whirl >= 4);
+  assert.ok((waits.druid as Record<string, number>).frostWave >= 9);
 });
 
 test("leaving the screen and coming back finds the boss fight where it would be, and never from the start", () => {

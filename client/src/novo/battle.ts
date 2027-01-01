@@ -70,6 +70,8 @@ export interface Hud {
   lives: Lives;
   place: string;
   floor: number;
+  /** A caçada encenada, que pode estar uma luta à frente ou atrás da do servidor. */
+  hunt: Hunt;
   /** Luta do andar, a partir de 0. Depois das `waves` ondas vem o capitão; `BOSS_STAGE` é o boss. */
   stage: number;
   waves: number;
@@ -197,7 +199,10 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     pin = floor;
     const def = huntById(hunt.id);
     const foe = foeNow(hunt);
-    const force = forceOf(fighters(swapped ? { team: view!.team, heroes: view!.heroes.map(withChosen) } : view!), foe, HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
+    // A luta em curso no servidor segue como começou, mesmo que uma peça ou poção tenha mudado no meio dela.
+    const held = swapped ? undefined : view!.held;
+    const team = swapped ? fighters({ team: view!.team, heroes: view!.heroes.map(withChosen) }) : held?.fighters ?? fighters(view!);
+    const force = forceOf(team, foe, HUNT_TYPES[def.type].heavyAir && !(held?.shielded ?? hunt.shielded));
     const events: CombatEvent[] = [];
     // A luta com o boss é longa: quem sai da tela e volta encontra a mesma, golpe por golpe.
     const dice = hunt.challenge ? diceOf(view!.clock) : random;
@@ -220,7 +225,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     if (!vitals.length) readyAt = {};
     for (const [i, { cls, powers }] of force.strikers.entries()) {
       for (const [id, left] of Object.entries(vitals[i]?.ready ?? {}) as [AbilityId, number][]) {
-        if (!powers.some((power) => power.id === id)) (readyAt[cls] ??= {})[id] = now + march + left; // a luta não fala de quem ficou de fora
+        // A luta não fala das que ficaram de fora. Na cena nova, também as levadas já chegam recarregando.
+        if (fresh || !powers.some((power) => power.id === id)) (readyAt[cls] ??= {})[id] = now + march + left;
       }
     }
     const present = [...mobs]; // quem o boss chama entra na lista, mas só aparece na hora do chamado
@@ -252,7 +258,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     return dt - held + back;
   }
 
-  const hud = (): Hud => ({ team: view!.team, lives, place, floor: hunt.floor, stage: stageNow(), waves, boss, pin, beaten, weakened: HUNT_TYPES[huntById(hunt.id).type].heavyAir && !hunt.shielded });
+  const hud = (): Hud => ({ team: view!.team, lives, place, hunt, floor: hunt.floor, stage: stageNow(), waves, boss, pin, beaten, weakened: HUNT_TYPES[huntById(hunt.id).type].heavyAir && !hunt.shielded });
 
   const waits = (): Shown["waits"] =>
     Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, Object.fromEntries(Object.entries(times).map(([id, at]) => [id, Math.max(0, at - now)]))]));

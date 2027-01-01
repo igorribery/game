@@ -39,5 +39,5 @@ export function teamButtons({ team }: GameView, { cls }: Hero): string {
   const inside = team.includes(cls), alone = inside && team.length === 1;
   const label = inside ? "Tirar do time" : "Colocar no time";
   return `${button(label, "team", "team", { off: alone, attrs: `data-cls="${cls}"${alone ? ' aria-describedby="team-why"' : ""}` })}
-    ${alone ? '<span class="tag" id="team-why">O time precisa de 1 herói</span>' : ""}`;
+    ${alone ? '<span class="tag" id="team-why">O time precisa de 1 herói</span>' : '<span class="tag" data-wait hidden></span>'}`;
 }

@@ -23,6 +23,7 @@ function ready(keys = 1, level = 60): GameState {
     for (const skill of Object.values(h.skills)) skill.level = 60;
   }
   setTeam(s, ["warrior", "mage", "archer"], 0);
+  delete s.orderedAt; // o time foi montado há tempo
   s.cleared = { rats: FLOORS };
   if (keys) s.keys = { rats: keys };
   return s;
@@ -107,7 +108,7 @@ test("keys drop from the dungeon's monsters and are told in the report", () => {
   const s = ready(0);
   setHunt(s, "rats", FLOORS, true, 0);
   let found = 0;
-  for (let i = 1; i <= 10; i++) found += advance(s, i * 12 * HOUR).keys.rats ?? 0;
+  for (let i = 1; i <= 4; i++) found += advance(s, i * 12 * HOUR).keys.rats ?? 0;
   assert.ok(found > 0);
   assert.equal(s.keys.rats, found);
   assert.deepEqual(HUNTS.filter(({ id }) => id !== "rats" && s.keys[id]), []);

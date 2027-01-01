@@ -84,6 +84,8 @@ export interface FightOptions {
   roll?: () => number;
   /** Vida e recargas, na ordem dos heróis da força. Vazio: começo do andar. */
   vitals?: readonly Vital[];
+  /** Interrompe a luta neste segundo: os heróis saem dela como estão ali, sem a caminhada. */
+  until?: number;
   on?: (event: CombatEvent) => void;
 }
 
@@ -136,7 +138,7 @@ const newActor = (is: Striker, id: number, vital: Vital | undefined): Actor => (
 interface Burn { hero: number; ability: AbilityId; next: number; left: number; amounts: number[] }
 
 /** O grupo mira um monstro por vez. Os monstros batem na frente, os atiradores em quem está atrás, e conjuradores e chefes, de tempos em tempos, em todos. */
-export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, vitals = [], on }: FightOptions = {}): FightResult {
+export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, vitals = [], until, on }: FightOptions = {}): FightResult {
   const foes = foesAt(floor, stage, force);
   const mobs = foes.map(({ hp }) => hp);
   const actors = force.strikers.map((striker, i) => newActor(striker, i, vitals[i]));
@@ -536,15 +538,17 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
   /** Sem ninguém de pé que fira o monstro, a luta está perdida: sozinha, a cura a deixaria sem fim. */
   const hopeless = (): boolean => !actors.some(({ hp, is }) => hp > 0 && is.hit > 0);
 
+  /** A caminhada que as recargas aproveitam antes da próxima luta. Interrompida, a luta recomeça no lugar. */
+  const nextWalk = (): number => (until === undefined ? lead().is.walk : 0);
   /** Segundos que faltam na próxima luta. Quem lança de longe aproveita o fim da caminhada. */
   const readyNext = ({ is, ready, casting }: Actor): Vital["ready"] => Object.fromEntries(ready.map((at, slot) => {
     const { id, def, cast } = is.powers[slot];
-    const { walk } = lead().is;
+    const walk = nextWalk();
     const head = def.far ? Math.min(cast, walk * FAR_WALK) : 0;
     return [id, casting === slot ? -head : Math.max(-head, at - now - walk)];
   }));
   /** As que ele deixou de levar seguem recarregando: se voltarem, falta só o resto. */
-  const benched = (hero: number): Vital["ready"] => Object.fromEntries(Object.entries(vitals[hero]?.ready ?? {}).map(([id, left]) => [id, Math.max(0, left - now - lead().is.walk)]));
+  const benched = (hero: number): Vital["ready"] => Object.fromEntries(Object.entries(vitals[hero]?.ready ?? {}).map(([id, left]) => [id, Math.max(0, left - now - nextWalk())]));
   const finish = (win: boolean): FightResult => ({
     win,
     seconds: now + lead().is.walk,
@@ -587,6 +591,10 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
       }
     }
     for (const one of burns) if (one.next < at) [at, burn] = [one.next, one];
+    if (until !== undefined && at > until) {
+      now = Math.max(now, until);
+      return finish(false);
+    }
     now = at;
     if (burn || actor) {
       if (burn) burnOn(burn);

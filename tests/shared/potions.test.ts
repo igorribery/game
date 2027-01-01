@@ -90,7 +90,7 @@ test("a potion lasts two hours of hunting and does not run while the team trains
   const s = squad(["warrior"]);
   s.potions.attack_fisico_0 = 1;
   drinkPotion(s, "warrior", "attack_fisico_0");
-  assert.deepEqual([s.heroes[0].buffs.attack, s.potions], [{ id: "attack_fisico_0", left: POTION_SECONDS }, {}]);
+  assert.deepEqual([s.heroes[0].buffs.attack, s.potions], [{ id: "attack_fisico_0", left: POTION_SECONDS, waits: true }, {}]);
   advance(s, HOUR);
   const { left } = s.heroes[0].buffs.attack!;
   assert.ok(Math.abs(left - POTION_SECONDS / 2) < 60, `${left}`);
@@ -137,6 +137,8 @@ test("the XP potion gives half more XP to one hero and works once a day", () => 
   const s = squad(["warrior", "mage"]);
   s.potions.xp = 3;
   drinkPotion(s, "warrior", "xp");
+  assert.equal(xpBoost(s.heroes[0].buffs), 1, "bebida no meio da luta, vale na próxima");
+  while (s.clock === 0) advance(s, s.seenAt + 1000);
   assert.deepEqual([xpBoost(s.heroes[0].buffs), xpBoost(s.heroes[1].buffs)], [1.5, 1]);
   const before = s.heroes.map(({ xp }) => xp);
   advance(s, HOUR / 2);

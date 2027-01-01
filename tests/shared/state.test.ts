@@ -132,9 +132,8 @@ test("whoever already hunts somewhere may stay there below the minimum level", (
   assert.equal(s.hunt.locked, true);
 });
 
-test("changing the team, the hunt or the activity restarts the floor", () => {
+test("entering the dungeon again or leaving it restarts the floor", () => {
   for (const change of [
-    (s: ReturnType<typeof start>) => setTeam(s, ["warrior"], NOW + 7000),
     (s: ReturnType<typeof start>) => setHunt(s, "rats", 1, false, NOW + 7000),
     (s: ReturnType<typeof start>) => startTraining(s, NOW + 7000),
   ]) {
@@ -214,6 +213,7 @@ test("the player picks who goes in front, once a minute, and life follows each h
   const s = start();
   addHero(s, "mage");
   setTeam(s, ["mage", "warrior"], NOW);
+  delete s.orderedAt;
   assert.deepEqual(s.team, ["warrior", "mage"]);
   s.hunt.vitals = [{ life: 0.9, ready: {} }, { life: 0.4, ready: {} }];
   setOrder(s, ["mage", "warrior"], NOW + 1000);
@@ -238,9 +238,10 @@ test("the analyzer counts since the group entered the dungeon", () => {
 });
 
 test("the hunt analyzer counts only the current session: leaving or changing the team starts it over", () => {
-  for (const end of [(state: ReturnType<typeof start>) => setTeam(state, ["warrior"], NOW + 20_000), (state: ReturnType<typeof start>) => startTraining(state, NOW + 20_000)]) {
+  for (const end of [(state: ReturnType<typeof start>) => setTeam(state, ["mage"], NOW + 20_000), (state: ReturnType<typeof start>) => startTraining(state, NOW + 20_000)]) {
     // arrange
     const state = start();
+    addHero(state, "mage");
     advance(state, NOW + 10 * 60_000);
     assert.ok(state.tally!.seconds > 0);
     // act

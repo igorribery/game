@@ -15,7 +15,7 @@ import { createHallScene } from "./hall-scene.js";
 import { resetForge } from "./forge.js";
 import { resetGate } from "./gate.js";
 import { renderGroup } from "./hud.js";
-import { ONE_COLUMN, renderHunting, showVitals, toggleWide } from "./hunting.js";
+import { isPastBoss, ONE_COLUMN, renderHunting, showVitals, toggleWide } from "./hunting.js";
 import { followFloorOrders, orderHunt } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
@@ -45,6 +45,8 @@ const store = createStore(
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Abaixo disto as caixas ficam em uma coluna e a página rola. */
 const oneColumn = matchMedia(ONE_COLUMN);
+/** Intervalo entre duas perguntas ao servidor quando a cena já saiu do boss e ele ainda não. */
+const BOSS_SYNC_MS = 1500;
 /** Intervalo entre duas escritas da vida no painel da Caçada. */
 const VITALS_MS = 250;
 /** F5 e link direto abrem a tela do endereço; o endereço principal, o login e o reino novo, a vila. */
@@ -88,7 +90,7 @@ function renderBattle(): void {
 
 function tickOrder(): void {
   const { view } = store;
-  if (screen === "battle" && view?.ruler) showOrderWait(byId("dock"), orderWait(view, store.now()));
+  if (view?.ruler && screen !== "village") showOrderWait(byId(screen === "battle" ? "dock" : "panel"), orderWait(view, store.now()));
 }
 
 /** Troca dois heróis de lugar. */
@@ -115,6 +117,7 @@ function renderGame(): void {
     const { tab } = PLACES[screen];
     panel.className = `screen ${tab.layout}`;
     tab.render(panel, store);
+    tickOrder();
   }
   tickWork(store);
 }
@@ -318,6 +321,8 @@ followDrag(byId("dock"), (from, to) => void swapPlaces(from, to).then(() => { if
 setInterval(() => { if (!document.hidden) tickOrder(); }, 1000);
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
+// A luta com o boss acabou na cena: o que ela rendeu aparece logo, sem esperar a próxima sincronização.
+setInterval(() => { if (!document.hidden && store.view && isPastBoss(store.view, fight.shown())) void store.sync(); }, BOSS_SYNC_MS);
 setupTips(() => store.view, (data) => void equipPiece(store, data).then(() => { if (store.view) renderGame(); }));
 setupLogin(signIn);
 setupCrown(store);

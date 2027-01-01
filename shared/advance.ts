@@ -1,15 +1,14 @@
 // Passagem do tempo: joga luta por luta, ou treina, e o rei trabalha, até agora. A conta é a mesma com o jogo aberto ou fechado.
-import { BOSS_STAGE, ROLES, worthOf } from "./waves.js";
-import { earlyXp, forceOf, mob, skillCost, xpShare, xpToNext } from "./balance.js";
+import { ROLES, worthOf } from "./waves.js";
+import { earlyXp, mob, skillCost, xpShare, xpToNext } from "./balance.js";
 import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier, CLASSES, WAND_IDS } from "./catalog.js";
-import { fight } from "./combat.js";
-import { DIFFICULTIES, ELEMENT_BOSSES, FIRST_WANDS, foeNow, LORD, oddsOf, paysInFull, pieceRank, prizeOf, type BossId, type Difficulty } from "./bosses.js";
+import { DIFFICULTIES, ELEMENT_BOSSES, FIRST_WANDS, LORD, oddsOf, paysInFull, pieceRank, prizeOf, type BossId, type Difficulty } from "./bosses.js";
 import { benchLimit, benchXpAt, bonusOf, cents } from "./buildings.js";
 import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, countsForBosses, rankIn, type HuntDef, wingAt } from "./dungeons.js";
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
-import { bestLevel, drinkAll, emptyItems, fighters, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleAbilities, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { bestLevel, drinkAll, emptyItems, fightNow, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleFight, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -17,7 +16,6 @@ const HOUR_MS = 3_600_000;
 /** Até quanto o jogo fechado rende: o time na masmorra, depois o treino, e o treino de quem tem varinha com carga. Aberto, não há limite. */
 export const AWAY = { dungeon: 12 * HOUR_MS, training: 24 * HOUR_MS, wand: 7 * 24 * HOUR_MS } as const;
 export const CHEST_AFTER_MS = 5 * 60_000;
-const LUCK_SPREAD = 0.05;
 /** Chance por monstro de cada material da masmorra. O chefe tenta várias vezes. */
 export const MATERIAL_CHANCE = 0.1;
 /** Chance do extrato do elemento da ala: cai em toda masmorra, cinco vezes mais raro que o material base dela. */
@@ -106,22 +104,13 @@ function playTraining(state: GameState, end: number, heroes: readonly Hero[], re
 /** Joga a próxima luta, se ela terminar até `end`. */
 function playFight(state: GameState, end: number, report: Report): boolean {
   // O sorteio só é gasto se a luta terminar: assim o resultado não depende de quando se pergunta.
-  const luck = step(state.seed);
   const { hunt } = state;
   const def = huntById(hunt.id);
-  const force = forceOf(fighters(state), foeNow(hunt), HUNT_TYPES[def.type].heavyAir && !hunt.shielded);
-  // Os críticos saem de uma semente própria: a luta inteira gasta um sorteio só.
-  let crits = luck.seed;
-  const roll = (): number => {
-    const next = step(crits);
-    crits = next.seed;
-    return next.value;
-  };
-  const result = fight(force, hunt.floor, hunt.challenge ? BOSS_STAGE : hunt.wave, { luck: 1 + (luck.value * 2 - 1) * LUCK_SPREAD, roll, vitals: hunt.vitals });
+  const result = fightNow(state);
   const finishedAt = state.clock + result.seconds * 1000;
   if (finishedAt > end) return false;
 
-  state.seed = luck.seed;
+  state.seed = step(state.seed).seed;
   state.clock = finishedAt;
   tallyOf(state).seconds += result.seconds;
   const { damage } = tallyOf(state);
@@ -135,7 +124,7 @@ function playFight(state: GameState, end: number, report: Report): boolean {
   else collectRewards(state, report);
   wearPotions(state, result.seconds);
   state.hunt = nextHunt(hunt, result.win, result.vitals);
-  settleAbilities(state);
+  settleFight(state);
   if (hunt.summon?.training) state.activity = "training";
   if (state.hunt.wave === 0) {
     advanceWork(state, finishedAt, report); // só conta o elixir que ficou pronto antes do andar

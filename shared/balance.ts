@@ -8,6 +8,8 @@ import { ARMOR_LIMIT, DAMAGE_BONUS_LIMIT, ELEMENTAL_LIMIT, guardAgainst, STAT_LI
 
 /** Caminhada até a próxima luta de quem tem passo 1 e nenhuma Velocidade. */
 export const REST_SECONDS = 3;
+/** Parte da caminhada que vem antes do primeiro golpe. O resto é a pausa depois da luta. */
+export const MARCH_PART = 1.9 / REST_SECONDS;
 export const STARTING_SKILL = 10;
 /** Um valor do monstro: quanto vale na força 1, quanto cresce por força até KNEE e, dali em diante, a potência da força que ele segue. */
 interface Growth { first: number; rate: number; beyond: number }

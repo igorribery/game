@@ -74,6 +74,8 @@ export const isPotion = (id: unknown): id is PotionId => typeof id === "string" 
 export interface Buff {
   id: PotionId;
   left: number;
+  /** Bebida no meio de uma luta: passa a valer, e a gastar, na seguinte. */
+  waits?: true;
 }
 export type Buffs = Partial<Record<PotionUse, Buff>>;
 
@@ -87,4 +89,4 @@ export const strongest = (stock: Partial<Record<PotionId, number>>, use: Element
   ([2, 1, 0] as const).map((size): PotionId => `${use}_${element}_${size}`).find((id) => (stock[id] ?? 0) > 0) ?? null;
 
 /** Quanto a XP do herói rende com o que ele bebeu e com o prédio das Masmorras. Os dois somam, sem multiplicar. */
-export const xpBoost = (buffs: Buffs, building = 0): number => 1 + building + (buffs.xp ? POTIONS[buffs.xp.id].part : 0);
+export const xpBoost = (buffs: Buffs, building = 0): number => 1 + building + (buffs.xp && !buffs.xp.waits ? POTIONS[buffs.xp.id].part : 0);

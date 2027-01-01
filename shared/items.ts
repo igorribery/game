@@ -1,7 +1,7 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
 import { bonusOf, cents } from "./buildings.js";
 import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
-import { heroOf, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
+import { heroOf, holdFight, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
 import { fusionBonus } from "./work.js";
 
@@ -71,6 +71,7 @@ export function melt(state: GameState, kind: Kind, tier: Tier, count: number, pl
 function swapGear(state: GameState, hero: Hero, { kind, tier, plus }: Worn): void {
   const { slot } = PIECES[kind];
   const worn = hero.gear[slot];
+  holdFight(state);
   if (worn) store(state, worn);
   take(state, { kind, tier, plus }, 1);
   hero.gear[slot] = plus ? { kind, tier, plus } : { kind, tier };
@@ -88,6 +89,7 @@ export function unequip(state: GameState, cls: ClassId, slot: Slot): void {
   const hero = heroOf(state, cls);
   const worn = slotsOf(cls).includes(slot) ? hero.gear[slot] : undefined;
   if (!worn) throw new RuleError("empty", "Não há peça nesse espaço.");
+  holdFight(state);
   delete hero.gear[slot];
   store(state, worn);
 }
@@ -157,6 +159,7 @@ function assertFusible(state: GameState, kind: Kind, tier: Tier, boost: number, 
 }
 
 function fuseOnce(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
+  holdFight(state);
   const success = nextRandom(state) * 100 < fuseChance(state, kind, tier, boost);
   state.gold -= fuseCost(kind, tier);
   state.materials.scale -= TIERS[tier].fuseScales;

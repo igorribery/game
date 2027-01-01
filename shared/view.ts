@@ -2,7 +2,7 @@
 import { closed, type ClosedChest } from "./chests.js";
 import { type GameState, type Report } from "./state.js";
 
-export type GameView = Omit<GameState, "seed" | "brewSeed" | "requests" | "bossChests"> & { bossChests: ClosedChest[] };
+export type GameView = Omit<GameState, "seed" | "brewSeed" | "requests" | "bossChests" | "held"> & { bossChests: ClosedChest[]; held?: Omit<NonNullable<GameState["held"]>, "seed"> };
 
 export interface GameResponse {
   ok: true;
@@ -14,6 +14,6 @@ export interface GameResponse {
 }
 
 export function toView(state: GameState): GameView {
-  const { seed: _seed, brewSeed: _brewSeed, requests: _requests, bossChests, ...visible } = state;
-  return { ...visible, bossChests: bossChests.map(closed) };
+  const { seed: _seed, brewSeed: _brewSeed, requests: _requests, bossChests, held, ...visible } = state;
+  return { ...visible, ...(held && { held: { fighters: held.fighters, shielded: held.shielded } }), bossChests: bossChests.map(closed) };
 }

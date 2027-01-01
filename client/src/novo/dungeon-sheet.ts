@@ -22,7 +22,7 @@ export const floorOf = (choice: Choice): number => (choice === "boss" ? FLOORS :
 /** O nome, o que paga e, embaixo, o mapa dos andares, tudo sobre o cenário da masmorra. */
 export function dungeonBanner(hunt: HuntDef, view: GameView, choice: Choice): string {
   const { xp, gold } = HUNT_TYPES[hunt.type];
-  return `<div class="t"><h2>${hunt.name}</h2><div class="pay">${typeChip(hunt.type)}<span>Nível <b>${hunt.level}</b></span><span>XP <b>${times(xp)}</b></span><span>Ouro <b>${times(gold)}</b></span>${hunt.materials.map((id) => `<span data-material="${id}">${materialIcon(id)} ${MATERIALS[id].name}</span>`).join("")}</div></div>${floorMap(view, hunt, choice, true)}`;
+  return `<div class="t"><h2>${hunt.name}</h2><div class="pay">${typeChip(hunt.type)}<span>Nível <b>${hunt.level}</b></span><span>XP <b>${times(xp)}</b></span><span>Ouro <b>${times(gold)}</b></span>${hunt.materials.map((id) => `<span data-material="${id}">${materialIcon(id)} ${MATERIALS[id].name}</span>`).join("")}</div></div>${floorMap(view, hunt, choice, { sheet: true })}`;
 }
 
 // ---------- alas ----------

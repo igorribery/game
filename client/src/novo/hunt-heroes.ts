@@ -62,11 +62,14 @@ function showWaits(card: HTMLElement, waits: Recharges): void {
   }
 }
 
-/** Desliga as trocas enquanto o intervalo corre e mostra quanto falta. */
+/** Na Caçada e na tela Heróis: desliga as trocas enquanto o intervalo corre e mostra quanto falta. */
 export function showOrderWait(root: HTMLElement, ms: number): void {
   const seconds = Math.ceil(ms / 1000);
-  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-do="move"]:not([data-edge])')) button.setAttribute("aria-disabled", String(seconds > 0));
-  for (const note of root.querySelectorAll<HTMLElement>("[data-wait]")) writeText(note, seconds > 0 ? `troca em ${seconds}\u00a0s` : "");
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-do="move"]:not([data-edge]),[data-do="team"]:not([disabled])')) button.setAttribute("aria-disabled", String(seconds > 0));
+  for (const note of root.querySelectorAll<HTMLElement>("[data-wait]")) {
+    writeText(note, seconds > 0 ? `troca em ${seconds}\u00a0s` : "");
+    note.hidden = seconds <= 0;
+  }
 }
 
 /** Arrastar um herói sobre outro troca os dois de lugar. */

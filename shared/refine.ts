@@ -1,6 +1,6 @@
 // Refino: ouro e essência deixam a peça que o herói usa mais forte, de +1 a +7. A peça nunca se perde.
 import { LEVEL_GOLD, rankOf, slotsOf, type ClassId, type Slot } from "./catalog.js";
-import { heroOf, nextRandom, RuleError, type GameState, type Worn } from "./state.js";
+import { heroOf, holdFight, nextRandom, RuleError, type GameState, type Worn } from "./state.js";
 
 /** Chance de cada nível, do +1 ao +7, em porcentagem. */
 export const REFINE_CHANCES: readonly number[] = [100, 100, 90, 80, 60, 45, 30];
@@ -42,6 +42,7 @@ export function refine(state: GameState, cls: ClassId, slot: Slot): RefineResult
   if (state.essence < essence) throw new RuleError("essence", "Falta essência para refinar.");
   state.gold -= gold;
   state.essence -= essence;
+  holdFight(state);
   const success = nextRandom(state) * 100 < refineChance(worn);
   const after = success ? plus + 1 : plusAfterFail(plus);
   if (after) worn.plus = after;

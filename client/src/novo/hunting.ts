@@ -47,13 +47,17 @@ export function huntFrame(view: GameView): string {
     ${noAir ? `<p class="need">Sem elixir para o andar ${hunt.floor}: ${AIR_LOSS}</p>` : ""}`;
 }
 
-/** A visão com o andar da luta encenada, para o mapa e o texto do quadro andarem junto com a cena. */
+/** A visão com a caçada encenada, para o mapa e o texto do quadro andarem junto com a cena, também na entrada e na saída do boss. */
 export function onScene(view: GameView, staged: Shown | null): GameView {
-  if (!staged || staged.stage === BOSS_STAGE || view.activity === "training") return view;
-  const { id } = view.hunt;
+  if (!staged || view.activity === "training") return view;
+  const { id } = staged.hunt;
   const cleared = Math.max(view.cleared[id] ?? 0, staged.beaten);
-  return { ...view, hunt: { ...view.hunt, floor: staged.pin }, cleared: { ...view.cleared, [id]: cleared } };
+  return { ...view, hunt: { ...staged.hunt, floor: staged.pin }, cleared: { ...view.cleared, [id]: cleared } };
 }
+
+/** A cena já voltou do boss e o servidor ainda não contou o fim da luta. */
+export const isPastBoss = (view: GameView, staged: Shown | null): boolean =>
+  staged !== null && view.activity === "dungeon" && view.hunt.challenge && !staged.hunt.challenge;
 
 /** O botão do elixir diz o que importa: as doses que restam ou o dano que se perde sem uma. */
 function elixirButton({ hunt, elixirs, autoElixir }: GameView): string {
@@ -66,7 +70,8 @@ function elixirButton({ hunt, elixirs, autoElixir }: GameView): string {
   return toggle(autoElixir && doses > 0, `${flask(null, "elixir", grade ?? gradeFor(def, hunt.floor))}${state}${loss}`, "auto-elixir", "auto-elixir", `data-on="${!autoElixir}" title="${doses ? "Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar" : "Sem Elixir de Proteção para este andar. Crie na Alquimia."}"`, { off: !doses });
 }
 
-export function huntControls(view: GameView): string {
+/** `frozen`: no servidor a luta com o boss ainda não acabou, e uma ordem agora perderia a chave. */
+export function huntControls(view: GameView, frozen = false): string {
   const { hunt, activity } = view;
   const order = (action: string, label: string, look: ButtonLook = {}) => button(label, action, action, look);
   const size = toggle(wide, wide ? `${orderIcon("narrow")}Reduzir` : `${orderIcon("widen")}Expandir`, "widen", "widen", 'title="Mostrar a luta na largura toda, sem o inventário"');
@@ -75,13 +80,13 @@ export function huntControls(view: GameView): string {
   if (activity === "training") return size + order("return", `${art("dungeon")}Entrar: ${huntById(hunt.id).name}`, { kind: "main" }) + order("change", `${art("dungeon")}Escolher outra masmorra`);
   if (hunt.summon) return `${size}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da luta"' })}`;
   const locked = `Travado no andar ${hunt.home}`;
-  const off = hunt.challenge;
+  const off = hunt.challenge || frozen;
   const air = hasHeavyAir(huntById(hunt.id)) ? elixirButton(view) : "";
   // O mapa vem depois dos botões: toma uma linha inteira, embaixo deles.
   return `${size}
     ${hunt.locked ? order("lock", `${orderIcon("locked")}Travado`, { on: true, off, attrs: `title="${locked}" aria-label="${locked}"` }) : order("lock", `${orderIcon("unlocked")}Travar`, { on: false, off, attrs: 'title="Ficar neste andar"' })}
     ${order("change", `${art("dungeon")}Trocar de masmorra`)}${air}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da masmorra"' })}
-    ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor)}`;
+    ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor, { frozen })}`;
 }
 
 // ---------- painéis ----------
@@ -102,15 +107,16 @@ export function huntDock(view: GameView): string {
 const stageOf = ({ floor, stage, waves }: Hud): string =>
   stage === BOSS_STAGE ? "Boss" : `Andar ${floor} de ${FLOORS} · ${stage >= waves ? "chefe" : `onda ${stage + 1} de ${waves}`}`;
 
-function paintFrame(view: GameView): void {
-  paint(byId("hunt-frame"), huntFrame(view));
-  paint(byId("hunt-controls"), huntControls(view));
+function paintFrame(view: GameView, staged: Shown | null): void {
+  const seen = onScene(view, staged);
+  paint(byId("hunt-frame"), huntFrame(seen));
+  paint(byId("hunt-controls"), huntControls(seen, isPastBoss(view, staged)));
 }
 
 /** Escreve a vida, as recargas e a onda da luta encenada; sem ela, as que o servidor mandou. Só mexe no que mudou. */
 export function showVitals(view: GameView, staged: Shown | null): void {
   if (view.activity !== "dungeon") return;
-  if (staged) paintFrame(onScene(view, staged)); // antes do texto da onda, que é escrito dentro do quadro
+  if (staged) paintFrame(view, staged); // antes do texto da onda, que é escrito dentro do quadro
   writeText(byId("hunt-frame").querySelector("[data-stage]"), staged ? stageOf(staged) : view.hunt.challenge ? "Boss" : `Andar ${view.hunt.floor} de ${FLOORS} · ${stageName(view.hunt).toLowerCase()}`);
   showHeroes(byId("dock"), staged?.lives ?? livesOf(view), staged?.waits);
 }
@@ -124,7 +130,7 @@ export function renderHunting(store: Store, still: boolean, staged: Shown | null
   area.hidden = !still;
   area.setAttribute("style", backdrop(view.hunt.id));
   if (still) paint(area, view.activity === "training" ? trainingList(view, 1.3) : view.activity === "idle" ? gateScene(view) : dungeonNumbers(view));
-  paintFrame(onScene(view, still ? null : staged));
+  paintFrame(view, still ? null : staged);
   paint(byId("dock"), huntDock(view));
   huntBag(byId("hunt-bag"), view);
   paint(byId("analyzer"), analyzer(view));
