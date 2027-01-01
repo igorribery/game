@@ -1,7 +1,7 @@
-// Forja: fazer peças com material das masmorras, fundir peças iguais em uma da raridade seguinte, ou refinar a que está em uso.
+// Forja: fazer peças com material das masmorras, fundir peças em uma da raridade seguinte, ou refinar uma delas.
 import { CLASS_IDS, CLASSES, FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, PIECES, placeName, placeOf, rankOf, slotAt, TIERS, type ClassId, type Kind, type Place, type Rank, type Tier } from "../../../shared/catalog.js";
 import { boostCost, boostPoints, fuseChance, fuseCost, maxBoost, piecesToFuse, PITY_POINTS, type FuseResult } from "../../../shared/items.js";
-import { bestLevel } from "../../../shared/state.js";
+import { bestLevel, type Worn } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { canCraft, CRAFT_CAP } from "../../../shared/work.js";
 import { heroIn } from "./classes.js";
@@ -9,16 +9,20 @@ import { paintParts } from "./dom.js";
 import { showFused } from "./fuse-result.js";
 import { decimal, whole } from "./format.js";
 import { art } from "./icons.js";
+import { guarantee } from "./guarantee.js";
+import { MIX_FRAME, mixAction, mixParts, resetMix } from "./mix.js";
 import { goTo } from "./nav.js";
 import { pieceHead, pieceStats } from "./piece-info.js";
 import { DOLL, placesOf } from "./pieces.js";
-import { pickRefine, refineAction, refineParts, REFINE_FRAME, resetRefine } from "./refine.js";
+import { pickRefine, pickStored, refineAction, refineParts, REFINE_FRAME, resetRefine } from "./refine.js";
 import { itemIcon, itemName, stackSlot, stillSlot } from "./slots.js";
 import type { Store } from "./store.js";
 import { materialIcon, portrait, say, screenTitle, sendItem, toggle, type Tab, tags, button } from "./ui.js";
 import { boardTitle, costTile, goldTile, handleWork, recipeSheet, resetCount, skillBar, typeCount } from "./workshop.js";
 
 let mode: "make" | "fuse" | "refine" = "make";
+/** Na Fusão: dez peças quaisquer viram uma sorteada, em vez de peças iguais virarem a mesma. */
+let mixing = false;
 /** Nulo: ainda na peça sugerida, a primeira do time. */
 let picked: Kind | null = null;
 let tier: Tier = 0;
@@ -30,7 +34,9 @@ const CELESTIAL = (TIERS.length - 1) as Tier;
 /** Outra conta começa na peça sugerida. */
 export function resetForge(): void {
   mode = "make";
+  mixing = false;
   resetRefine();
+  resetMix();
   picked = null;
   tier = 0;
   boost = 0;
@@ -49,6 +55,7 @@ export function openRecipe(nextKind: Kind, nextTier: Tier): void {
 export function openForgeWith(nextKind: Kind, nextTier: Tier): void {
   picked = nextKind;
   mode = "fuse";
+  mixing = false;
   tier = nextTier;
   boost = 0;
   goTo("forge");
@@ -60,13 +67,20 @@ export function openRefine(cls: ClassId, place: Place): void {
   goTo("forge");
 }
 
+/** Abre o Refino já com esta peça guardada. */
+export function openRefineWith(piece: Worn): void {
+  mode = "refine";
+  pickStored(piece);
+  goTo("forge");
+}
+
 const FRAME = `<section class="box pieces"><header>${screenTitle("Peça", "Forja: peça", true)}<div class="rail" role="group" aria-label="O que fazer" data-part="modes"></div></header>
     <div class="in"><div class="tile"><h3>Herói</h3><div class="classes" role="group" aria-label="Vocação" data-part="classes"></div></div>
       <div class="tile"><h3>Peça</h3><div class="places" role="group" aria-label="Espaço" data-part="places"></div></div>
       <div class="tile"><h3>Nível</h3><div class="rail ranks" role="group" aria-label="Nível do item" data-part="ranks"></div></div>
       <div class="tile"><h3>Raridade</h3><div class="rail tiers" role="group" aria-label="Raridade" data-part="tiers"></div></div>
       <div class="tile fill" data-part="about"></div></div></section>
-  <section class="box recipe"><header><h2 data-part="title"></h2></header><div class="in" data-part="recipe"></div></section>
+  <section class="box recipe"><header><h2 data-part="title"></h2><div class="rail" role="group" aria-label="Tipo de fusão" data-part="fusions"></div></header><div class="in" data-part="recipe"></div></section>
   <section class="box work"><header><h2 data-part="board-title"></h2></header><div class="in" data-part="board"></div></section>`;
 
 /** O maior nível de item que o herói da classe já usa. */
@@ -143,19 +157,6 @@ function missingToFuse(view: GameView, kind: Kind): string {
 const boostRow = (): string => Array.from({ length: maxBoost(tier) + 1 }, (_, i) =>
   toggle(i === boost, i ? `+${decimal(boostPoints(tier, i))}% ${art("essence", true)}${whole(boostCost(tier, i))}` : "sem", `boost-${i}`, "boost", `data-boost="${i}"`)).join("");
 
-/** Quadro da proteção: cada erro enche um trecho da barra, e com ela cheia o próximo acerto é certo. */
-function guarantee(pity: number, chance: number, of: Tier, level: number): string {
-  const total = TIERS[(of - 1) as Tier].guarantee;
-  const done = Math.min(total, pity / PITY_POINTS);
-  const left = chance >= 100 ? 0 : total - done;
-  const name = `<b style="color:${TIERS[of].color}">${TIERS[of].name.toUpperCase()}</b>`;
-  const bar = Array.from({ length: total }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("");
-  return `<div class="pity" title="Cada erro soma ${PITY_POINTS}% na próxima tentativa. Acertou, a barra zera.">
-    <header><h3><i aria-hidden="true">★</i>Garantia</h3><small>nível ${level}</small><output>${done}/${total}</output></header>
-    <div class="pity-bar" aria-hidden="true">${bar}</div>
-    <p>${left ? `Mais ${left} ${left > 1 ? "erros" : "erro"} e vem ${name} garantido` : `A próxima vem ${name} garantido`}</p></div>`;
-}
-
 function fusePanel(view: GameView, kind: Kind): string {
   const owned = view.bag[kind][tier];
   const { fuseScales } = TIERS[tier];
@@ -195,26 +196,30 @@ export const forgeTab: Tab = {
     const kind = kindNow(view), shown = tier, fused = onlyFused(kind);
     const modeButton = (id: typeof mode, label: string) => toggle(mode === id, label, `mode-${id}`, "mode", `data-mode="${id}"`);
     const modes = modeButton("make", "Criar") + modeButton("fuse", "Fusão") + modeButton("refine", "Refinar");
-    const board = { "board-title": boardTitle(view, "forge"), board: skillBar(view, "forge") };
-    if (mode === "refine") return paintParts(root, REFINE_FRAME, { modes, ...refineParts(view), ...board });
+    if (mode === "refine") return paintParts(root, REFINE_FRAME, { modes, ...refineParts(view) });
+    const fusions = mode === "fuse" ? toggle(!mixing, "Iguais", "fusion-same", "fusion") + toggle(mixing, "Aleatória", "fusion-mix", "fusion", "data-mix") : "";
+    if (mode === "fuse" && mixing) return paintParts(root, MIX_FRAME, { modes, fusions, ...mixParts(view) });
     paintParts(root, FRAME, {
-      modes,
+      modes, fusions,
       classes: classRow(view, PIECES[kind].cls), places: placeRow(view, kind, shown), ranks: rankRow(view, kind), tiers: tierRow(kind, shown), about: aboutPiece(view, kind, shown),
       title: fused ? TIERS[shown].name : mode === "make" ? "Receita" : "Fusão",
       recipe: fused ? onlyFusedPanel(kind, shown) : mode === "make" ? recipeSheet(view, { kind, tier: shown, count: 1 }, "Quantidade") : fusePanel(view, kind),
-      ...board,
+      "board-title": boardTitle(view, "forge"), board: skillBar(view, "forge"),
     });
     effect = "";
   },
   async handle(action, data, store) {
     const view = store.view!;
     if (action === "mode") mode = data.mode as typeof mode;
+    else if (action === "fusion") mixing = data.mix !== undefined;
     else if (mode === "refine" && (await refineAction(action, data, store))) return;
+    else if (mode === "fuse" && mixing && (await mixAction(action, data, store))) return;
     else if (action === "class") picked = firstOf(view, data.cls as ClassId);
     else if (action === "kind") picked = Number(data.kind);
     else if (action === "tier") tier = Number(data.tier) as Tier;
     else if (action === "to-fuse") {
       mode = "fuse";
+      mixing = false;
       tier = (tier - 1) as Tier;
     } else if (action === "boost") {
       boost = Number(data.boost);

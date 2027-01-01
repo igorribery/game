@@ -13,7 +13,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats, type Stats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 27;
+export const STATE_VERSION = 28;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -698,12 +698,12 @@ export function challengeBoss(state: GameState, id: HuntId, now: number): void {
   drinkAll(state);
 }
 
-/** Invoca um chefe da aba Chefes: gasta os abates do elemento, ou a invocação do Lord, vença ou não. */
+/** Invoca um chefe da aba Chefes: os abates do elemento, ou a invocação do Lord, só são gastos na vitória. */
 export function summonBoss(state: GameState, id: BossId, difficulty: Difficulty, now: number): void {
   if (!isBoss(id) || !isDifficulty(difficulty)) throw new RuleError("boss", "Chefe desconhecido.");
   if (state.activity === "dungeon" && state.hunt.summon) throw new RuleError("boss", "O grupo já está enfrentando um chefe.");
   if (state.activity === "dungeon" && state.hunt.challenge) throw new RuleError("boss", "O grupo está enfrentando o boss da masmorra.");
-  spendCall(state, id, difficulty);
+  assertCall(state, id, difficulty);
   const training = state.activity === "training";
   const { arena } = BOSSES[id];
   const back = state.hunt.summon?.back ?? { ...fromStart(state.hunt), challenge: false };
@@ -716,15 +716,20 @@ export function summonBoss(state: GameState, id: BossId, difficulty: Difficulty,
   refillPotions(state);
 }
 
-function spendCall(state: GameState, id: BossId, difficulty: Difficulty): void {
+/** O preço da invocação tem de estar na mão, mas ainda não é gasto. */
+function assertCall(state: GameState, id: BossId, difficulty: Difficulty): void {
   if (id === LORD) {
     if (!state.lordCalls[difficulty]) throw new RuleError("key", "Vença os 7 chefes nesta dificuldade para invocar o Lord.");
-    state.lordCalls[difficulty]!--;
     return;
   }
-  const { element } = BOSSES[id], { cost } = DIFFICULTIES[difficulty];
-  if ((state.souls[element] ?? 0) < cost) throw new RuleError("key", `Faltam abates de ${ELEMENTS[element].name} para invocar.`);
-  state.souls[element]! -= cost;
+  const { element } = BOSSES[id];
+  if ((state.souls[element] ?? 0) < DIFFICULTIES[difficulty].cost) throw new RuleError("key", `Faltam abates de ${ELEMENTS[element].name} para invocar.`);
+}
+
+/** Cobra a invocação de um chefe vencido. */
+export function spendCall(state: GameState, id: BossId, difficulty: Difficulty): void {
+  if (id === LORD) state.lordCalls[difficulty]!--;
+  else state.souls[BOSSES[id].element]! -= DIFFICULTIES[difficulty].cost;
 }
 
 const wornBy = (hero: Hero): Worn[] => Object.values(hero.gear).filter((worn) => worn !== undefined);

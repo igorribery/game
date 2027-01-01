@@ -6,6 +6,7 @@ import { abilityCard } from "./abilities.js";
 import { bossChestCard } from "./boss-chest.js";
 import { CLASSES, PIECES, SKILLS, TIERS, type ClassId, type Kind, type Tier, type WandId } from "../../../shared/catalog.js";
 import { ownedOf } from "../../../shared/items.js";
+import { piecePrice } from "../../../shared/prices.js";
 import type { GameView } from "../../../shared/view.js";
 import { trainedBy, WAND_SIZES, wandName } from "../../../shared/wands.js";
 import { heroIn } from "./classes.js";
@@ -32,7 +33,7 @@ function pieceCard(view: GameView, kind: Kind, tier: Tier, plus = 0, equips = fa
   const owned = ownedOf(view, { kind, tier, plus });
   return `${head(`<span class="slot" style="--c:${TIERS[tier].color}">${itemIcon(kind, tier)}</span>`, name + plusText(plus), `${tierName(tier)} · nível ${level} · ${CLASSES[cls].name}`)}
     ${pieceStats({ kind, tier, plus }, inUse ? undefined : hero)}
-    ${tags(inUse ? `Em uso: ${CLASSES[cls].name}` : "", `Guardadas: ${whole(owned)}`, !inUse && hero ? `Comparado com o ${CLASSES[cls].name}` : "")}
+    ${tags(inUse ? `Em uso: ${CLASSES[cls].name}` : "", `Guardadas: ${whole(owned)}`, `Vale ${whole(piecePrice(kind, tier))} de ouro`, !inUse && hero ? `Comparado com o ${CLASSES[cls].name}` : "")}
     ${equips && owned && !inUse ? equipButton(view, { kind, tier, plus }, true) : ""}`;
 }
 

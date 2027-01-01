@@ -135,6 +135,10 @@ test("no request creates gold, items or levels", async () => {
     ["/equip", { cls: "mage", kind: 49, tier: 6 }],
     ["/fuse", { kind: 49, tier: 1, boost: 0, all: false }],
     ["/fuse", { kind: 49, tier: 1, boost: -4, all: false }],
+    ["/mix", { tier: 1, picks: [{ kind: 49, count: 10 }] }],
+    ["/mix", { tier: 1, picks: [{ kind: 49, count: 20 }, { kind: 49, count: -10 }] }],
+    ["/mix", { tier: 0, picks: [{ kind: "__proto__", count: 10 }] }],
+    ["/mix", {}],
     ["/unequip", { cls: "mage", slot: 0 }],
     ["/unequip", { cls: "warrior", slot: 0 }],
     ["/forge", { kind: 49, tier: 0, count: 1 }],
@@ -169,6 +173,19 @@ test("legendary pieces ask for confirmation", async () => {
     assert.equal(refused.body.details.code, "confirm");
     assert.equal((await p.call(path, { kind: 0, tier: 3, ...body, confirm: true })).status, 200);
   }
+});
+
+test("the random fusion answers with the piece that came, and asks first for rare ones", async () => {
+  const p = await player();
+  await edit(p.userId, (s) => { s.gold = 1e6; s.bag[0][0] = 10; s.bag[0][2] = 10; s.pity[0][0] = 25; });
+  const picks = [{ kind: 0, count: 10 }];
+  const done = await p.call("/mix", { tier: 0, picks });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.game.bag[done.body.result.kind][1], 1);
+  assert.equal(done.body.game.gold, 1e6 - 40);
+  const refused = await p.call("/mix", { tier: 2, picks });
+  assert.deepEqual([refused.status, refused.body.details.code], [409, "confirm"]);
+  assert.equal((await p.call("/mix", { tier: 2, picks, confirm: true })).status, 200);
 });
 
 test("a worn piece is refined for its price, and selling a refined one asks first", async () => {
@@ -320,4 +337,16 @@ test("a boss chest hides its piece until opened, and the same request opens it o
   assert.equal((await p.call("/open", order)).body.game.bossChests.length, 1);
   assert.deepEqual((await p.call("/open", { all: true })).body.result, [{ kind: 0, tier: 3 }]);
   assert.equal((await p.call("/open", { all: true })).status, 400);
+});
+
+test("a stored piece is refined without wearing it, and materials sell for their price", async () => {
+  const p = await player("warrior");
+  await edit(p.userId, (s) => { s.gold = 1000; s.bag[0][0] = 2; s.materials.horn = 3; s.materials.heart = 1; });
+  const done = await p.call("/refine", { kind: 0, tier: 0, plus: 0 });
+  assert.deepEqual([done.status, done.body.result, done.body.game.bag[0][0], done.body.game.refined], [200, { success: true, plus: 1 }, 1, [{ kind: 0, tier: 0, plus: 1 }]]);
+  const sold = await p.call("/sell-material", { id: "horn", count: 2 });
+  assert.deepEqual([sold.status, sold.body.result, sold.body.game.gold, sold.body.game.materials.horn], [200, 10, 1000 - 5 + 10, 1]);
+  assert.equal((await p.call("/sell-material", { id: "horn", count: 2 })).status, 400);
+  assert.equal((await p.call("/sell-material", { id: "heart", count: 1 })).status, 409);
+  assert.equal((await p.call("/sell-material", { id: "heart", count: 1, confirm: true })).body.game.materials.heart, 0);
 });

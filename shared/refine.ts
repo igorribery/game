@@ -1,5 +1,6 @@
-// Refino: ouro e essência deixam a peça que o herói usa mais forte, de +1 a +7. A peça nunca se perde.
+// Refino: ouro e essência deixam uma peça, em uso ou guardada, mais forte, de +1 a +7. A peça nunca se perde.
 import { LEVEL_GOLD, rankOf, slotsOf, type ClassId, type Slot } from "./catalog.js";
+import { assertAvailable, store, take } from "./items.js";
 import { heroOf, holdFight, nextRandom, RuleError, type GameState, type Worn } from "./state.js";
 
 /** Chance de cada nível, do +1 ao +7, em porcentagem. */
@@ -30,21 +31,36 @@ export interface RefineResult {
   plus: number;
 }
 
-/** Uma tentativa na peça que o herói está usando. */
-export function refine(state: GameState, cls: ClassId, slot: Slot): RefineResult {
-  const hero = heroOf(state, cls);
-  const worn = slotsOf(cls).includes(slot) ? hero.gear[slot] : undefined;
-  if (!worn) throw new RuleError("empty", "Não há peça nesse espaço.");
-  const { plus = 0 } = worn;
+/** Cobra uma tentativa e sorteia o resultado. Quem chama põe o refino novo na peça. */
+function attempt(state: GameState, piece: Worn): RefineResult {
+  const { plus = 0 } = piece;
   if (plus >= MAX_PLUS) throw new RuleError("refine", `+${MAX_PLUS} é o refino máximo.`);
-  const { gold, essence } = refineCost(worn);
+  const { gold, essence } = refineCost(piece);
   if (state.gold < gold) throw new RuleError("gold", "Falta ouro para refinar.");
   if (state.essence < essence) throw new RuleError("essence", "Falta essência para refinar.");
   state.gold -= gold;
   state.essence -= essence;
   holdFight(state);
-  const success = nextRandom(state) * 100 < refineChance(worn);
-  const after = success ? plus + 1 : plusAfterFail(plus);
-  if (after) worn.plus = after;
-  return { success, plus: after };
+  const success = nextRandom(state) * 100 < refineChance(piece);
+  return { success, plus: success ? plus + 1 : plusAfterFail(plus) };
+}
+
+/** Uma tentativa na peça que o herói está usando. */
+export function refine(state: GameState, cls: ClassId, slot: Slot): RefineResult {
+  const hero = heroOf(state, cls);
+  const worn = slotsOf(cls).includes(slot) ? hero.gear[slot] : undefined;
+  if (!worn) throw new RuleError("empty", "Não há peça nesse espaço.");
+  const result = attempt(state, worn);
+  if (result.plus) worn.plus = result.plus;
+  return result;
+}
+
+/** Uma tentativa em uma peça guardada, de qualquer nível. Só uma sai da pilha. */
+export function refineStored(state: GameState, { kind, tier, plus = 0 }: Worn): RefineResult {
+  const piece = { kind, tier, plus };
+  assertAvailable(state, piece, 1);
+  const result = attempt(state, piece);
+  take(state, piece, 1);
+  store(state, { ...piece, plus: result.plus });
+  return result;
 }

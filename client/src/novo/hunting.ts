@@ -30,7 +30,7 @@ export function toggleWide(): void {
 
 // ---------- quadros ----------
 function floorNote({ floor, home, locked, wins, need, falls, challenge, summon }: GameView["hunt"]): string {
-  if (summon) return "Luta com um chefe. Sair agora perde a invocação.";
+  if (summon) return "Luta com um chefe. A invocação só é gasta se vencer.";
   if (challenge) return "Luta com o boss. Sair ou trocar de masmorra agora perde a chave.";
   const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} chefes para subir.` : floor === FLOORS ? "Último andar." : "Vença o chefe para subir.";
   return falls ? `${progress} Caiu ${falls} de ${FALLS_TO_RETREAT} vezes seguidas.` : progress;
@@ -118,7 +118,7 @@ export function showVitals(view: GameView, staged: Shown | null): void {
   if (view.activity !== "dungeon") return;
   if (staged) paintFrame(view, staged); // antes do texto da onda, que é escrito dentro do quadro
   writeText(byId("hunt-frame").querySelector("[data-stage]"), staged ? stageOf(staged) : view.hunt.challenge ? "Boss" : `Andar ${view.hunt.floor} de ${FLOORS} · ${stageName(view.hunt).toLowerCase()}`);
-  showHeroes(byId("dock"), staged?.lives ?? livesOf(view), staged?.waits);
+  showHeroes(byId("dock"), staged?.lives ?? livesOf(view), staged?.waits, staged?.mutes);
 }
 
 /** `still`: sem a luta desenhada, porque o time treina ou o modo energia está ligado. */

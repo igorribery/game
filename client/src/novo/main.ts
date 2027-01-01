@@ -27,7 +27,7 @@ import { useSupply } from "./supply-use.js";
 import { followDrag, showOrderWait } from "./hunt-heroes.js";
 import { orderWait } from "../../../shared/state.js";
 import { pathOf, screenAt } from "./routes.js";
-import { resetAmount } from "./shop.js";
+import { resetShop } from "./shop.js";
 import { createStore, type Status } from "./store.js";
 import { setupTips } from "./tips.js";
 import { equipPiece } from "./gear.js";
@@ -190,7 +190,7 @@ function forgetAccount(): void {
   village = null;
   resetBag();
   resetForge();
-  resetAmount();
+  resetShop();
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
 }
 

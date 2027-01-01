@@ -18,8 +18,8 @@ export async function changeTeam(store: Store, cls: ClassId): Promise<void> {
   const view = store.view!;
   const { team } = view;
   const { activity, hunt } = view;
-  const loses = hunt.summon ? "a invocação" : "a chave";
-  if (activity === "dungeon" && hunt.challenge && !(await confirmed(`O time está em luta. Mudar o time agora abandona a luta e perde ${loses}. Mudar?`, "Abandonar o boss"))) return;
+  const loses = hunt.summon ? "" : " e perde a chave";
+  if (activity === "dungeon" && hunt.challenge && !(await confirmed(`O time está em luta. Mudar o time agora abandona a luta${loses}. Mudar?`, "Abandonar o boss"))) return;
   let next: ClassId[];
   if (team.includes(cls)) next = team.filter((one) => one !== cls);
   else if (team.length < MAX_TEAM) next = [...team, cls];

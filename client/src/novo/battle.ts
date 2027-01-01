@@ -86,8 +86,12 @@ export interface Hud {
 export type Recharges = Partial<Record<AbilityId, number>>;
 
 /** O que os painéis mostram além da cena: segundos que faltam para cada habilidade, também as que ele acabou de deixar. */
+export type Mutes = Partial<Record<ClassId, number>>;
+
 export interface Shown extends Hud {
   waits: Partial<Record<ClassId, Recharges>>;
+  /** Segundos de silêncio que faltam a cada herói atingido. */
+  mutes: Mutes;
 }
 
 export interface Impact {
@@ -175,6 +179,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let lives: Lives = {};
   /** Momento em que cada habilidade fica pronta. */
   let readyAt: Partial<Record<ClassId, Recharges>> = {};
+  /** Até quando cada herói está silenciado. */
+  let mutedUntil: Mutes = {};
   let place = "";
   let waves = 0;
   let boss: Hud["boss"] = null;
@@ -223,6 +229,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
     // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
     if (!vitals.length) readyAt = {};
+    mutedUntil = {};
     for (const [i, { cls, powers }] of force.strikers.entries()) {
       for (const [id, left] of Object.entries(vitals[i]?.ready ?? {}) as [AbilityId, number][]) {
         // A luta não fala das que ficaram de fora. Na cena nova, também as levadas já chegam recarregando.
@@ -262,6 +269,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   const waits = (): Shown["waits"] =>
     Object.fromEntries(Object.entries(readyAt).map(([cls, times]) => [cls, Object.fromEntries(Object.entries(times).map(([id, at]) => [id, Math.max(0, at - now)]))]));
+
+  const mutes = (): Mutes => Object.fromEntries(Object.entries(mutedUntil).filter(([, until]) => until > now).map(([cls, until]) => [cls, until - now]));
 
   function advance(): void {
     now += STEP;
@@ -442,7 +451,10 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     mobs.push(...arrived);
     return [
       { at: at - WARNING_SECONDS, play: () => scene.warn(BOSS_SKILLS[skill].name, foe.element, [mobs[0]]) },
-      { at, play: () => scene.bossSkill(skill, mobs[0], caught.map(({ hero, lasts }) => ({ cls: heroes[hero].cls, lasts })), arrived) },
+      { at, play: () => {
+        if (skill === "silence") for (const { hero, lasts } of caught) mutedUntil[heroes[hero].cls] = now + lasts;
+        scene.bossSkill(skill, mobs[0], caught.map(({ hero, lasts }) => ({ cls: heroes[hero].cls, lasts })), arrived);
+      } },
     ];
   }
 
@@ -493,7 +505,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
     },
-    shown: () => view && { ...hud(), waits: waits() },
+    shown: () => view && { ...hud(), waits: waits(), mutes: mutes() },
     reset() {
       view = null;
       cues = [];

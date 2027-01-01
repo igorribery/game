@@ -7,7 +7,8 @@ import { MARCH_PART } from "../../shared/balance.js";
 import type { ClassId } from "../../shared/catalog.js";
 import { FLOORS, HUNTS, stagesOn, huntById } from "../../shared/dungeons.js";
 import { equip, equipBest, fuse, unequip } from "../../shared/items.js";
-import { refine } from "../../shared/refine.js";
+import { mix } from "../../shared/mix.js";
+import { refine, refineStored } from "../../shared/refine.js";
 import { addHero, challengeBoss, drinkPotion, fightNow, heroOf, orderWait, RuleError, setAutoElixir, setAutoPotions, setHunt, setOrder, setTeam, startTraining, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 import { newGame } from "./plain.js";
@@ -135,8 +136,10 @@ const CHANGES: [string, (s: GameState) => void, (s: GameState) => void][] = [
   ["taking a piece off", () => {}, (s) => { for (const slot of Object.keys(s.heroes[0].gear)) unequip(s, "warrior", Number(slot) as never); }],
   ["wearing a piece", (s) => { s.bag[s.heroes[0].gear[0]!.kind][5] = 1; }, (s) => equip(s, "warrior", s.heroes[0].gear[0]!.kind, 5)],
   ["wearing the best", (s) => { s.bag[s.heroes[0].gear[0]!.kind][5] = 1; }, (s) => equipBest(s)],
+  ["refining a stored piece", (s) => { s.gold = 1e6; s.bag[0][0] = 1; }, (s) => { refineStored(s, { kind: 0, tier: 0 }); }],
   ["refining", (s) => { s.gold = 1e6; }, (s) => { for (let i = 0; i < 4; i++) refine(s, "warrior", 0); }],
   ["fusing", (s) => { s.gold = 1e6; s.bag[0][0] = 50; }, (s) => { fuse(s, 0, 0, 0, true); }],
+  ["fusing random pieces", (s) => { s.gold = 1e6; s.bag[0][0] = 50; }, (s) => { mix(s, 0, [{ kind: 0, count: 10 }]); }],
   ["drinking a potion", (s) => { s.potions.attack_fisico_2 = 1; }, (s) => drinkPotion(s, "warrior", "attack_fisico_2")],
   ["turning automatic potions on", (s) => { s.potions.attack_fisico_2 = 1; }, (s) => setAutoPotions(s, "warrior", true)],
 ];
@@ -153,7 +156,7 @@ for (const [name, prepare, change] of CHANGES) {
     assert.deepEqual(changed.hunt, plain.hunt);
     assert.equal(changed.held, undefined);
     assert.ok(Object.values(heroOf(changed, "warrior").buffs).every(({ waits }) => !waits));
-    if (name !== "fusing") assert.notDeepEqual(fightNow(changed).damage, fightNow(plain).damage, "na próxima já vale");
+    if (!name.startsWith("fusing")) assert.notDeepEqual(fightNow(changed).damage, fightNow(plain).damage, "na próxima já vale");
   });
 }
 

@@ -453,3 +453,16 @@ test("the scene warns before each boss skill, shows whom it caught and brings th
   assert.ok(called.every((mob: unknown) => t.of("kill").some((c) => c.args[0] === mob)));
   assert.ok(skills.some((c) => c.args[0] === "push" && c.args[2].length === 3));
 });
+
+test("a silenced hero shows the seconds left, and the silence does not reach the next fight", () => {
+  const t = setup();
+  t.battle.setView(viewOf(["warrior", "mage", "archer"], 60, 10, "sewer", { challenge: true }), null);
+  const silenced = () => t.of("bossSkill").findLast((c) => c.args[0] === "silence");
+  assert.deepEqual(t.battle.shown()!.mutes, {});
+  for (let i = 0; i < 600 && !silenced(); i++) t.run(TICK);
+  const caught: { cls: ClassId; lasts: number }[] = silenced()!.args[2];
+  assert.deepEqual(Object.keys(t.battle.shown()!.mutes).sort(), caught.map(({ cls }) => cls).sort());
+  for (const { cls, lasts } of caught) assert.ok(Math.abs(t.battle.shown()!.mutes[cls]! - lasts) < 0.2);
+  t.battle.jump(viewOf(["warrior", "mage", "archer"], 60, 9, "sewer"));
+  assert.deepEqual(t.battle.shown()!.mutes, {});
+});

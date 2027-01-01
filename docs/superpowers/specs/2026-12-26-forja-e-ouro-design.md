@@ -197,7 +197,7 @@ O preço cresce junto com o ouro dos monstros, então o elixir pesa igual no com
 
 - **Venda:** 2, 8, 30, 130, 700, 5.000 e 40.000 de ouro, do Comum ao Celestial. É cerca de 2% do valor de hoje.
 - **Desmontar:** devolve um quarto do material da receita, além da essência de hoje. Mítico e acima devolvem como um Lendário.
-- Material não se vende para o jogo.
+- ~~Material não se vende para o jogo.~~ Mudou em 2027-01-01 (issue 15): a Loja compra peças e materiais. Preços em `shared/prices.ts`; desenho em `design/ux/loja-vender.md`.
 - Nada aqui se compra com dinheiro real.
 
 ## 11. Telas

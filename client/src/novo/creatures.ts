@@ -2,7 +2,6 @@
 import { bonusOf } from "../../../shared/buildings.js";
 import { BOSS_WORTH, captainPieceChance, dropFalloff, extractChance, GOLDEN_GOLD, GOLDEN_PIECES, KEY_CHANCE, materialChance } from "../../../shared/advance.js";
 import { matchup, mob } from "../../../shared/balance.js";
-import { BOSS_SKILLS, secondsOf, SUMMONED, type BossKit } from "../../../shared/boss-skills.js";
 import { ELEMENTS, ITEM_LEVELS, type Element } from "../../../shared/catalog.js";
 import { LIGHT_ON_DARK } from "../../../shared/defenses.js";
 import { bossEssence, FLOORS, floorWaves, foeOf, GOLDEN_RATE, goldenName, HUNT_TYPES, monsterIn, MONSTERS, powerOn, rankIn, wingAt, wingFoe, type HuntDef, type WingFoe } from "../../../shared/dungeons.js";
@@ -72,14 +71,6 @@ function elementCell(element: Element, foe: WingFoe): string {
 export const elementBlock = (foe: WingFoe): string =>
   `<h3>Elementos</h3><ul class="elements">${(Object.keys(ELEMENTS) as Element[]).map((element) => elementCell(element, foe)).join("")}</ul>`;
 
-/** As habilidades do boss, cada uma com o que muda de um para outro: os segundos ou quantos vêm. */
-export const skillBlock = ({ skills, might }: BossKit): string =>
-  `<h3>Habilidades</h3><ul class="boss-skills">${skills.map((id) => {
-    const { name, about } = BOSS_SKILLS[id];
-    const size = id === "summon" ? `${SUMMONED} monstros` : id === "push" ? "" : `${decimal(secondsOf(id, might))} s`;
-    return `<li title="${about}"><b>${name}</b><span>${about}</span>${size ? `<em class="tag">${size}</em>` : ""}</li>`;
-  }).join("")}</ul>`;
-
 // ---------- loot ----------
 const inside = (icon: string, name: string, chance: string): string => `${icon}<b>${name}</b><small>${chance}</small>`;
 const drop = (tip: string, ...parts: [string, string, string]): string => `<li title="${tip}">${inside(...parts)}</li>`;
@@ -120,5 +111,5 @@ export function creatureSheet(hunt: HuntDef, floor: number, view: GameView, chos
   const kind = kinds.includes(chosen as Kind) ? (chosen as Kind) : kinds[0];
   const creature = creatureOf(foe, kind);
   return `<div class="creatures" role="group" aria-label="Criaturas">${kinds.map((other) => card(creatureOf(foe, other), kind)).join("")}</div>
-    <h3>${creature.title}</h3>${statBlock(hunt, floor, creature, view)}${boss ? skillBlock(foe.boss!) : ""}${elementBlock(foe)}${lootBlock(hunt, floor, creature, view)}`;
+    <h3>${creature.title}</h3>${statBlock(hunt, floor, creature, view)}${elementBlock(foe)}${lootBlock(hunt, floor, creature, view)}`;
 }

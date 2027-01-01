@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { kindOf, slotsOf } from "../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, ownedOf, sell, unequip } from "../../shared/items.js";
-import { MAX_PLUS, plusAfterFail, refine, refineChance, refineCost, SAFE_PLUS } from "../../shared/refine.js";
+import { MAX_PLUS, plusAfterFail, refine, refineChance, refineCost, refineStored, SAFE_PLUS } from "../../shared/refine.js";
 import { RuleError, toFighter, type GameState } from "../../shared/state.js";
 import { withOldWork } from "./old-saves.js";
 import { newGame } from "./plain.js";
@@ -113,4 +113,27 @@ test("pieces above the hero's level go back to the inventory, keeping the refine
 test("a game saved before the refine starts with none", () => {
   const { refined: _none, ...saved } = newGame("warrior", 0, 1);
   assert.deepEqual(upgrade({ ...withOldWork(saved as GameState), version: 15 }).refined, []);
+});
+
+test("a stored piece is refined one at a time, even above the hero's level, and leaves the pile", () => {
+  const s = rich();
+  const high = kindOf(SWORD_SLOT, 5), worn = structuredClone(s.heroes[0].gear);
+  s.bag[high][2] = 3;
+  assert.deepEqual(refineStored(s, { kind: high, tier: 2 }), { success: true, plus: 1 });
+  assert.deepEqual([s.bag[high][2], s.refined, s.heroes[0].gear], [2, [{ kind: high, tier: 2, plus: 1 }], worn]);
+  assert.equal(s.gold, 1e12 - refineCost({ kind: high, tier: 2 }).gold);
+  s.refined = [{ kind: high, tier: 2, plus: 6 }, { kind: high, tier: 2, plus: 6 }];
+  const { plus } = refineStored(s, { kind: high, tier: 2, plus: 6 });
+  assert.ok(plus === 7 || plus === 5);
+  assert.deepEqual(s.refined.map((one) => one.plus).sort(), [6, plus].sort());
+});
+
+test("refining a stored piece refuses what is not there, the maximum and a missing price, changing nothing", () => {
+  const s = rich();
+  s.bag[SWORD][2] = 1;
+  s.refined = [{ kind: SWORD, tier: 2, plus: MAX_PLUS }];
+  const missing = [{ tier: 3 }, { plus: 2 }, { plus: MAX_PLUS }, { plus: -1 }, { plus: "1" as never }, { kind: 9999 }, { kind: undefined as never }, { tier: 1.5 as never }];
+  for (const change of missing) refusesUnchanged(s, () => refineStored(s, { kind: SWORD, tier: 2, ...change }));
+  s.gold = 149;
+  refusesUnchanged(s, () => refineStored(s, { kind: SWORD, tier: 2 }));
 });

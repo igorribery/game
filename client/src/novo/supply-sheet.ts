@@ -3,6 +3,7 @@
 import { CLASSES, ELEMENTS, PIECES, TIERS, type Tier } from "../../../shared/catalog.js";
 import { extractElement, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { POTIONS, type PotionId } from "../../../shared/potions.js";
+import { materialPrice } from "../../../shared/prices.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { canCraft, elixirRecipe, HORN_FROM_GRADE, LOT_DOSES, pieceRecipe, PIECE_RECIPES, type Recipe } from "../../../shared/work.js";
@@ -18,8 +19,10 @@ import { costTile, goldTile, huntsWith } from "./workshop.js";
 const SPOTS = 3;
 const ROWS = 4;
 
-const head = (icon: string, name: string, tag: string): string =>
-  `<div class="piece-head">${icon}<div><b>${name}</b><br><span class="tag">${tag}</span></div></div>`;
+const head = (icon: string, name: string, ...about: string[]): string =>
+  `<div class="piece-head">${icon}<div><b>${name}</b><br>${about.map((text) => `<span class="tag">${text}</span>`).join(" ")}</div></div>`;
+/** O que a Loja paga por um. */
+const worth = (id: MaterialId): string => `Vale ${whole(materialPrice(id))} de ouro`;
 const section = (title: string, body: string): string => `<div class="supply-part"><h3>${title}</h3>${body}</div>`;
 const where = (spots: string): string => `<div class="where">${spots}</div>`;
 const uses = (rows: readonly string[]): string => `<ul class="uses">${rows.join("")}</ul>`;
@@ -83,7 +86,7 @@ function materialUses(view: GameView, id: MaterialId): string[] {
 /** O Coração não cai em masmorra e só faz uma coisa: a ficha diz o que a Poção de XP dá e o que ela pede. */
 function heartSheet(view: GameView): string {
   const { level } = POTIONS.xp;
-  return `${head(materialIcon("heart"), MATERIALS.heart.name, "Material de alquimia")}
+  return `${head(materialIcon("heart"), MATERIALS.heart.name, "Material de alquimia", worth("heart"))}
     ${section("Faz a Poção de XP", `<div class="supply-stats">${stat("Ganha", amountOf("xp"), "de XP")}${stat("Dura", POTION_TIME, "de caçada")}${stat("Por herói", "1", "por dia")}</div>`)}
     ${section("Para criar uma", ingredients(view, POTIONS.xp))}
     <div class="row"><span class="tag">Alquimia ${level}</span></div>
@@ -98,7 +101,7 @@ function materialSheet(view: GameView, id: MaterialId, brief: boolean): string {
   const shown = open.length ? open.slice(-SPOTS) : hunts.slice(0, 1);
   const kind = id === "slime" || id === "horn" || extractElement(id) ? "Material de alquimia" : id === "scale" ? "Material de fusão" : "Material de forja";
   const rows = brief ? [] : materialUses(view, id);
-  return `${head(materialIcon(id), MATERIALS[id].name, kind)}
+  return `${head(materialIcon(id), MATERIALS[id].name, kind, worth(id))}
     ${section("Onde cai", where(spotRow(shown.map((hunt) => ({ id: hunt.id, name: hunt.name, note: `nível ${hunt.level}` })))))}
     ${rows.length ? section("O que você cria com ele", uses(rows)) : ""}`;
 }

@@ -6,14 +6,14 @@ import { MATERIALS } from "../../../shared/materials.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { firstWand } from "./boss-chest.js";
-import { elementBlock, skillBlock } from "./creatures.js";
+import { elementBlock } from "./creatures.js";
 import { paintParts } from "./dom.js";
 import { spotRow } from "./elixir-info.js";
 import { backdrop, miniBackdrop } from "./foes.js";
 import { odds, whole } from "./format.js";
 import { art, figure, gemIcon } from "./icons.js";
 import { goTo } from "./nav.js";
-import { bar, elementIcon, materialIcon, screenTitle, send, toggle, type Tab, button } from "./ui.js";
+import { bar, elementIcon, materialIcon, screenTitle, send, toggle, type Tab, tags, button } from "./ui.js";
 
 let viewed: BossId = BOSS_IDS[0];
 let difficulty: Difficulty = "easy";
@@ -87,7 +87,7 @@ function hunting(view: GameView, id: BossId): string {
 function sheet(view: GameView): string {
   const id = viewed, foe = bossFoe(id, difficulty);
   return `<div class="row apart"><h3>${MONSTERS[id]}${id === LORD ? ", Final Lord of the Elements" : `, chefe de ${ELEMENTS[BOSSES[id].element].name}`}</h3><span class="tag">Defesa ${Math.round(foe.defense * 100)}%</span></div>
-    <div class="rail" role="group" aria-label="Dificuldade">${difficulties()}</div>${id === LORD ? celestialWarning() + faces(view) : ""}${prizes(view, id)}${skillBlock(foe.boss!)}${hunting(view, id)}${elementBlock(foe)}`;
+    <div class="rail" role="group" aria-label="Dificuldade">${difficulties()}</div>${id === LORD ? celestialWarning() + faces(view) : ""}${prizes(view, id)}${hunting(view, id)}${elementBlock(foe)}`;
 }
 
 const fighting = (view: GameView): boolean => view.activity === "dungeon" && !!view.hunt.summon;
@@ -98,7 +98,7 @@ function goButton(view: GameView): string {
   if (view.activity === "dungeon" && view.hunt.challenge) return enter("summon", "O time está no boss da masmorra", true);
   const { ready } = progress(view, viewed);
   const cost = viewed === LORD ? "1 invocação" : `${whole(DIFFICULTIES[difficulty].cost)} abates`;
-  return enter("summon", `Invocar (${cost})`, !ready);
+  return enter("summon", `Invocar (${cost})`, !ready) + tags("Só gasta se vencer");
 }
 
 const FRAME = `<section class="box">${screenTitle("Chefes")}<div class="bosses" data-part="cards"></div></section>

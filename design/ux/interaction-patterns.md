@@ -46,7 +46,7 @@ Criados com os menus compactos (2026-12-26). Antes de inventar um padrão novo, 
 ## Diálogos
 - **Onde:** `openDialog` e `confirmed` em `ui.ts`, `askSwap` em `swap.ts`.
 - `Esc` sempre cancela. Ao fechar, o foco volta para quem abriu.
-- Pedem confirmação: vender, desmontar ou fundir de Lendário para cima, e a compra que gasta mais da metade do ouro.
+- Pedem confirmação: vender, desmontar ou fundir de Lendário para cima ou refinada, vender Coração Elemental, e a compra que gasta mais da metade do ouro.
 
 ## Navegação
 - **Onde:** `goTo` em `nav.ts`. Um prédio abre outro sem importar o arquivo principal.

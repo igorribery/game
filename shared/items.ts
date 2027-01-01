@@ -1,6 +1,7 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
 import { bonusOf, cents } from "./buildings.js";
-import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
+import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Rank, type Slot, type Tier } from "./catalog.js";
+import { piecePrice } from "./prices.js";
 import { heroOf, holdFight, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
 import { fusionBonus } from "./work.js";
@@ -31,24 +32,26 @@ const isSame = (a: Worn, b: Worn): boolean => a.kind === b.kind && a.tier === b.
 export const ownedOf = ({ bag, refined }: Pick<GameState, "bag" | "refined">, piece: Worn): number =>
   piece.plus ? refined.filter((one) => isSame(one, piece)).length : bag[piece.kind][piece.tier];
 
-function assertAvailable(state: GameState, piece: Worn, count: number): void {
+export function assertAvailable(state: GameState, piece: Worn, count: number): void {
   assertItem(piece.kind, piece.tier);
   if (!Number.isInteger(count) || count < 1) throw new RuleError("count", "Escolha uma quantidade válida.");
   if (ownedOf(state, piece) < count) throw new RuleError("count", "Você não tem tantas peças assim.");
 }
 
-function store(state: GameState, { kind, tier, plus }: Worn): void {
+/** Guarda uma peça. */
+export function store(state: GameState, { kind, tier, plus }: Worn): void {
   if (plus) state.refined.push({ kind, tier, plus });
   else state.bag[kind][tier]++;
 }
-function take(state: GameState, piece: Worn, count: number): void {
+/** Tira do inventário o que `assertAvailable` já conferiu. */
+export function take(state: GameState, piece: Worn, count: number): void {
   if (!piece.plus) state.bag[piece.kind][piece.tier] -= count;
   else for (let i = 0; i < count; i++) state.refined.splice(state.refined.findIndex((one) => isSame(one, piece)), 1);
 }
 
 export function sell(state: GameState, kind: Kind, tier: Tier, count: number, plus = 0): number {
   assertAvailable(state, { kind, tier, plus }, count);
-  const gold = TIERS[tier].sell * count;
+  const gold = piecePrice(kind, tier) * count;
   take(state, { kind, tier, plus }, count);
   state.gold += gold;
   return gold;
@@ -158,16 +161,22 @@ function assertFusible(state: GameState, kind: Kind, tier: Tier, boost: number, 
   if (state.essence < boostCost(tier, boost)) throw new RuleError("essence", "Falta essência para este reforço.");
 }
 
-function fuseOnce(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
+/** Uma tentativa: sorteia e conta o erro na garantia do nível e da raridade. Quem chama cobra as peças e o preço. */
+export function tryFusion(state: GameState, rank: Rank, tier: Tier, chance: number): boolean {
   holdFight(state);
-  const success = nextRandom(state) * 100 < fuseChance(state, kind, tier, boost);
+  const success = nextRandom(state) * 100 < chance;
+  const pity = state.pity[rank];
+  pity[tier] = success ? 0 : pity[tier] + PITY_POINTS;
+  return success;
+}
+
+function fuseOnce(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
+  const success = tryFusion(state, rankOf(kind), tier, fuseChance(state, kind, tier, boost));
   state.gold -= fuseCost(kind, tier);
   state.materials.scale -= TIERS[tier].fuseScales;
   state.essence -= boostCost(tier, boost);
   state.bag[kind][tier] -= piecesToFuse(kind); // dando certo ou não, as peças vão embora
   if (success) state.bag[kind][tier + 1]++;
-  const pity = state.pity[rankOf(kind)];
-  pity[tier] = success ? 0 : pity[tier] + PITY_POINTS;
   return success;
 }
 

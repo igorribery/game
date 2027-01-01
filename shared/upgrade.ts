@@ -2,6 +2,7 @@
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, ORB, PIECES, PLACE_IDS, placeOf, rankOf, slotAt, slotOf, SLOTS, TIERS, type ClassId, type Kind, type Place, type Rank, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { isPassive, startingAbilities, type ChoiceId } from "./abilities.js";
 import { mob, STARTING_SKILL } from "./balance.js";
+import { BOSSES, DIFFICULTIES, LORD, type BossId, type Difficulty } from "./bosses.js";
 import { newBuildings } from "./buildings.js";
 import { FLOORS, huntById, HUNTS, powerOn } from "./dungeons.js";
 import { familiesOf, materialOf, type Family, type MaterialId } from "./materials.js";
@@ -318,7 +319,17 @@ function fromVersion26(old: any): any {
   return { ...old, version: 27, hunt: { ...old.hunt, vitals } };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26 };
+/** Versão 27: invocar já gastava os abates. Quem está no meio da luta os recebe de volta, e paga se vencer. */
+function fromVersion27(old: any): any {
+  const next = { ...old, version: 28 }, call = old.hunt.summon;
+  if (!call) return next;
+  const { boss, difficulty } = call as { boss: BossId; difficulty: Difficulty };
+  if (boss === LORD) return { ...next, lordCalls: { ...old.lordCalls, [difficulty]: (old.lordCalls[difficulty] ?? 0) + 1 } };
+  const { element } = BOSSES[boss];
+  return { ...next, souls: { ...old.souls, [element]: (old.souls[element] ?? 0) + DIFFICULTIES[difficulty].cost } };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26, 27: fromVersion27 };
 
 /** As sete vocações passaram a chegar juntas: quem faltava entra na reserva. */
 function fromVersion24(old: any): GameState {

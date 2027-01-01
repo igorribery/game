@@ -16,7 +16,7 @@ hardcore: jogador de nível baixo também participa.
 ## Regras
 - Cada monstro abatido numa masmorra soma 1 no contador do **elemento** dela.
 - Invocar gasta o contador na dificuldade escolhida: Fácil 2.000, Difícil 5.000, Inferno 10.000.
-- A luta é do time atual contra o boss sozinho. Perder ou sair gasta a invocação.
+- A luta é do time atual contra o boss sozinho. Só a vitória gasta a invocação: perder ou sair não custa nada (mudou em 2027-01-01, issue 11).
 - Vencer os 7 numa dificuldade dá 1 invocação do Lord naquela dificuldade, e a marcação dela zera.
 - Sem XP e sem ouro, para não mudar o ritmo.
 - Os chefes diários ficam para outra etapa.

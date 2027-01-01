@@ -7,12 +7,12 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { bagTab, inventoryTab, resetBag, showHero } from "../../client/src/novo/bag.js";
 import { paint, paintParts } from "../../client/src/novo/dom.js";
-import { forgeTab, openForgeWith, openRefine } from "../../client/src/novo/forge.js";
+import { forgeTab, openForgeWith, openRefine, openRefineWith } from "../../client/src/novo/forge.js";
 import { gateTab, resetGate } from "../../client/src/novo/gate.js";
 import { orderHunt, pickFloor } from "../../client/src/novo/hunts.js";
 import { analyzer } from "../../client/src/novo/analyzer.js";
 import { huntControls, huntDock, huntFrame } from "../../client/src/novo/hunting.js";
-import { showCustomer, shopTab } from "../../client/src/novo/shop.js";
+import { resetShop, showCustomer, shopTab } from "../../client/src/novo/shop.js";
 import { trainingTab } from "../../client/src/novo/training.js";
 import { gateScene } from "../../client/src/novo/gate-scene.js";
 import { PLACES } from "../../client/src/novo/places.js";
@@ -550,6 +550,47 @@ test("Celestial is only shown as a goal of the fusion, which warns that failing 
   await forgeTab.handle("tier", { tier: "0" }, storeOf(state));
 });
 
+test("the random fusion is filled with pieces of several vocations, and sends exactly them", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  state.ruler = { look: "king", name: "Teste" };
+  state.gold = 1e6;
+  const sword = piece("warrior", "weapon", 2), staff = piece("mage", "weapon", 2);
+  state.bag[sword][0] = 6;
+  state.bag[staff][0] = 6;
+  const sent: any[] = [];
+  const store = { view: viewOf(state), act: async (path: string, body: object) => { sent.push([path, body]); return { kind: null, spent: 100 }; } } as unknown as Store;
+  const act = async (action: string, data: Record<string, string> = {}): Promise<void> => { await forgeTab.handle(action, data, store); forgeTab.render(root, store); };
+  await act("mode", { mode: "fuse" });
+  await act("fusion", { mix: "" });
+  assert.match(fake.shown, /data-rank="2"[^>]*aria-pressed="true"/, "abre no nível que já dá para fundir");
+  assert.match(fake.shown, /data-do="mix" disabled/);
+  await act("mix-fill");
+  assert.match(fake.shown, />10\/10<\/output>/);
+  assert.doesNotMatch(fake.shown, /data-do="mix" disabled/);
+  await act("mix-out", { kind: String(sword) });
+  assert.match(fake.shown, />9\/10<\/output>/);
+  for (let i = 0; i < 3; i++) await act("mix-add", { kind: String(sword), tier: "0" });
+  assert.match(fake.shown, />10\/10<\/output>/, "não passa de dez");
+  await act("mix");
+  assert.equal(sent[0][0], "/mix");
+  assert.deepEqual(["rank" in sent[0][1], sent[0][1].tier, sent[0][1].picks.reduce((sum: number, one: any) => sum + one.count, 0)], [false, 0, 10]);
+  assert.match(fake.shown, />0\/10<\/output>/);
+  // Níveis vizinhos: cinco de 10 com cinco de 40 saem no 25, e as de 55 nem aparecem.
+  state.bag[sword][0] = state.bag[staff][0] = 0;
+  const [low, high, far] = [1, 3, 4].map((rank) => piece("warrior", "weapon", rank));
+  for (const kind of [low, high, far]) state.bag[kind][0] = 5;
+  Object.assign(store, { view: viewOf(state) });
+  await act("mix-rank", { rank: "2" });
+  assert.match(fake.shown, new RegExp(`mix-add-${low}-0`));
+  assert.doesNotMatch(fake.shown, new RegExp(`mix-add-${far}-0`));
+  await act("mix-fill");
+  assert.match(fake.shown, />10\/10<\/output><span class="tag">Sai nível 25</);
+  await act("fusion");
+  assert.match(fake.shown, /data-do="fuse"/);
+  await act("mode", { mode: "make" });
+});
+
 test("a rarity the level does not make is dimmed and shows the way through fusion", async () => {
   const { fake, root } = newRoot();
   const state = newGame("warrior", 0, 1);
@@ -787,4 +828,86 @@ test("the dungeon list uses the small scenery, the open one keeps the full card,
   assert.equal(files.filter((file) => file.endsWith("-mini.webp")).length, HUNTS.length);
   assert.equal(new Set(files.filter((file) => file.endsWith("-cartao.webp"))).size, 1);
   for (const file of files) assert.ok(existsSync(`public/assets/novo/${file}`), file);
+});
+
+test("the refine lists the stored pieces of the class, above the hero's level too, and follows the piece", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  state.ruler = { look: "king", name: "Teste" };
+  const high = piece("warrior", "weapon", 3);
+  state.bag[high][1] = 2;
+  state.bag[piece("mage", "weapon")][1] = 1;
+  Object.assign(state, { gold: 1e6, essence: 1e6 });
+  const sent: any[] = [];
+  const store = { view: viewOf(state), act: async (path: string, body: object) => { sent.push([path, body]); return { success: true, plus: 1 }; } } as unknown as Store;
+  openRefineWith({ kind: high, tier: 1 });
+  forgeTab.render(root, store);
+  assert.match(fake.shown, new RegExp(`data-item="${high}:1" aria-pressed="true"`));
+  assert.equal(fake.shown.match(/data-do="spare"/g)!.length, 1, "só as da vocação");
+  for (const tag of ["Guardadas: 2", "Exige nível 40", "Refinada não entra na fusão"]) assert.ok(fake.shown.includes(tag), tag);
+  await forgeTab.handle("refine", {}, store);
+  assert.deepEqual(sent, [["/refine", { kind: high, tier: 1, plus: 0 }]]);
+  state.bag[high][1] = 1;
+  state.refined = [{ kind: high, tier: 1, plus: 1 }];
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, new RegExp(`data-item="${high}:1:1" aria-pressed="true"`));
+  state.refined = [];
+  forgeTab.render(root, storeOf(state));
+  assert.match(fake.shown, /Guerreiro não usa nada aqui|Em uso: Guerreiro/, "vendida a peça, volta à que está em uso");
+  openRefine("warrior", "weapon");
+});
+
+test("the inventory sends a stored piece to the refine or to the fusion", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  const kind = piece("warrior", "weapon");
+  state.bag[kind][2] = 3;
+  state.refined = [{ kind, tier: 2, plus: 7 }];
+  const pick = async (plus: string) => {
+    await inventoryTab.handle("pick", { kind: String(kind), tier: "2", plus }, storeOf(state));
+    inventoryTab.render(root, storeOf(state));
+    return [/data-do="refine"/.test(fake.shown), /data-do="forge"/.test(fake.shown)];
+  };
+  assert.deepEqual(await pick("0"), [true, true]);
+  assert.deepEqual(await pick("7"), [false, false], "no máximo não refina, e refinada não funde");
+  resetBag();
+});
+
+test("the shop buys pieces and materials for the price on the button", async () => {
+  const { fake, root } = newRoot();
+  const state = newGame("warrior", 0, 1);
+  const kind = piece("warrior", "weapon", 6);
+  state.bag[kind][0] = 4;
+  state.materials.horn = 30;
+  const sent: any[] = [];
+  const store = { view: viewOf(state), act: async (path: string, body: object) => { sent.push([path, body]); return 1; } } as unknown as Store;
+  const act = async (action: string, data: DOMStringMap = {}) => { await shopTab.handle(action, data, store); shopTab.render(root, store); };
+  resetShop();
+  await act("mode", { sell: "1" });
+  assert.equal(shopTab.layout, "inventory");
+  assert.match(fake.shown, /Clique no que quer vender/);
+  await act("pick", { kind: String(kind), tier: "0" });
+  assert.match(fake.shown, /Vender por 12 de ouro/);
+  await act("all");
+  assert.match(fake.shown, /Tudo \(4\)<\/small><b>48<.*Vender por 48 de ouro/s);
+  await act("sell");
+  await act("shelf", { tab: "materials" });
+  assert.match(fake.shown, /Clique no que quer vender/, "a escolha não passa de uma aba para outra");
+  await act("use-material", { id: "horn" });
+  await act("more");
+  assert.match(fake.shown, /Vender por 10 de ouro/);
+  await act("sell");
+  assert.deepEqual(sent, [["/sell", { kind, plus: 0, count: 4, tier: 0 }], ["/sell-material", { id: "horn", count: 2 }]]);
+  await act("mode", {});
+  assert.equal(shopTab.layout, "shop");
+});
+
+test("the analyzer adds the sale value of the loot to the gold of the hunt", () => {
+  const state = newGame("warrior", 0, 1);
+  const items = emptyItems();
+  items[0][1] = 2;
+  state.tally = { seconds: 1800, kills: 10, gold: 500, xp: 0, damage: {}, items, materials: { horn: 10 }, keys: 0 };
+  const html = analyzer(toView(state));
+  for (const [label, value] of [["Ouro/h", "1.000"], ["Loot/h", "112"], ["Total/h", "1.112"]]) assert.ok(html.includes(`<dt>${label}</dt><dd>${value}</dd>`), label);
+  assert.match(html, /Pó de chifre<\/span><b>10<\/b><span class="worth"[^>]*>.*?50<\/span>/);
 });

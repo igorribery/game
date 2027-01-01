@@ -8,7 +8,7 @@ import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
-import { bestLevel, drinkAll, emptyItems, fightNow, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleFight, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { bestLevel, drinkAll, emptyItems, fightNow, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleFight, spendCall, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -242,6 +242,7 @@ function slayBoss(state: GameState, hunt: HuntDef, report: Report): void {
 /** O chefe invocado paga essência e, quando vale por inteiro, baú e Coração Elemental. Sem XP e sem ouro: o ritmo não muda. */
 function winSummon(state: GameState, { boss, difficulty }: { boss: BossId; difficulty: Difficulty }, report: Report): void {
   const { essence, hearts } = prizeOf(boss, difficulty);
+  spendCall(state, boss, difficulty); // perder não custa nada: só a vitória gasta os abates
   state.essence += essence;
   report.essence += essence;
   report.slain++;

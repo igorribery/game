@@ -1,5 +1,5 @@
 // Telas Heróis e Inventário. As duas têm o inventário em abas e a peça escolhida; só a Heróis tem os personagens.
-import { CLASS_IDS, CLASSES, PIECES, PLACE_IDS, placeName, type ClassId, type Place, type Tier } from "../../../shared/catalog.js";
+import { PIECES, PLACE_IDS, type ClassId, type Place, type Tier } from "../../../shared/catalog.js";
 import { canMelt, ownedOf } from "../../../shared/items.js";
 import type { ClosedChest } from "../../../shared/chests.js";
 import type { Worn } from "../../../shared/state.js";
@@ -17,17 +17,17 @@ import { emptyScene } from "./empty-scene.js";
 import { phaseOf } from "../../../shared/buildings.js";
 import { HUNTS } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
-import { openForgeWith, openRefine } from "./forge.js";
+import { openForgeWith, openRefine, openRefineWith } from "./forge.js";
 import { whole } from "./format.js";
 import { equipBest, equipPiece, takeOff } from "./gear.js";
 import { goTo } from "./nav.js";
+import { EVERYTHING, filterRow, PLACE_LABELS } from "./piece-filter.js";
 import { stacksOf, type PieceFilter } from "./pieces.js";
 import { itemName, stackKey, stackSlot } from "./slots.js";
 import type { Store } from "./store.js";
 import { changeTeam, teamNote } from "./team.js";
-import { bestButton, say, screenTitle, sendItem, toggle, type After, type Tab, emptyState, button, picker, materialIcon } from "./ui.js";
+import { bestButton, say, screenTitle, sendItem, type After, type Tab, emptyState, button, materialIcon } from "./ui.js";
 
-const EVERYTHING: PieceFilter = { cls: null, place: null };
 type Where = "heroes" | "inventory";
 /** Cada tela guarda o seu filtro: abrir um herói não esconde peças do Inventário. */
 const filters: Record<Where, PieceFilter> = { heroes: EVERYTHING, inventory: EVERYTHING };
@@ -42,9 +42,6 @@ let chest: ClosedChest | null = null;
 /** Material, elixir ou poção escolhido: a ficha aparece no painel, com o botão que leva ao lugar. */
 let supply: { action: string; data: DOMStringMap } | null = null;
 
-/** Nome do lugar quando ele não é de uma vocação só. */
-const PLACE_LABELS = Object.fromEntries(PLACE_IDS.map((place) => [place, place === "off" ? "Escudo/Orbe" : placeName("warrior", place)])) as Record<Place, string>;
-
 const FILTERS = '<div class="row" role="group" aria-label="Filtros" data-part="filters"></div>';
 const TABS = '<div class="rail" role="group" aria-label="Inventário" data-part="tabs"></div>';
 const CONTENT = '<div class="in"><div class="fill" data-part="bag"></div></div>';
@@ -57,10 +54,6 @@ const INVENTORY_FRAME = `<section class="box stored"><header>${screenTitle("Inve
   ${CHOSEN}`;
 
 const castActions = (): string => `${openedHero() ? button("Ver todos", "all-heroes", "all-heroes") : ""}${bestButton()}`;
-
-const filterRow = (filter = filters[at]): string => toggle(!filter.cls && !filter.place, "Todas", "filter-none", "everything")
-  + picker("filter-cls", "Vocação", filter.cls, CLASS_IDS.map((cls) => [cls, CLASSES[cls].name]))
-  + picker("filter-place", "Espaço", filter.place, PLACE_IDS.map((place) => [place, PLACE_LABELS[place]]));
 
 function storedGrid(view: GameView): string {
   const filter = filters[at];
@@ -112,7 +105,7 @@ function choose(next: Chosen | null): void {
   count = 1;
 }
 
-const PICKED: After = { focus: ["[data-main]", '[data-key="forge"]', '[data-key="all"]'], reveal: ".chosen" };
+const PICKED: After = { focus: ["[data-main]", '[data-key="refine"]', '[data-key="all"]'], reveal: ".chosen" };
 const toGrid = (key = ""): After => ({ focus: [...(key ? [`[data-key="${key}"]`] : []), ".stored .grid .slot", '[data-key="filter-none"]'] });
 
 /** Ações da pilha escolhida. */
@@ -123,8 +116,9 @@ async function handleStack(action: string, { kind, tier, plus = 0 }: Worn, store
   if (action === "all") count = owned;
   else if (action === "less" || action === "more") count = clampCount(amount + (action === "more" ? 1 : -1), owned);
   else if (action === "forge") openForgeWith(kind, tier);
+  else if (action === "refine") openRefineWith({ kind, tier, plus });
   else if (action === "sell") {
-    if (await sendItem(store, "/sell", tier, `Vender ${what} por ${goldFor(tier, amount)}?`, { kind, count: amount, plus })) return finish(`Vendeu ${what}.`, stackKey("pick", kind, tier, plus));
+    if (await sendItem(store, "/sell", tier, `Vender ${what} por ${goldFor(kind, tier, amount)}?`, { kind, count: amount, plus })) return finish(`Vendeu ${what}.`, stackKey("pick", kind, tier, plus));
   } else if (action === "melt") {
     if (await sendItem(store, "/melt", tier, `Desmontar ${what} em ${meltYield(store.view!, tier, amount)}?`, { kind, count: amount, plus })) return finish(`Desmontou ${what}.`, stackKey("pick", kind, tier, plus));
   }
@@ -171,7 +165,7 @@ function shelfParts(view: GameView): Record<string, string> {
   const items = open === "items";
   const { title, body } = panel(view, open);
   const bag = items ? storedGrid(view) : stockList(view, open as Shelf, `stock-${open}`, supply?.data.key ?? null);
-  return { tabs, filters: items ? filterRow() : "", bag, "chosen-title": title, chosen: body };
+  return { tabs, filters: items ? filterRow(filters[at]) : "", bag, "chosen-title": title, chosen: body };
 }
 
 export const bagTab: Tab = {
@@ -252,7 +246,7 @@ export const bagTab: Tab = {
       count = Number(value);
       // Só os rótulos mudam: redesenhar tudo tiraria o cursor do lugar.
       const amount = clampCount(count, ownedOf(store.view!, chosen));
-      byId("sell").textContent = sellLabel(chosen.tier, amount);
+      byId("sell").textContent = sellLabel(chosen.kind, chosen.tier, amount);
       if (canMelt(chosen.tier)) byId("melt").textContent = meltLabel(store.view!, chosen.tier, amount);
       return false;
     }

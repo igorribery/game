@@ -6,16 +6,16 @@ export type BossSkillId = "stun" | "silence" | "push" | "summon";
 
 export interface BossSkillDef {
   name: string;
-  about: string;
   /** Segundos no boss mais fraco e no mais forte. No empurrão, é a corrida de volta de um herói de passo comum. */
   seconds: readonly [number, number];
 }
 
+/** O rugido atordoa o time, a voz deixa só os golpes comuns, o impacto joga para trás e o chamado traz monstros. */
 export const BOSS_SKILLS: Readonly<Record<BossSkillId, BossSkillDef>> = {
-  stun: { name: "Rugido Atordoante", about: "O time inteiro fica atordoado", seconds: [3, 5] },
-  silence: { name: "Voz do Silêncio", about: "O time só usa golpes comuns", seconds: [10, 20] },
-  push: { name: "Impacto Colossal", about: "Joga o time para trás", seconds: [2.2, 2.2] },
-  summon: { name: "Chamado da Horda", about: "Traz monstros para a luta", seconds: [0, 0] },
+  stun: { name: "Rugido Atordoante", seconds: [3, 5] },
+  silence: { name: "Voz do Silêncio", seconds: [10, 20] },
+  push: { name: "Impacto Colossal", seconds: [2.2, 2.2] },
+  summon: { name: "Chamado da Horda", seconds: [0, 0] },
 };
 
 /** O que faz de um monstro um boss. */

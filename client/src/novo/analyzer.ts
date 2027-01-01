@@ -1,4 +1,4 @@
-// Analisador da caçada: quanto ela rende por hora e o que caiu desde a entrada na masmorra.
+// Analisador da caçada: quanto ela rende por hora e o que caiu desde a entrada na masmorra, com o valor de venda na Loja.
 import { bonusOf } from "../../../shared/buildings.js";
 import { xpBoost } from "../../../shared/potions.js";
 import type { Hero } from "../../../shared/state.js";
@@ -6,6 +6,7 @@ import { earlyXp, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
 import { huntById } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
+import { lootValue, materialPrice, piecePrice } from "../../../shared/prices.js";
 import type { GameView } from "../../../shared/view.js";
 import { duration, whole } from "./format.js";
 import { art, keyIcon } from "./icons.js";
@@ -13,14 +14,17 @@ import { teamOf } from "./live.js";
 import { itemIcon } from "./slots.js";
 import { materialIcon, portrait, tierName, emptyState, button } from "./ui.js";
 
-const row = (label: string, value: string): string => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+const row = (label: string, value: string, tip = ""): string => `<div${tip && ` title="${tip}"`}><dt>${label}</dt><dd>${value}</dd></div>`;
+
+/** O que a Loja paga por tudo da linha. */
+const sells = (gold: number): string => `<span class="worth" title="Valor de venda na Loja">${art("gold", true)}${whole(gold)}</span>`;
 
 /** O ouro e as chaves vêm primeiro. A contagem recomeça ao trocar de masmorra, então todas as chaves são da atual. */
 function dropped({ tally, hunt }: GameView): string {
   const pieces = (tally?.items ?? []).flatMap((tiers, kind) => tiers.map((count, tier) => (count
-    ? `<li data-item="${kind}:${tier}">${itemIcon(kind as Kind, tier as Tier)}<span>${PIECES[kind].name} ${tierName(tier as Tier)}</span><b>${whole(count)}</b></li>` : "")));
+    ? `<li data-item="${kind}:${tier}">${itemIcon(kind as Kind, tier as Tier)}<span>${PIECES[kind].name} ${tierName(tier as Tier)}</span><b>${whole(count)}</b>${sells(count * piecePrice(kind, tier as Tier))}</li>` : "")));
   const materials = (Object.entries(tally?.materials ?? {}) as [MaterialId, number][])
-    .map(([id, count]) => `<li data-material="${id}">${materialIcon(id)}<span>${MATERIALS[id].name}</span><b>${whole(count)}</b></li>`);
+    .map(([id, count]) => `<li data-material="${id}">${materialIcon(id)}<span>${MATERIALS[id].name}</span><b>${whole(count)}</b>${sells(count * materialPrice(id))}</li>`);
   const gold = tally && tally.gold >= 1 ? `<li>${art("gold")}<span>Ouro</span><b>${whole(tally.gold)}</b></li>` : "";
   const keys = tally?.keys ? `<li>${keyIcon(huntById(hunt.id).wings[0][1])}<span>Chave de boss</span><b>${whole(tally.keys)}</b></li>` : "";
   const chests = tally?.chests ? `<li>${art("chest")}<span>Baú de boss</span><b>${whole(tally.chests)}</b></li>` : "";
@@ -52,10 +56,11 @@ function perHero(view: GameView): string {
 export function analyzer(view: GameView): string {
   const { tally } = view;
   const seconds = tally?.seconds ?? 0;
-  const hourly = (total: number): string => (seconds ? whole(Math.round((total * 3600) / seconds)) : "0");
+  const hourly = (total: number): number => (seconds ? Math.round((total * 3600) / seconds) : 0);
+  const gold = hourly(tally?.gold ?? 0), loot = hourly(tally ? lootValue(tally) : 0);
   if (view.activity !== "dungeon") return `<header><h2>Analisador da caçada</h2></header>${emptyState("Sem caçada agora")}`;
   return `<header><h2>Analisador da caçada</h2>${button("Zerar", "tally", "tally", { size: "small", attrs: 'title="Recomeçar a contagem"' })}</header>
-    <dl class="rates">${row("Tempo de caçada", duration(seconds))}${row("Ouro/h", hourly(tally?.gold ?? 0))}${row("Abates/h", hourly(tally?.kills ?? 0))}</dl>
+    <dl class="rates">${row("Tempo", duration(seconds))}${row("Abates/h", whole(hourly(tally?.kills ?? 0)))}${row("Ouro/h", whole(gold))}${row("Loot/h", whole(loot), "O que caiu, pelo preço de venda na Loja")}${row("Total/h", whole(gold + loot), "Ouro mais loot")}</dl>
     ${perHero(view)}
     <h3>Itens que caíram</h3><ul class="tally-loot" data-key="loot" tabindex="0" aria-label="Itens que caíram" data-scroll="loot">${dropped(view)}</ul>`;
 }

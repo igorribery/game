@@ -96,7 +96,7 @@ test("invoking is refused while the team fights a dungeon boss, and the key is n
   assert.deepEqual(s, before);
 });
 
-test("invoking costs the element's kills and refusing changes nothing", () => {
+test("invoking asks for the element's kills without spending them, and refusing changes nothing", () => {
   assert.deepEqual(DIFFICULTY_IDS.map((id) => DIFFICULTIES[id].cost), [2000, 5000, 10000]);
   const s = ready();
   s.souls.fogo = 4999;
@@ -107,7 +107,7 @@ test("invoking costs the element's kills and refusing changes nothing", () => {
   refuses(() => summonBoss(s, LORD, "easy", 0));
   assert.deepEqual(s, before);
   summonBoss(s, "ignivar", "easy", 0);
-  assert.deepEqual([s.souls.fogo, s.hunt.summon!.boss, s.hunt.challenge], [2999, "ignivar", true]);
+  assert.deepEqual([s.souls.fogo, s.hunt.summon!.boss, s.hunt.challenge], [4999, "ignivar", true]);
   refuses(() => summonBoss(s, "ignivar", "easy", 0));
 });
 
@@ -121,12 +121,43 @@ test("after the fight the group goes back to where it was", () => {
   }
 });
 
-test("leaving for a dungeon gives up the invocation", () => {
+test("leaving for a dungeon keeps the kills", () => {
   const s = ready();
   s.souls.fogo = 2000;
   summonBoss(s, "ignivar", "easy", 0);
   setHunt(s, "rats", 1, false, 0);
-  assert.deepEqual([s.hunt.summon, s.souls.fogo], [undefined, 0]);
+  assert.deepEqual([s.hunt.summon, s.souls.fogo], [undefined, 2000]);
+});
+
+test("only a win spends the invocation, and a defeat leaves it for another try", () => {
+  const weak = ready(1);
+  for (const hero of weak.heroes) for (const skill of Object.values(hero.skills)) skill!.level = 10;
+  weak.souls.fogo = 2500;
+  weak.lordCalls.easy = 1;
+  for (const boss of ["ignivar", LORD, "ignivar"] as const) {
+    summonBoss(weak, boss, "easy", 0);
+    fightOut(weak);
+    assert.deepEqual([weak.hunt.summon, weak.souls.fogo, weak.lordCalls.easy], [undefined, 2500, 1], boss);
+  }
+  const strong = ready();
+  strong.souls.fogo = 2500;
+  summonBoss(strong, "ignivar", "easy", 0);
+  fightOut(strong);
+  assert.deepEqual([strong.hunt.summon, strong.souls.fogo], [undefined, 500]);
+});
+
+test("a save in the middle of a paid summon gets the price back once", () => {
+  for (const boss of ["ignivar", LORD] as const) {
+    const s = ready();
+    s.souls.fogo = 5000;
+    s.lordCalls.hard = 1;
+    summonBoss(s, boss, "hard", 0);
+    const old: any = { ...structuredClone(s), version: 27 };
+    if (boss === LORD) old.lordCalls.hard = 0;
+    else old.souls.fogo = 0;
+    const now = upgrade(old);
+    assert.deepEqual([now.version, now.souls.fogo, now.lordCalls.hard], [STATE_VERSION, 5000, 1], boss);
+  }
 });
 
 /** As peças ganhas, por raridade: ficam nos baús até o jogador abrir. */
@@ -155,8 +186,9 @@ test("beating the seven on one difficulty gives one Lord call there", () => {
   assert.deepEqual([s.lordCalls, s.beaten], [{ easy: 1 }, { easy: [] }]);
   const essence = s.essence;
   summonBoss(s, LORD, "easy", s.seenAt);
-  assert.equal(s.lordCalls.easy, 0);
+  assert.equal(s.lordCalls.easy, 1);
   fightOut(s);
+  assert.equal(s.lordCalls.easy, 0);
   assert.deepEqual([s.essence - essence, pieces(s).slice(0, 3)], [600, pieces(s).slice(0, 3)]);
 });
 

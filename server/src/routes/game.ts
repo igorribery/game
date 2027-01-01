@@ -1,7 +1,9 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
-import { refine } from "../../../shared/refine.js";
+import { mix, MIX_CONFIRM_TIER } from "../../../shared/mix.js";
+import { isPrecious, sellMaterial } from "../../../shared/prices.js";
+import { refine, refineStored } from "../../../shared/refine.js";
 import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, summonBoss, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { build, CONFIRM_BUILDING } from "../../../shared/buildings.js";
@@ -40,9 +42,18 @@ const actions: Record<string, Action> = {
   buy: (state, { skill, size, count }) => buyWand(state, skill, size, count),
   wand: (state, { cls, skill }) => setWand(state, cls, skill),
   sell: confirmed((state, { kind, tier, count, plus }) => sell(state, kind, tier, count, plus)),
+  "sell-material": (state, { id, count, confirm }) => {
+    if (isPrecious(id)) assertConfirmed(confirm);
+    return sellMaterial(state, id, count);
+  },
   melt: confirmed((state, { kind, tier, count, plus }) => melt(state, kind, tier, count, plus)),
   fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
-  refine: (state, { cls, slot }) => refine(state, cls, slot),
+  mix: (state, { tier, picks, confirm }) => {
+    if (tier >= MIX_CONFIRM_TIER) assertConfirmed(confirm);
+    return mix(state, tier, picks);
+  },
+  // Com herói, a peça que ele usa; sem, uma guardada.
+  refine: (state, { cls, slot, kind, tier, plus }) => (cls === undefined ? refineStored(state, { kind, tier, plus }) : refine(state, cls, slot)),
   build: (state, { id, from, confirm }) => {
     if (from >= CONFIRM_BUILDING && confirm !== true) throw new HttpError(409, "Esta obra é cara. Confirme para continuar.", { code: "confirm" });
     build(state, id, from);
@@ -53,12 +64,14 @@ const actions: Record<string, Action> = {
   },
 };
 
+function assertConfirmed(confirm: unknown): void {
+  if (confirm !== true) throw new HttpError(409, "Isto é valioso. Confirme para continuar.", { code: "confirm" });
+}
+
 /** Exige `confirm: true` para gastar peças valiosas. */
 function confirmed(action: Action): Action {
   return (state, body, now) => {
-    if ((body.tier >= CONFIRM_TIER || body.plus > 0) && body.confirm !== true) {
-      throw new HttpError(409, "Esta peça é valiosa. Confirme para continuar.", { code: "confirm" });
-    }
+    if (body.tier >= CONFIRM_TIER || body.plus > 0) assertConfirmed(body.confirm);
     return action(state, body, now);
   };
 }

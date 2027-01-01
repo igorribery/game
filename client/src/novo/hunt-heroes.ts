@@ -4,7 +4,7 @@ import { life, xpToNext } from "../../../shared/balance.js";
 import { CLASSES, type ClassId } from "../../../shared/catalog.js";
 import { chosenAbilities, toFighter, type Activity, type Hero } from "../../../shared/state.js";
 import { isPicked } from "./abilities.js";
-import type { Lives, Recharges, Shown } from "./battle.js";
+import type { Lives, Mutes, Recharges, Shown } from "./battle.js";
 import { whole } from "./format.js";
 import { abilityIcon } from "./icons.js";
 import { buffRow } from "./potion-info.js";
@@ -24,7 +24,7 @@ function kit(hero: Hero, away: boolean): string {
     ? kitItem(cls, id, "on", isPassive(id) ? "Passiva" : away ? "Escolhida" : READY) : kitItem(cls, id, "on leaving", "Sai na próxima luta"));
   const left = (id: ChoiceId): string => (chosen.includes(id) ? kitItem(cls, id, "off coming", "Entra na próxima luta") : kitItem(cls, id, "off", "Não levada"));
   return `<ul class="kit" aria-label="Habilidades de ${CLASSES[cls].name}">${abilities.map(taken).join("")}
-    ${choicesOf(cls).filter((id) => !abilities.includes(id)).map(left).join("")}</ul>`;
+    ${choicesOf(cls).filter((id) => !abilities.includes(id)).map(left).join("")}<li class="muted-tag" data-muted hidden>Silenciado</li></ul>`;
 }
 
 /** A vida e as recargas entram depois, em `showHeroes`: elas mudam junto com a luta. */
@@ -50,11 +50,23 @@ export function writeText(target: HTMLElement | null, text: string): void {
   if (target && target.textContent !== text) target.textContent = text;
 }
 
-function showWaits(card: HTMLElement, waits: Recharges): void {
+/** Silenciado, o herói só bate: as que ele levou para a luta ficam com um X. */
+function markSilenced(item: HTMLElement, silenced: boolean): void {
+  if (item.classList.contains("silenced") === silenced) return;
+  item.classList.toggle("silenced", silenced);
+  if (silenced) item.setAttribute("aria-label", `${choiceInfo(item.dataset.ability as ChoiceId).name}, silenciada`);
+  else item.removeAttribute("aria-label");
+}
+
+function showWaits(card: HTMLElement, waits: Recharges, mute: number): void {
   const fighting = Object.keys(waits).length > 0;
+  card.querySelector<HTMLElement>("[data-muted]")?.toggleAttribute("hidden", mute <= 0);
   for (const item of card.querySelectorAll<HTMLElement>("[data-note]")) {
     const id = item.dataset.ability as AbilityId;
-    const wait = Math.ceil(waits[id] ?? 0);
+    const silenced = mute > 0 && !!item.closest(".on");
+    markSilenced(item, silenced);
+    // Calada, vale o que acabar por último: o silêncio ou a recarga.
+    const wait = Math.ceil(Math.max(waits[id] ?? 0, silenced ? mute : 0));
     // O servidor já trocou, mas a cena ainda mostra a luta anterior: a nova não está pronta.
     const entering = fighting && !(id in waits) && item.dataset.note === READY;
     item.classList.toggle("charging", wait > 0 || entering);
@@ -95,7 +107,7 @@ export function followDrag(root: HTMLElement, swap: (from: ClassId, to: ClassId)
 }
 
 /** Só mexe no que mudou. Sem a luta desenhada não há `waits`. */
-export function showHeroes(root: HTMLElement, lives: Lives, waits: Shown["waits"] = {}): void {
+export function showHeroes(root: HTMLElement, lives: Lives, waits: Shown["waits"] = {}, mutes: Mutes = {}): void {
   for (const card of root.querySelectorAll<HTMLElement>("[data-hero]")) {
     const cls = card.dataset.hero as ClassId;
     const part = lives[cls] ?? 1;
@@ -103,6 +115,6 @@ export function showHeroes(root: HTMLElement, lives: Lives, waits: Shown["waits"
     card.classList.toggle("fallen", part <= 0);
     card.querySelector<HTMLElement>("[data-life]")?.style.setProperty("--v", `${Math.ceil(part * 100)}%`);
     writeText(card.querySelector("[data-vital]"), part > 0 ? `Vida ${whole(Math.min(total, Math.ceil(total * part)))} de ${whole(total)}` : "Caiu");
-    showWaits(card, waits[cls] ?? {});
+    showWaits(card, waits[cls] ?? {}, part > 0 ? mutes[cls] ?? 0 : 0);
   }
 }

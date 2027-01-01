@@ -153,3 +153,11 @@ test("hovering the heart tells what it is for: the XP potion", async () => {
   assert.match(text, /Onde cai Chefes/);
   assert.doesNotMatch(text, /forja/);
 });
+
+test("the sheet says the kills are only spent on a win, and lists no boss skills", async () => {
+  for (const id of ["ignivar", "ashkaryn"]) {
+    const html = await screen(kingdom(), id);
+    assert.match(html, /Só gasta se vencer/);
+    assert.doesNotMatch(html, /Habilidades|Rugido Atordoante/);
+  }
+});
