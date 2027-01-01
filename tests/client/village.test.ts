@@ -157,3 +157,38 @@ test("uma pausa longa da aba não joga o boneco para longe", () => {
 test("the depot opens the inventory, and every other building opens its own screen", () => {
   assert.deepEqual(PLACE_IDS.map(roomOf), PLACE_IDS.map((id) => (id === "depot" ? "inventory" : id)));
 });
+
+/** Anda de longe em linha reta até encostar no prédio. Nulo quando a mata ou a borda não deixam chegar perto. */
+function walkInto(id: PlaceId, phases: Phases, [dx, dy]: readonly [number, number], across: number): Village | null {
+  const [left, top, right, bottom] = PLACE_SPOTS[id].phases[phases[id]].area;
+  const { isFree: free } = groundOf(phases);
+  const village = openVillage(null, phases);
+  const start = dx
+    ? { x: dx > 0 ? left - 40 : right + 40, y: top + (bottom - top) * across }
+    : { x: left + (right - left) * across, y: bottom + 40 };
+  if (!free(start.x, start.y)) return null;
+  Object.assign(village.walker, start);
+  village.steer(dx, dy);
+  run(village, 2, free);
+  return village;
+}
+
+test("encostando pela frente ou pelos lados, em qualquer fase, o prédio pode ser aberto", () => {
+  const SIDES = { front: [0, -1], left: [1, 0], right: [-1, 0] } as const;
+  const reached = new Set<string>();
+  for (const phases of SIZES) for (const id of PLACE_IDS) for (const [side, direction] of Object.entries(SIDES)) {
+    for (const across of [0.5, 0.65, 0.8]) {
+      const village = walkInto(id, phases, direction, across);
+      if (!village) continue;
+      const { x, y } = village.walker;
+      // Só conta quem parou no prédio; poste, árvore ou muro no caminho param antes.
+      const [aheadX, aheadY] = [x + direction[0] * 2, y + direction[1] * 2];
+      const touching = PLACE_SPOTS[id].phases[phases[id]].solids.some(([l, t, r, b]) => aheadX > l - 12 && aheadX < r + 12 && aheadY > t && aheadY < b + 4);
+      if (!touching) continue;
+      assert.equal(village.near(), id, `${id} fase ${phases[id]}, ${side}, em ${Math.round(x)}, ${Math.round(y)}`);
+      reached.add(`${id} ${side}`);
+    }
+  }
+  // O portão fica na muralha do alto, o Centro de Treinamento encosta na mata à direita e a Forja à esquerda.
+  assert.ok(reached.size >= 14, [...reached].join(", "));
+});

@@ -15,7 +15,9 @@ const LONGEST_STEP = 0.1;
 /** Área andável, dentro da mata e da paliçada. */
 const EDGE = { left: 124, right: 1498, top: 180, bottom: 908 };
 const BODY = { x: 12, y: 4 };
+/** Alcance da porta e, para quem chega pelos lados, das paredes. */
 const NEAR = 48;
+const BESIDE = 24;
 /** Folga para o arredondamento não prender quem encosta em algo. */
 const TOUCH = 1e-6;
 const CELL = 16;
@@ -45,6 +47,9 @@ export const doorOf = (place: PlaceId): Point => ({ x: PLACE_SPOTS[place].door[0
 interface Solid { left: number; right: number; top: number; bottom: number }
 const solidOf = ([left, top, right, bottom]: Box): Solid => ({ left: left - BODY.x, right: right + BODY.x, top, bottom: bottom + BODY.y });
 const COMMON = SOLIDS.map(solidOf);
+
+/** Distância do ponto até o retângulo; dentro dele, zero. */
+const gapTo = ({ x, y }: Point, s: Solid): number => Math.hypot(Math.max(s.left - x, 0, x - s.right), Math.max(s.top - y, 0, y - s.bottom));
 
 /** Posição medida em raios da água: dentro dela, a distância ao centro é menor que 1. */
 const inOval = ({ x, y }: Point, oval: Oval): Point => ({ x: (x - oval[0]) / (oval[2] + BODY.x), y: (y - oval[1]) / (oval[3] + BODY.y) });
@@ -246,7 +251,15 @@ export function createVillage(workplace: PlaceId | null, phases: Phases): Villag
       return arrived;
     },
     near() {
-      return PLACE_IDS.find((id) => distance(walker, doorOf(id)) < NEAR) ?? null;
+      let closest: PlaceId | null = null;
+      let closestGap = Infinity;
+      for (const id of PLACE_IDS) {
+        const door = distance(walker, doorOf(id));
+        const wall = Math.min(...PLACE_SPOTS[id].phases[phases[id]].solids.map((box) => gapTo(walker, solidOf(box))));
+        const gap = Math.min(door, wall);
+        if ((door < NEAR || wall < BESIDE) && gap < closestGap) [closest, closestGap] = [id, gap];
+      }
+      return closest;
     },
     setPhases(next) {
       if (samePhases(phases, next)) return;

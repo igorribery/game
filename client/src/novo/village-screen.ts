@@ -37,6 +37,8 @@ const KEYS: Record<string, readonly [number, number]> = {
 const FOLDER = "vila/";
 const WALK_FRAME = 2;
 const WALK_FRAMES = 6;
+/** Quadros da corrida por segundo: a volta inteira cobre uns 90 pontos, e o pé quase não escorrega. */
+const WALK_FPS = 14;
 /** Segundos entre dois golpes de quem treina, e quanto dura cada um. */
 const DRILL = { every: 1.5, blow: 0.8 };
 const HERO_SHADOW = 40;
@@ -74,6 +76,8 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   let me: Ruler["look"] = "king";
   let training: { cls: ClassId; wand: WandId | null }[] = [];
   let now = 0;
+  /** Quando a corrida em andamento começou. */
+  let runningSince: number | null = null;
   let near: PlaceId | null = null;
   let target: { x: number; y: number } | null = null;
 
@@ -195,9 +199,12 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
     });
   }
 
+  /** Parado, de frente. Andando, corre de lado para o último lado que virou, também quando sobe ou desce. */
   function drawMe(left: number, top: number): void {
     const { x, y, facing, moving } = village.walker;
-    const frame = moving ? WALK_FRAME + (Math.floor(now * 10) % WALK_FRAMES) : !calm && now % 1.2 > 0.6 ? 1 : 0;
+    runningSince = moving ? (runningSince ?? now) : null;
+    const step = runningSince === null ? 0 : Math.floor((now - runningSince) * WALK_FPS) % WALK_FRAMES;
+    const frame = moving ? WALK_FRAME + step : !calm && now % 1.2 > 0.6 ? 1 : 0;
     drawHero(me, frame, Math.round(x - left), Math.round(y - top), facing < 0);
   }
 
