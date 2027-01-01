@@ -26,7 +26,7 @@ const BEGINNER_LEVEL = 8;
 /** Tempo de sobra para a luta com o boss terminar. */
 const BOSS_TIME = 5 * 60_000;
 
-/** Dia em que cada marco foi atingido. As primeiras 6 horas são de jogo contínuo, só na masmorra. */
+/** Dia em que cada marco foi atingido, e a parte do treino feita com varinha (`wandShare`). As primeiras 6 horas são de jogo contínuo, só na masmorra. */
 export type Milestones = Partial<Record<string, number>>;
 
 interface BotOptions {
@@ -48,6 +48,8 @@ export function runBot({ seed, days, solo, wands, refines = true, enough, watch 
   const state = newGame(classes[0], 0, seed);
   const reached: Milestones = {};
   let turn = 0;
+  /** Sessões de treino, contadas por herói, e quantas delas foram com varinha. */
+  let sessions = 0, covered = 0;
   for (let now = 0; now <= days * DAY && !enough?.(reached, now / DAY); turn++) {
     now = fightBosses(state, now);
     chooseHunt(state, needsGold(state) ? "gold" : ROUTINE[turn % ROUTINE.length]);
@@ -55,13 +57,19 @@ export function runBot({ seed, days, solo, wands, refines = true, enough, watch 
       now += now < FIRST_SESSION ? HALF_HOUR / 30 : HALF_HOUR;
       advance(state, now);
       state.chest = null;
-      manage(state, classes, refines);
+      manage(state, classes, refines, wands);
       note(state, now / DAY, reached);
       watch?.(state, now / DAY);
     }
-    if (now >= FIRST_SESSION && wands) buyWands(state, HALF_HOUR * TRAINING_PER_HUNT);
-    if (now >= FIRST_SESSION) now = trainFor(state, HALF_HOUR * TRAINING_PER_HUNT, now);
+    if (now >= FIRST_SESSION && wands) buyWands(state);
+    if (now >= FIRST_SESSION) {
+      sessions += state.heroes.length;
+      const charges = trainFor(state, TRAINING_TIME, now);
+      covered += (charges * SECONDS_PER_CHARGE * 1000) / TRAINING_TIME;
+      now += TRAINING_TIME;
+    }
   }
+  if (sessions) reached.wandShare = covered / sessions;
   return reached;
 }
 
@@ -78,24 +86,33 @@ function fightBosses(state: GameState, now: number): number {
   return now;
 }
 
+/** Devolve as cargas de varinha que o time gastou. */
 function trainFor(state: GameState, time: number, now: number): number {
   startTraining(state, now);
-  advance(state, now + time);
-  return now + time;
+  return Object.values(advance(state, now + time).wands).reduce<number>((sum, used) => sum + used!, 0);
 }
 
 /** Deixa uma sessão de treino coberta para cada herói, enquanto sobrar ouro, e treina a skill mais baixa. */
-function buyWands(state: GameState, time: number): void {
-  const reserve = goldReserve(state);
-  const share = (state.gold - reserve) / state.heroes.length;
-  const session = time / 1000 / SECONDS_PER_CHARGE;
+function buyWands(state: GameState): void {
+  const share = (state.gold - wandReserve(state)) / state.heroes.length;
   for (const hero of state.heroes) {
     const skill = nextToTrain(hero);
-    const count = Math.min(Math.ceil((session - chargesOf(state, hero, skill)) / WAND_SIZES[0].charges), Math.floor(share / wandPrice(skill, 0)));
+    const count = Math.min(wandsMissing(state, hero, skill), Math.floor(share / wandPrice(skill, 0)));
     if (count > 0) buyWand(state, skill, 0, count);
     if (chargesOf(state, hero, skill) > 0) setWand(state, hero.cls, skill);
   }
 }
+
+const TRAINING_TIME = HALF_HOUR * TRAINING_PER_HUNT;
+/** Quantas varinhas pequenas faltam para cobrir a próxima sessão de treino do herói. */
+const wandsMissing = (state: GameState, hero: Hero, skill: WandId): number =>
+  Math.max(0, Math.ceil((TRAINING_TIME / 1000 / SECONDS_PER_CHARGE - chargesOf(state, hero, skill)) / WAND_SIZES[0].charges));
+/** O ouro das varinhas da próxima sessão. O refino espera por ele. */
+const wandBudget = (state: GameState): number =>
+  state.heroes.length * Math.max(...state.heroes.map((hero) => {
+    const skill = nextToTrain(hero);
+    return wandsMissing(state, hero, skill) * wandPrice(skill, 0);
+  }));
 
 /** A arma da maestria mais baixa. O Guerreiro só paga o escudo elemental, que é caro, quando ele fica muito para trás. */
 function nextToTrain({ cls, skills }: Hero): WandId {
@@ -163,7 +180,7 @@ function chooseHunt(state: GameState, wanted: HuntType): void {
   setHunt(state, ranked[0].id, Math.min(openFloor(state, ranked[0].id), Math.max(1, ranked[0].reach)), false, state.seenAt);
 }
 
-function manage(state: GameState, classes: ClassId[], refining: boolean): void {
+function manage(state: GameState, classes: ClassId[], refining: boolean, wands = false): void {
   const next = classes[state.heroes.length];
   if (next) {
     addHero(state, next);
@@ -180,7 +197,7 @@ function manage(state: GameState, classes: ClassId[], refining: boolean): void {
     brewPotions(state);
     forgeAll(state);
   });
-  if (refining) refineSpare(state);
+  if (refining) refineSpare(state, wands ? wandBudget(state) : 0);
 }
 
 /** Funde o que ainda pode melhorar alguém. O resto fica guardado, ou iria para o mercado. */
@@ -241,11 +258,13 @@ function holdingMaterials(state: GameState, work: () => void): void {
   for (const [id, kept] of held) state.materials[id] += kept;
 }
 
+/** Quem quer varinha não espera juntar para duas peças caras: guarda só o ouro do elixir. */
+const wandReserve = (state: GameState): number => 2 * elixirNow(state).gold;
 const goldReserve = (state: GameState): number => 2 * bestRecipe(state).gold + 2 * elixirNow(state).gold;
 
-/** Refina primeiro o passo mais barato, só com o ouro que sobra depois da reserva da forja e do elixir, e sem gastar a essência da próxima obra. */
-function refineSpare(state: GameState): void {
-  const reserve = goldReserve(state);
+/** Refina primeiro o passo mais barato, só com o ouro que sobra depois da reserva da forja, do elixir e das varinhas, e sem gastar a essência da próxima obra. */
+function refineSpare(state: GameState, forWands: number): void {
+  const reserve = goldReserve(state) + forWands;
   const saved = Math.max(0, ...openWorks(state).map(({ cost }) => cost.essence));
   for (;;) {
     const steps = state.heroes.flatMap(({ cls, gear }) => slotsOf(cls).flatMap((slot) => (gear[slot] && (gear[slot]!.plus ?? 0) < MAX_PLUS ? [{ cls, slot, ...refineCost(gear[slot]!) }] : [])))
