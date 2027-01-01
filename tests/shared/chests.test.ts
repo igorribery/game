@@ -5,7 +5,7 @@ import { advance, dropOdds, mergeReports, newReport } from "../../shared/advance
 import { oddsOf } from "../../shared/bosses.js";
 import { chestOdds, openChests, openWandChest } from "../../shared/chests.js";
 import { PIECES } from "../../shared/catalog.js";
-import { FLOORS, huntById } from "../../shared/dungeons.js";
+import { FLOORS } from "../../shared/dungeons.js";
 import { challengeBoss, emptyItems, newGame, RuleError, setRepeat, STATE_VERSION, summonBoss, type BossChest, type GameState } from "../../shared/state.js";
 import { upgrade } from "../../shared/upgrade.js";
 import { toView } from "../../shared/view.js";
@@ -62,7 +62,7 @@ test("a chest the player does not have is refused and changes nothing", () => {
 });
 
 test("the odds shown are the odds drawn", () => {
-  assert.deepEqual(chestOdds("rats"), dropOdds(huntById("rats"), "boss"));
+  assert.deepEqual(chestOdds("rats"), dropOdds("boss"));
   assert.deepEqual(chestOdds("ashkaryn:inferno"), oddsOf("ashkaryn", "inferno"));
 });
 
@@ -78,7 +78,7 @@ test("old saves start with no chest, and absences add up theirs", () => {
 test("the chest of a floor captain keeps the odds of the hunt, apart from the boss one", () => {
   const s = newGame("mage", 0, 1);
   s.bossChests = [chest("rats:captain", 0, 1), chest("rats", 0, 2)];
-  assert.deepEqual(chestOdds("rats:captain"), dropOdds(huntById("rats"), "hunt"));
+  assert.deepEqual(chestOdds("rats:captain"), dropOdds("hunt"));
   assert.deepEqual(openChests(s, { from: "rats:captain", level: PIECES[0].level }), [{ kind: 0, tier: 1 }]);
   assert.deepEqual(s.bossChests.map(({ from }) => from), ["rats"]);
 });

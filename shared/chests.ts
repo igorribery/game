@@ -2,7 +2,7 @@
 import { dropOdds } from "./advance.js";
 import { FIRST_WANDS, isDifficulty, oddsOf, type BossId, type Difficulty } from "./bosses.js";
 import { PIECES, type Kind, type Tier, type WandId } from "./catalog.js";
-import { huntById, type HuntId } from "./dungeons.js";
+import type { HuntId } from "./dungeons.js";
 import { RuleError, type BossChest, type ChestSource, type GameState } from "./state.js";
 import { trainable } from "./wands.js";
 
@@ -28,8 +28,8 @@ export function foundIn(from: ChestSource): { hunt: HuntId; captain: boolean } {
 export function chestOdds(from: ChestSource): readonly number[] {
   const invoked = invokedBy(from);
   if (invoked) return oddsOf(invoked.boss, invoked.difficulty);
-  const { hunt, captain } = foundIn(from);
-  return dropOdds(huntById(hunt), captain ? "hunt" : "boss");
+  const { captain } = foundIn(from);
+  return dropOdds(captain ? "hunt" : "boss");
 }
 
 /** Abre um baú igual ao pedido, ou todos de uma vez. As peças vão para o inventário, da mais rara para a mais comum. */

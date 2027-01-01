@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { extractOf } from "../../shared/materials.js";
 import { test } from "node:test";
+import { chestOdds } from "../../shared/chests.js";
 import { advance, captainPieceChance, CHEST_AFTER_MS, dropOdds, EXTRACT_CHANCE, materialChance, GOLDEN_PIECES, mergeReports, rollItem } from "../../shared/advance.js";
 import { earlyXp, mob, skillCost, xpToNext } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, PIECES, type ClassId } from "../../shared/catalog.js";
@@ -363,16 +364,17 @@ test("hunts drop every rarity with the high ones very rare, bosses drop rare or 
     }
     return tiers;
   };
-  const hunt = rolled(dropOdds(huntById("rats"), "hunt")), boss = rolled(dropOdds(huntById("rats"), "boss"));
+  const hunt = rolled(dropOdds("hunt")), boss = rolled(dropOdds("boss"));
   [0.8, 0.18, 0.016, 0.0034, 0.00056, 0.00004, 0].forEach((part, tier) => near(hunt[tier], part, 0.005));
   assert.ok(hunt[2] + hunt[3] > 0.015 && hunt[2] + hunt[3] < 0.025);
   [0, 0, 0.8, 0.17, 0.028, 0.002, 0].forEach((part, tier) => near(boss[tier], part, 0.005));
 });
 
-test("a gold dungeon never gives a rare piece, not even from its boss", () => {
-  const gold = HUNTS.find((hunt) => hunt.type === "gold")!;
-  assert.deepEqual(dropOdds(gold, "hunt"), [80, 18]);
-  assert.deepEqual(dropOdds(gold, "boss"), [0, 100]);
+test("a gold dungeon has the same rarity odds as any other, from chiefs and from the boss", () => {
+  for (const gold of HUNTS.filter((hunt) => hunt.type === "gold")) {
+    assert.deepEqual(chestOdds(gold.id), chestOdds("rats"), gold.id);
+    assert.deepEqual(chestOdds(`${gold.id}:captain`), chestOdds("rats:captain"), gold.id);
+  }
 });
 
 test("common monsters drop the dungeon's materials and the extract of their element, captains leave chests and golden ones drop pieces", () => {

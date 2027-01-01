@@ -337,11 +337,11 @@ function dropMaterial(state: GameState, hunt: HuntDef, report: Report, worth = 1
 }
 
 function dropItem(state: GameState, hunt: HuntDef, report: Report): void {
-  gainPiece(state, report, rollItem(state, dropOdds(hunt, "hunt"), rankIn(hunt)));
+  gainPiece(state, report, rollItem(state, dropOdds("hunt"), rankIn(hunt)));
 }
 
 function dropChest(state: GameState, hunt: HuntDef, from: ChestSource, source: DropSource, report: Report): void {
-  gainChest(state, report, { from, ...rollItem(state, dropOdds(hunt, source), rankIn(hunt)) });
+  gainChest(state, report, { from, ...rollItem(state, dropOdds(source), rankIn(hunt)) });
 }
 
 /** A peça do boss e a do chefe ficam no baú até o jogador abrir. */
@@ -360,11 +360,9 @@ function gainPiece(state: GameState, report: Report, { kind, tier }: { kind: Kin
 
 export type DropSource = "hunt" | "boss";
 
-/** Peso de cada raridade ali. A masmorra de ouro para no Incomum, mesmo no boss. */
-export function dropOdds(hunt: HuntDef, source: DropSource): number[] {
-  const { maxTier } = HUNT_TYPES[hunt.type];
-  const odds = (source === "boss" ? BOSS_DROPS : HUNT_DROPS).slice(0, maxTier + 1);
-  return odds.some((weight) => weight > 0) ? odds : TIERS.slice(0, maxTier + 1).map((_, tier) => (tier === maxTier ? 100 : 0));
+/** Peso de cada raridade: igual em todas as masmorras, muda só entre o boss e o resto. */
+export function dropOdds(source: DropSource): number[] {
+  return [...(source === "boss" ? BOSS_DROPS : HUNT_DROPS)];
 }
 
 /** Peça pronta: de um herói da conta, do nível da masmorra, com a raridade sorteada em `odds`. */

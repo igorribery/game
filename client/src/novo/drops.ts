@@ -13,8 +13,8 @@ import { openDialog } from "./ui.js";
 const SHOWN_TIER: Tier = 0;
 
 /** Raridades que a peça pronta pode ter, com a parte de cada uma. */
-function rarities(hunt: HuntDef, source: DropSource): string {
-  const weights = dropOdds(hunt, source);
+function rarities(source: DropSource): string {
+  const weights = dropOdds(source);
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   return `<ul class="rarities">${TIERS.map((tier, i) => (weights[i] ? `<li><span class="tier" style="--c:${tier.color}">${tier.name}</span><b>${odds(weights[i] / total)}</b></li>` : "")).join("")}</ul>`;
 }
@@ -32,7 +32,7 @@ export function dropsBody(hunt: HuntDef, floor: number, view: GameView, kind: Ki
     const piece = kindOf(slot, rank);
     return `<li data-item="${piece}:${SHOWN_TIER}">${itemIcon(piece, SHOWN_TIER)}<span>${PIECES[piece].name}</span><small>${share}</small></li>`;
   }).join("")}</ul>`);
-  return `<p>${source}</p><h3>Raridade</h3>${rarities(hunt, kind === "boss" ? "boss" : "hunt")}${heroes.join("")}`;
+  return `<p>${source}</p><h3>Raridade</h3>${rarities(kind === "boss" ? "boss" : "hunt")}${heroes.join("")}`;
 }
 
 export function showDrops(hunt: HuntDef, floor: number, view: GameView, kind: Kind | "boss"): void {
