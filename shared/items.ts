@@ -54,11 +54,14 @@ export function sell(state: GameState, kind: Kind, tier: Tier, count: number, pl
   return gold;
 }
 
+/** Comum e Incomum não pagam essência: servem para fundir e vender. */
+export const canMelt = (tier: Tier): boolean => TIERS[tier].melt > 0;
 /** Essência de desmontar, com o bônus do Depósito. */
 export const meltEssence = (state: Pick<GameState, "buildings">, tier: Tier, count: number): number => cents(TIERS[tier].melt * count * (1 + bonusOf(state, "depot")));
 
 export function melt(state: GameState, kind: Kind, tier: Tier, count: number, plus = 0): number {
   assertAvailable(state, { kind, tier, plus }, count);
+  if (!canMelt(tier)) throw new RuleError("melt", `Peça ${TIERS[tier].name} não dá essência.`);
   const essence = meltEssence(state, tier, count);
   take(state, { kind, tier, plus }, count);
   state.essence = cents(state.essence + essence);

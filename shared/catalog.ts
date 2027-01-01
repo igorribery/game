@@ -22,7 +22,7 @@ export interface TierDef {
   power: number;
   /** Ouro que o jogo paga. É irrisório: quem dá valor à peça são os jogadores. */
   sell: number;
-  /** Essência ao desmontar. É só o que volta: material não se recupera. */
+  /** Essência ao desmontar. Zero: não desmonta, ou forjar peça barata viraria fonte de essência. Material não se recupera. */
   melt: number;
   /** Chance de subir para a próxima raridade, em %. Zero: não funde. */
   fuse: number;
@@ -34,10 +34,10 @@ export interface TierDef {
 }
 
 export const TIERS: readonly TierDef[] = [
-  { name: "Comum", color: "#a9a196", power: 1, sell: 1, melt: 1, fuse: 80, fuseGold: 40, fuseScales: 0, guarantee: 5 },
-  { name: "Incomum", color: "#57c878", power: 1.2, sell: 3, melt: 1, fuse: 60, fuseGold: 150, fuseScales: 0, guarantee: 10 },
-  { name: "Raro", color: "#6ea6ff", power: 1.45, sell: 12, melt: 3, fuse: 35, fuseGold: 650, fuseScales: 0, guarantee: 15 },
-  { name: "Lendário", color: "#ffb02e", power: 1.75, sell: 50, melt: 8, fuse: 15, fuseGold: 3500, fuseScales: 20, guarantee: 20 },
+  { name: "Comum", color: "#a9a196", power: 1, sell: 1, melt: 0, fuse: 80, fuseGold: 40, fuseScales: 0, guarantee: 5 },
+  { name: "Incomum", color: "#57c878", power: 1.2, sell: 3, melt: 0, fuse: 60, fuseGold: 150, fuseScales: 0, guarantee: 10 },
+  { name: "Raro", color: "#6ea6ff", power: 1.45, sell: 12, melt: 1, fuse: 35, fuseGold: 650, fuseScales: 0, guarantee: 15 },
+  { name: "Lendário", color: "#ffb02e", power: 1.75, sell: 50, melt: 4, fuse: 15, fuseGold: 3500, fuseScales: 20, guarantee: 20 },
   { name: "Mítico", color: "#ff6b7d", power: 2.1, sell: 280, melt: 24, fuse: 5, fuseGold: 26_000, fuseScales: 80, guarantee: 20 },
   { name: "Divino", color: "#fff0c0", power: 2.55, sell: 2000, melt: 72, fuse: 2, fuseGold: 220_000, fuseScales: 320, guarantee: 25 },
   { name: "Celestial", color: "#8fe9ff", power: 3.1, sell: 16_000, melt: 216, fuse: 0, fuseGold: 0, fuseScales: 0, guarantee: 0 },

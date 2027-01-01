@@ -140,7 +140,7 @@ test("the numbers on the other screens already carry the bonus", () => {
   }
   for (const id of BUILDING_IDS) built.buildings[id] = 10;
   const [small, big] = [toView(plain), toView(built)];
-  assert.deepEqual([meltYield(small, 3, 100), meltYield(big, 3, 100)], ["800 de essência", "960 de essência"]);
+  assert.deepEqual([meltYield(small, 3, 100), meltYield(big, 3, 100)], ["400 de essência", "480 de essência"]);
   const rats = huntById("rats");
   assert.equal(pieceChance(rats, "captain", 1, big), captainPieceChance(rats, 0.1));
   assert.match(creatureSheet(rats, 1, big, "common" as never), new RegExp(odds(materialChance(rats, 0.1)).replace(",", ",")));

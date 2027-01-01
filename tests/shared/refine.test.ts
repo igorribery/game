@@ -94,7 +94,7 @@ test("equipping the best prefers the refined one among equals, and it can be sol
   assert.equal(s.heroes[0].gear[SWORD_SLOT]!.plus, 3);
   assert.equal(ownedOf(s, { kind: SWORD, tier: 2, plus: 1 }), 2);
   sell(s, SWORD, 2, 1, 1);
-  assert.equal(melt(s, SWORD, 2, 1, 1), 3);
+  assert.equal(melt(s, SWORD, 2, 1, 1), 1);
   assert.deepEqual([s.refined, s.bag[SWORD][2]], [[], 1]);
 });
 

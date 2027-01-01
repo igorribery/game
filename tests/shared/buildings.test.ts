@@ -114,8 +114,8 @@ test("the depot pays more essence for melting, the same one by one or all at onc
   for (const s of [one, all]) s.bag[0][3] = 10, s.essence = 0;
   for (let i = 0; i < 10; i++) melt(one, 0, 3, 1);
   melt(all, 0, 3, 10);
-  assert.deepEqual([one.essence, all.essence], [84.8, 84.8]);
-  assert.equal(meltEssence(withBuilding(rich(), "depot", 10), 3, 10), 96);
+  assert.deepEqual([one.essence, all.essence], [42.4, 42.4]);
+  assert.equal(meltEssence(withBuilding(rich(), "depot", 10), 3, 10), 48);
 });
 
 test("training counts more points, with the same charges spent", () => {

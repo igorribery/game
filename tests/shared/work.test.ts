@@ -4,7 +4,7 @@ import { advance } from "../../shared/advance.js";
 import { FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, PIECES, placeOf, rankOf, TIERS } from "../../shared/catalog.js";
 import { familiesOf, FAMILIES, MATERIAL_IDS, MATERIALS } from "../../shared/materials.js";
 import { HUNTS, rankIn } from "../../shared/dungeons.js";
-import { fuseCost, melt, PITY_POINTS, sell } from "../../shared/items.js";
+import { canMelt, fuseCost, melt, PITY_POINTS, sell } from "../../shared/items.js";
 import { newGame, RuleError, startTraining, type GameState } from "../../shared/state.js";
 import { canCraft, cancelOrder, CRAFT_CAP, elixirRecipe, forge, order, PIECE_RECIPES, pieceRecipe } from "../../shared/work.js";
 
@@ -122,6 +122,7 @@ test("making a piece to sell or melt always loses, and so does fusing it", () =>
     const s = rich();
     s.bag[0][tier] = 2;
     assert.ok(sell(s, 0, tier as 0, 1) < recipe.gold);
+    if (!canMelt(tier as 0)) return;
     const before = { ...s.materials };
     melt(s, 0, tier as 0, 1);
     assert.deepEqual(s.materials, before);

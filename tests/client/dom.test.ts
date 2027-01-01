@@ -169,9 +169,14 @@ test("the quantity has its own buttons, and changing shelf drops the chosen piec
   const { fake, root } = newRoot();
   const state = newGame("warrior", 0, 1);
   state.bag[0][0] = 3;
+  state.bag[0][2] = 3;
   const store = storeOf(state);
   await bagTab.handle("shelf", { tab: "items" }, store);
   await bagTab.handle("pick", { kind: "0", tier: "0" }, store);
+  bagTab.render(root, store);
+  assert.match(fake.shown, /data-do="sell"/);
+  assert.doesNotMatch(fake.shown, /data-do="melt"/, "a Comum não dá essência");
+  await bagTab.handle("pick", { kind: "0", tier: "2" }, store);
   await bagTab.handle("more", {}, store);
   bagTab.render(root, store);
   assert.match(fake.shown, /value="2"/);

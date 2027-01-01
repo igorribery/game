@@ -1,6 +1,6 @@
 // Telas Heróis e Inventário. As duas têm o inventário em abas e a peça escolhida; só a Heróis tem os personagens.
 import { CLASS_IDS, CLASSES, PIECES, PLACE_IDS, placeName, type ClassId, type Place, type Tier } from "../../../shared/catalog.js";
-import { ownedOf } from "../../../shared/items.js";
+import { canMelt, ownedOf } from "../../../shared/items.js";
 import type { ClosedChest } from "../../../shared/chests.js";
 import type { Worn } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -253,7 +253,7 @@ export const bagTab: Tab = {
       // Só os rótulos mudam: redesenhar tudo tiraria o cursor do lugar.
       const amount = clampCount(count, ownedOf(store.view!, chosen));
       byId("sell").textContent = sellLabel(chosen.tier, amount);
-      byId("melt").textContent = meltLabel(store.view!, chosen.tier, amount);
+      if (canMelt(chosen.tier)) byId("melt").textContent = meltLabel(store.view!, chosen.tier, amount);
       return false;
     }
     return true;

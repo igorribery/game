@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ITEM_LEVELS, kindOf, PIECES, rankOf, slotOf, slotsOf, type Rank, type Tier } from "../../shared/catalog.js";
+import { ITEM_LEVELS, kindOf, PIECES, rankOf, slotOf, slotsOf, TIERS, type Rank, type Tier } from "../../shared/catalog.js";
 import { equip, equipBest, fuse, fuseChance, PITY_POINTS, melt, sell, unequip } from "../../shared/items.js";
 import { RuleError, addHero, toFighter, type GameState } from "../../shared/state.js";
+import { PIECE_RECIPES } from "../../shared/work.js";
 import { newGame } from "./plain.js";
 
 /** Peças do primeiro nível de item. */
@@ -22,18 +23,29 @@ test("selling and melting pay the design values", () => {
   const s = start();
   s.bag[SWORD][2] = 3;
   assert.equal(sell(s, SWORD, 2, 1), 12);
-  assert.equal(melt(s, SWORD, 2, 2), 6);
+  assert.equal(melt(s, SWORD, 2, 2), 2);
   assert.equal(s.gold, 12);
-  assert.equal(s.essence, 6);
+  assert.equal(s.essence, 2);
   assert.deepEqual([s.materials.metal0, s.materials.leather0, s.materials.bone0], [0, 0, 0], "desmontar não devolve material");
   assert.equal(s.bag[SWORD][2], 0);
 });
 
+test("common and uncommon pieces do not melt, and forging to melt pays little", () => {
+  const s = start();
+  Object.assign(s.bag[SWORD], [2, 2]);
+  for (const tier of [0, 1] as const) refusesUnchanged(s, () => melt(s, SWORD, tier, 1));
+  // Uma boa hora de masmorra dá uns 300 materiais. O boss mais fraco paga 20 e pede chave.
+  PIECE_RECIPES.forEach(({ amounts }, tier) => {
+    const perHour = (300 / amounts.reduce((a, b) => a + b, 0)) * TIERS[tier].melt;
+    assert.ok(perHour <= 10, `${TIERS[tier].name}: ${perHour}`);
+  });
+});
+
 test("selling and melting refuse impossible amounts", () => {
   const s = start();
-  s.bag[SWORD][0] = 2;
+  s.bag[SWORD][2] = 2;
   for (const action of [sell, melt]) {
-    for (const count of [0, -1, 1.5, NaN, Infinity, 3, "1" as never]) refusesUnchanged(s, () => action(s, SWORD, 0, count));
+    for (const count of [0, -1, 1.5, NaN, Infinity, 3, "1" as never]) refusesUnchanged(s, () => action(s, SWORD, 2, count));
     refusesUnchanged(s, () => action(s, PIECES.length, 0, 1));
     refusesUnchanged(s, () => action(s, SWORD, 7 as never, 1));
   }

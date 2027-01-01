@@ -1,7 +1,7 @@
 // Peça escolhida na tela Heróis: ficha, equipar, forja, vender e desmontar.
 import { CLASSES, PIECES, placeName, slotAt, TIERS, type ClassId, type Kind, type Place, type Tier } from "../../../shared/catalog.js";
 import type { GameView } from "../../../shared/view.js";
-import { meltEssence, ownedOf } from "../../../shared/items.js";
+import { canMelt, meltEssence, ownedOf } from "../../../shared/items.js";
 import type { Worn } from "../../../shared/state.js";
 import { heroIn } from "./classes.js";
 import { whole } from "./format.js";
@@ -30,7 +30,7 @@ function storedPiece(view: GameView, { kind, tier, plus = 0 }: Worn, count: numb
     <div class="row"><label for="count">Quantidade</label>${stepper("count", "count", amount, owned)}
       ${button("Todas", "all", "all")}</div>
     ${button(`${art("gold", true)}<span id="sell">${sellLabel(tier, amount)}</span>`, "sell", "sell", { wide: true })}
-    ${button(`${art("essence", true)}<span id="melt">${meltLabel(view, tier, amount)}</span>`, "melt", "melt", { wide: true })}`;
+    ${canMelt(tier) ? button(`${art("essence", true)}<span id="melt">${meltLabel(view, tier, amount)}</span>`, "melt", "melt", { wide: true }) : ""}`;
 }
 
 function wornPiece(view: GameView, cls: ClassId, place: Place): string {
