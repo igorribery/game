@@ -237,34 +237,22 @@ test("Celestial only drops from the Lord on Inferno", () => {
   assert.equal(BOSS_DROPS[celestial] ?? 0, 0);
 });
 
-const wands = (s: GameState): number[] => [0, 1, 2].map((size) => Object.values(s.wands).reduce((sum, stock) => sum + stock[size], 0));
+const wandChests = (s: GameState): number[] => [...s.wandChests];
 
-test("only the first win over a boss on a difficulty gives three training wands, one size up each step", () => {
+test("only the first win over a boss on a difficulty gives a chest of wands, one size up each step", () => {
   const s = ready();
   s.souls.fogo = 100_000;
   const win = (difficulty: Difficulty): number[] => {
     summonBoss(s, "ignivar", difficulty, s.seenAt);
     fightOut(s);
-    return wands(s);
+    return wandChests(s);
   };
-  assert.deepEqual(win("easy"), [3, 0, 0]);
-  assert.equal(Object.values(s.wands).filter((stock) => stock[0]).length, 3, "três maestrias diferentes");
-  assert.deepEqual(win("easy"), [3, 0, 0]);
-  assert.deepEqual(win("hard"), [3, 3, 0]);
-  assert.deepEqual(win("inferno"), [3, 3, 3]);
-  assert.deepEqual(win("inferno"), [3, 3, 3]);
-  const trained = new Set(s.heroes.flatMap(({ cls }) => CLASSES[cls].skills));
-  for (const [skill, stock] of Object.entries(s.wands)) if (stock.some(Boolean)) assert.ok(trained.has(skill as never), skill);
-});
-
-test("a team that trains fewer than three masteries still gets three wands", () => {
-  const s = ready();
-  s.heroes = s.heroes.filter(({ cls }) => cls === "warrior");
-  s.team = ["warrior"];
-  s.souls.fogo = 2000;
-  summonBoss(s, "ignivar", "easy", s.seenAt);
-  fightOut(s);
-  assert.deepEqual([s.wands.attack[0] + s.wands.resistance[0], wands(s)], [3, [3, 0, 0]]);
+  assert.deepEqual(win("easy"), [1, 0, 0]);
+  assert.deepEqual(win("easy"), [1, 0, 0]);
+  assert.deepEqual(win("hard"), [1, 1, 0]);
+  assert.deepEqual(win("inferno"), [1, 1, 1]);
+  assert.deepEqual(win("inferno"), [1, 1, 1]);
+  assert.ok(Object.values(s.wands).flat().every((count) => count === 0), "nenhuma varinha antes de abrir");
 });
 
 test("losing gives no wand and keeps the first win for later", () => {
@@ -272,15 +260,15 @@ test("losing gives no wand and keeps the first win for later", () => {
   s.souls.fogo = 10_000;
   summonBoss(s, "ignivar", "inferno", s.seenAt);
   fightOut(s);
-  assert.deepEqual([wands(s), s.firstWins], [[0, 0, 0], {}]);
+  assert.deepEqual([wandChests(s), s.firstWins], [[0, 0, 0], {}]);
 });
 
 test("a save from before the trophies still owes every first win", () => {
   const { firstWins, ...old } = ready();
   const chest = newReport(1) as Partial<Report>;
-  delete chest.wandsWon;
+  delete chest.wandChests;
   const s = upgrade({ ...withOldWork(old as GameState), version: 19, chest });
-  assert.deepEqual([s.version, s.firstWins, s.chest!.wandsWon], [STATE_VERSION, {}, {}]);
+  assert.deepEqual([s.version, s.firstWins, s.chest!.wandChests], [STATE_VERSION, {}, {}]);
 });
 
 test("repeating one of the seven pays only essence, on the difficulty already won", () => {

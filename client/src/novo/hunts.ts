@@ -45,7 +45,8 @@ export async function orderHunt(action: string, { id, floor }: DOMStringMap, sto
     return: () => ["/hunt", here],
     floor: () => ["/hunt", { ...here, floor: Number(floor) }],
     lock: () => ["/hunt", { ...here, locked: !hunt.locked }],
-    boss: () => ["/boss", { id: target }],
+    boss: () => ["/boss", { id: target, repeat: true }], // entra sempre em sequência; o botão Repetir desliga
+    repeat: () => ["/repeat", { on: !hunt.repeat }],
   };
   if (!orders[action] || !(await send(store, ...orders[action]()))) return false;
   if (action === "floor" || action === "enter") onFloorOrder(store.view!);

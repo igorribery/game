@@ -13,7 +13,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats, type Stats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 28;
+export const STATE_VERSION = 29;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -51,6 +51,8 @@ export interface Hunt {
   shielded: boolean;
   /** O grupo está enfrentando o boss: uma luta só, com a chave já gasta. */
   challenge: boolean;
+  /** O boss da masmorra volta a cada luta, com outra chave, até acabarem ou o jogador desligar. */
+  repeat?: boolean;
   /** Boss da aba Chefes em luta, e a caçada para a qual o grupo volta. `training`: ele treinava, e volta ao treino. */
   summon?: { boss: BossId; difficulty: Difficulty; back: Hunt; training?: boolean };
 }
@@ -110,8 +112,8 @@ export interface Work {
   clock: number;
 }
 
-/** De quem veio o baú: o boss de uma masmorra, ou um da aba Chefes com a dificuldade. */
-export type ChestSource = HuntId | `${BossId}:${Difficulty}`;
+/** De quem veio o baú: o boss de uma masmorra, o chefe dos andares dela, ou um da aba Chefes com a dificuldade. */
+export type ChestSource = HuntId | `${HuntId}:captain` | `${BossId}:${Difficulty}`;
 /** Baú de boss por abrir. A peça sai sorteada na vitória: guardar o baú não muda o que vem nele. */
 export interface BossChest { from: ChestSource; kind: Kind; tier: Tier }
 
@@ -127,7 +129,7 @@ export interface Report {
   /** Bosses vencidos e a essência que pagaram. */
   slain: number;
   essence: number;
-  /** Baús que os bosses deram. */
+  /** Baús que os bosses e os chefes dos andares deram. */
   chests: ChestSource[];
   floorFrom: number;
   floorTo: number;
@@ -146,8 +148,8 @@ export interface Report {
   potions: number;
   /** Cargas de varinha gastas por herói. */
   wands: Partial<Record<ClassId, number>>;
-  /** Varinhas ganhas dos chefes, por `maestria:tamanho`. */
-  wandsWon: Partial<Record<`${WandId}:${number}`, number>>;
+  /** Baús de varinhas ganhos dos chefes, por tamanho. */
+  wandChests: Partial<Record<number, number>>;
   /** Níveis que o rei ganhou em cada lugar. */
   work: Partial<Record<Workshop, number>>;
   /** O time ficou 12 horas sozinho na masmorra e saiu para treinar. */
@@ -167,7 +169,7 @@ export interface Tally {
   items: number[][];
   materials: Partial<Record<MaterialId, number>>;
   keys: number;
-  /** Baús de boss. Ausente em contagens de antes deles. */
+  /** Baús de boss e de chefe. Ausente em contagens de antes deles. */
   chests?: number;
 }
 
@@ -213,6 +215,8 @@ export interface GameState {
   refined: Required<Worn>[];
   /** Baús de boss guardados, do mais antigo para o mais novo. */
   bossChests: BossChest[];
+  /** Baús de varinhas por abrir, por tamanho: o jogador escolhe as maestrias. */
+  wandChests: number[];
   materials: Record<MaterialId, number>;
   /** Doses de elixir por grau. */
   elixirs: Record<number, number>;
@@ -324,6 +328,7 @@ export function newGame(cls: ClassId, now: number, seed: number, ruler: Ruler | 
     bag: emptyItems(),
     refined: [],
     bossChests: [],
+    wandChests: [0, 0, 0],
     materials: noMaterials(),
     elixirs: {},
     autoElixir: true,
@@ -521,7 +526,7 @@ export function drinkAll(state: GameState): void {
 }
 
 /** A caçada no começo do andar dela: vida cheia e magias prontas, e ninguém lembra de quem saiu. */
-const fromStart = ({ bench: _bench, ...hunt }: Hunt): Hunt => ({ ...hunt, wave: 0, vitals: [] });
+const fromStart = ({ bench: _bench, repeat: _repeat, ...hunt }: Hunt): Hunt => ({ ...hunt, wave: 0, vitals: [] });
 
 /** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. Um boss em andamento é abandonado. */
 function restartFloor(state: GameState, now: number): void {
@@ -679,23 +684,42 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
   drinkAll(state);
 }
 
-/** Enfrenta o boss: pede o andar 10 vencido e gasta uma chave, vença ou não. */
-export function challengeBoss(state: GameState, id: HuntId, now: number): void {
+/** Gasta uma chave da masmorra, se houver. */
+function spendKey({ keys }: GameState, id: HuntId): boolean {
+  if (!keys[id]) return false;
+  if (--keys[id]! === 0) delete keys[id];
+  return true;
+}
+
+/** Enfrenta o boss: pede o andar 10 vencido e gasta uma chave, vença ou não. `repeat`: de novo a cada luta, enquanto houver chave. */
+export function challengeBoss(state: GameState, id: HuntId, now: number, repeat = false): void {
   const hunt = HUNTS.find((h) => h.id === id);
   if (!hunt) throw new RuleError("hunt", "Masmorra desconhecida.");
   if (id !== state.hunt.id && hunt.level > bestLevel(state)) throw new RuleError("hunt", `${hunt.name} exige nível ${hunt.level}.`);
   if (state.activity === "dungeon" && state.hunt.challenge && state.hunt.id === id) throw new RuleError("boss", "O grupo já está enfrentando o boss.");
   if ((state.cleared[id] ?? 0) < FLOORS) throw new RuleError("floor", `Vença o andar ${FLOORS} antes do boss.`);
-  if (!state.keys[id]) throw new RuleError("key", "Falta a chave desta masmorra.");
-  if (--state.keys[id]! === 0) delete state.keys[id];
+  if (!spendKey(state, id)) throw new RuleError("key", "Falta a chave desta masmorra.");
   const { hunt: last } = state;
   const samePlace = last.id === id && last.floor === FLOORS;
   if (state.activity === "training" || last.id !== id) delete state.tally;
   state.activity = "dungeon";
-  state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true };
+  state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true, ...(repeat === true && { repeat: true }) };
   settleFight(state);
   state.clock = now;
   drinkAll(state);
+}
+
+/** Liga ou desliga a sequência do boss, sem mexer na luta em curso. */
+export function setRepeat(state: GameState, on: boolean): void {
+  const { activity, hunt } = state;
+  if (activity !== "dungeon" || !hunt.challenge || hunt.summon) throw new RuleError("boss", "O grupo não está enfrentando o boss.");
+  const { repeat: _repeat, ...once } = hunt;
+  state.hunt = on === true ? { ...once, repeat: true } : once;
+}
+
+/** Depois de uma luta em sequência: outra chave, outra luta, do começo. Sem chave, o grupo fica no andar. */
+export function faceAgain(state: GameState): void {
+  if (spendKey(state, state.hunt.id)) state.hunt = { ...state.hunt, challenge: true, repeat: true };
 }
 
 /** Invoca um chefe da aba Chefes: os abates do elemento, ou a invocação do Lord, só são gastos na vitória. */

@@ -22,7 +22,7 @@ import { PASSIVES } from "../../shared/passives.js";
 import { mob } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, ITEM_LEVELS, kindOf, PIECES, slotAt, TIERS, WAND_IDS, type ClassId, type Place } from "../../shared/catalog.js";
 import { HUNTS, huntById, powerOn } from "../../shared/dungeons.js";
-import { addHero, emptyItems, newGame, setAbility, type GameState } from "../../shared/state.js";
+import { challengeBoss, addHero, emptyItems, newGame, setAbility, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
 import { FakeElement, newRoot, page } from "./fake-dom.js";
 
@@ -289,7 +289,7 @@ test("the analyzer shows each hero's own xp per hour and time to the next level"
   state.heroes[0].level = 24;
   state.tally = { seconds: 1800, kills: 0, gold: 0, xp: 12_800, damage: { warrior: 4200 }, items: emptyItems(), materials: {}, keys: 0 };
   // nível 24 pede 25.400 de XP; a 25.600 por hora, faltam 59 min
-  assert.match(analyzer(toView(state)), /<img src="\/assets\/novo\/warrior\.jpg" alt="">Guerreiro <small>24<\/small><\/th><td>4\.200 <small>100%<\/small><\/td><td>25\.600<\/td><td><small>falta 25\.400<\/small> 59 min</);
+  assert.match(analyzer(toView(state)), /<img src="\/assets\/novo\/warrior\.jpg" alt="">Guerreiro <small>24<\/small><\/th><td>4\.200 <small>100%<\/small><\/td><td>12\.800<\/td><td>25\.600<\/td><td><small>falta 25\.400<\/small> 59 min</);
 });
 
 test("the loot list opens with the gold and draws the boss key in the dungeon's color", () => {
@@ -315,7 +315,7 @@ test("the dungeon map has ten floors, opens them one by one and only offers the 
   assert.match(trail(), /data-do="boss" data-id="rats" ><b>Enfrentar o boss<\/b><small>Gasta 1 chave \(tem 2\)</);
   state.hunt.challenge = true;
   assert.equal(trail().match(/data-do="floor"[^>]*disabled/g)!.length, 10, "um clique não desiste do boss");
-  assert.match(trail(), /data-do="lock"[^>]*disabled/);
+  assert.match(trail(), /data-do="repeat"/);
 });
 
 test("the map marks where the team is, and draws the dungeon's monsters only on the sheet", async () => {
@@ -337,7 +337,26 @@ test("the hunt buttons send the floor clicked and the boss order", async () => {
   const store = { view: toView(newGame("warrior", 0, 1)), act: async (path: string, body: object) => { sent.push([path, body]); } } as unknown as Store;
   await orderHunt("floor", { floor: "1" }, store);
   await orderHunt("boss", { id: "rats" }, store);
-  assert.deepEqual(sent, [["/hunt", { id: "rats", floor: 1, locked: false }], ["/boss", { id: "rats" }]]);
+  assert.deepEqual(sent, [["/hunt", { id: "rats", floor: 1, locked: false }], ["/boss", { id: "rats", repeat: true }]]);
+});
+
+test("on the boss fight the lock gives place to Repeat, which comes on and can be turned off", async () => {
+  const state = newGame("warrior", 0, 1);
+  state.cleared = { rats: 10 };
+  state.keys = { rats: 3 };
+  challengeBoss(state, "rats", 0, true);
+  const on = huntControls(toView(state));
+  assert.match(on, /data-do="repeat"[^>]*aria-pressed="true"[^>]*>(?:<svg[^]*?<\/svg>)Repetir: 2 chaves/);
+  assert.doesNotMatch(on, /data-do="lock"|data-do="repeat"[^>]*disabled/);
+  assert.match(huntFrame(toView(state)), /O time repete até acabarem as chaves/);
+  const sent: unknown[] = [];
+  const store = { view: toView(state), act: async (path: string, body: object) => { sent.push([path, body]); } } as unknown as Store;
+  await orderHunt("repeat", {}, store);
+  assert.deepEqual(sent, [["/repeat", { on: false }]]);
+  state.hunt.repeat = false;
+  state.keys = { rats: 1 };
+  assert.match(huntControls(toView(state)), /data-do="repeat"[^>]*aria-pressed="false"[^]*Repetir: 1 chave</);
+  assert.match(huntFrame(toView(state)), /Depois dela, o time volta ao andar 10/);
 });
 
 test("a refused floor stays picked, so the button still asks for what the trail shows", async () => {
@@ -430,9 +449,9 @@ test("the chest lists every piece of the account's heroes, with its chance", () 
   const html = dropsBody(huntById("rats"), 1, view, "captain");
   const slots = slotsOf("warrior").length;
   assert.equal(html.match(/<li data-item="\d+:0"><span class="ic"/g)!.length, slots);
-  assert.match(html, /chefe soltar uma: <b>10%/);
+  assert.match(html, /chefe soltar 1 baú, com 1 peça: <b>10%/);
   assert.match(html, /Comum<\/span><b>80%.*Incomum<\/span><b>18%.*Raro<\/span><b>1,6%.*Divino<\/span><b>0,004%/);
-  assert.match(dropsBody(huntById("rats"), 10, view, "boss"), /1 peça a cada vitória.*Raro<\/span><b>80%.*Lendário<\/span><b>17%.*Mítico<\/span><b>2,8%.*Divino<\/span><b>0,2%/);
+  assert.match(dropsBody(huntById("rats"), 10, view, "boss"), /1 baú a cada vitória, com 1 peça.*Raro<\/span><b>80%.*Lendário<\/span><b>17%.*Mítico<\/span><b>2,8%.*Divino<\/span><b>0,2%/);
 });
 
 test("without elixir an XP dungeon warns, on the sheet and during the hunt", async () => {
@@ -634,6 +653,10 @@ test("every screen draws a full account without holes, and no two controls share
   state.gold = 9_999_999;
   state.elixirs[1] = 12;
   for (const id of WAND_IDS) state.wands[id][1] = 3;
+  state.keys = { rats: 2, sewer: 1 };
+  state.wandChests = [1, 0, 2];
+  state.bossChests = [{ from: "rats:captain", kind: 0, tier: 1 }];
+  state.heroes[0].charges.attack = 12;
   for (let kind = 0; kind < PIECES.length; kind += 5) state.bag[kind][kind % 7] = 4;
   for (const hero of state.heroes) for (const place of ["weapon", "helmet", "legs", "ring"] as const) hero.gear[slotAt(hero.cls, place)!] = { kind: piece(hero.cls, place, 1), tier: 3 };
   state.work.queue = Array.from({ length: 10 }, (_, i) => ({ grade: i + 1, count: 2 }));
@@ -657,7 +680,7 @@ test("every screen draws a full account without holes, and no two controls share
     }
   }
   resetBag();
-  for (const shelf of ["elixirs", "wands"]) {
+  for (const shelf of ["elixirs", "items"]) {
     await bagTab.handle("shelf", { tab: shelf }, storeOf(state));
     draw(`bag ${shelf}`, bagTab);
   }
@@ -908,6 +931,6 @@ test("the analyzer adds the sale value of the loot to the gold of the hunt", () 
   items[0][1] = 2;
   state.tally = { seconds: 1800, kills: 10, gold: 500, xp: 0, damage: {}, items, materials: { horn: 10 }, keys: 0 };
   const html = analyzer(toView(state));
-  for (const [label, value] of [["Ouro/h", "1.000"], ["Loot/h", "112"], ["Total/h", "1.112"]]) assert.ok(html.includes(`<dt>${label}</dt><dd>${value}</dd>`), label);
+  for (const [label, value] of [["Abates", "10 <small>20/h</small>"], ["Ouro", "500 <small>1.000/h</small>"], ["Loot", "56 <small>112/h</small>"], ["Total", "556 <small>1.112/h</small>"]]) assert.ok(html.includes(`<dt>${label}</dt><dd>${value}</dd>`), label);
   assert.match(html, /Pó de chifre<\/span><b>10<\/b><span class="worth"[^>]*>.*?50<\/span>/);
 });

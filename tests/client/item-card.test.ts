@@ -73,7 +73,7 @@ test("an elixir card shows the floors it covers, without the recipe", () => {
 test("a training weapon card shows its charges and the mastery it trains", () => {
   const card = cardFor(view(), { wand: `${WAND_IDS[0]}:0` })!;
 
-  assert.match(card, /500 cargas/);
+  assert.match(card, /Cargas<\/small><b>500</);
   assert.match(card, /Treina/);
 });
 

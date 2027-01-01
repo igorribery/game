@@ -1,14 +1,14 @@
 // Passagem do tempo: joga luta por luta, ou treina, e o rei trabalha, até agora. A conta é a mesma com o jogo aberto ou fechado.
 import { ROLES, worthOf } from "./waves.js";
 import { earlyXp, mob, skillCost, xpShare, xpToNext } from "./balance.js";
-import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier, CLASSES, WAND_IDS } from "./catalog.js";
-import { DIFFICULTIES, ELEMENT_BOSSES, FIRST_WANDS, LORD, oddsOf, paysInFull, pieceRank, prizeOf, type BossId, type Difficulty } from "./bosses.js";
+import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
+import { DIFFICULTIES, ELEMENT_BOSSES, LORD, oddsOf, paysInFull, pieceRank, prizeOf, type BossId, type Difficulty } from "./bosses.js";
 import { benchLimit, benchXpAt, bonusOf, cents } from "./buildings.js";
 import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, countsForBosses, rankIn, type HuntDef, wingAt } from "./dungeons.js";
 import { step } from "./rng.js";
 import { extractOf, type MaterialId } from "./materials.js";
 import { xpBoost } from "./potions.js";
-import { bestLevel, drinkAll, emptyItems, fightNow, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleFight, spendCall, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
+import { bestLevel, drinkAll, emptyItems, faceAgain, fightNow, HUNT_TRAINING, nextHunt, nextRandom, openFloor, payOf, settleFight, spendCall, startTraining, trainedSkills, trainingRate, wearPotions, type BossChest, type ChestSource, type GameState, type Hero, type Report, type Tally, type Training } from "./state.js";
 import { POINTS_PER_CHARGE, spendCharges, trainedBy } from "./wands.js";
 import { advanceWork } from "./work.js";
 
@@ -22,9 +22,9 @@ export const MATERIAL_CHANCE = 0.1;
 export const EXTRACT_CHANCE = 0.02;
 /** Chance por monstro comum de cair a chave do boss. No limite do time, perto de uma a cada 2 horas. */
 export const KEY_CHANCE = 1 / 800;
-/** Chance de o capitão soltar uma peça pronta, incomum ou melhor. */
 /** O boss paga XP e ouro como este tanto de monstros comuns do andar 10. */
 export const BOSS_WORTH = 150;
+/** Chance de o capitão soltar um baú, com uma peça pronta. */
 export const BOSS_PIECE_CHANCE = 0.05;
 /** Peças prontas de cada monstro dourado. */
 export const GOLDEN_PIECES = 2;
@@ -40,7 +40,7 @@ export const captainPieceChance = (hunt: HuntDef, building = 0): number => BOSS_
 
 export const newReport = (floor: number): Report => ({
   seconds: 0, kills: 0, gold: 0, losses: 0, golden: 0, keys: {}, slain: 0, essence: 0, chests: [], floorFrom: floor, floorTo: floor, bosses: 0, trainingSeconds: 0, levels: {}, skills: {}, items: emptyItems(),
-  materials: {}, elixirs: 0, potions: 0, wands: {}, wandsWon: {}, work: {}, rested: false,
+  materials: {}, elixirs: 0, potions: 0, wands: {}, wandChests: {}, work: {}, rested: false,
 });
 
 /** Uma contagem de antes do dano por herói recomeça, para o total não sair menor que o tempo dela. */
@@ -125,6 +125,7 @@ function playFight(state: GameState, end: number, report: Report): boolean {
   wearPotions(state, result.seconds);
   state.hunt = nextHunt(hunt, result.win, result.vitals);
   settleFight(state);
+  if (hunt.repeat) faceAgain(state);
   if (hunt.summon?.training) state.activity = "training";
   if (state.hunt.wave === 0) {
     advanceWork(state, finishedAt, report); // só conta o elixir que ficou pronto antes do andar
@@ -236,7 +237,7 @@ function slayBoss(state: GameState, hunt: HuntDef, report: Report): void {
   state.essence += bossEssence(hunt);
   report.slain++;
   report.essence += bossEssence(hunt);
-  gainChest(state, report, { from: hunt.id, ...rollItem(state, dropOdds(hunt, "boss"), rankIn(hunt)) });
+  dropChest(state, hunt, hunt.id, "boss", report);
 }
 
 /** O chefe invocado paga essência e, quando vale por inteiro, baú e Coração Elemental. Sem XP e sem ouro: o ritmo não muda. */
@@ -246,7 +247,7 @@ function winSummon(state: GameState, { boss, difficulty }: { boss: BossId; diffi
   state.essence += essence;
   report.essence += essence;
   report.slain++;
-  // Antes das varinhas, que anotam a primeira vitória.
+  // Antes do baú de varinhas, que anota a primeira vitória.
   if (paysInFull(state.firstWins, boss, difficulty)) {
     if (hearts) {
       state.materials.heart += hearts;
@@ -255,23 +256,17 @@ function winSummon(state: GameState, { boss, difficulty }: { boss: BossId; diffi
     gainChest(state, report, { from: `${boss}:${difficulty}`, ...rollItem(state, oddsOf(boss, difficulty), pieceRank(bestLevel(state), difficulty)) });
   }
   if (boss !== LORD) markBeaten(state, boss, difficulty);
-  winWand(state, boss, difficulty, report);
+  winWands(state, boss, difficulty, report);
 }
 
-/** A primeira vitória sobre um chefe, em cada dificuldade, dá varinhas de maestrias diferentes que os heróis da conta treinam. */
-function winWand(state: GameState, boss: BossId, difficulty: Difficulty, report: Report): void {
+/** A primeira vitória sobre um chefe, em cada dificuldade, dá um baú de varinhas: o jogador escolhe quais. */
+function winWands(state: GameState, boss: BossId, difficulty: Difficulty, report: Report): void {
   const won = state.firstWins[difficulty] ?? [];
   if (won.includes(boss)) return;
   state.firstWins[difficulty] = [...won, boss];
-  const trained = WAND_IDS.filter((id) => state.heroes.some(({ cls }) => CLASSES[cls].skills.includes(id)));
   const size = DIFFICULTIES[difficulty].wand;
-  let left: typeof trained = [];
-  for (let i = 0; i < FIRST_WANDS; i++) {
-    if (!left.length) left = [...trained]; // menos maestrias que varinhas: repete
-    const [id] = left.splice(pick(state, left.map(() => 1)), 1);
-    state.wands[id][size]++;
-    report.wandsWon[`${id}:${size}`] = (report.wandsWon[`${id}:${size}`] ?? 0) + 1;
-  }
+  state.wandChests[size]++;
+  report.wandChests[size] = (report.wandChests[size] ?? 0) + 1;
 }
 
 /** Vencer os 7 numa dificuldade vale uma invocação do Lord nela, e a conta recomeça. */
@@ -300,7 +295,7 @@ function lootCaptain(state: GameState, hunt: HuntDef, baseGold: number, report: 
   dropKey(state, hunt, report, ROLES.captain.worth);
   earnGold(state, baseGold * ROLES.captain.worth, report);
   for (let i = 0; i < ROLES.captain.worth; i++) dropMaterial(state, hunt, report);
-  if (nextRandom(state) < captainPieceChance(hunt, bonusOf(state, "gate")) * falloff(state)) dropItem(state, hunt, report);
+  if (nextRandom(state) < captainPieceChance(hunt, bonusOf(state, "gate")) * falloff(state)) dropChest(state, hunt, `${hunt.id}:captain`, "hunt", report);
 }
 
 function countKill(state: GameState, hunt: HuntDef, report: Report): void {
@@ -345,7 +340,11 @@ function dropItem(state: GameState, hunt: HuntDef, report: Report): void {
   gainPiece(state, report, rollItem(state, dropOdds(hunt, "hunt"), rankIn(hunt)));
 }
 
-/** A peça do boss fica no baú até o jogador abrir. */
+function dropChest(state: GameState, hunt: HuntDef, from: ChestSource, source: DropSource, report: Report): void {
+  gainChest(state, report, { from, ...rollItem(state, dropOdds(hunt, source), rankIn(hunt)) });
+}
+
+/** A peça do boss e a do chefe ficam no baú até o jogador abrir. */
 function gainChest(state: GameState, report: Report, chest: BossChest): void {
   state.bossChests.push(chest);
   report.chests.push(chest.from);
@@ -423,7 +422,7 @@ export function mergeReports(a: Report | null, b: Report): Report {
     elixirs: a.elixirs + b.elixirs,
     potions: a.potions + b.potions,
     wands: addCounts(a.wands, b.wands),
-    wandsWon: addCounts(a.wandsWon, b.wandsWon),
+    wandChests: addCounts(a.wandChests, b.wandChests),
     work: addCounts(a.work, b.work),
     rested: a.rested || b.rested,
   };

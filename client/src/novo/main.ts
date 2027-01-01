@@ -4,7 +4,7 @@ import type { ClosedChest } from "../../../shared/chests.js";
 import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
 import { pickAbility, resetPick } from "./abilities.js";
 import { resetGrade } from "./alchemy.js";
-import { openBagWith, openBagWithChest, resetBag, showHero } from "./bag.js";
+import { openBagWith, openBagWithChest, openBagWithWands, resetBag, showHero } from "./bag.js";
 import { setupChest } from "./chest.js";
 import { announceChests, setupLoot } from "./boss-loot.js";
 import { setupCrown } from "./crown.js";
@@ -107,7 +107,7 @@ function renderGame(): void {
   byId("battle").hidden = screen !== "battle";
   panel.hidden = screen === "village" || screen === "battle";
   document.title = `${labelOf(screen)} · Ashoria`;
-  renderMenu(byId("menu"), screen, store.view!.bossChests.length);
+  renderMenu(byId("menu"), screen, store.view!.bossChests.length + store.view!.wandChests.reduce((sum, count) => sum + count, 0));
   announceChests(store.report);
   renderProfile(store.view!);
   if (screen !== "village") village?.hide();
@@ -264,6 +264,10 @@ async function handleGame(action: string, data: DOMStringMap): Promise<void> {
     openBagWithChest({ from: data.from as ClosedChest["from"], level: Number(data.level) });
     return openScreen("inventory");
   }
+  if (action === "pick-wand-chest") {
+    openBagWithWands(Number(data.size));
+    return openScreen("inventory");
+  }
   if (action === "fold") toggleFold();
   else if (action === "widen") toggleWide();
   else if (action === "hunt-tab") showHuntTab(data.tab!);
@@ -322,7 +326,7 @@ setInterval(() => { if (!document.hidden) tickOrder(); }, 1000);
 setInterval(() => { if (!document.hidden) tickWork(store); }, 1000);
 setInterval(() => { if (screen === "battle" && !document.hidden && store.view?.ruler) showVitals(store.view, fight.shown()); }, VITALS_MS);
 // A luta com o boss acabou na cena: o que ela rendeu aparece logo, sem esperar a próxima sincronização.
-setInterval(() => { if (!document.hidden && store.view && isPastBoss(store.view, fight.shown())) void store.sync(); }, BOSS_SYNC_MS);
+setInterval(() => { if (!document.hidden && store.view && (isPastBoss(store.view, fight.shown()) || fight.shown()?.foreseen)) void store.sync(); }, BOSS_SYNC_MS);
 setupTips(() => store.view, (data) => void equipPiece(store, data).then(() => { if (store.view) renderGame(); }));
 setupLogin(signIn);
 setupCrown(store);

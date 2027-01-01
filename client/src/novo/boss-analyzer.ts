@@ -61,7 +61,7 @@ function prizes(view: GameView): string {
   const { hunt } = view;
   const row = (icon: string, name: string, count: string): string => `<li>${icon}<span>${name}</span><b>${count}</b></li>`;
   const essence = (count: number): string => row(art("essence"), "Essência", whole(count));
-  const chest = row(art("chest"), "Baú de boss", "1");
+  const chest = row(art("chest"), "Baú", "1");
   if (hunt.summon) {
     const { boss, difficulty } = hunt.summon;
     const prize = prizeOf(boss, difficulty), full = paysInFull(view.firstWins, boss, difficulty);

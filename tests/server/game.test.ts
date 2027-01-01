@@ -350,3 +350,20 @@ test("a stored piece is refined without wearing it, and materials sell for their
   assert.equal((await p.call("/sell-material", { id: "heart", count: 1 })).status, 409);
   assert.equal((await p.call("/sell-material", { id: "heart", count: 1, confirm: true })).body.game.materials.heart, 0);
 });
+
+test("the boss sequence and the wand chest work over the network, and refuse what the rules refuse", async () => {
+  const p = await player("mage");
+  await edit(p.userId, (s) => {
+    s.cleared = { rats: 10 };
+    s.keys = { rats: 3 };
+    s.wandChests = [1, 0, 0];
+  });
+  assert.equal((await p.call("/repeat", { on: true })).status, 400);
+  const { game } = (await p.call("/boss", { id: "rats", repeat: true })).body;
+  assert.deepEqual([game.keys.rats, game.hunt.repeat], [2, true]);
+  const off = (await p.call("/repeat", { on: false })).body.game;
+  assert.deepEqual([off.keys.rats, off.hunt.challenge, off.hunt.repeat ?? false], [2, true, false]);
+  assert.equal((await p.call("/open-wands", { size: 0, picks: ["fire"] })).status, 400);
+  const opened = (await p.call("/open-wands", { size: 0, picks: ["fire", "fire", "lightning"] })).body.game;
+  assert.deepEqual([opened.wandChests, opened.wands.fire, opened.wands.lightning], [[0, 0, 0], [2, 0, 0], [1, 0, 0]]);
+});

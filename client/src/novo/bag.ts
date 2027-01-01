@@ -1,12 +1,12 @@
 // Telas Heróis e Inventário. As duas têm o inventário em abas e a peça escolhida; só a Heróis tem os personagens.
-import { PIECES, PLACE_IDS, type ClassId, type Place, type Tier } from "../../../shared/catalog.js";
+import { PIECES, PLACE_IDS, type ClassId, type Place, type Tier, type WandId } from "../../../shared/catalog.js";
 import { canMelt, ownedOf } from "../../../shared/items.js";
 import type { ClosedChest } from "../../../shared/chests.js";
 import type { Worn } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { chosenPiece, clampCount, goldFor, meltLabel, meltYield, sellLabel, type Chosen } from "./bag-piece.js";
 import { chestSheet, chestSlots, handleChest, sameChest } from "./boss-loot.js";
-import { bagTabs, placeFor, stockList, type BagTabId, type Shelf } from "./bag-stock.js";
+import { bagTabs, keySlots, OPEN_WAND, placeFor, stockList, wandSlots, type BagTabId, type Shelf } from "./bag-stock.js";
 import { useSupply } from "./supply-use.js";
 import { useAbility } from "./abilities.js";
 import { CARDS, cardParts, openedHero, openHero, paintSheet, placeCards, showPage } from "./bag-heroes.js";
@@ -15,7 +15,7 @@ import { supplySheet } from "./supply-sheet.js";
 import { byId, paintParts } from "./dom.js";
 import { emptyScene } from "./empty-scene.js";
 import { phaseOf } from "../../../shared/buildings.js";
-import { HUNTS } from "../../../shared/dungeons.js";
+import { HUNTS, type HuntId } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { openForgeWith, openRefine, openRefineWith } from "./forge.js";
 import { whole } from "./format.js";
@@ -26,6 +26,7 @@ import { stacksOf, type PieceFilter } from "./pieces.js";
 import { itemName, stackKey, stackSlot } from "./slots.js";
 import type { Store } from "./store.js";
 import { changeTeam, teamNote } from "./team.js";
+import { openWands, wandChestSheet, wandChestSlots } from "./wand-chest.js";
 import { bestButton, say, screenTitle, sendItem, type After, type Tab, emptyState, button, materialIcon } from "./ui.js";
 
 type Where = "heroes" | "inventory";
@@ -39,7 +40,10 @@ let chosen: Chosen | null = null;
 let count = 1;
 /** Baú de boss escolhido. */
 let chest: ClosedChest | null = null;
-/** Material, elixir ou poção escolhido: a ficha aparece no painel, com o botão que leva ao lugar. */
+/** Baú de varinhas escolhido, pelo tamanho, e o que já foi marcado nele. */
+let wandChest: number | null = null;
+let wandPicks: WandId[] = [];
+/** Material, elixir, poção, chave ou varinha escolhida: a ficha aparece no painel, com o botão que leva ao lugar. */
 let supply: { action: string; data: DOMStringMap } | null = null;
 
 const FILTERS = '<div class="row" role="group" aria-label="Filtros" data-part="filters"></div>';
@@ -58,13 +62,14 @@ const castActions = (): string => `${openedHero() ? button("Ver todos", "all-her
 function storedGrid(view: GameView): string {
   const filter = filters[at];
   const stacks = stacksOf(view.bag, filter, view.refined);
-  // Os baús não são de uma vocação: os filtros os escondem.
-  const chests = filter.cls || filter.place ? "" : chestSlots(view, chest);
-  if (!stacks.length && !chests) {
+  // Baús, chaves e varinhas não são peças: os filtros os escondem.
+  const picked = supply?.data.key ?? null;
+  const others = filter.cls || filter.place ? "" : chestSlots(view, chest) + wandChestSlots(view, wandChest) + keySlots(view, picked) + wandSlots(view, picked);
+  if (!stacks.length && !others) {
     return emptyState(filter.cls || filter.place ? "Nenhuma peça com esse filtro" : "Nenhuma peça guardada");
   }
   const isChosen = (kind: number, tier: Tier, plus = 0): boolean => chosen !== null && "kind" in chosen && chosen.kind === kind && chosen.tier === tier && (chosen.plus ?? 0) === plus;
-  return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${chests}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus)).join("")}</div>`;
+  return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${others}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus)).join("")}</div>`;
 }
 
 /** Outra conta começa sem filtro e sem escolha. */
@@ -97,11 +102,21 @@ export function openBagWithChest(picked: ClosedChest): void {
   chest = picked;
 }
 
+/** Abre o Inventário já com o baú de varinhas deste tamanho escolhido. */
+export function openBagWithWands(size: number): void {
+  filters.inventory = EVERYTHING;
+  openTabs.inventory = "items";
+  choose(null);
+  wandChest = size;
+}
+
 /** A escolha e a quantidade não passam para outra peça. */
 function choose(next: Chosen | null): void {
   chosen = next;
   supply = null;
   chest = null;
+  wandChest = null;
+  wandPicks = [];
   count = 1;
 }
 
@@ -131,27 +146,38 @@ function finish(text: string, key: string): After {
 
 /** Para onde o botão da ficha leva. */
 function destination({ action, data }: NonNullable<typeof supply>): string {
+  if (action === "use-key") return "Ir para a masmorra";
+  if (action === "use-wand") return "Ir para o Treino";
   const place = action === "use-material" ? placeFor(data.id as MaterialId).replace("Abre a ", "") : "Alquimia";
   return `Ir para a ${place}`;
 }
 
+/** Cargas que sobraram na varinha aberta, ou quantas fechadas há do tamanho. */
+function wandStock({ wands, heroes }: GameView, wand: string): number {
+  const [id, size] = wand.split(":") as [WandId, string];
+  return size === OPEN_WAND ? heroes.reduce((sum, { charges }) => sum + (charges[id] ?? 0), 0) : wands[id][Number(size)];
+}
 const inStock = (view: GameView, { data }: NonNullable<typeof supply>): number =>
-  (data.material ? view.materials[data.material as MaterialId] : data.potion ? view.potions[data.potion as keyof GameView["potions"]] : view.elixirs[Number(data.elixir)]) ?? 0;
+  (data.keyOf ? view.keys[data.keyOf as HuntId] : data.wand ? wandStock(view, data.wand) : data.material ? view.materials[data.material as MaterialId] : data.potion ? view.potions[data.potion as keyof GameView["potions"]] : view.elixirs[Number(data.elixir)]) ?? 0;
 
 const NOTHING: Partial<Record<BagTabId, [title: string, hint: string]>> = {
   materials: ["Material escolhido", "Clique em um material"],
   elixirs: ["Poção escolhida", "Clique em uma poção"],
 };
 
+const SUPPLY_TITLES: Readonly<Record<string, string>> = { "use-material": "Material escolhido", "use-key": "Chave escolhida", "use-wand": "Varinha escolhida" };
+
 /** O painel da direita: a ficha do suprimento ou a da peça. */
 function panel(view: GameView, open: BagTabId): { title: string; body: string } {
   if (supply && !inStock(view, supply)) supply = null;
   if (supply) {
-    const title = supply.action === "use-material" ? "Material escolhido" : "Poção escolhida";
+    const title = SUPPLY_TITLES[supply.action] ?? "Poção escolhida";
     return { title, body: `${supplySheet(view, supply.data)}${button(destination(supply), "go-supply", "go-supply", { kind: "main", wide: true, attrs: "data-main" })}` };
   }
   if (chest && !view.bossChests.some((one) => sameChest(one, chest!))) chest = null;
   if (chest) return { title: "Baú escolhido", body: chestSheet(view, chest) };
+  if (wandChest !== null && !view.wandChests[wandChest]) choose(null);
+  if (wandChest !== null) return { title: "Baú escolhido", body: wandChestSheet(view, wandChest, wandPicks) };
   const empty = !chosen && NOTHING[open];
   return empty ? { title: empty[0], body: emptyState(empty[1]) } : { title: "Peça escolhida", body: chosenPiece(view, chosen, count) };
 }
@@ -216,6 +242,23 @@ export const bagTab: Tab = {
       chest = { from: data.from as ClosedChest["from"], level: Number(data.level) };
       return { focus: ['[data-key="open-chest"]'], reveal: ".chosen" };
     }
+    if (action === "pick-wand-chest") {
+      choose(null);
+      wandChest = Number(data.size);
+      return { focus: [".wand-picks .btn:not(:disabled)"], reveal: ".chosen" };
+    }
+    if (action === "add-wand") {
+      wandPicks = [...wandPicks, data.skill as WandId];
+      return { focus: [`[data-key="add-wand-${data.skill}"]:not(:disabled)`, '[data-key="open-wand-chest"]:not(:disabled)'] };
+    }
+    if (action === "drop-wand") {
+      wandPicks = wandPicks.toSpliced(wandPicks.indexOf(data.skill as WandId), 1);
+      return { focus: [`[data-key="drop-wand-${data.skill}"]:not(:disabled)`, `[data-key="add-wand-${data.skill}"]`] };
+    }
+    if (action === "open-wand-chest") {
+      if (await openWands(store, wandChest!, wandPicks)) wandPicks = [];
+      return toGrid();
+    }
     if (action === "open-chest" || action === "open-chests") return handleChest(store, action === "open-chests" ? null : chest);
     if (action === "pick") {
       choose({ kind: Number(data.kind), tier: Number(data.tier) as Tier, plus: Number(data.plus ?? 0) });
@@ -260,11 +303,14 @@ const blank = (label: string, icon = ""): string => `<li>${icon}<span>${label}</
 const toPlaces = (forge: boolean): string => button("Ir para a masmorra", "to-hunt", "open", { kind: "main", attrs: 'data-screen="battle"' })
   + (forge ? button("Abrir a Forja", "to-forge", "open", { attrs: 'data-screen="forge"' }) : "");
 
+/** Há baú, chave ou varinha guardada. */
+const storedOthers = (view: GameView): boolean => (chestSlots(view, null) + wandChestSlots(view, null) + keySlots(view) + wandSlots(view)) !== "";
+
 /** No Inventário sem nada na aba, a cena do depósito toma o lugar da grade. Vazio quando há o que mostrar. */
 function emptyDepot(view: GameView, open: BagTabId): string {
   const { cls, place } = filters.inventory;
   const phase = phaseOf(view.buildings.depot);
-  if (open === "items" && !cls && !place && !view.bossChests.length && !stacksOf(view.bag, EVERYTHING, view.refined).length) {
+  if (open === "items" && !cls && !place && !storedOthers(view) && !stacksOf(view.bag, EVERYTHING, view.refined).length) {
     return emptyScene("depot", phase, "O depósito está vazio", `<ul class="blanks">${PLACE_IDS.map((id) => blank(PLACE_LABELS[id])).join("")}</ul>`, toPlaces(true));
   }
   if (open === "materials" && !Object.values(view.materials).some((count) => count > 0)) {
@@ -273,7 +319,7 @@ function emptyDepot(view: GameView, open: BagTabId): string {
   return "";
 }
 
-/** Só as coisas: peças, materiais e poções. Peça em uso se vê na tela Heróis. */
+/** Só as coisas: peças, baús, chaves, varinhas, materiais e poções. Peça em uso se vê na tela Heróis. */
 export const inventoryTab: Tab = {
   ...bagTab,
   layout: "inventory",
@@ -283,8 +329,8 @@ export const inventoryTab: Tab = {
     const parts = shelfParts(store.view!);
     const scene = emptyDepot(store.view!, bagTabs(store.view!, openTabs.inventory, "shelf").open);
     if (scene) Object.assign(parts, { bag: scene, filters: "" });
-    // Nas varinhas e na aba vazia não há o que escolher: o painel some e a largura toda fica para a lista.
-    if (scene || openTabs.inventory === "wands") root.dataset.full = "";
+    // Na aba vazia não há o que escolher: o painel some e a largura toda fica para a lista.
+    if (scene) root.dataset.full = "";
     else delete root.dataset.full;
     paintParts(root, INVENTORY_FRAME, parts);
   },

@@ -56,7 +56,7 @@ function prizes(view: GameView, id: BossId): string {
   const full = paysInFull(view.firstWins, id, difficulty);
   const rest = full ? `${chest}${hearts ? loot(materialIcon("heart"), MATERIALS.heart.name, whole(hearts), ' data-material="heart" tabindex="0"') : ""}` : "";
   const title = full && id !== LORD ? "Primeira vitória · depois, só essência" : "Paga a cada vitória";
-  return `<h3>${title}</h3><ul class="mob-loot">${loot(art("essence"), "Essência", whole(essence))}${rest}${wand ? loot(wand.icon, `${FIRST_WANDS} varinhas`, `${wand.size}, 1ª vitória`) : ""}</ul>`;
+  return `<h3>${title}</h3><ul class="mob-loot">${loot(art("essence"), "Essência", whole(essence))}${rest}${wand ? loot(wand.icon, "Baú de varinhas", `Escolha ${FIRST_WANDS}, ${wand.size}`, ' title="Só na primeira vitória nesta dificuldade"') : ""}</ul>`;
 }
 
 const difficulties = (): string => DIFFICULTY_IDS.map((id) => {

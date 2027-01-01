@@ -385,6 +385,47 @@ test("the map leaves the boss together with the scene, without waiting for the s
   assert.doesNotMatch(map(back), /data-floor="1"[^>]*disabled/);
 });
 
+test("a boss in sequence plays one fight after the other, without going back to the floor or starting twice", () => {
+  const boss = (keys: number, repeat = true): GameView => ({ ...viewOf(["warrior"], 100, 10, "rats", { challenge: true, repeat }), keys: { rats: keys } });
+  for (const serverFirst of [true, false]) {
+    const t = setup();
+    t.battle.setView(boss(2), null);
+    const waves = () => t.of("wave").length;
+    const first = waves();
+    if (serverFirst) t.battle.setView(boss(1), null);
+    assert.equal(waves(), first, "a luta de agora vai até o fim");
+    while (waves() === first) t.run(1);
+    if (!serverFirst) {
+      assert.equal(isPastBoss(boss(2), t.battle.shown()), false);
+      t.battle.setView(boss(1), null);
+    }
+    assert.equal(waves(), first + 1);
+    assert.equal(t.of("wave").at(-1)!.args[1][0].boss, true);
+  }
+});
+
+test("a fight the scene started early is dropped when the server says the sequence ended", () => {
+  const t = setup();
+  const boss = { ...viewOf(["warrior"], 100, 10, "rats", { challenge: true, repeat: true }), keys: { rats: 2 } } as GameView;
+  t.battle.setView(boss, null);
+  const first = t.of("wave").length;
+  while (t.of("wave").length === first) t.run(1);
+  assert.equal(t.battle.shown()!.foreseen, true);
+  t.battle.setView({ ...viewOf(["warrior"], 100, 10, "rats"), keys: { rats: 2 } } as GameView, null);
+  assert.equal(t.battle.shown()!.foreseen, false);
+  assert.equal(t.of("wave").at(-1)!.args[1][0].boss, false);
+});
+
+test("without a key left, or with the sequence off, the scene goes back to the floor", () => {
+  for (const [keys, repeat] of [[0, true], [3, false]] as const) {
+    const t = setup();
+    t.battle.setView({ ...viewOf(["warrior"], 100, 10, "rats", { challenge: true, repeat }), keys: { rats: keys } }, null);
+    const first = t.of("wave").length;
+    while (t.of("wave").length === first) t.run(1);
+    assert.equal(t.of("wave").at(-1)!.args[1][0].boss, false);
+  }
+});
+
 test("while the scene still plays the boss, the map stays on it even if the server is done", () => {
   const t = setup();
   t.battle.setView(viewOf(["warrior"], 100, 10, "rats", { challenge: true }), null);

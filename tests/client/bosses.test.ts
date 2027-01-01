@@ -7,6 +7,8 @@ import type { Store } from "../../client/src/novo/store.js";
 import { cardFor } from "../../client/src/novo/item-card.js";
 import { spriteOf } from "../../client/src/novo/icons.js";
 import { fileOf } from "../../client/src/novo/sheets.js";
+import { creatureSheet } from "../../client/src/novo/creatures.js";
+import { huntById } from "../../shared/dungeons.js";
 import { bossFoe, BOSS_IDS } from "../../shared/bosses.js";
 import { newGame, type GameState } from "../../shared/state.js";
 import { toView } from "../../shared/view.js";
@@ -73,8 +75,8 @@ test("in the fight each boss is drawn with a sheet that exists", () => {
 
 test("the first win wand shows until it is claimed, at the size of the difficulty", async () => {
   const state = kingdom();
-  assert.match(await screen(state, "ignivar", "hard"), /3 varinhas<\/b><small>Durável/);
-  assert.match(cardFor(toView(state), { chest: "ignivar:hard" })!, /3 varinhas Durável/);
+  assert.match(await screen(state, "ignivar", "hard"), /Baú de varinhas<\/b><small>Escolha 3, Durável/);
+  assert.match(cardFor(toView(state), { chest: "ignivar:hard" })!, /escolha 3 varinhas Durável/);
   state.firstWins.hard = ["ignivar"];
   assert.doesNotMatch(await screen(state, "ignivar", "hard"), /varinha/i);
   assert.doesNotMatch(cardFor(toView(state), { chest: "ignivar:hard" })!, /varinha/i);
@@ -159,5 +161,14 @@ test("the sheet says the kills are only spent on a win, and lists no boss skills
     const html = await screen(kingdom(), id);
     assert.match(html, /Só gasta se vencer/);
     assert.doesNotMatch(html, /Habilidades|Rugido Atordoante/);
+  }
+});
+
+test("only the floor captain and the boss show a chest; the others show the loose piece", () => {
+  const view = toView(newGame("mage", 0, 1)), hunt = huntById("rats");
+  for (const [kind, closed] of [["common", false], ["golden", false], ["captain", true], ["boss", true]] as const) {
+    const button = creatureSheet(hunt, 10, view, kind).match(/<button data-key="loot-chest"[^]*?<\/button>/)![0];
+    assert.match(button, closed ? /Baú do nível \d+/ : /class="loose"[^]*Peça de nível \d+/, kind);
+    assert.equal(button.includes('class="loose"'), !closed, kind);
   }
 });

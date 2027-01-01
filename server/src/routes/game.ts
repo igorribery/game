@@ -4,10 +4,10 @@ import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/ite
 import { mix, MIX_CONFIRM_TIER } from "../../../shared/mix.js";
 import { isPrecious, sellMaterial } from "../../../shared/prices.js";
 import { refine, refineStored } from "../../../shared/refine.js";
-import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setTeam, startTraining, summonBoss, type GameState } from "../../../shared/state.js";
+import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setRepeat, setTeam, startTraining, summonBoss, type GameState } from "../../../shared/state.js";
 import { buyWand, setWand } from "../../../shared/wands.js";
 import { build, CONFIRM_BUILDING } from "../../../shared/buildings.js";
-import { openChests } from "../../../shared/chests.js";
+import { openChests, openWandChest } from "../../../shared/chests.js";
 import { cancelOrder, forge, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
 import { readGame, startGame, withGame } from "../services/gameService.js";
@@ -27,7 +27,8 @@ const actions: Record<string, Action> = {
   focus: (state, { cls, skill }) => setFocus(state, cls, skill),
   ability: (state, { cls, slot, ability }) => setAbility(state, cls, slot, ability),
   hunt: (state, { id, floor, locked }, now) => setHunt(state, id, floor, locked, now),
-  boss: (state, { id }, now) => challengeBoss(state, id, now),
+  boss: (state, { id, repeat }, now) => challengeBoss(state, id, now, repeat),
+  repeat: (state, { on }) => setRepeat(state, on),
   summon: (state, { boss, difficulty }, now) => summonBoss(state, boss, difficulty, now),
   train: (state, _body, now) => startTraining(state, now),
   equip: (state, { best, cls, kind, tier, plus }) => (best === true ? equipBest(state) : equip(state, cls, kind, tier, plus)),
@@ -59,6 +60,7 @@ const actions: Record<string, Action> = {
     build(state, id, from);
   },
   open: (state, { from, level, all }) => openChests(state, { from, level, all }),
+  "open-wands": (state, { size, picks }) => openWandChest(state, size, picks),
   chest: (state) => {
     state.chest = null;
   },

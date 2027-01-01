@@ -61,9 +61,13 @@ export function levelWith({ level, points }: Training, extra: number): number {
   return level;
 }
 
+/** As armas que algum herói da conta usa. */
+export const trainable = ({ heroes }: Pick<GameState, "heroes">): readonly WandId[] =>
+  WAND_IDS.filter((id) => heroes.some(({ cls }) => CLASSES[cls].skills.includes(id)));
+
 export function buyWand(state: GameState, id: WandId, size: number, count: number): number {
   if (!WAND_IDS.includes(id)) throw new RuleError("skill", "Arma de treino desconhecida.");
-  if (!state.heroes.some((hero) => CLASSES[hero.cls].skills.includes(id))) throw new RuleError("skill", "Nenhum herói seu treina essa maestria.");
+  if (!trainable(state).includes(id)) throw new RuleError("skill", "Nenhum herói seu treina essa maestria.");
   if (!Number.isInteger(size) || !WAND_SIZES[size]) throw new RuleError("wand", "Tamanho desconhecido.");
   if (!Number.isInteger(count) || count < 1 || count > MAX_WANDS) throw new RuleError("count", `Escolha de 1 a ${MAX_WANDS}.`);
   const gold = wandPrice(id, size) * count;

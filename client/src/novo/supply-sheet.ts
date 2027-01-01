@@ -1,15 +1,18 @@
-// A ficha de material, elixir e poção: onde cai, onde serve e o que dá para criar.
+// A ficha de material, elixir, poção, chave e varinha: onde cai, onde serve e o que dá para criar.
 // É o padrão de ficha do jogo (design/ux/interaction-patterns.md). A janelinha do mouse usa a versão curta.
-import { CLASSES, ELEMENTS, PIECES, TIERS, type Tier } from "../../../shared/catalog.js";
+import { CLASSES, ELEMENTS, PIECES, SKILLS, TIERS, type Tier, type WandId } from "../../../shared/catalog.js";
 import { extractElement, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { POTIONS, type PotionId } from "../../../shared/potions.js";
 import { materialPrice } from "../../../shared/prices.js";
-import { bestLevel } from "../../../shared/state.js";
+import { FLOORS, huntById, type HuntId } from "../../../shared/dungeons.js";
+import { bestLevel, isInDungeon } from "../../../shared/state.js";
+import { SECONDS_PER_CHARGE, trainedBy, trainerName, WAND_SIZES, wandName } from "../../../shared/wands.js";
 import type { GameView } from "../../../shared/view.js";
 import { canCraft, elixirRecipe, HORN_FROM_GRADE, LOT_DOSES, pieceRecipe, PIECE_RECIPES, type Recipe } from "../../../shared/work.js";
 import { MAX_GRADE, spotRow, spotsOf } from "./elixir-info.js";
-import { whole } from "./format.js";
-import { flask } from "./icons.js";
+import { OPEN_WAND } from "./bag-stock.js";
+import { duration, whole } from "./format.js";
+import { flask, keyIcon, wandIcon } from "./icons.js";
 import { AIR_LOSS, amountOf, POTION_TIME, potionIcon, takersOf } from "./potion-info.js";
 import { itemIcon } from "./slots.js";
 import { materialIcon, tierName } from "./ui.js";
@@ -131,9 +134,33 @@ function potionSheet(view: GameView, id: PotionId, brief: boolean): string {
     ${brief || closed ? "" : section("Para criar mais uma", ingredients(view, potion))}`;
 }
 
+// ---------- chave e varinha ----------
+function keySheet(view: GameView, id: HuntId): string {
+  const hunt = huntById(id), slain = view.slain[id] ?? 0;
+  const ready = (view.cleared[id] ?? 0) >= FLOORS;
+  return `${head(keyIcon(hunt.wings[0][1]), `Chave do boss: ${hunt.name}`, "1 chave por luta", ready ? (slain ? `Boss vencido: ${whole(slain)}` : "Boss ainda não vencido") : `Vença o andar ${FLOORS}`)}
+    ${section("Onde serve", where(spotRow([{ id, name: hunt.name, note: `nível ${hunt.level}` }])))}`;
+}
+
+/** `size`: o tamanho da fechada, ou `OPEN_WAND` na que já tem cargas gastas. */
+function wandSheet(view: GameView, id: WandId, size: string): string {
+  const open = size === OPEN_WAND;
+  const charges = open ? view.heroes.reduce((sum, hero) => sum + (hero.charges[id] ?? 0), 0) : WAND_SIZES[Number(size)].charges;
+  const users = view.heroes.filter(({ cls }) => CLASSES[cls].skills.includes(id));
+  const using = users.filter(({ wand }) => wand === id);
+  return `${head(wandIcon(id, open ? 0 : Number(size)), open ? trainerName(id) : wandName(id, Number(size)), "Varinha de treino", open ? "Já aberta" : "Fechada", ...using.map(({ cls }) => `Em uso: ${CLASSES[cls].name}`))}
+    <div class="supply-stats">${stat("Cargas", whole(Math.ceil(charges)), open ? "que sobraram" : "cada uma")}${stat("Dura", duration(charges * SECONDS_PER_CHARGE), "de treino")}</div>
+    ${section(`Treina ${trainedBy(id).map((skill) => SKILLS[skill].name).join(" e ")}`, `<p class="takers">${users.map(({ cls }) => `<span class="tag">${CLASSES[cls].name}${isInDungeon(view, cls) ? ": está na masmorra" : ""}</span>`).join("")}</p>`)}`;
+}
+
 /** A ficha do suprimento pelos atributos `data-*` do espaço. `brief`: sem as listas, para a janelinha do mouse. */
 export function supplySheet(view: GameView, data: Readonly<Record<string, string | undefined>>, brief = false): string {
   if (data.material) return materialSheet(view, data.material as MaterialId, brief);
   if (data.elixir) return elixirSheet(view, Number(data.elixir), brief);
+  if (data.keyOf) return keySheet(view, data.keyOf as HuntId);
+  if (data.wand) {
+    const [id, size] = data.wand.split(":");
+    return wandSheet(view, id as WandId, size);
+  }
   return potionSheet(view, data.potion as PotionId, brief);
 }

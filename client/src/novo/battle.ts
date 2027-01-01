@@ -106,6 +106,8 @@ export interface Shown extends Hud {
   waits: Partial<Record<ClassId, Recharges>>;
   /** Segundos de silêncio que faltam a cada herói atingido. */
   mutes: Mutes;
+  /** A cena já começou a próxima luta do boss em sequência, e o servidor ainda não contou a anterior. */
+  foreseen: boolean;
 }
 
 export interface Impact {
@@ -210,6 +212,8 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   let pause = 0;
   let late = 0;
   let pausedAt = -9;
+  /** A cena já começou a próxima luta do boss em sequência, antes de o servidor contar. */
+  let foreseen = false;
 
   /** A etapa em curso: a onda do andar ou o boss. */
   const stageNow = (): number => (hunt.challenge ? BOSS_STAGE : hunt.wave);
@@ -226,7 +230,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     const force = forceOf(team, foe, HUNT_TYPES[def.type].heavyAir && !(held?.shielded ?? hunt.shielded));
     const events: CombatEvent[] = [];
     // A luta com o boss é longa: quem sai da tela e volta encontra a mesma, golpe por golpe.
-    const dice = hunt.challenge ? diceOf(view!.clock) : random;
+    const dice = hunt.challenge ? diceOf(view!.clock + (foreseen ? result.seconds * 1000 : 0)) : random;
     result = fight(force, floor, stageNow(), { luck: 1 + (dice() * 2 - 1) * LUCK_SPREAD, roll: dice, vitals, on: (event) => events.push(event) });
     const { win, seconds } = result;
     const lasts = seconds - result.rest;
@@ -322,18 +326,27 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   function announceEnd(win: boolean): void {
     // O mapa anda junto com a cena: a resposta do servidor pode demorar.
     if (win && stageNow() === waves) beaten = Math.max(beaten, hunt.floor);
-    pin = (ahead ?? nextHunt(hunt, win, result.vitals)).floor;
+    if (!again()) pin = (ahead ?? nextHunt(hunt, win, result.vitals)).floor;
     if (!win) scene.banner("O grupo caiu", "#ff8a7a");
     else if (boss) scene.banner(`${ROLES[boss.mob.role].name} derrotado`, "#ffe27a");
   }
 
+  /** Outra luta com o mesmo boss, com a próxima chave. */
+  const again = (): boolean => !ahead && !!hunt.challenge && !!hunt.repeat && !hunt.summon && (view!.keys[hunt.id] ?? 0) > 0;
+
   function nextFight(): void {
+    if (again()) {
+      foreseen = true;
+      hunt = { ...hunt, vitals: [] };
+      return startFight(true, true);
+    }
     const { win, vitals } = result;
+    const sequel = !!ahead?.challenge; // o servidor já começou a próxima luta do boss
     const swapped = !ahead; // a caçada do servidor já vem com os heróis dela
     hunt = ahead ?? nextHunt(hunt, win, vitals);
     ahead = null;
     if (hunt.wave === 0) hunt = { ...hunt, shielded: drinks(hunt) };
-    startFight(!win, swapped);
+    startFight(!win || sequel, swapped);
   }
 
   /** Encena a dose bebida no começo do andar. Quem gasta o estoque é o servidor. */
@@ -342,6 +355,10 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   /** Mantém a encenação perto do servidor: uma luta de diferença é normal, mais que isso realinha. */
   function follow(server: Hunt): void {
+    if (hunt.challenge && server.challenge) {
+      hunt = { ...hunt, repeat: server.repeat }; // ligar ou desligar a sequência não mexe na luta
+      return;
+    }
     // A luta com o boss toca até o fim antes de a cena voltar ao andar.
     if (hunt.challenge !== server.challenge) {
       ahead = hunt.challenge ? server : null;
@@ -521,6 +538,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       view = next;
       hunt = next.hunt;
       ahead = null;
+      foreseen = false;
       startFight(true);
     },
     setView(next, report, elapsed = 0) {
@@ -529,11 +547,20 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
       if (report && report !== collected) collect(report);
       collected = report ?? collected;
       // Uma ordem de boss interrompe a onda: a luta dele começa na hora. Chave a menos é outra ordem.
-      const challenged = !!last && next.hunt.challenge && (!last.hunt.challenge || (next.keys[next.hunt.id] ?? 0) < (last.keys[next.hunt.id] ?? 0));
-      if (!last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join() || challenged) {
+      const spent = last ? (last.keys[next.hunt.id] ?? 0) - (next.keys[next.hunt.id] ?? 0) : 0;
+      // Em sequência, a chave a menos é a luta seguinte: a cena termina a de agora, ou já começou a próxima.
+      const sequel = spent === 1 && !!last?.hunt.challenge && !!last.hunt.repeat && next.hunt.challenge && last.hunt.id === next.hunt.id && last.team.join() === next.team.join();
+      const cancelled = foreseen && !next.hunt.challenge; // desligaram a sequência: aquela luta não existe no servidor
+      const challenged = !!last && next.hunt.challenge && (!last.hunt.challenge || spent > 0);
+      if (sequel) {
+        ahead = foreseen ? null : next.hunt;
+        foreseen = false;
+        hunt = { ...hunt, repeat: next.hunt.repeat };
+      } else if (!last || last.hunt.id !== next.hunt.id || last.team.join() !== next.team.join() || challenged || cancelled) {
         hunt = next.hunt;
         ahead = null;
         beaten = 0;
+        foreseen = false;
         startFight(true);
         if (!last) skip(elapsed);
       } else follow(next.hunt);
@@ -542,9 +569,10 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
         if (before && hero.level > before.level && next.team.includes(hero.cls)) scene.levelUp(hero.cls, hero.level);
       }
     },
-    shown: () => view && { ...hud(), waits: waits(), mutes: mutes(), duel: duel() },
+    shown: () => view && { ...hud(), waits: waits(), mutes: mutes(), duel: duel(), foreseen },
     reset() {
       view = null;
+      foreseen = false;
       cues = [];
       drops = [];
       golden = 0;

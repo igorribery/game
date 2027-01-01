@@ -1,18 +1,18 @@
-// As abas do inventário: peças, materiais, poções e armas de treino. Valem em Heróis, Inventário e Caçada.
-import { ITEM_LEVELS, WAND_IDS } from "../../../shared/catalog.js";
-import { HUNT_TYPES, huntById, powerOn } from "../../../shared/dungeons.js";
+// As abas do inventário: peças, materiais e poções. Chaves de boss e armas de treino são espaços entre as peças. Valem em Heróis, Inventário e Caçada.
+import { ITEM_LEVELS, WAND_IDS, type WandId } from "../../../shared/catalog.js";
+import { HUNT_TYPES, huntById, HUNTS, powerOn } from "../../../shared/dungeons.js";
 import { extractElement, MATERIAL_IDS, MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { POTION_IDS, POTIONS } from "../../../shared/potions.js";
 import { elixirFor } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { WAND_SIZES, wandName } from "../../../shared/wands.js";
+import { trainerName, wandName } from "../../../shared/wands.js";
 import { usedIn } from "./elixir-info.js";
 import { whole } from "./format.js";
-import { flask, wandIcon } from "./icons.js";
+import { flask, keyIcon, wandIcon } from "./icons.js";
 import { effectOf, potionIcon } from "./potion-info.js";
 import { materialIcon, toggle, emptyState } from "./ui.js";
 
-export const SHELVES = { materials: "Materiais", elixirs: "Poções", wands: "Treino" } as const;
+export const SHELVES = { materials: "Materiais", elixirs: "Poções" } as const;
 export type Shelf = keyof typeof SHELVES;
 export type BagTabId = "items" | Shelf;
 
@@ -43,12 +43,28 @@ const elixirSlots = (view: GameView, picked?: string | null): string => Object.e
   useSlot(`data-do="use-elixir" data-grade="${grade}" data-elixir="${grade}"`, `use-elixir-${grade}`, flask(null, "elixir", Number(grade)), `Elixir de grau ${grade}, serve em ${usedIn(view, Number(grade))}`,
     "Bebido sozinho nas masmorras de XP", "Abre a Alquimia", `G${grade}`, doses, picked, Number(grade) === gradeInUse(view))).join("");
 
-const wandRows = ({ wands }: GameView): string => WAND_IDS.flatMap((id) => wands[id].map((owned, size) => (owned
-  ? `<li class="stock-item" data-wand="${id}:${size}">${wandIcon(id, size)}<span>${wandName(id, size)}<small class="use">${whole(WAND_SIZES[size].charges)} cargas</small></span><em>${whole(owned)}</em></li>` : ""))).join("");
+/** Chaves de boss, da masmorra de nível mais alto à mais baixa. */
+export const keySlots = ({ keys }: GameView, picked?: string | null): string => HUNTS.filter(({ id }) => keys[id]).sort((a, b) => b.level - a.level).map(({ id, name, level, wings }) =>
+  useSlot(`data-do="use-key" data-key-of="${id}"`, `use-key-${id}`, keyIcon(wings[0][1]), `Chave do boss: ${name}`, "Abre o boss da masmorra", "Abre as Masmorras", String(level), keys[id]!, picked)).join("");
 
-const LISTS: Readonly<Record<Shelf, (view: GameView, picked?: string | null) => string>> = { materials: materialSlots, elixirs: (view, picked) => elixirSlots(view, picked) + potionSlots(view, picked), wands: wandRows };
+/** Tamanho que marca a varinha já aberta, com as cargas que sobraram. */
+export const OPEN_WAND = "open";
+/** As varinhas abertas, com as cargas de cada herói somadas, e as fechadas. */
+export function wandSlots({ wands, heroes }: GameView, picked?: string | null): string {
+  const slot = (id: WandId, size: string, icon: string, name: string, count: number, inUse = false): string =>
+    useSlot(`data-do="use-wand" data-wand="${id}:${size}"`, `use-wand-${id}-${size}`, icon, name, "Sobe a maestria no Treino", "Abre o Treino", "", count, picked, inUse);
+  return WAND_IDS.flatMap((id) => {
+    const open = heroes.reduce((sum, { charges }) => sum + (charges[id] ?? 0), 0);
+    return [
+      open > 0 ? slot(id, OPEN_WAND, wandIcon(id, 0), `${trainerName(id)} aberta, em cargas`, Math.ceil(open), heroes.some(({ wand }) => wand === id)) : "",
+      ...wands[id].map((owned, size) => (owned ? slot(id, String(size), wandIcon(id, size), wandName(id, size), owned) : "")),
+    ];
+  }).join("");
+}
 
-/** As abas e qual está aberta. Poções e armas de treino só têm aba quando há estoque. */
+const LISTS: Readonly<Record<Shelf, (view: GameView, picked?: string | null) => string>> = { materials: materialSlots, elixirs: (view, picked) => elixirSlots(view, picked) + potionSlots(view, picked) };
+
+/** As abas e qual está aberta. Poções só têm aba quando há estoque. */
 export function bagTabs(view: GameView, wanted: BagTabId, action: string): { open: BagTabId; tabs: string } {
   const filled = (Object.keys(SHELVES) as Shelf[]).filter((one) => one === "materials" || LISTS[one](view));
   const open: BagTabId = wanted !== "items" && filled.includes(wanted) ? wanted : "items";
@@ -57,10 +73,9 @@ export function bagTabs(view: GameView, wanted: BagTabId, action: string): { ope
   return { open, tabs };
 }
 
-/** Materiais, elixires e poções em grade, como as peças. As varinhas, que se distinguem pelo nome, ficam em lista. */
+/** Materiais, elixires e poções em grade, como as peças. */
 export function stockList(view: GameView, shelf: Shelf, scroll: string, picked?: string | null): string {
   const shared = `data-key="${scroll}" tabindex="0" aria-label="${SHELVES[shelf]}" data-scroll="${scroll}"`;
-  if (shelf === "wands") return `<ul class="mats wands" ${shared}>${LISTS.wands(view)}</ul>`;
   const slots = LISTS[shelf](view, picked);
   return slots ? `<div class="grid fill stock-grid" role="group" ${shared}>${slots}</div>`
     : `<div class="stock-grid">${emptyState("Nenhum material ainda")}</div>`;

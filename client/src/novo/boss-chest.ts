@@ -7,16 +7,16 @@ import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { WAND_SIZES } from "../../../shared/wands.js";
 import { odds, whole } from "./format.js";
-import { art, wandIcon } from "./icons.js";
+import { art } from "./icons.js";
 import { materialIcon } from "./ui.js";
+import { wandChestIcon } from "./wand-chest.js";
 
 const row = (label: string, value: string): string => `<li>${label}<b>${value}</b></li>`;
 
-/** As varinhas da primeira vitória, enquanto não saíram. Nulo depois. */
+/** O baú de varinhas da primeira vitória, enquanto não saiu. Nulo depois. */
 export const firstWand = (firstWins: GameView["firstWins"], boss: BossId, difficulty: Difficulty): { icon: string; size: string } | null => {
   const size = DIFFICULTIES[difficulty].wand;
-  // As maestrias são sorteadas na vitória: o cajado aqui só mostra o tamanho.
-  return firstWins[difficulty]?.includes(boss) ? null : { icon: wandIcon("fire", size), size: WAND_SIZES[size].name };
+  return firstWins[difficulty]?.includes(boss) ? null : { icon: wandChestIcon(size), size: WAND_SIZES[size].name };
 };
 
 /** A chance de cada raridade que pode vir. */
@@ -31,5 +31,5 @@ export function bossChestCard(view: GameView, boss: BossId, difficulty: Difficul
   const rarities = rarityRows(oddsOf(boss, difficulty));
   return `<div class="piece-head">${art("chest")}<div><b>Baú: ${MONSTERS[boss]}</b><br><small>1 peça de nível ${ITEM_LEVELS[pieceRank(bestLevel(view), difficulty)]}</small></div></div>
     <ul class="chest-odds">${rarities}</ul>
-    <ul class="chest-odds">${row(`${art("essence")}<span>Essência</span>`, whole(essence))}${hearts ? row(`${materialIcon("heart")}<span>${MATERIALS.heart.name}</span>`, whole(hearts)) : ""}${wand ? row(`${wand.icon}<span>${FIRST_WANDS} varinhas ${wand.size}</span>`, "1ª vitória") : ""}</ul>`;
+    <ul class="chest-odds">${row(`${art("essence")}<span>Essência</span>`, whole(essence))}${hearts ? row(`${materialIcon("heart")}<span>${MATERIALS.heart.name}</span>`, whole(hearts)) : ""}${wand ? row(`${wand.icon}<span>Baú: escolha ${FIRST_WANDS} varinhas ${wand.size}</span>`, "1ª vitória") : ""}</ul>`;
 }

@@ -23,9 +23,9 @@ function rarities(hunt: HuntDef, source: DropSource): string {
 export function dropsBody(hunt: HuntDef, floor: number, view: GameView, kind: Kind | "boss"): string {
   const rank = rankIn(hunt);
   const chance = kind === "boss" ? "" : odds(pieceChance(hunt, kind, dropFalloff(hunt, floor, openFloor(view, hunt.id)), view));
-  const source = kind === "boss" ? "O boss solta 1 peça a cada vitória."
+  const source = kind === "boss" ? "O boss solta 1 baú a cada vitória, com 1 peça."
     : kind === "golden" ? `O dourado solta ${GOLDEN_PIECES} peças, sempre.`
-    : kind === "captain" ? `Chance do chefe soltar uma: <b>${chance}</b>.`
+    : kind === "captain" ? `Chance do chefe soltar 1 baú, com 1 peça: <b>${chance}</b>.`
     : `Só se o monstro vier dourado (<b>${chance}</b>): aí caem ${GOLDEN_PIECES} peças.`;
   const share = odds(1 / view.heroes.reduce((sum, { cls }) => sum + slotsOf(cls).length, 0));
   const heroes = view.heroes.map(({ cls }) => `<h3>${CLASSES[cls].name}</h3><ul class="drop-list">${slotsOf(cls).map((slot) => {
@@ -36,7 +36,7 @@ export function dropsBody(hunt: HuntDef, floor: number, view: GameView, kind: Ki
 }
 
 export function showDrops(hunt: HuntDef, floor: number, view: GameView, kind: Kind | "boss"): void {
-  byId("drops-title").textContent = `Baú: ${hunt.name}`;
+  byId("drops-title").textContent = `Peças: ${hunt.name}`;
   paint(byId("drops-body"), dropsBody(hunt, floor, view, kind));
   openDialog(byId<HTMLDialogElement>("drops"));
 }

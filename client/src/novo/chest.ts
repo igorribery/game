@@ -1,6 +1,6 @@
 // O baú: resumo do que rendeu a ausência.
-import { wandName } from "../../../shared/wands.js";
-import { CLASSES, SKILLS, type ClassId, type Kind, type SkillId, type Tier, type WandId } from "../../../shared/catalog.js";
+import { WAND_SIZES } from "../../../shared/wands.js";
+import { CLASSES, SKILLS, type ClassId, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
 import { huntById, type HuntId } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import type { Report, Workshop } from "../../../shared/state.js";
@@ -26,15 +26,12 @@ export const workLines = ({ elixirs, potions, work }: Report): string[] => [
   ...Object.entries(work).map(([place, levels]) => `${place as Workshop === "forge" ? "Forja" : "Alquimia"}: +${levels} ${levels === 1 ? "nível" : "níveis"}`),
 ];
 
-/** Chaves achadas e bosses vencidos, para o baú e os acontecimentos. */
-export const bossLines = ({ keys, slain, essence, chests, wandsWon }: Report): string[] => [
+/** Chaves achadas, bosses vencidos e baús ganhos, para o baú e os acontecimentos. */
+export const bossLines = ({ keys, slain, essence, chests, wandChests }: Report): string[] => [
   ...(Object.entries(keys) as [HuntId, number][]).map(([id, count]) => `<b>${count === 1 ? "Chave" : `${count} chaves`}</b> do boss: ${huntById(id).name}`),
   ...(slain ? [`<b>${whole(slain)}</b> ${slain === 1 ? "boss vencido" : "bosses vencidos"}: +${whole(essence)} de essência`] : []),
-  ...(chests.length ? [`<b>${whole(chests.length)}</b> ${chests.length === 1 ? "baú de boss" : "baús de boss"} para abrir no Inventário`] : []),
-  ...Object.entries(wandsWon).map(([key, count]) => {
-    const [id, size] = key.split(":");
-    return `<b>${whole(count!)}×</b> ${wandName(id as WandId, Number(size))}`;
-  }),
+  ...(chests.length ? [`<b>${whole(chests.length)}</b> ${chests.length === 1 ? "baú" : "baús"} para abrir no Inventário`] : []),
+  ...Object.entries(wandChests).map(([size, count]) => `<b>${whole(count!)}</b> ${count === 1 ? "baú" : "baús"} de varinhas ${WAND_SIZES[Number(size)].name}`),
 ];
 
 function pieceGrid(grid: number[][]): string {
@@ -50,7 +47,7 @@ const materialRow = ({ materials }: Report): string => `<div class="row">${(Obje
 function dungeonSummary(report: Report): string {
   const levels = Object.entries(report.levels).map(([cls, gained]) => `<li>${CLASSES[cls as ClassId].name}: +${gained} ${gained === 1 ? "nível" : "níveis"}</li>`).join("");
   return `<ul><li>Andar ${report.floorFrom} → <b>${report.floorTo}</b></li><li><b>${whole(report.gold)}</b> de ouro</li><li>${whole(report.kills)} monstros derrotados, ${whole(report.bosses)} ${report.bosses === 1 ? "chefe" : "chefes"}</li>${bossLines(report).map((line) => `<li>${line}</li>`).join("")}${levels}</ul>
-    ${materialRow(report)}${pieceGrid(report.items) || "<p>Nenhuma peça pronta caiu desta vez.</p>"}`;
+    ${materialRow(report)}${pieceGrid(report.items) || "<p>Nenhuma peça solta caiu desta vez.</p>"}`;
 }
 
 function summary(report: Report): string {

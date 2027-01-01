@@ -1,4 +1,4 @@
-// Clicar em um material ou elixir leva ao lugar que o usa: Forja, Fusão ou Alquimia.
+// Clicar em um material, elixir, chave ou varinha leva ao lugar que o usa: Forja, Fusão, Alquimia, Masmorras ou Treino.
 import { CLASS_IDS, FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, slotAt, TIERS, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
 import { extractElement, materialsOf, type ForgeMaterial, type MaterialId } from "../../../shared/materials.js";
 import type { GameView } from "../../../shared/view.js";
@@ -7,7 +7,10 @@ import type { PotionId } from "../../../shared/potions.js";
 import { openAlchemy, openGrade, openPotion } from "./alchemy.js";
 import { heroIn } from "./classes.js";
 import { openForgeWith, openRecipe } from "./forge.js";
+import { openGateBoss } from "./gate.js";
+import { goTo } from "./nav.js";
 import { placesOf } from "./pieces.js";
+import type { HuntId } from "../../../shared/dungeons.js";
 
 export interface PieceRef { kind: Kind; tier: Tier }
 
@@ -56,11 +59,13 @@ function useMaterial(view: GameView, id: MaterialId): void {
   openRecipe(kind, tier);
 }
 
-/** Verdadeiro quando o clique era de um material, elixir ou poção. */
+/** Verdadeiro quando o clique era de algo que se usa em outro lugar. */
 export function useSupply(view: GameView, action: string, data: Readonly<Record<string, string | undefined>>): boolean {
   if (action === "use-material") useMaterial(view, data.id as MaterialId);
   else if (action === "use-elixir") openGrade(Number(data.grade));
   else if (action === "use-potion") openPotion(data.potion as PotionId);
+  else if (action === "use-key") openGateBoss(data.keyOf as HuntId);
+  else if (action === "use-wand") goTo("training");
   else return false;
   return true;
 }

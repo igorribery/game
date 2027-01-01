@@ -329,7 +329,13 @@ function fromVersion27(old: any): any {
   return { ...next, souls: { ...old.souls, [element]: (old.souls[element] ?? 0) + DIFFICULTIES[difficulty].cost } };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26, 27: fromVersion27 };
+/** Versão 28: os chefes davam três varinhas sorteadas, em vez do baú. */
+function fromVersion28(old: any): any {
+  const { wandsWon: _won, ...chest } = old.chest ?? {};
+  return { ...old, version: 29, wandChests: [0, 0, 0], chest: old.chest && { ...chest, wandChests: {} } };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26, 27: fromVersion27, 28: fromVersion28 };
 
 /** As sete vocações passaram a chegar juntas: quem faltava entra na reserva. */
 function fromVersion24(old: any): GameState {

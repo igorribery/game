@@ -18,11 +18,22 @@ let filter: HuntType | null = null;
 /** Criatura aberta na ficha. */
 let creature: Kind = "common";
 
-/** Volta a ficha para a masmorra atual. */
+/** Pedida de outra tela: a próxima abertura mostra o boss dela. */
+let asked: HuntId | null = null;
+
+/** Volta a ficha para a masmorra atual, ou para a pedida. */
 export function resetGate(): void {
-  viewed = filter = null;
+  viewed = asked;
+  filter = null;
   creature = "common";
-  pickFloor(null);
+  pickFloor(asked ? "boss" : null);
+  asked = null;
+}
+
+/** Abre a tela já no boss desta masmorra. */
+export function openGateBoss(id: HuntId): void {
+  asked = id;
+  goTo("gate");
 }
 
 const FRAME = `<section class="box"><header>${screenTitle("Masmorras")}<div class="rail" role="group" aria-label="Tipo de masmorra" data-part="filters"></div></header><div class="levels" data-part="cards"></div></section>

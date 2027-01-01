@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance, dropOdds, mergeReports, newReport } from "../../shared/advance.js";
 import { oddsOf } from "../../shared/bosses.js";
-import { chestOdds, openChests } from "../../shared/chests.js";
+import { chestOdds, openChests, openWandChest } from "../../shared/chests.js";
 import { PIECES } from "../../shared/catalog.js";
 import { FLOORS, huntById } from "../../shared/dungeons.js";
-import { challengeBoss, emptyItems, newGame, RuleError, STATE_VERSION, summonBoss, type BossChest, type GameState } from "../../shared/state.js";
+import { challengeBoss, emptyItems, newGame, RuleError, setRepeat, STATE_VERSION, summonBoss, type BossChest, type GameState } from "../../shared/state.js";
 import { upgrade } from "../../shared/upgrade.js";
 import { toView } from "../../shared/view.js";
 
@@ -73,4 +73,55 @@ test("old saves start with no chest, and absences add up theirs", () => {
   assert.deepEqual([s.version, s.bossChests, s.chest!.chests], [STATE_VERSION, [], []]);
   const won = { ...newReport(1), chests: ["rats" as const] };
   assert.deepEqual(mergeReports(mergeReports(s.chest, won), won).chests, ["rats", "rats"]);
+});
+
+test("the chest of a floor captain keeps the odds of the hunt, apart from the boss one", () => {
+  const s = newGame("mage", 0, 1);
+  s.bossChests = [chest("rats:captain", 0, 1), chest("rats", 0, 2)];
+  assert.deepEqual(chestOdds("rats:captain"), dropOdds(huntById("rats"), "hunt"));
+  assert.deepEqual(openChests(s, { from: "rats:captain", level: PIECES[0].level }), [{ kind: 0, tier: 1 }]);
+  assert.deepEqual(s.bossChests.map(({ from }) => from), ["rats"]);
+});
+
+test("the wand chest gives exactly the three wands the player picks, repeated or not", () => {
+  const s = newGame("mage", 0, 1);
+  s.wandChests = [0, 2, 0];
+  openWandChest(s, 1, ["fire", "fire", "lightning"]);
+  assert.deepEqual([s.wandChests, s.wands.fire, s.wands.lightning], [[0, 1, 0], [0, 2, 0], [0, 1, 0]]);
+  const before = structuredClone(s);
+  const wrong: [any, any][] = [[0, ["fire", "fire", "lightning"]], [1, ["fire", "lightning"]], [1, ["fire", "fire", "fire", "fire"]], [1, ["fire", "fire", "attack"]], [1, ["fire", "fire", "__proto__"]], [1, null], ["1", ["fire", "fire", "lightning"]], [7, ["fire", "fire", "lightning"]]];
+  for (const [size, picks] of wrong) assert.throws(() => openWandChest(s, size, picks), RuleError);
+  assert.deepEqual(s, before);
+});
+
+test("a boss in sequence spends one key a fight until they run out, then the group stays on floor 10", () => {
+  const s = strong();
+  s.keys = { rats: 3 };
+  challengeBoss(s, "rats", 0, true);
+  assert.deepEqual([s.keys.rats, s.hunt.repeat], [2, true]);
+  assert.deepEqual(fightOut(s), ["rats", "rats", "rats"]);
+  assert.deepEqual([s.keys, s.slain.rats, s.hunt.floor, s.hunt.challenge, s.hunt.repeat], [{}, 3, FLOORS, false, undefined]);
+});
+
+test("turning the sequence off keeps the fight and the other keys", () => {
+  const s = strong();
+  s.keys = { rats: 3 };
+  challengeBoss(s, "rats", 0, true);
+  const { clock } = s;
+  setRepeat(s, false);
+  assert.equal(s.clock, clock);
+  assert.deepEqual([fightOut(s), s.keys.rats], [["rats"], 2]);
+  assert.throws(() => setRepeat(s, true), RuleError);
+});
+
+test("the sequence gives the same with the game open or closed", () => {
+  const [open, away] = [strong(), strong()];
+  for (const s of [open, away]) {
+    s.keys = { rats: 4 };
+    challengeBoss(s, "rats", 0, true);
+  }
+  for (let now = 0; now < 1_800_000; now += 1000) advance(open, now + 1000);
+  advance(away, 1_800_000);
+  assert.deepEqual([open.slain, open.bossChests, open.gold, open.seed], [away.slain, away.bossChests, away.gold, away.seed]);
+  assert.equal(away.slain.rats, 4);
 });

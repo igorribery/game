@@ -375,7 +375,7 @@ test("a gold dungeon never gives a rare piece, not even from its boss", () => {
   assert.deepEqual(dropOdds(gold, "boss"), [0, 100]);
 });
 
-test("common monsters drop the dungeon's materials and the extract of their element, and only captains and golden ones drop pieces", () => {
+test("common monsters drop the dungeon's materials and the extract of their element, captains leave chests and golden ones drop pieces", () => {
   const s = squad(["warrior", "archer", "mage"], 300, 10);
   setHunt(s, "rats", 10, true, 0);
   let kills = 0, bosses = 0, golden = 0;
@@ -388,7 +388,9 @@ test("common monsters drop the dungeon's materials and the extract of their elem
   const extracts = extractOf(foeOf(huntById("rats"), 10).element);
   near(s.materials[extracts] / rolls, EXTRACT_CHANCE, 0.1);
   assert.equal(Object.values(s.materials).reduce((a, b) => a + b), s.materials.leather0 + s.materials.cloth0 + s.materials[extracts]);
-  assert.ok(items(s.bag) - golden * GOLDEN_PIECES < bosses * captainPieceChance(huntById("rats")) * 2 + 5);
+  assert.equal(items(s.bag), golden * GOLDEN_PIECES);
+  assert.ok(s.bossChests.length > 0 && s.bossChests.every(({ from }) => from === "rats:captain"));
+  near(s.bossChests.length / bosses, captainPieceChance(huntById("rats")), 0.4);
 });
 
 test("floors below the dungeon's last open one drop less", () => {

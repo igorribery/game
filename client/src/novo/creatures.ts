@@ -11,6 +11,7 @@ import type { GameView } from "../../../shared/view.js";
 import { ROLES, type Role } from "../../../shared/waves.js";
 import { decimal, odds, percent, whole } from "./format.js";
 import { art, elementVariant, figure, keyIcon, type IconId } from "./icons.js";
+import { itemIcon } from "./slots.js";
 import { elementIcon, materialIcon } from "./ui.js";
 
 /** Uma criatura da ficha: a função dela na onda, o dourado ou o boss. */
@@ -75,9 +76,13 @@ export const elementBlock = (foe: WingFoe): string =>
 const inside = (icon: string, name: string, chance: string): string => `${icon}<b>${name}</b><small>${chance}</small>`;
 const drop = (tip: string, ...parts: [string, string, string]): string => `<li title="${tip}">${inside(...parts)}</li>`;
 
-/** O baú é um botão: abre a lista das peças. */
-const chest = (hunt: HuntDef, chance: string): string =>
-  `<li><button data-key="loot-chest" data-do="chest" title="Peças prontas. Clique para ver quais caem e com que raridade.">${inside(art("chest"), `Peça de nível ${ITEM_LEVELS[rankIn(hunt)]}`, chance)}</button></li>`;
+/** O desenho da peça solta: um peitoral e uma espada. O baú fica só para o que cai fechado. */
+const LOOSE_KINDS = [22, 1] as const;
+const looseIcon = (): string => `<span class="loose" aria-hidden="true">${LOOSE_KINDS.map((kind) => itemIcon(kind, 0)).join("")}</span>`;
+
+/** Um botão que abre a lista das peças. `closed`: o chefe e o boss soltam um baú; os outros, a peça solta. */
+const pieces = (hunt: HuntDef, chance: string, closed: boolean): string =>
+  `<li><button data-key="loot-chest" data-do="chest" title="${closed ? "Guarda 1 peça. Abra no Inventário." : "Peças prontas."} Clique para ver quais caem e com que raridade.">${inside(closed ? art("chest") : looseIcon(), `${closed ? "Baú do nível" : "Peça de nível"} ${ITEM_LEVELS[rankIn(hunt)]}`, chance)}</button></li>`;
 
 /** Chance de o bicho soltar peça pronta. O dourado sempre solta. */
 export function pieceChance(hunt: HuntDef, kind: Kind, left: number, view: GameView): number {
@@ -86,7 +91,7 @@ export function pieceChance(hunt: HuntDef, kind: Kind, left: number, view: GameV
 }
 
 function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view: GameView): string {
-  if (kind === "boss") return `<h3>Loot possível</h3><ul class="mob-loot">${drop("Paga a cada vitória.", art("gold"), "Ouro", decimal(mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * BOSS_WORTH * payOf(view)))}${drop("Paga a cada vitória.", art("essence"), "Essência", whole(bossEssence(hunt)))}${chest(hunt, odds(1))}</ul>`;
+  if (kind === "boss") return `<h3>Loot possível</h3><ul class="mob-loot">${drop("Paga a cada vitória.", art("gold"), "Ouro", decimal(mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * BOSS_WORTH * payOf(view)))}${drop("Paga a cada vitória.", art("essence"), "Essência", whole(bossEssence(hunt)))}${pieces(hunt, odds(1), true)}</ul>`;
   const left = dropFalloff(hunt, floor, openFloor(view, hunt.id));
   const { worth } = ROLES[role], captain = role === "captain", golden = kind === "golden";
   const gold = mob(powerOn(hunt, floor), hunt.defense).gold * HUNT_TYPES[hunt.type].gold * worth * (golden ? GOLDEN_GOLD : 1) * payOf(view);
@@ -98,7 +103,7 @@ function lootBlock(hunt: HuntDef, floor: number, { kind, role }: Creature, view:
     drop("Ouro de cada abate.", art("gold"), "Ouro", decimal(gold)),
     ...materials.map(([id, chance]) => `<li data-material="${id}"${captain ? ` data-goes="O chefe sorteia ${worth} vezes."` : ""}>${inside(materialIcon(id), MATERIALS[id].name, odds(atLeastOne(chance)))}</li>`),
     drop("Abre o boss desta masmorra. Uma por tentativa.", keyIcon(wingFoe(hunt, 0).element), "Chave do boss", odds(KEY_CHANCE * worth * left)),
-    chest(hunt, odds(pieceChance(hunt, kind, left, view))),
+    pieces(hunt, odds(pieceChance(hunt, kind, left, view)), captain),
   ];
   return `<h3>Loot possível</h3><ul class="mob-loot">${items.join("")}</ul>`;
 }

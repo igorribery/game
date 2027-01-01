@@ -30,9 +30,9 @@ export function toggleWide(): void {
 }
 
 // ---------- quadros ----------
-function floorNote({ floor, home, locked, wins, need, falls, challenge, summon }: GameView["hunt"]): string {
+function floorNote({ floor, home, locked, wins, need, falls, challenge, repeat, summon }: GameView["hunt"]): string {
   if (summon) return "Luta com um chefe. A invocação só é gasta se vencer.";
-  if (challenge) return "Luta com o boss. Sair ou trocar de masmorra agora perde a chave.";
+  if (challenge) return `Luta com o boss. ${repeat ? "O time repete até acabarem as chaves." : `Depois dela, o time volta ao andar ${FLOORS}.`}`;
   const progress = locked && floor === home ? `O grupo fica no andar ${home}.` : need > 1 ? `O grupo desceu. ${wins} de ${need} chefes para subir.` : floor === FLOORS ? "Último andar." : "Vença o chefe para subir.";
   return falls ? `${progress} Caiu ${falls} de ${FALLS_TO_RETREAT} vezes seguidas.` : progress;
 }
@@ -44,7 +44,7 @@ export function huntFrame(view: GameView): string {
   const def = huntById(hunt.id);
   const noAir = hasHeavyAir(def) && !hunt.shielded;
   if (hunt.summon) return `<h3>${foeNow(hunt).name}</h3><p data-stage></p><small>${floorNote(hunt)}</small>`;
-  return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)} Aberto até o andar ${openFloor(view, hunt.id)}.</small>
+  return `<h3>${def.name}</h3><p data-stage></p><small>${floorNote(hunt)}${hunt.challenge ? "" : ` Aberto até o andar ${openFloor(view, hunt.id)}.`}</small>
     ${noAir ? `<p class="need">Sem elixir para o andar ${hunt.floor}: ${AIR_LOSS}</p>` : ""}`;
 }
 
@@ -71,6 +71,16 @@ function elixirButton({ hunt, elixirs, autoElixir }: GameView): string {
   return toggle(autoElixir && doses > 0, `${flask(null, "elixir", grade ?? gradeFor(def, hunt.floor))}${state}${loss}`, "auto-elixir", "auto-elixir", `data-on="${!autoElixir}" title="${doses ? "Ligado, o time bebe sozinho uma dose do Elixir de Proteção por andar" : "Sem Elixir de Proteção para este andar. Crie na Alquimia."}"`, { off: !doses });
 }
 
+/** Trava o andar. Na luta com o boss dá lugar ao Repetir, que gasta uma chave por luta até acabarem. */
+function stayButton({ hunt, keys }: GameView, frozen: boolean): string {
+  if (hunt.challenge) {
+    const left = keys[hunt.id] ?? 0, count = `${whole(left)} ${left === 1 ? "chave" : "chaves"}`;
+    return toggle(hunt.repeat === true, `${orderIcon("repeat")}Repetir: ${count}`, "repeat", "repeat", `title="${hunt.repeat ? "Ligado: cada luta gasta uma chave, até acabarem" : "Desligado: só esta luta"}"`);
+  }
+  const label = hunt.locked ? `Travado no andar ${hunt.home}` : "Ficar neste andar";
+  return toggle(hunt.locked, `${orderIcon(hunt.locked ? "locked" : "unlocked")}${hunt.locked ? "Travado" : "Travar"}`, "lock", "lock", `title="${label}"${hunt.locked ? ` aria-label="${label}"` : ""}`, { off: frozen });
+}
+
 /** `frozen`: no servidor a luta com o boss ainda não acabou, e uma ordem agora perderia a chave. */
 export function huntControls(view: GameView, frozen = false): string {
   const { hunt, activity } = view;
@@ -80,13 +90,12 @@ export function huntControls(view: GameView, frozen = false): string {
   if (activity === "idle") return "";
   if (activity === "training") return size + order("return", `${art("dungeon")}Entrar: ${huntById(hunt.id).name}`, { kind: "main" }) + order("change", `${art("dungeon")}Escolher outra masmorra`);
   if (hunt.summon) return `${size}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da luta"' })}`;
-  const locked = `Travado no andar ${hunt.home}`;
-  const off = hunt.challenge || frozen;
+  const cost = hunt.challenge ? ": a chave desta luta se perde" : "";
   const air = hasHeavyAir(huntById(hunt.id)) ? elixirButton(view) : "";
   // O mapa vem depois dos botões: toma uma linha inteira, embaixo deles.
   return `${size}
-    ${hunt.locked ? order("lock", `${orderIcon("locked")}Travado`, { on: true, off, attrs: `title="${locked}" aria-label="${locked}"` }) : order("lock", `${orderIcon("unlocked")}Travar`, { on: false, off, attrs: 'title="Ficar neste andar"' })}
-    ${order("change", `${art("dungeon")}Trocar de masmorra`)}${air}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: 'title="Sair da masmorra"' })}
+    ${stayButton(view, frozen)}
+    ${order("change", `${art("dungeon")}Trocar de masmorra`)}${air}${order("train", `${orderIcon("leave")}Sair`, { kind: "danger", attrs: `title="Sair da masmorra${cost}"` })}
     ${floorMap(view, huntById(hunt.id), hunt.challenge ? "boss" : hunt.floor, { frozen })}`;
 }
 

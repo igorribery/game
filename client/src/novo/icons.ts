@@ -27,12 +27,13 @@ export const keyIcon = (element: Element): string => {
   return `<svg class="key-art" data-element="${element}" viewBox="0 0 32 32" fill="none" stroke-linecap="round" aria-hidden="true">${ring("#10131a", 7.5)}${shaft("#10131a", 7.5)}${ring(KEY_COLORS[element], 4)}${shaft(KEY_COLORS[element], 4)}<path d="M5.6 9.4a4.6 4.6 0 0 1 3-3" stroke="#fff" stroke-width="1.4" opacity=".75"/></svg>`;
 };
 
-/** Traços das ordens do mapa: alargar, encolher, cadeado aberto e fechado, e a porta de saída. */
+/** Traços das ordens do mapa: alargar, encolher, cadeado aberto e fechado, repetir, e a porta de saída. */
 const ORDER_SHAPES = {
   widen: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   narrow: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
   unlocked: "M6 11h12v9H6zM9 11V8a3.5 3.5 0 0 1 6.800-1.200",
   locked: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
+  repeat: "M17 3l3.500 3.500L17 10M4 11V9.500a3 3 0 0 1 3-3h13M7 21l-3.500-3.500L7 14M20 13v1.500a3 3 0 0 1-3 3H4",
   leave: "M13 4H5v16h8M10 12h10M16.500 8.500 20 12l-3.500 3.500",
 };
 export const orderIcon = (id: keyof typeof ORDER_SHAPES): string =>
