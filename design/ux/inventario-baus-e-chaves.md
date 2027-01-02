@@ -29,7 +29,7 @@ Ordem da grade: baús, baús de varinhas, chaves, varinhas, peças. Um filtro de
 | Varinha fechada | vazio | quantidade | cargas, tempo e quem treina | Ir para o Treino |
 | Varinha aberta | vazio | cargas que sobram | o mesmo | Ir para o Treino |
 
-**Analisador:** cada quadro mostra o total e, ao lado, o ritmo por hora: Abates, XP, Ouro, Loot e Total. A tabela dos heróis ganha a coluna da XP já ganha.
+**Analisador:** cada quadro mostra o total e, ao lado, o ritmo por hora: Abates, Ouro, Loot e Total. A XP fica só na tabela dos heróis. A tabela dos heróis ganha a coluna da XP já ganha.
 
 **Ficha das Masmorras:** o chefe do andar e o boss soltam "Baú do nível N", com o desenho do baú. O dourado, e o monstro comum quando vem dourado, soltam "Peça de nível N", com uma armadura e uma espada (opção A, aprovada em 2027-01-01).
 

@@ -780,7 +780,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .side .stored>.in{display:flex;flex-direction:column;min-height:0}
 .side .stored .mats{flex:1;max-height:none;overflow-y:auto;min-height:0;align-content:start}
 .analyzer{display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.analyzer .rates:not(.duel){grid-template-columns:repeat(3,minmax(0,1fr))}.rates dd small{display:inline-block;font-weight:400;color:var(--mut)}
+.analyzer .rates:not(.duel){grid-template-columns:repeat(6,minmax(0,1fr))}.analyzer .rates:not(.duel)>div{grid-column:span 2}.analyzer .rates:not(.duel)>:nth-child(-n+2){grid-column:span 3}.rates dd small{display:inline-block;font-weight:400;color:var(--mut)}
 .rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:0;padding:8px 10px}
 .rates div{background:var(--slot);border:1px solid var(--line);padding:4px 6px;border-radius:var(--r2)}
 .rates dt{font-size:12px;color:var(--mut)}.rates dd{margin:0;font-weight:700;color:var(--title)}
