@@ -88,7 +88,7 @@ test("a hero takes two among its four abilities and its passive, never the same 
   assert.deepEqual(hero.abilities, ["warAura", "whirl"]);
 });
 
-test("in the dungeon the swap is only noted for the next fight", () => {
+test("in the dungeon the swap is only noted for the next wave", () => {
   const s = start();
   s.heroes[0].level = 35;
   addHero(s, "mage");

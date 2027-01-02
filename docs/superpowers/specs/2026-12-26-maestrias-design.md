@@ -39,6 +39,7 @@ Cada maestria vale **17,5 pontos por minuto**, em todas as vocações.
 
 - **Todas juntas:** cada uma recebe os seus 17,5.
 - **Com foco:** uma só recebe os pontos de todas, 35 por minuto (52,5 no Guerreiro, que tem três). As outras param.
+- **Com varinha em uso** (02/01/2027, pedido do Igor): só a maestria da varinha sobe, com os pontos dela e o treino normal inteiro. As outras param até ela acabar ou ser guardada. A Espada de Treino sobe Ataque e Defesa, que dividem o treino normal. Na masmorra a varinha não é usada, e vale o foco.
 
 Antes, o foco do Guerreiro valia só para um lado do treino, e o ataque dele subia no dobro do ritmo das outras vocações. Agora a regra é uma só.
 

@@ -35,7 +35,7 @@ test("buying takes the gold and only serves heroes of the account", () => {
   assert.equal(s.gold, 1000);
 });
 
-test("a wand trains one skill of the class, on top of the normal training, one charge every two seconds", () => {
+test("a wand trains one skill of the class, which also takes the whole normal training, and the other stops", () => {
   const s = rich();
   refuses(() => setWand(s, "mage", "fire"));
   buyWand(s, "fire", 1, 1);
@@ -45,8 +45,8 @@ test("a wand trains one skill of the class, on top of the normal training, one c
   startTraining(s, 0);
   const report = advance(s, HOUR / 2);
   near(report.wands.mage!, 900);
-  near(pointsOf(s.heroes[0].skills.fire!), 17.5 * 30 + 18_000);
-  near(pointsOf(s.heroes[0].skills.lightning!), 17.5 * 30);
+  near(pointsOf(s.heroes[0].skills.fire!), 35 * 30 + 18_000);
+  assert.equal(pointsOf(s.heroes[0].skills.lightning!), 0);
   near(chargesOf(s, s.heroes[0], "fire"), 900);
 });
 
@@ -62,7 +62,9 @@ test("the smallest wand opens first, and training goes on without any", () => {
   const report = advance(s, 5 * HOUR);
   near(report.wands.mage!, 1850);
   assert.deepEqual([s.wands.fire, s.heroes[0].wand, s.heroes[0].charges], [[0, 0, 0], null, {}]);
-  near(pointsOf(s.heroes[0].skills.fire!), 17.5 * 300 + 46_000);
+  const withWand = 4600 / 60; // minutos com varinha: o resto volta a dividir entre todas
+  near(pointsOf(s.heroes[0].skills.fire!), 35 * withWand + 17.5 * (300 - withWand) + 46_000);
+  near(pointsOf(s.heroes[0].skills.lightning!), 17.5 * (300 - withWand));
 });
 
 test("charges wait while the hero is in the dungeon, and the bench keeps using them", () => {
@@ -121,9 +123,9 @@ test("the training sword raises attack and defense together, and elemental defen
   startTraining(s, 0);
   advance(s, HOUR / 2);
   const { attack, defense, resistance } = s.heroes[0].skills;
-  near(pointsOf(attack!), 17.5 * 30 + 18_000);
+  near(pointsOf(attack!), (52.5 / 2) * 30 + 18_000);
   near(pointsOf(defense!), pointsOf(attack!));
-  near(pointsOf(resistance!), 17.5 * 30);
+  assert.equal(pointsOf(resistance!), 0);
   near(chargesOf(s, s.heroes[0], "attack"), 900); // as duas sobem com as mesmas cargas
   refuses(() => setWand(s, "warrior", "defense" as never));
   refuses(() => buyWand(s, "defense" as never, 0, 1));
@@ -213,8 +215,9 @@ test("when a wand ends the hero takes the next one he has, in the middle of the 
   };
   const chained = play(2 * HOUR, true), stopped = play(2 * HOUR, false);
   assert.deepEqual([chained.heroes[0].wand, chained.heroes[0].focus, chargesOf(chained, chained.heroes[0], "fire")], [null, null, 0]);
-  near(pointsOf(chained.heroes[0].skills.fire!), 17.5 * 120 + 500 * 20);
-  near(pointsOf(chained.heroes[0].skills.lightning!), 17.5 * 120 + 0.5 * 20);
+  const free = 17.5 * (120 - 1001 / 60); // depois das duas varinhas, cada uma recebe a sua parte
+  near(pointsOf(chained.heroes[0].skills.fire!), free + 35 * (1000 / 60) + 500 * 20);
+  near(pointsOf(chained.heroes[0].skills.lightning!), free + 35 / 60 + 0.5 * 20);
   assert.deepEqual([stopped.heroes[0].wand, stopped.heroes[0].focus, stopped.wands.fire], [null, null, [1, 0, 0]]);
   const open = play(15_000, true);
   assert.deepEqual([open.heroes, open.wands], [chained.heroes, chained.wands], "aberto ou fechado dá no mesmo");

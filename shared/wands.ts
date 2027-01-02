@@ -1,7 +1,7 @@
 // Armas de treino: a loja vende por ouro, e o herói na vila as gasta para subir uma maestria mais rápido.
 import { CLASSES, WAND_IDS, type ClassId, type SkillId, type WandId } from "./catalog.js";
 import { skillCost } from "./balance.js";
-import { heroOf, RuleError, type GameState, type Hero, type Training } from "./state.js";
+import { heroOf, RuleError, trainingRate, type GameState, type Hero, type Training } from "./state.js";
 
 export interface WandSize {
   name: string;
@@ -36,6 +36,9 @@ const WANDS: Readonly<Record<WandId, { name: string; gold: number }>> = {
 };
 /** Maestrias que sobem com a arma: a dela e, na espada, também a Defesa. Cada uma recebe os pontos inteiros. */
 export const trainedBy = (id: WandId): readonly SkillId[] => (id === "attack" ? ["attack", "defense"] : [id]);
+/** Pontos por minuto que a maestria recebe com esta arma em uso. O treino normal vai junto para as maestrias dela, e as outras param. */
+export const wandRate = (hero: Hero, id: WandId, skill: SkillId): number =>
+  trainedBy(id).includes(skill) ? WAND_POINTS_PER_MINUTE + trainingRate(hero, skill, trainedBy(id)) : 0;
 /** Arma que sobe a maestria. */
 export const wandOf = (skill: SkillId): WandId => (skill === "defense" ? "attack" : skill);
 export const isRare = (id: WandId): boolean => WANDS[id].gold === RARE;

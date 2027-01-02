@@ -16,13 +16,13 @@ const READY = "Pronta";
 const kitItem = (cls: ClassId, id: ChoiceId, look: string, note: string): string =>
   `<li class="${look}"><button type="button" data-key="kit-${cls}-${id}" data-do="kit" data-kit="${cls}:${id}" data-cls="${cls}" data-ability="${id}" aria-pressed="${isPicked(cls, id)}"${isPassive(id) ? "" : ` data-note="${note}"`}>${abilityIcon(id)}<span><b>${choiceInfo(id).name}</b><small>${note}</small></span></button></li>`;
 
-/** As levadas primeiro, na ordem dos lugares, depois as que ficaram. Quem entra ou sai na próxima luta fica marcada. */
+/** As levadas primeiro, na ordem dos lugares, depois as que ficaram. Quem entra ou sai na próxima onda fica marcada. */
 function kit(hero: Hero, away: boolean): string {
   const { cls, abilities } = hero;
   const chosen = chosenAbilities(hero);
   const taken = (id: ChoiceId): string => (chosen.includes(id)
-    ? kitItem(cls, id, "on", isPassive(id) ? "Passiva" : away ? "Escolhida" : READY) : kitItem(cls, id, "on leaving", "Sai na próxima luta"));
-  const left = (id: ChoiceId): string => (chosen.includes(id) ? kitItem(cls, id, "off coming", "Entra na próxima luta") : kitItem(cls, id, "off", "Não levada"));
+    ? kitItem(cls, id, "on", isPassive(id) ? "Passiva" : away ? "Escolhida" : READY) : kitItem(cls, id, "on leaving", "Sai na próxima onda"));
+  const left = (id: ChoiceId): string => (chosen.includes(id) ? kitItem(cls, id, "off coming", "Entra na próxima onda") : kitItem(cls, id, "off", "Não levada"));
   return `<ul class="kit" aria-label="Habilidades de ${CLASSES[cls].name}">${abilities.map(taken).join("")}
     ${choicesOf(cls).filter((id) => !abilities.includes(id)).map(left).join("")}<li class="muted-tag" data-muted hidden>Silenciado</li></ul>`;
 }

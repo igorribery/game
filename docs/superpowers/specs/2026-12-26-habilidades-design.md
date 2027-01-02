@@ -15,7 +15,7 @@ Data: 26/12/2026. Situação: **construído**. O Igor pediu a mecânica e deixou
 - As skills treinadas agora se chamam **maestrias** e ficam na tela nova **Treino**.
 - O herói chega com duas habilidades. A passiva só vale depois de escolhida, e então ocupa um dos dois lugares.
 - As 4 habilidades e a passiva estão livres desde o começo e a troca é de graça. O preço da escolha é não levar as outras três.
-- Só troca habilidade o herói que está na vila. Na masmorra, a Caçada mostra as 5, quais ele levou e a recarga delas, sem botão de troca (Igor, 27/12/2026).
+- Só troca habilidade o herói que está na vila. Na masmorra, a Caçada mostra as 5, quais ele levou e a recarga delas, sem botão de troca (Igor, 27/12/2026). **Mudou em 02/01/2027 (Igor):** na masmorra dá para trocar, e vale na próxima onda; quem está em luta com chefe ou boss não troca.
 - O herói usa a habilidade sozinho, assim que ela recarrega ou quando o gatilho dela acontece.
 - Habilidade de um elemento a que o monstro é imune fica guardada.
 

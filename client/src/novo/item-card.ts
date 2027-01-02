@@ -1,7 +1,7 @@
 // A janelinha que abre com o mouse em cima de um item: peça, material, elixir, arma de treino ou habilidade.
 import type { BossId, Difficulty } from "../../../shared/bosses.js";
 import type { ChoiceId } from "../../../shared/abilities.js";
-import { isInDungeon } from "../../../shared/state.js";
+import { swapTime } from "../../../shared/state.js";
 import { abilityCard } from "./abilities.js";
 import { bossChestCard } from "./boss-chest.js";
 import { CLASSES, PIECES, TIERS, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
@@ -40,7 +40,7 @@ export function cardFor(view: GameView, data: DOMStringMap, equips = false): str
   const { item, material, elixir, potion, wand, keyOf, goes, chest, kit } = data;
   if (kit) {
     const [cls, id] = kit.split(":") as [ClassId, ChoiceId];
-    return abilityCard(heroIn(view, cls)!, id, isInDungeon(view, cls));
+    return abilityCard(heroIn(view, cls)!, id, swapTime(view, cls));
   }
   if (chest) {
     const [boss, difficulty] = chest.split(":");

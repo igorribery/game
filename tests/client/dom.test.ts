@@ -282,6 +282,10 @@ test("two clicks on the hunt swap two abilities, and the tip shows the same shee
   const facts = /<small class="facts-line">.*?<\/small>/.exec(card)![0];
   assert.match(facts, /de dano.*Recarga.*Lança em/);
   assert.ok(abilityList("mage", state.heroes[0]).includes(facts));
+  const locked = abilityList("mage", state.heroes[0], "never");
+  assert.match(locked, /Na luta com chefe não dá para trocar/);
+  assert.equal(locked.match(/data-do="ability"[^>]* disabled/g)?.length, locked.match(/data-do="ability"/g)!.length);
+  assert.doesNotMatch(abilityList("mage", state.heroes[0], "wave"), /data-do="ability"[^>]* disabled/);
 });
 
 test("the analyzer shows each hero's own xp per hour and time to the next level", () => {
@@ -946,9 +950,14 @@ test("with a wand in use only it is marked, and the other choices are off until 
   state.wands.attack = [1, 0, 0];
   state.wands.resistance = [1, 0, 0];
   state.heroes[0].wand = "resistance";
-  for (const key of ["all-warrior", "focus-attack", "focus-defense", "focus-resistance", "wand-attack"]) assert.match(button(key), /aria-pressed="false"[^>]* disabled/, key);
+  for (const key of ["all-warrior", "focus-attack", "focus-defense", "focus-resistance", "wand-attack", "wand-defense"]) assert.match(button(key), /aria-pressed="false"[^>]* disabled/, key);
   assert.match(button("wand-resistance"), /aria-pressed="true"(?![^>]* disabled)/);
   assert.match(button("next-warrior"), /data-on="true"/);
+  const { fake, root } = newRoot();
+  trainingTab.render(root, storeOf(state));
+  assert.equal(fake.shown.match(/ · parada/g)?.length, 2, "das três do Guerreiro, só a da varinha sobe");
+  state.heroes[0].wand = "attack";
+  for (const key of ["wand-attack", "wand-defense"]) assert.match(button(key), /data-skill="attack"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-skill="attack"/, `${key}: a espada sobe as duas`);
 });
 
 test("the analyzer adds the sale value of the loot to the gold of the hunt", () => {

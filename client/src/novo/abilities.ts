@@ -3,7 +3,7 @@ import { ABILITIES, ABILITY_SLOTS, choiceInfo, choicesOf, isPassive, type Abilit
 import { passiveAt, powerIn, type Fighter } from "../../../shared/balance.js";
 import { CLASSES, SKILLS, type ClassId } from "../../../shared/catalog.js";
 import { PASSIVES, type PassiveId } from "../../../shared/passives.js";
-import { chosenAbilities, isInDungeon, toFighter, type Hero } from "../../../shared/state.js";
+import { chosenAbilities, swapTime, toFighter, type Hero } from "../../../shared/state.js";
 import { heroIn } from "./classes.js";
 import { decimal, percent, whole } from "./format.js";
 import { skillIcon } from "./hero-skills.js";
@@ -60,7 +60,12 @@ function passiveFacts(id: PassiveId, { level, skills }: Fighter): string[] {
   ].filter((fact): fact is string => Boolean(fact));
 }
 
-const HUNTING = ["Na masmorra, a troca vale na próxima luta", "Quem entra começa recarregando"];
+type SwapTime = ReturnType<typeof swapTime>;
+const SWAP_NOTES: Readonly<Record<SwapTime, readonly string[]>> = {
+  now: [],
+  wave: ["A troca vale na próxima onda", "Quem entra começa recarregando"],
+  never: ["Na luta com chefe não dá para trocar"],
+};
 const factsLine = (facts: readonly string[]): string => `<small class="facts-line">${facts.map((fact) => `<span>${fact}</span>`).join("")}</small>`;
 
 const factsOf = (id: ChoiceId, fighter?: Fighter): string[] => {
@@ -86,26 +91,26 @@ function abilitySheet(id: ChoiceId, fighter?: Fighter): string {
 }
 
 /** O balão da habilidade no quadro do herói. */
-export function abilityCard(hero: Hero, id: ChoiceId, hunting: boolean): string {
+export function abilityCard(hero: Hero, id: ChoiceId, time: SwapTime): string {
   const carried = chosenAbilities(hero).includes(id);
   return `<div class="piece-head">${abilityIcon(id)}<div>${abilitySheet(id, toFighter(hero))}</div></div>
-    ${tags(carried ? "Clique nela e na que entra no lugar" : "Clique nela e na que sai", ...(hunting ? HUNTING : []))}`;
+    ${tags(...(time === "never" ? [] : [carried ? "Clique nela e na que entra no lugar" : "Clique nela e na que sai"]), ...SWAP_NOTES[time])}`;
 }
 
 /** Um botão por lugar. O ligado mostra onde a habilidade está. */
-const slotButtons = (hero: Hero, id: ChoiceId): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
+const slotButtons = (hero: Hero, id: ChoiceId, time: SwapTime): string => Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
   const chosen = chosenAbilities(hero), on = chosen[slot] === id;
   const { name } = choiceInfo(id);
   const label = on ? `${name} está no lugar ${slot + 1}` : `Usar ${name} no lugar ${slot + 1}, que hoje é de ${choiceInfo(chosen[slot]).name}`;
-  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}" aria-label="${label}" title="${label}"`, { size: "small" });
+  return toggle(on, String(slot + 1), `ability-${id}-${slot}`, "ability", `data-cls="${hero.cls}" data-ability="${id}" data-slot="${slot}" aria-label="${label}" title="${label}"`, { size: "small", off: time === "never" });
 }).join("");
 
-/** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `hunting`: ele está na masmorra. */
-export function abilityList(cls: ClassId, hero?: Hero, hunting = false): string {
+/** Sem herói (quem ainda não chegou, ou a escolha do primeiro), só o que ela faz e o ritmo. `time`: quando a troca dele vale. */
+export function abilityList(cls: ClassId, hero?: Hero, time: SwapTime = "now"): string {
   const fighter = hero && toFighter(hero);
-  return `${hunting ? tags(...HUNTING) : ""}<ul class="abilities">${choicesOf(cls).map((id) => {
+  return `${time === "now" ? "" : tags(...SWAP_NOTES[time])}<ul class="abilities">${choicesOf(cls).map((id) => {
     const { name } = choiceInfo(id);
-    return `<li class="${hero && chosenAbilities(hero).includes(id) ? "on" : ""}">${abilityIcon(id)}<div>${abilitySheet(id, fighter)}</div>${hero ? `<div class="use rail" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id)}</div>` : ""}</li>`;
+    return `<li class="${hero && chosenAbilities(hero).includes(id) ? "on" : ""}">${abilityIcon(id)}<div>${abilitySheet(id, fighter)}</div>${hero ? `<div class="use rail" role="group" aria-label="Lugar de ${name}">${slotButtons(hero, id, time)}</div>` : ""}</li>`;
   }).join("")}</ul>`;
 }
 
@@ -115,8 +120,8 @@ export async function useAbility(store: Store, { cls, ability, slot }: DOMString
   const id = ability as ChoiceId, place = Number(slot);
   const old = chosenAbilities(hero)[place];
   if (old === id) return;
-  const waits = isInDungeon(store.view!, hero.cls);
-  if (await send(store, "/ability", { cls, slot: place, ability: id })) say(`${CLASSES[hero.cls].name}${waits ? ", na próxima luta," : ""} usa ${choiceInfo(id).name} no lugar ${place + 1}, onde estava ${choiceInfo(old).name}.`, "good");
+  const waits = swapTime(store.view!, hero.cls) === "wave";
+  if (await send(store, "/ability", { cls, slot: place, ability: id })) say(`${CLASSES[hero.cls].name}${waits ? ", na próxima onda," : ""} usa ${choiceInfo(id).name} no lugar ${place + 1}, onde estava ${choiceInfo(old).name}.`, "good");
 }
 
 /** A primeira habilidade clicada no quadro do herói, à espera da que troca com ela. */
@@ -130,6 +135,7 @@ export function resetPick(): void {
 export async function pickAbility(store: Store, { cls, ability }: DOMStringMap): Promise<void> {
   const last = picked, next = { cls: cls as ClassId, id: ability as ChoiceId };
   picked = null;
+  if (swapTime(store.view!, next.cls) === "never") return say("Na luta com chefe não dá para trocar de habilidade.", "bad");
   if (last?.cls === next.cls && last.id === next.id) return;
   const chosen = chosenAbilities(heroIn(store.view!, next.cls)!);
   const [from, to] = [last?.cls === next.cls ? chosen.indexOf(last.id) : -1, chosen.indexOf(next.id)];

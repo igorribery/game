@@ -377,14 +377,13 @@ export function newKingdom(now: number, seed: number, ruler: Ruler | null = null
   return state;
 }
 
-/** As maestrias que sobem agora: só a que está em foco, ou todas. */
+/** As maestrias que sobem sem varinha: só a que está em foco, ou todas. */
 export const trainedSkills = ({ cls, focus }: Pick<Hero, "cls" | "focus">): readonly SkillId[] => (focus ? [focus] : CLASSES[cls].skills);
 
 /** Pontos por minuto que cada maestria do herói vale no treino. Em foco, uma só recebe os de todas. */
 const POINTS_PER_SKILL = 17.5;
-/** Pontos por minuto que a maestria recebe agora, sem varinha. */
-export function trainingRate(hero: Pick<Hero, "cls" | "focus">, skill: SkillId): number {
-  const trained = trainedSkills(hero);
+/** Pontos por minuto do treino normal que a maestria recebe, dividido entre as que estão subindo. */
+export function trainingRate(hero: Pick<Hero, "cls" | "focus">, skill: SkillId, trained = trainedSkills(hero)): number {
   return trained.includes(skill) ? (POINTS_PER_SKILL * CLASSES[hero.cls].skills.length) / trained.length : 0;
 }
 
@@ -423,19 +422,27 @@ export function settleFight(state: Pick<GameState, "heroes" | "held">): void {
   }
 }
 
+/** Quando a troca de habilidade deste herói passa a valer: na hora, na próxima onda, ou nunca, em luta com chefe ou boss. */
+export function swapTime(state: Pick<GameState, "team" | "activity" | "hunt">, cls: ClassId): "now" | "wave" | "never" {
+  if (!isInDungeon(state, cls)) return "now";
+  return state.hunt.challenge ? "never" : "wave";
+}
+
 /** Põe uma habilidade ou a passiva em um dos lugares. Se ela já está no outro, as duas trocam.
- * Na masmorra a luta em curso não muda: a troca espera a próxima. */
+ * Na masmorra a onda em curso não muda: a troca espera a próxima. */
 export function setAbility(state: GameState, cls: ClassId, slot: number, ability: ChoiceId): void {
   const hero = heroOf(state, cls);
   if (!Number.isInteger(slot) || slot < 0 || slot >= ABILITY_SLOTS) throw new RuleError("slot", `Cada herói leva ${ABILITY_SLOTS} habilidades.`);
   if (!choicesOf(cls).includes(ability)) throw new RuleError("ability", `${CLASSES[hero.cls].name} não tem essa habilidade.`);
+  const time = swapTime(state, cls);
+  if (time === "never") throw new RuleError("boss", "Na luta com chefe não dá para trocar de habilidade.");
   const chosen = [...chosenAbilities(hero)];
   const other = chosen.indexOf(ability);
   if (other === slot) return;
   if (other >= 0) chosen[other] = chosen[slot];
   chosen[slot] = ability;
   delete hero.nextAbilities;
-  if (!isInDungeon(state, cls)) hero.abilities = chosen;
+  if (time === "now") hero.abilities = chosen;
   else if (chosen.some((id, i) => id !== hero.abilities[i])) hero.nextAbilities = chosen; // desfeita antes da hora, a troca some
 }
 

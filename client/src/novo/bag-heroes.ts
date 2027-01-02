@@ -1,6 +1,6 @@
 // Personagens da tela Heróis: os cards com o boneco e a ficha que abre ao clicar em um deles.
 import { CLASS_IDS, CLASSES, slotAt, type ClassId } from "../../../shared/catalog.js";
-import { isInDungeon, type Hero } from "../../../shared/state.js";
+import { swapTime, type Hero } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { abilityList } from "./abilities.js";
 import type { Chosen } from "./bag-piece.js";
@@ -74,7 +74,7 @@ const sheetFrame = (cls: ClassId): string => `<div class="open-sheet from-${side
 const pageFrame = (cls: ClassId, shown: Page): string => `<div class="page ${shown}" tabindex="0" role="group" aria-label="${PAGES[shown]}" data-scroll="page-${cls}-${shown}" data-part="content"></div>`;
 
 function pageBody(view: GameView, cls: ClassId, hero: Hero, shown: Page): string {
-  if (shown === "abilities") return abilityList(cls, hero, isInDungeon(view, cls));
+  if (shown === "abilities") return abilityList(cls, hero, swapTime(view, cls));
   if (shown === "masteries") return masteryList(view, hero);
   return `<div class="sheet-stats">${statSheet(hero)}</div>`;
 }

@@ -40,7 +40,7 @@ export function dungeonNumbers(view: GameView): string {
 export function trainingList(view: GameView, zoom: number): string {
   return `<ul class="trainees">${teamOf(view).map((hero) => {
     const boosted = hero.wand ? trainedBy(hero.wand) : [];
-    const active = [...new Set([...trainedSkills(hero), ...boosted])];
+    const active = hero.wand ? boosted : trainedSkills(hero);
     return `<li>${isSaving() ? portrait(hero.cls) : figure(hero.cls, zoom, "attack")}<div><b>${CLASSES[hero.cls].name}</b>${active.map((id) => {
       const { level, points } = hero.skills[id]!;
       return `<span class="row apart"><span>${SKILLS[id].name}${boosted.includes(id) ? ' <em class="boost">cargas</em>' : ""}</span><b>${level}</b></span>${bar(points / skillCost(level), "--skill")}`;

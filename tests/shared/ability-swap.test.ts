@@ -1,4 +1,4 @@
-// Trocar habilidades no meio da caçada: a luta em curso não muda e nenhuma recarga é ganha de graça.
+// Trocar habilidades no meio da caçada: a onda em curso não muda e nenhuma recarga é ganha de graça.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { choicesOf, type AbilityId } from "../../shared/abilities.js";
@@ -8,7 +8,7 @@ import { foeNow } from "../../shared/bosses.js";
 import type { ClassId } from "../../shared/catalog.js";
 import { fight, type CombatEvent } from "../../shared/combat.js";
 import { FLOORS, HUNTS } from "../../shared/dungeons.js";
-import { addHero, challengeBoss, fighters, setAbility, setHunt, setTeam, startTraining, summonBoss, toFighter, type GameState } from "../../shared/state.js";
+import { addHero, challengeBoss, fighters, RuleError, setAbility, setHunt, setTeam, startTraining, summonBoss, toFighter, type GameState } from "../../shared/state.js";
 import { newGame } from "./plain.js";
 
 function hunting(floor = 10): GameState {
@@ -33,23 +33,38 @@ function finishFight(s: GameState): number {
 }
 const near = (actual: number | undefined, expected: number) => assert.ok(Math.abs(actual! - expected) < 1e-6, `${actual} != ${expected}`);
 
-test("a swap waits for the next fight and does not change the one going on", () => {
+test("a swap waits for the next wave of the same floor and does not change the one going on", () => {
+  const plain = hunting(), swapped = structuredClone(plain);
+  advance(plain, 1000);
+  advance(swapped, 1000);
+  setAbility(swapped, "mage", 0, "chain");
+  assert.deepEqual(heroOf(swapped, "mage").abilities, heroOf(plain, "mage").abilities);
+  assert.equal(finishFight(swapped), finishFight(plain));
+  assert.deepEqual([swapped.seed, swapped.tally, swapped.hunt], [plain.seed, plain.tally, plain.hunt]);
+  assert.deepEqual([swapped.hunt.floor, swapped.hunt.wave], [10, 1], "no mesmo andar, uma onda depois");
+  assert.equal(heroOf(swapped, "mage").abilities[0], "chain");
+  assert.equal(heroOf(swapped, "mage").nextAbilities, undefined);
+});
+
+test("nobody in a boss fight can swap, and a swap asked before it is already in use", () => {
   for (const begin of [
-    () => {},
-    (s: GameState) => { s.keys.trolls = 1; challengeBoss(s, "trolls", 0); },
-    (s: GameState) => { s.souls.fogo = 1e6; summonBoss(s, "ignivar", "easy", 0); },
+    (s: GameState) => { s.keys.trolls = 1; challengeBoss(s, "trolls", 1000); },
+    (s: GameState) => { s.souls.fogo = 1e6; summonBoss(s, "ignivar", "easy", 1000); },
   ]) {
-    const plain = hunting();
-    begin(plain);
-    const swapped = structuredClone(plain);
-    advance(plain, 1000);
-    advance(swapped, 1000);
-    setAbility(swapped, "mage", 0, "chain");
-    assert.deepEqual(heroOf(swapped, "mage").abilities, heroOf(plain, "mage").abilities);
-    assert.equal(finishFight(swapped), finishFight(plain));
-    assert.deepEqual([swapped.seed, swapped.tally, swapped.hunt], [plain.seed, plain.tally, plain.hunt]);
-    assert.equal(heroOf(swapped, "mage").abilities[0], "chain");
-    assert.equal(heroOf(swapped, "mage").nextAbilities, undefined);
+    const s = hunting();
+    addHero(s, "druid");
+    setAbility(s, "mage", 0, "chain");
+    begin(s);
+    assert.deepEqual([heroOf(s, "mage").abilities[0], heroOf(s, "mage").nextAbilities], ["chain", undefined]);
+    const before = structuredClone(s);
+    assert.throws(() => setAbility(s, "mage", 0, "meteor"), RuleError);
+    assert.deepEqual(s, before);
+    const spare = choicesOf("druid").find((id) => !heroOf(s, "druid").abilities.includes(id))!;
+    setAbility(s, "druid", 0, spare); // quem ficou na vila troca na hora
+    assert.equal(heroOf(s, "druid").abilities[0], spare);
+    startTraining(s, 2000);
+    setAbility(s, "mage", 0, "meteor");
+    assert.equal(heroOf(s, "mage").abilities[0], "meteor");
   }
 });
 

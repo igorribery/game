@@ -6,7 +6,7 @@ import { bonusOf } from "../../../shared/buildings.js";
 import { extraMastery, HUNT_TRAINING, isInDungeon, trainingRate, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT } from "../../../shared/stats.js";
 import type { GameView } from "../../../shared/view.js";
-import { chargesOf, SECONDS_PER_CHARGE, trainerName, WAND_POINTS_PER_MINUTE, wandOf } from "../../../shared/wands.js";
+import { chargesOf, SECONDS_PER_CHARGE, trainerName, wandOf, wandRate } from "../../../shared/wands.js";
 import { duration, percent, whole } from "./format.js";
 import { art, wandIcon } from "./icons.js";
 import { bar, elementIcon, toggle, button } from "./ui.js";
@@ -24,11 +24,11 @@ function focusButton({ cls, focus, wand }: Hero, id: SkillId): string {
 }
 
 /** Sem cargas, o botão leva à loja. */
-function wandButton({ cls, wand }: Hero, id: WandId, charges: number): string {
-  const name = trainerName(id);
-  if (charges <= 0) return button("Comprar", `to-shop-${id}`, "shop", { size: "small", attrs: `data-cls="${cls}" aria-label="Comprar ${name}"` });
+function wandButton({ cls, wand }: Hero, skill: SkillId, charges: number): string {
+  const id = wandOf(skill), name = trainerName(id);
+  if (charges <= 0) return button("Comprar", `to-shop-${skill}`, "shop", { size: "small", attrs: `data-cls="${cls}" aria-label="Comprar ${name}"` });
   const on = wand === id;
-  return toggle(on, on ? "Em uso" : "Usar", `wand-${id}`, "wand", `data-cls="${cls}" data-skill="${id}" aria-label="Usar ${name}"`, { size: "small", off: !!wand && !on });
+  return toggle(on, on ? "Em uso" : "Usar", `wand-${skill}`, "wand", `data-cls="${cls}" data-skill="${id}" aria-label="Usar ${name}"`, { size: "small", off: !!wand && !on });
 }
 
 /** A passiva soma ao dano do time e tira do dano recebido a mesma parte; a Égide só protege. */
@@ -56,39 +56,36 @@ function levelTag(hero: Hero, id: SkillId): string {
   return `${hero.skills[id]!.level}${extra ? ` <span class="up" title="Das peças">+${extra}</span>` : ""}`;
 }
 
-/** Pontos por minuto agora, com o Centro de Treinamento. Só na vila a arma de treino com cargas conta. */
-function rateOf(view: GameView, hero: Hero, id: SkillId, charges: number): number {
-  const wand = hero.wand === wandOf(id) && charges > 0 ? WAND_POINTS_PER_MINUTE : 0;
-  const points = isInDungeon(view, hero.cls) ? trainingRate(hero, id) * HUNT_TRAINING : trainingRate(hero, id) + wand;
+/** Pontos por minuto agora, com o Centro de Treinamento. Só na vila a arma de treino é usada, e com ela as outras maestrias param. */
+function rateOf(view: GameView, hero: Hero, id: SkillId): number {
+  const points = isInDungeon(view, hero.cls) ? trainingRate(hero, id) * HUNT_TRAINING : hero.wand ? wandRate(hero, hero.wand, id) : trainingRate(hero, id);
   return points * (1 + bonusOf(view, "training"));
 }
 
 /** Tempo até o próximo nível, no ritmo de agora. */
-function pace(view: GameView, hero: Hero, id: SkillId, charges: number): string {
+function pace(view: GameView, hero: Hero, id: SkillId): string {
   const { level, points } = hero.skills[id]!;
-  const rate = rateOf(view, hero, id, charges);
-  return rate ? `Próximo nível em ${duration(((skillCost(level) - points) / rate) * 60)}` : "Parada: o foco está em outra";
+  const rate = rateOf(view, hero, id);
+  return rate ? `Próximo nível em ${duration(((skillCost(level) - points) / rate) * 60)}` : `Parada: ${hero.wand ? "a varinha" : "o foco"} está em outra`;
 }
 
 /** Nível, barra, ritmo e o que a maestria vale. */
 function skillInfo(view: GameView, hero: Hero, id: SkillId, action = ""): string {
   const { name, about } = SKILLS[id];
   const { level, points } = hero.skills[id]!;
-  const charges = chargesOf(view, hero, wandOf(id));
   return `<div class="row apart"><span>${skillIcon(id)} <b>${name} ${levelTag(hero, id)}</b></span>${action}</div>
-    ${bar(points / skillCost(level), "--skill")}<small>${pace(view, hero, id, charges)}</small><span class="tag" title="${about}">${worth(hero, id, level + extraMastery(hero, id))}</span>`;
+    ${bar(points / skillCost(level), "--skill")}<small>${pace(view, hero, id)}</small><span class="tag" title="${about}">${worth(hero, id, level + extraMastery(hero, id))}</span>`;
 }
 
 /** Só para ver: o foco e as armas de treino ficam na tela Treino. */
 export const masteryList = (view: GameView, hero: Hero): string =>
   `<ul class="skills">${CLASSES[hero.cls].skills.map((id) => `<li>${skillInfo(view, hero, id)}</li>`).join("")}</ul>${button("Mudar o foco em Treino", "to-training", "to-training")}`;
 
-/** A arma que sobe a maestria, em um botão só. A Defesa não tem a sua: sobe com a do Ataque. */
+/** A arma que sobe a maestria. A Defesa mostra a mesma do Ataque, com as mesmas cargas: uma só sobe as duas. */
 function wandSlot(hero: Hero, skill: SkillId, charges: number): string {
   const id = wandOf(skill);
-  if (id !== skill) return "";
   const stock = charges > 0 ? `${whole(Math.ceil(charges))} cargas, ${duration(charges * SECONDS_PER_CHARGE)}` : `Sem ${trainerName(id)}`;
-  return `<span class="trainer-arm" title="${trainerName(id)}. ${stock}">${wandIcon(id, 1)}${charges > 0 ? `<small>${whole(Math.ceil(charges))}</small>` : ""}${wandButton(hero, id, charges)}</span>`;
+  return `<span class="trainer-arm" title="${trainerName(id)}. ${stock}">${wandIcon(id, 1)}${charges > 0 ? `<small>${whole(Math.ceil(charges))}</small>` : ""}${wandButton(hero, skill, charges)}</span>`;
 }
 
 /** A explicação fica no balão do nome, inclusive no toque. */
@@ -102,7 +99,7 @@ function skillName(hero: Hero, id: SkillId): string {
 function trainingRow(view: GameView, hero: Hero, id: SkillId): string {
   const { level, points } = hero.skills[id]!;
   const charges = chargesOf(view, hero, wandOf(id));
-  const rate = rateOf(view, hero, id, charges);
+  const rate = rateOf(view, hero, id);
   const part = points / skillCost(level);
   const left = rate ? duration(((skillCost(level) - points) / rate) * 60) : "parada";
   return `<li class="${rate ? "on" : "idle"}"><div class="row apart">${skillName(hero, id)}<span class="row">${focusButton(hero, id)}${wandSlot(hero, id, charges)}</span></div>

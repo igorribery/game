@@ -170,8 +170,9 @@ button.slot:hover:not(:disabled){translate:0 -2px;filter:brightness(1.18)}
 div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .trainers .who img{width:48px;height:48px;border:1px solid var(--bronze2)}
 .trainers .who b,.trainers .who small{display:block}
+.trainers>li{grid-template-columns:minmax(0,1fr)}
 .train{display:grid;gap:6px}
-.train li{display:grid;gap:4px;padding:6px 8px;background:var(--slot);border:1px solid var(--line)}
+.train li{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 8px;background:var(--slot);border:1px solid var(--line)}
 .skill-name{cursor:pointer}
 .trainer-arm{display:flex;align-items:center;gap:3px}.trainer-arm .wand{width:26px;height:26px}
 .progress{display:flex;align-items:center;gap:8px}.progress .bar{flex:1;height:14px}.progress small{min-width:104px;text-align:right;white-space:nowrap}
