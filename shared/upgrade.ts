@@ -315,7 +315,7 @@ const fromVersion25 = (old: any): any => ({
 /** Versão 26: a recarga era guardada pelo lugar da habilidade, sem contar a passiva. */
 function fromVersion26(old: any): any {
   const vitals = old.hunt.vitals.map(({ life, ready }: any, i: number) => {
-    const cast = old.heroes.find((hero: any) => hero.cls === old.team[i]).abilities.filter((id: ChoiceId) => !isPassive(id));
+    const cast = old.heroes.find((hero: any) => hero.cls === old.team[i]).abilities.filter((id: string) => id !== "barbedTips" && !isPassive(id as ChoiceId));
     return { life, ready: Object.fromEntries(cast.map((id: ChoiceId, slot: number) => [id, ready[slot] ?? 0])) };
   });
   return { ...old, version: 27, hunt: { ...old.hunt, vitals } };
@@ -343,7 +343,29 @@ function fromVersion29(old: any): any {
   return { ...old, version: 30, work: { ...old.work, queue } };
 }
 
-const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26, 27: fromVersion27, 28: fromVersion28, 29: fromVersion29 };
+/** Versão 30: a carga de varinha dava 30 pontos, e passou a dar 20. Cada uma vira 1,5, para ninguém perder treino. */
+function fromVersion30(old: any): any {
+  const heroes = old.heroes.map((hero: any) => ({ ...hero, charges: Object.fromEntries(Object.entries(hero.charges as Record<string, number>).map(([id, left]) => [id, left * 1.5])) }));
+  const wands = Object.fromEntries(Object.entries(old.wands as Record<string, number[]>).map(([id, stock]) => [id, halfMore(stock)]));
+  return { ...old, version: 31, heroes, wands };
+}
+
+/** Metade a mais de varinhas. A metade que sobra de um número ímpar vira varinhas menores: 4 Duráveis, 2 Simples ou 1 Simples, sempre para cima. */
+function halfMore([simple, durable, large]: number[]): number[] {
+  const more = (count: number) => count + Math.floor(count / 2);
+  return [more(simple) + (simple % 2) + (durable % 2) * 2, more(durable) + (large % 2) * 4, more(large)];
+}
+
+/** Versão 31: duas escolhas do Arqueiro saíram. A que entrou ocupa o mesmo lugar, com a recarga que faltava. */
+function fromVersion31(old: any): any {
+  const now: Record<string, string> = { hunterMark: "elvenFlash", barbedTips: "vitalLight" };
+  const renamed = (ids?: string[]) => ids?.map((id) => now[id] ?? id);
+  const heroes = old.heroes.map((hero: any) => ({ ...hero, abilities: renamed(hero.abilities), ...(hero.nextAbilities && { nextAbilities: renamed(hero.nextAbilities) }) }));
+  const vitals = old.hunt.vitals.map(({ life, ready }: any) => ({ life, ready: Object.fromEntries(Object.entries(ready).map(([id, left]) => [now[id] ?? id, left])) }));
+  return { ...old, version: 32, heroes, hunt: { ...old.hunt, vitals } };
+}
+
+const STEPS: Readonly<Record<number, (old: any) => any>> = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: fromVersion4, 5: fromVersion5, 6: fromVersion6, 7: fromVersion7, 8: fromVersion8, 9: fromVersion9, 10: fromVersion10, 11: fromVersion11, 12: fromVersion12, 13: fromVersion13, 14: fromVersion14, 15: fromVersion15, 16: fromVersion16, 17: fromVersion17, 18: fromVersion18, 19: fromVersion19, 20: fromVersion20, 21: fromVersion21, 22: fromVersion22, 23: fromVersion23, 24: fromVersion24, 25: fromVersion25, 26: fromVersion26, 27: fromVersion27, 28: fromVersion28, 29: fromVersion29, 30: fromVersion30, 31: fromVersion31 };
 
 /** As sete vocações passaram a chegar juntas: quem faltava entra na reserva. */
 function fromVersion24(old: any): GameState {

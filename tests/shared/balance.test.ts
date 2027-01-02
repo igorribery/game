@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CAPTAIN_STAGE, wavesOf, worthOf } from "../../shared/waves.js";
 import { bestSkill, damage, earlyXp, elementalDefense, foesAt, forceOf, GUARD, life, matchup, mob, NEUTRAL, powerAt, powerIn, skillCost, teamPay, xpShare, xpToNext, type Fighter , groupPassives, effectAt, passiveAt, penetrationAt, rhythmOf, steadyEffectAt } from "../../shared/balance.js";
-import { choicesOf, type ChoiceId } from "../../shared/abilities.js";
-import { CLASS_IDS, CLASSES, ELEMENT_RULES, ELEMENTS, attackOf, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
+import { ABILITIES, choicesOf, isPassive, type ChoiceId } from "../../shared/abilities.js";
+import { PASSIVES } from "../../shared/passives.js";
+import { CLASS_IDS, CLASSES, damageElement, ELEMENT_RULES, ELEMENTS, attackOf, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, SKILLS, slotsOf, TIERS, type ClassId, type Element, type Foe, type SkillId } from "../../shared/catalog.js";
 import { clearFloor, fight, maxFloor, type Vital } from "../../shared/combat.js";
 import { defensesOf, weaknessOf } from "../../shared/defenses.js";
 import { FLOORS, foeOf, HUNTS, stagesOn } from "../../shared/dungeons.js";
@@ -44,11 +45,14 @@ test("experience and skill curves match the design", () => {
   assert.equal(xpToNext(10), 3700);
   near(skillCost(10), 50);
   near(skillCost(12), 60.5);
-  // Até o 40 cada nível custa 10% a mais; daí em diante, 15%.
+  // Até o 40 cada nível custa 10% a mais; até o 100, 15%; daí em diante, 6%.
   near(skillCost(40), 50 * 1.1 ** 30);
   near(skillCost(40) / skillCost(39), 1.1);
   near(skillCost(41) / skillCost(40), 1.15);
   near(skillCost(60) / skillCost(59), 1.15);
+  near(skillCost(100) / skillCost(99), 1.15);
+  near(skillCost(101) / skillCost(100), 1.06);
+  near(skillCost(150) / skillCost(149), 1.06);
   assert.equal(earlyXp(1), 4.5);
   assert.ok(earlyXp(10) > 1);
   assert.equal(earlyXp(20), 1);
@@ -108,8 +112,9 @@ test("casters pick the element that hurts the monster most", () => {
   assert.equal(bestSkill(trained, NEUTRAL), "fire");
 });
 
-test("the crossbow hits a single target hardest", () => {
-  for (const cls of CLASS_IDS) if (cls !== "arbalist") assert.ok(damage(fighter("arbalist")) > damage(fighter(cls)), cls);
+// A Penetração é parte da força dele: a conta vale contra a defesa das masmorras, de 20% em diante.
+test("the crossbow hits a single armored target hardest", () => {
+  for (const defense of [0.2, 0.45]) for (const cls of CLASS_IDS) if (cls !== "arbalist") assert.ok(damage(fighter("arbalist"), { ...NEUTRAL, defense }) > damage(fighter(cls), { ...NEUTRAL, defense }), `${cls} ${defense}`);
 });
 
 const strikerOf = (team: Fighter[], cls: ClassId, against = NEUTRAL) => forceOf(team, against).strikers.find((s) => s.cls === cls)!;
@@ -118,16 +123,16 @@ test("each vocation helps the group in its own way", () => {
   const alone = strikerOf([fighter("warrior")], "warrior");
   const blessed = strikerOf([fighter("warrior"), using("priest", "blessing", "judgment")], "warrior");
   assert.ok(blessed.taken < alone.taken && blessed.hit > alone.hit);
-  const slowed = strikerOf([fighter("warrior"), using("archer", "barbedTips", "lightArrow")], "warrior");
-  near(slowed.taken, alone.taken * (1 - 0.13 * steadyEffectAt(50, 60)));
-  near(slowed.hit, alone.hit * (1 + 0.105 * steadyEffectAt(50, 60)));
+  const beside = strikerOf([fighter("warrior"), using("archer", "vitalLight", "lightArrow")], "warrior");
+  assert.deepEqual([beside.taken, beside.hit], [alone.taken, alone.hit], "só o Sacerdote fortalece o time");
   const healing = forceOf([fighter("warrior"), fighter("priest"), using("warlock", "vampiricTouch", "siphon")]).strikers.map((s) => s.healing > 0);
   assert.deepEqual(healing, [false, false, true], "sem passiva de cura, ninguém cura sem lançar");
 });
 
 test("damage bonuses add up instead of multiplying", () => {
   const alone = strikerOf([fighter("warrior")], "warrior").hit;
-  near(strikerOf([fighter("warrior"), using("priest", "blessing", "judgment"), using("archer", "barbedTips", "lightArrow")], "warrior").hit, alone * (1 + 0.2 * effectAt(50, 60) + 0.105 * steadyEffectAt(50, 60)));
+  const potion: Fighter = { ...fighter("warrior"), potions: { attack: { element: "fisico", part: 0.1 } } };
+  near(strikerOf([potion, using("priest", "blessing", "judgment")], "warrior").hit, alone * (1 + 0.2 * effectAt(50, 60) + 0.1));
 });
 
 test("only the warrior has guard skills: defense for blows, resistance for elements", () => {
@@ -198,7 +203,7 @@ function wearing(cls: ClassId, level: number, skill: number, tier: number): Figh
   const total = (part: (kind: number, tier: 0) => number) => kinds.reduce((sum, kind) => sum + part(kind, tier as 0), 0);
   return {
     cls, level, attack: total(attackOf), health: total(healthOf), stats: effectsOf(kinds.map((kind) => statsOf(kind, tier as 0))),
-    skills: Object.fromEntries(CLASSES[cls].skills.map((id, i) => [id, skill + (i ? 0 : total(masteryOf))])),
+    skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, skill + (damageElement(id) ? total(masteryOf) : 0)])),
   };
 }
 
@@ -255,8 +260,8 @@ test("even a perfect warrior of level 100 stays under the 70% limit", () => {
 });
 
 test("support never passes its limit, whatever the skill", () => {
-  const { taken, healing } = strikerOf([fighter("warrior", 50, 1e9), { ...fighter("priest", 50, 1e9), abilities: ["blessing", "judgment"] }, using("archer", "barbedTips", "lightArrow")], "priest");
-  assert.ok(taken >= 0.8 * 0.9 - 1e-6 && healing === 0, "o Sacerdote cura em vida, com o teto na luta");
+  const { taken, healing } = strikerOf([fighter("warrior", 50, 1e9), { ...fighter("priest", 50, 1e9), abilities: ["blessing", "judgment"] }, using("archer", "vitalLight", "lightArrow")], "priest");
+  assert.ok(taken >= 0.8 - 1e-6 && healing === 0, "o Sacerdote cura em vida, com o teto na luta");
 });
 
 test("whoever guards against an element protects the whole group", () => {
@@ -316,7 +321,8 @@ test("piercing ignores part of the defense", () => {
 });
 
 test("penetration adds to the pieces against defense, up to the limit, and also softens physical resistance", () => {
-  const trained = (penetration: number, pierce = 0): Fighter => ({ ...fighter("arbalist"), skills: { crossbow: 60, penetration }, stats: { pierce } });
+  // Com as habilidades da Besta: as de Penetração também ganhariam dano.
+  const trained = (penetration: number, pierce = 0): Fighter => ({ ...using("arbalist", "explosive", "stunBolt"), skills: { crossbow: 60, penetration }, stats: { pierce } });
   const bare = damage(trained(0));
   const hard = { ...NEUTRAL, defense: 0.4 }, own = penetrationAt(50, 60);
   near(damage(trained(60), hard), bare * (1 - 0.4 * (1 - own)));
@@ -333,8 +339,25 @@ test("life steal grows with its own skill, on the passive and on the dark siphon
   assert.ok(weak < strong && endless <= 0.015 + 1e-9);
   near(strong, 0.015 * effectAt(50, 60));
   assert.ok(powerIn(trained(90), "siphon").strength > powerIn(trained(10), "siphon").strength);
-  near(powerIn(trained(90), "siphon").hit, powerIn(trained(10), "siphon").hit);
-  near(damage(trained(90)), damage(trained(10)));
+  near(powerIn(trained(90), "siphon").hit / powerIn(trained(10), "siphon").hit, (powerAt(50, 90) + trained(90).attack) / (powerAt(50, 10) + trained(10).attack));
+  near(powerIn(trained(90), "plague").hit, powerIn(trained(10), "plague").hit);
+});
+
+test("every mastery that deals damage serves at least two of the five choices, and one of them hurts", () => {
+  for (const cls of CLASS_IDS) for (const id of CLASSES[cls].skills) {
+    if (!damageElement(id)) continue;
+    const served = choicesOf(cls).filter((choice) => (isPassive(choice) ? PASSIVES[choice].skills.includes(id) : ABILITIES[choice].skill === id));
+    assert.ok(served.length >= 2 && served.some((choice) => !isPassive(choice) && ABILITIES[choice].hit), `${cls} ${id}: ${served}`);
+  }
+});
+
+test("a spell takes the damage of its own mastery and the element of it, even when plain blows do not use it", () => {
+  const split = (crossbow: number, penetration: number): Fighter => ({ ...fighter("arbalist"), skills: { crossbow, penetration } });
+  assert.ok(powerIn(split(60, 90), "piercing").hit > 1.5 * powerIn(split(60, 40), "piercing").hit);
+  near(powerIn(split(90, 60), "piercing").hit, powerIn(split(40, 60), "piercing").hit);
+  assert.equal(bestSkill(split(10, 120)), "crossbow");
+  assert.ok(powerIn(using("warlock", "siphon"), "siphon", foe(null, "trevas")).useless);
+  assert.equal(powerIn(fighter("arbalist"), "piercing", foe(null, "trevas")).useless, false);
 });
 
 test("more skill always means more damage", () => {

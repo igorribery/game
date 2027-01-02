@@ -24,7 +24,7 @@ const paceFacts = ({ cooldown, cast }: Pick<AbilityDef, "cooldown" | "cast">): s
 function powerFacts(fighter: Fighter, id: AbilityId): string[] {
   const { def, hit, splash, burn, burnSplash, strength, stun: stunned, immune, cooldown, cast, healOne, healAll, revive } = powerIn(fighter, id);
   const lasting = (effect: { part: number; seconds: number }, text: (part: string) => string): string => `${text(percent(effect.part * strength))} por ${time(effect.seconds)}`;
-  const { execute, stun, slow, mark, teamGuard, ownGuard, ownDamage, ownHaste, drain, cost } = def;
+  const { execute, stun, slow, teamGuard, ownGuard, ownDamage, ownHaste, drain, cost } = def;
   const others = def.wide ? "em todos os outros" : "em quem está junto";
   return [
     hit && `<b>${whole(hit)}</b> de dano${splash ? `, <b>${whole(splash)}</b> ${others}` : ""}`,
@@ -32,7 +32,6 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
     execute && `Dano ×${decimal(execute.times)} abaixo de ${share(execute.below)} da vida`,
     stun && `Atordoa ${stun.all ? "o grupo do alvo" : "o alvo"} por ${time(stunned)}, chefes e boss pela metade`,
     slow && lasting(slow, (part) => `Monstros batem ${part} menos`),
-    mark && lasting(mark, (part) => `Alvo recebe ${part} mais dano dele`),
     teamGuard && lasting(teamGuard, (part) => `Time recebe ${part} menos dano`),
     ownGuard && lasting(ownGuard, (part) => `Recebe ${part} menos dano`),
     ownDamage && lasting(ownDamage, (part) => `Causa ${part} mais dano`),
@@ -40,7 +39,7 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
     immune && `Imune por ${time(immune)}`,
     healAll && `Cura <b>${whole(healAll)}</b> de vida de cada um`,
     healOne && `Cura <b>${whole(healOne)}</b> de vida de um herói`,
-    drain && `Devolve ${percent(drain * strength)} da vida ao mais ferido`,
+    drain && `Devolve ${percent(drain * strength)} da vida de cada um do time`,
     revive && `Volta com <b>${whole(revive)}</b> de vida`,
     cost && `Custa ${share(cost)} da própria vida`,
     ...paceFacts({ cooldown, cast }),
@@ -49,15 +48,14 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
 
 /** O que a passiva vale com o nível e a maestria do herói. */
 function passiveFacts(id: PassiveId, { level, skills }: Fighter): string[] {
-  const { lastStand, blessing, manaShield, regen, drain, slow, armorBreak, bossDamage } = passiveAt(id, level, Math.max(...PASSIVES[id].skills.map((skill) => skills[skill] ?? 0)));
+  const { lastStand, blessing, manaShield, regen, drain, steal, bossDamage } = passiveAt(id, level, Math.max(...PASSIVES[id].skills.map((skill) => skills[skill] ?? 0)));
   return [
     lastStand && `Abaixo de ${share(lastStand.below)} da vida, recebe ${percent(lastStand.guard)} menos dano`,
     blessing && `Time causa ${percent(blessing.damage)} mais dano e recebe ${percent(blessing.guard)} menos`,
     manaShield && `Acima de ${share(manaShield.above)} da vida, recebe ${percent(manaShield.guard)} menos dano`,
     regen && `Recupera ${fine(regen)} da vida por segundo`,
     drain && `Devolve ${fine(drain)} da vida por segundo ao mais ferido`,
-    slow && `Monstros batem ${percent(slow)} menos`,
-    armorBreak && `Recebem ${percent(armorBreak)} mais dano`,
+    steal && `Cada flecha recupera ${fine(steal)} da vida dele`,
     bossDamage && `Causa ${percent(bossDamage)} mais dano em chefes e no boss`,
   ].filter((fact): fact is string => Boolean(fact));
 }

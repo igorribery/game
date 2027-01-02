@@ -5,6 +5,7 @@ import { advance } from "../../shared/advance.js";
 import { attackOf, CLASS_IDS, healthOf, ITEM_LEVELS, PIECES, placeOf, slotAt, slotsOf, TIERS, type ClassId } from "../../shared/catalog.js";
 import { newGame as freshGame, noMaterials, STATE_VERSION, toFighter, type GameState, type Hero } from "../../shared/state.js";
 import { upgrade } from "../../shared/upgrade.js";
+import { WAND_SIZES } from "../../shared/wands.js";
 import { cancelOrder, order } from "../../shared/work.js";
 import { oldGame as newGame, oldReport } from "./old-saves.js";
 
@@ -142,7 +143,7 @@ test("the druid's light becomes ice at the same level, and the archer learns lig
   saved.chest = { ...oldReport("druid", 0, 9, 60_000), skills: { druid: { light: 2 } } };
   const state = upgrade(structuredClone(saved));
   assert.deepEqual(state.heroes[0].skills, { ice: { level: 44, points: 3 }, earth: { level: 30, points: 1 } });
-  assert.deepEqual([state.heroes[0].focus, state.heroes[0].wand, state.heroes[0].charges], ["ice", "ice", { ice: 90 }]);
+  assert.deepEqual([state.heroes[0].focus, state.heroes[0].wand, state.heroes[0].charges], ["ice", "ice", { ice: 135 }]);
   assert.deepEqual([state.heroes[1].skills, state.heroes[1].focus], [{ bow: { level: 50, points: 2 }, holy: { level: 10, points: 0 } }, "bow"]);
   assert.deepEqual(state.chest!.skills, { druid: { ice: 2 } });
   assert.ok(advance(state, 3_600_000).kills > 0);
@@ -222,9 +223,9 @@ test("a game with one wand per vocation keeps every skill and charge, and the ne
   assert.deepEqual(warlock.skills, { dark: { level: 55, points: 30 }, lifesteal: { level: 55, points: 0 } });
   assert.deepEqual(arbalist.skills, { crossbow: { level: 54, points: 7 }, penetration: { level: 54, points: 0 } });
   assert.deepEqual([warrior.focus, mage.focus], [null, "lightning"], "o foco do Guerreiro valia só para um lado do treino");
-  assert.deepEqual([warrior.wand, warrior.charges], ["attack", { attack: 40 }], "cargas baratas não viram escudo elemental");
-  assert.deepEqual([mage.wand, mage.charges, state.wands.fire, state.wands.lightning], ["fire", { fire: 120 }, [2, 1, 0], [0, 0, 0]]);
-  assert.deepEqual([arbalist.wand, arbalist.charges, state.wands.crossbow], [null, { crossbow: 60 }, [0, 0, 3]]);
+  assert.deepEqual([warrior.wand, warrior.charges], ["attack", { attack: 60 }], "cargas baratas não viram escudo elemental");
+  assert.deepEqual([mage.wand, mage.charges, state.wands.fire, state.wands.lightning], ["fire", { fire: 180 }, [5, 1, 0], [0, 0, 0]]);
+  assert.deepEqual([arbalist.wand, arbalist.charges, state.wands.crossbow], [null, { crossbow: 90 }, [0, 4, 4]]);
   assert.ok(advance(state, 3_600_000).kills > 0);
 });
 
@@ -325,4 +326,33 @@ test("an account from just before the seven heroes also gets the building fix of
   game.work.queue = [];
   const state = upgrade(structuredClone(game));
   assert.ok(Object.values(state.buildings).every((level) => level === 2));
+});
+
+// A carga caiu de 30 para 20 pontos: o que já era do jogador continua valendo pelo menos o mesmo treino.
+test("wands bought before the 8-hour ones are worth at least the same training, and little more", () => {
+  const POINTS = { before: 30, now: 20 };
+  for (const stock of [[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 0, 1], [0, 5, 3], [7, 1, 0]]) {
+    const game: any = newGame("mage", 0, 9);
+    Object.assign(game, { version: 30, wands: { ...game.wands, fire: stock } });
+    game.heroes[0].charges = { fire: 100.5 };
+    const state = upgrade(game);
+    const chargesIn = (wands: number[]) => wands.reduce((sum, count, size) => sum + count * WAND_SIZES[size].charges, 0);
+    const gained = chargesIn(state.wands.fire) * POINTS.now - chargesIn(stock) * POINTS.before;
+    assert.ok(gained >= 0 && gained <= 350 * POINTS.now, `${stock}: ${gained}`);
+    assert.equal(state.heroes[0].charges.fire, 150.75);
+  }
+});
+
+test("the archer's two choices that left give their places, and the recharge, to the ones that came", () => {
+  const game: any = newGame("archer", 0, 9);
+  game.heroes[0].abilities = ["hunterMark", "barbedTips"];
+  game.heroes[0].nextAbilities = ["barbedTips", "arrowRain"];
+  Object.assign(game, { version: 31, hunt: { ...game.hunt, wave: 2, vitals: [{ life: 0.5, ready: { hunterMark: 4, arrowRain: 1 } }] } });
+  const state = upgrade(structuredClone(game));
+  assert.deepEqual([state.version, state.heroes[0].abilities, state.heroes[0].nextAbilities], [STATE_VERSION, ["elvenFlash", "vitalLight"], ["vitalLight", "arrowRain"]]);
+  assert.deepEqual(state.hunt.vitals, [{ life: 0.5, ready: { elvenFlash: 4, arrowRain: 1 } }]);
+  const older: any = { ...structuredClone(game), version: 26, hunt: { ...game.hunt, vitals: [{ life: 0.5, ready: [4] }] } };
+  older.heroes[0].abilities = ["barbedTips", "hunterMark"];
+  older.work.queue = [];
+  assert.deepEqual(upgrade(older).hunt.vitals, [{ life: 0.5, ready: { elvenFlash: 4 } }]);
 });

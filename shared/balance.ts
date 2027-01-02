@@ -1,6 +1,6 @@
 // Fórmulas de combate e evolução. Funções puras, usadas pelo servidor e pela tela.
 import { SUMMONED, type BossKit } from "./boss-skills.js";
-import { CLASSES, ELEMENT_RULES, FRONT_ORDER, MAX_TEAM, SKILLS, type ClassId, type Curve, type Element, type Foe, type SkillId } from "./catalog.js";
+import { CLASSES, damageElement, ELEMENT_RULES, FRONT_ORDER, MAX_TEAM, SKILLS, type ClassId, type Curve, type Element, type Foe, type SkillId } from "./catalog.js";
 import { ABILITIES, isPassive, startingAbilities, type AbilityDef, type AbilityId, type Loadout } from "./abilities.js";
 import { PASSIVES, type PassiveDef, type PassiveId } from "./passives.js";
 import { CALM_FLOORS, ROLES, waveAt, type Role } from "./waves.js";
@@ -102,9 +102,8 @@ const throughArmor = (f: Fighter, attack: Element | null): number => throughGuar
 export const elementalDefense = (f: Fighter, attack: ResistId): number =>
   Math.min(ELEMENTAL_LIMIT, 1 - throughResistance(skillOf(f, "resistance")) * (1 - guardAgainst(f.stats ?? {}, attack)) * (1 - wardOf(f, attack)));
 
-/** Dano por segundo que a maestria vale, a base de golpes e habilidades. */
-const baseDamage = (f: Fighter, id: SkillId, foe: Foe): number => {
-  const { element } = SKILLS[id];
+/** Dano por segundo que a maestria vale, a base de golpes e habilidades. `element`: por padrão, o dos golpes comuns. */
+const baseDamage = (f: Fighter, id: SkillId, foe: Foe, element = SKILLS[id].element): number => {
   return element ? (forceIn(f, id) * matchup(element, foe, penetrationOf(f)) * throughDefense(f, foe)) / BASE_CRIT : 0;
 };
 
@@ -124,7 +123,7 @@ export const steadyEffectAt = (level: number, skill: number): number => 0.5 + ef
 
 /** O que a passiva vale neste nível e nesta maestria. */
 export function passiveAt(id: PassiveId, level: number, skill: number): Partial<PassiveDef> {
-  const { lastStand, blessing, manaShield, regen, drain, slow, armorBreak, bossDamage } = PASSIVES[id];
+  const { lastStand, blessing, manaShield, regen, drain, steal, bossDamage } = PASSIVES[id];
   const slight = effectAt(level, skill), strong = steadyEffectAt(level, skill);
   return {
     ...(lastStand && { lastStand: { ...lastStand, guard: lastStand.guard * strong } }),
@@ -132,8 +131,7 @@ export function passiveAt(id: PassiveId, level: number, skill: number): Partial<
     ...(blessing && { blessing: { damage: blessing.damage * slight, guard: blessing.guard * slight } }),
     ...(drain && { drain: drain * slight }),
     ...(regen && { regen: regen * strong }),
-    ...(slow && { slow: slow * strong }),
-    ...(armorBreak && { armorBreak: armorBreak * strong }),
+    ...(steal && { steal: steal * slight }),
     ...(bossDamage && { bossDamage: bossDamage * strong }),
   };
 }
@@ -165,9 +163,9 @@ export interface Power {
 export function powerIn(f: Fighter, id: AbilityId, foe: Foe = NEUTRAL): Power {
   const def = ABILITIES[id];
   const { hit = 0, splash = 0, burn } = def;
-  const base = baseDamage(f, def.skill, foe);
+  const base = baseDamage(f, def.skill, foe, damageElement(def.skill));
   const healing = healPower(f);
-  const strength = steadyEffectAt(f.level, skillOf(f, def.drain ? "lifesteal" : def.skill));
+  const strength = steadyEffectAt(f.level, skillOf(f, def.skill));
   return {
     id, def, useless: hit > 0 && base === 0,
     cooldown: def.cooldown * (1 - statOf(f, "cooldown")),
@@ -277,13 +275,13 @@ const guardOf = (attack: Element | null, has: (cls: ClassId) => boolean): number
 /** Parte da vida por segundo que o Toque Vampírico devolve ao mais ferido, com as peças. */
 const healingOf = (f: Fighter): number => (passiveOf(f).drain ?? 0) * (1 + statOf(f, "drain"));
 
-/** O que as passivas do Sacerdote e do Arqueiro mudam para o grupo: dano a mais e parte do ataque que passa. */
+/** O que a passiva do Sacerdote muda para o grupo: dano a mais e parte do ataque que passa. */
 export function groupPassives(team: readonly Fighter[]): { bonus: number; taken: number } {
   let bonus = 0, taken = 1;
   for (const f of team) {
-    const { blessing, slow = 0, armorBreak = 0 } = passiveOf(f);
-    bonus += (blessing?.damage ?? 0) + armorBreak;
-    taken *= (1 - (blessing?.guard ?? 0)) * (1 - slow);
+    const { blessing } = passiveOf(f);
+    bonus += blessing?.damage ?? 0;
+    taken *= 1 - (blessing?.guard ?? 0);
   }
   return { bonus: Math.min(DAMAGE_BONUS_LIMIT, bonus), taken };
 }
@@ -293,7 +291,7 @@ export function forceOf(team: readonly Fighter[], foe: Foe = NEUTRAL, weakened =
   const { bonus, taken } = groupPassives(team);
   /** A poção é de um herói e de um elemento, e soma com o que o time dá. */
   const boostOf = ({ potions }: Fighter, id: SkillId): number => {
-    const own = potions?.attack && potions.attack.element === SKILLS[id].element ? potions.attack.part : 0;
+    const own = potions?.attack && potions.attack.element === damageElement(id) ? potions.attack.part : 0;
     return (1 + Math.min(DAMAGE_BONUS_LIMIT, bonus + own)) * (weakened ? HEAVY_AIR : 1);
   };
   const shared = guardOf(foe.attack, has) * taken;
@@ -333,10 +331,12 @@ export const teamPay = (size: number): number => PAY_BY_EMPTY[MAX_TEAM - size];
 /** Fatia da XP do monstro que cada herói da caça recebe. */
 export const xpShare = (heroes: number): number => (1 + XP_BONUS_PER_EXTRA_HERO * (heroes - 1)) / heroes;
 export const xpToNext = (level: number): number => 50 * level ** 2 - 150 * level + 200;
-/** Pontos para sair deste nível de maestria: 10% a mais por nível até o 40, e 15% daí em diante. */
+/** Pontos para sair deste nível de maestria: 10% a mais por nível até o 40, 15% até o 100 e 6% daí em diante.
+ * Com 15% para sempre, a maestria 140 levaria 22 anos de varinha; assim leva 2. */
 export const skillCost = (skill: number): number =>
-  50 * 1.1 ** (Math.min(skill, SKILL_KNEE) - STARTING_SKILL) * 1.15 ** Math.max(0, skill - SKILL_KNEE);
+  50 * 1.1 ** (Math.min(skill, SKILL_KNEE) - STARTING_SKILL) * 1.15 ** Math.max(0, Math.min(skill, MASTER_SKILL) - SKILL_KNEE) * 1.06 ** Math.max(0, skill - MASTER_SKILL);
 const SKILL_KNEE = 40;
+const MASTER_SKILL = 100;
 const EARLY_LEVELS = 16;
 /** XP ×4,5 no nível 1, caindo até ×1 no nível 16. */
 export const earlyXp = (level: number): number => Math.max(1, 4.5 - ((level - 1) * 3.5) / (EARLY_LEVELS - 1));

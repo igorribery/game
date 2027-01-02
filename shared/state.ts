@@ -2,7 +2,7 @@
 // As funções alteram o estado recebido e lançam RuleError antes de qualquer mudança.
 import { ABILITY_SLOTS, choicesOf, startingAbilities, type ChoiceId } from "./abilities.js";
 import { bestSkill, byFrontOrder, STARTING_SKILL, teamPay, forceOf, MARCH_PART, type Fighter } from "./balance.js";
-import { attackOf, CLASSES, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
+import { attackOf, CLASSES, damageElement, ELEMENTS, CLASS_IDS, GUARD_SKILLS, healthOf, ITEM_LEVELS, kindOf, masteryOf, MAX_TEAM, FRONT_ORDER, PIECES, SKILLS, slotsOf, TIERS, WAND_IDS, type ClassId, type Element, type Kind, type SkillId, type Slot, type Tier, type WandId } from "./catalog.js";
 import { MATERIAL_IDS, type MaterialId } from "./materials.js";
 import { fight, type FightResult, type Vital } from "./combat.js";
 import { FLOORS, foeOf, HUNT_TYPES, huntById, HUNTS, powerOn, stagesOn, type HuntId } from "./dungeons.js";
@@ -13,7 +13,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats, type Stats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 30;
+export const STATE_VERSION = 32;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -762,7 +762,7 @@ const sumOf = (worn: readonly Worn[], part: (worn: Worn) => number): number => w
 export const wornAttack = ({ kind, tier, plus }: Worn): number => attackOf(kind, tier) * refined(plus);
 export const wornHealth = ({ kind, tier, plus }: Worn): number => healthOf(kind, tier) * refined(plus);
 /** Pontos que as peças somam a uma maestria treinada. Só as que atacam ganham. */
-export const extraMastery = (hero: Hero, id: SkillId): number => (SKILLS[id].element ? outfitOf(hero).mastery : 0);
+export const extraMastery = (hero: Hero, id: SkillId): number => (damageElement(id) ? outfitOf(hero).mastery : 0);
 
 /** O efeito da poção que o herói bebeu, para a luta. */
 function doseOf({ buffs }: Hero, use: "attack" | "guard"): { element: Element; part: number } | undefined {
@@ -796,7 +796,7 @@ export function toFighter(hero: Hero): Fighter {
   return {
     cls: hero.cls,
     level: hero.level,
-    skills: Object.fromEntries((Object.entries(hero.skills) as [SkillId, Training][]).map(([id, { level }]) => [id, level + (SKILLS[id].element ? mastery : 0)])),
+    skills: Object.fromEntries((Object.entries(hero.skills) as [SkillId, Training][]).map(([id, { level }]) => [id, level + (damageElement(id) ? mastery : 0)])),
     attack,
     health,
     abilities: hero.abilities,

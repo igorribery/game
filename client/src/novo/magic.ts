@@ -30,9 +30,14 @@ const WAR: Palette = ["#ffe6b8", "#ff7a3a", "#a82a1a"];
 /** Habilidades com cor própria. As outras usam a do elemento. */
 const COLORS: Partial<Record<AbilityId, Palette>> = {
   ironAura: STEEL, warAura: WAR, bulwark: GOLD, mending: HEALING, lightTouch: HEALING, resurrection: TINTS.luz, aegis: TINTS.luz, plague: ["#e8ffb0", "#9be04a", "#4a2a7a"],
-  bloodPact: BLOOD, hunterMark: BLOOD, rapidFire: FERN, explosive: TINTS.fogo, finisher: BLOOD, stunBolt: TINTS.raio,
+  bloodPact: BLOOD, rapidFire: FERN, explosive: TINTS.fogo, finisher: BLOOD, stunBolt: TINTS.raio,
 };
-export const colorsOf = (id: AbilityId): Palette => COLORS[id] ?? paletteOf(ABILITIES[id].skill);
+/** A maestria que dá o desenho da habilidade: as que não têm golpe comum usam o da outra maestria do herói. */
+export const lookOf = (id: AbilityId): SkillId => {
+  const { skill } = ABILITIES[id];
+  return skill === "penetration" ? "crossbow" : skill === "lifesteal" ? "dark" : skill;
+};
+export const colorsOf = (id: AbilityId): Palette => COLORS[id] ?? paletteOf(lookOf(id));
 /** Altura do arco que o projétil faz no ar. */
 const ARCH: Partial<Record<SkillId, number>> = { bow: 26, crossbow: 0, lightning: 0, ice: 4, holy: 16, earth: 22 };
 /** Altura do peito, onde os golpes acertam. */
@@ -412,6 +417,11 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
       case "lightArrow":
         show("golpe-luz", target, { scale: 0.9 * size, lasts: 0.7 });
         return rise(20, 20);
+      case "elvenFlash":
+        flare(target, palette[0], 200, 0.4);
+        ring(target, palette[1], 150);
+        show("golpe-luz", target, { scale: 1.15 * size, lasts: 0.7 });
+        return rise(34, 90);
       case "siphon":
       case "weakness":
         show("golpe-trevas", target, { scale: 0.95 * size, lasts: 0.8 });
@@ -427,6 +437,8 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
         show("golpe-raio", target, { scale: 0.7 * size, lasts: 0.4 });
         return lance(target, palette);
       case "piercing":
+        show("impacto", target, { scale: 1.7 * size, lasts: 0.35 });
+        return lance(target, palette, 2.4);
       case "finisher":
         show("impacto", target, { scale: 1.7 * size, lasts: 0.35 });
         return lance(target, palette);
@@ -440,17 +452,19 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
     if (id === "quake") return dust(target, 0.8);
     if (id === "explosive") return show("golpe-fogo", target, { scale: 0.5 * size, lasts: 0.45 });
     if (id === "chain") return show("golpe-raio", target, { scale: 0.55 * size, lasts: 0.35 });
-    touch(ABILITIES[id].skill, target, 1.15 * size);
+    if (id === "elvenFlash") return show("golpe-luz", target, { scale: 0.6 * size, lasts: 0.5, wait: 0.05 });
+    if (id === "piercing") return show("impacto", target, { scale: 1.1 * size, lasts: 0.3, wait: 0.05 });
+    touch(lookOf(id), target, 1.15 * size);
   }
 
-  /** O virote atravessa o alvo e segue. */
-  function lance(target: Point, [light, main, dark]: Palette): void {
+  /** O virote atravessa o alvo e segue. `reach`: quantas vezes mais longe ele vai. */
+  function lance(target: Point, [light, main, dark]: Palette, reach = 1): void {
     add(0.28, (p) => {
       const { low } = painter;
       low.globalAlpha = 1 - p;
       for (const [height, color] of [[7, dark], [4, main], [1.5, light]] as const) {
         low.fillStyle = color;
-        low.fillRect(onScreen(target.x) - 100 + 90 * p, chestOf(target) - (height * (1 - p)) / 2, 250 * (1 - p * 0.4), height * (1 - p));
+        low.fillRect(onScreen(target.x) - 100 + 90 * p, chestOf(target) - (height * (1 - p)) / 2, 250 * reach * (1 - p * 0.4), height * (1 - p));
       }
     });
   }
@@ -571,30 +585,6 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
     low.globalAlpha = 1;
   }
 
-  /** Mira vermelha no peito do alvo marcado. */
-  function reticle(target: Point, [light, main]: Palette, size: number): void {
-    const { low } = painter;
-    const radius = 20 * size * (calm ? 1 : 1 + Math.sin(now * 6) * 0.06);
-    low.save();
-    low.translate(onScreen(target.x), chestOf(target));
-    low.rotate(calm ? 0 : now * 0.9);
-    for (const [color, width] of [["#2a0a0e", 5], [main, 2.5]] as const) {
-      low.strokeStyle = color;
-      low.lineWidth = width;
-      low.beginPath();
-      low.arc(0, 0, radius, 0, 7);
-      for (let i = 0; i < 4; i++) {
-        const angle = (i * Math.PI) / 2;
-        low.moveTo(Math.cos(angle) * radius * 0.6, Math.sin(angle) * radius * 0.6);
-        low.lineTo(Math.cos(angle) * radius * 1.35, Math.sin(angle) * radius * 1.35);
-      }
-      low.stroke();
-    }
-    low.fillStyle = light;
-    low.fillRect(-1.5, -1.5, 3, 3);
-    low.restore();
-  }
-
   /** Balão riscado sobre quem está sem voz. */
   function muted(at: Point, left: number): void {
     const { low } = painter;
@@ -642,7 +632,7 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
   }
 
   return {
-    add, burst, embers, show, flare, ring, shoot, mobShoot, approach, special, splash, touch, arc, pillar, engulf, circle, auraRing, dome, stars, muted, reticle, dangerMark, stream,
+    add, burst, embers, show, flare, ring, shoot, mobShoot, approach, special, splash, touch, arc, pillar, engulf, circle, auraRing, dome, stars, muted, dangerMark, stream,
     /** O corte comum acompanha quem golpeia. */
     swing(hero: Point, strong: boolean, wait: number): void {
       const name: SpellArt = strong ? "giro" : "corte";

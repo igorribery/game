@@ -15,8 +15,8 @@ export const WAND_SIZES: readonly WandSize[] = [
   { name: "Grande", charges: 14_400 },
 ];
 /** Ouro por carga. A Defesa Elemental é rara: só o Guerreiro tem, e treinar custa cinco vezes mais. */
-const COMMON = 6;
-const RARE = 30;
+const COMMON = 4;
+const RARE = 20;
 /** Cada vocação treina com a arma dela. */
 const WANDS: Readonly<Record<WandId, { name: string; gold: number }>> = {
   attack: { name: "Espada de Treino", gold: COMMON },
@@ -39,8 +39,9 @@ export const trainedBy = (id: WandId): readonly SkillId[] => (id === "attack" ? 
 /** Arma que sobe a maestria. */
 export const wandOf = (skill: SkillId): WandId => (skill === "defense" ? "attack" : skill);
 export const isRare = (id: WandId): boolean => WANDS[id].gold === RARE;
-export const SECONDS_PER_CHARGE = 6;
-export const POINTS_PER_CHARGE = 30;
+/** Como no Tibia: a Grande dura 8 horas. */
+export const SECONDS_PER_CHARGE = 2;
+export const POINTS_PER_CHARGE = 20;
 export const WAND_POINTS_PER_MINUTE = (POINTS_PER_CHARGE * 60) / SECONDS_PER_CHARGE;
 export const MAX_WANDS = 99;
 /** Sobra de conta com frações que não vale uma carga. */

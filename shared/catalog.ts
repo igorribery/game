@@ -78,6 +78,8 @@ export interface SkillDef {
   about: string;
   /** Elemento dos golpes. Nulo: a maestria não ataca. */
   element: Element | null;
+  /** Elemento das habilidades dela, quando os golpes comuns não a usam. */
+  spell?: Element;
 }
 
 export const SKILLS: Readonly<Record<SkillId, SkillDef>> = {
@@ -90,15 +92,17 @@ export const SKILLS: Readonly<Record<SkillId, SkillDef>> = {
   lightning: { name: "Raio", about: "Vale só nos golpes e magias de raio.", element: "raio" },
   ice: { name: "Gelo", about: "Vale só nos golpes e magias de gelo.", element: "gelo" },
   earth: { name: "Terra", about: "Vale só nos golpes e magias de terra.", element: "terra" },
-  dark: { name: "Escuridão", about: "Vale só nos golpes e magias das trevas.", element: "trevas" },
-  lifesteal: { name: "Roubo de Vida", about: "Fortalece a passiva Toque Vampírico e o Dreno Sombrio.", element: null },
+  dark: { name: "Escuridão", about: "Vale nos golpes, na Praga, na Maldição da Fraqueza e no Pacto de Sangue.", element: "trevas" },
+  lifesteal: { name: "Roubo de Vida", about: "Vale no dano e na cura do Dreno Sombrio e na passiva Toque Vampírico.", element: null, spell: "trevas" },
   bow: { name: "Arco", about: "Vale só nos golpes e habilidades de flecha.", element: "fisico" },
-  holy: { name: "Luz", about: "Magia dos elfos. Vale só nos golpes e habilidades de luz.", element: "luz" },
-  crossbow: { name: "Besta", about: "Vale nos golpes e habilidades de virote.", element: "fisico" },
-  penetration: { name: "Penetração", about: "Os virotes ignoram parte da defesa e da resistência física dos monstros.", element: null },
+  holy: { name: "Luz", about: "Magia dos elfos. Vale nos golpes e habilidades de luz e na passiva Luz Vital.", element: "luz" },
+  crossbow: { name: "Besta", about: "Vale nos golpes, no Virote Explosivo, no Virote Atordoante e na passiva Caça ao Chefe.", element: "fisico" },
+  penetration: { name: "Penetração", about: "Vale no Tiro Perfurante e no Tiro de Misericórdia. Todo virote ignora parte da defesa e da resistência física.", element: null, spell: "fisico" },
 };
 
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
+/** Elemento do dano que a maestria causa, em golpes ou só em habilidades. Nulo: não causa dano. */
+export const damageElement = (id: SkillId): Element | null => SKILLS[id].element ?? SKILLS[id].spell ?? null;
 
 /** Arma de treino, com o nome da maestria que ela sobe. A Defesa não tem a sua: sobe junto com o Ataque. */
 export type WandId = Exclude<SkillId, "defense">;

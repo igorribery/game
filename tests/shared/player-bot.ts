@@ -184,8 +184,6 @@ function manage(state: GameState, classes: ClassId[], refining: boolean, wands =
   const next = classes[state.heroes.length];
   if (next) {
     addHero(state, next);
-    // No trio, o Arqueiro leva a passiva: ela ajuda os três.
-    if (next === "archer") state.heroes.at(-1)!.abilities = ["arrowRain", "barbedTips"];
     setTeam(state, state.heroes.map((h) => h.cls), state.seenAt);
   }
   equipBest(state);

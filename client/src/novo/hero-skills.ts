@@ -38,14 +38,16 @@ function blessingWorth(level: number, skill: number): string {
   return `Passiva: time causa <b>+${passive(skill)}</b> de dano e recebe <b>${passive(skill)}</b> menos (no próximo nível ${passive(skill + 1)}). Égide Sagrada: <b>${aegis(skill)}</b> menos dano recebido (no próximo ${aegis(skill + 1)}).`;
 }
 
+const baseWorth = (level: number, skill: number): string => `Dano base <b>${whole(powerAt(level, skill))}</b>, no próximo nível <b>${whole(powerAt(level, skill + 1))}</b>.`;
+
 /** O que a maestria vale agora, ou o dano base de agora e do próximo nível: antes do ataque das peças e da fraqueza do monstro. */
 function worth({ level }: Hero, id: SkillId, skill: number): string {
   if (id === "resistance") return `Segura <b>${percent(Math.min(ELEMENTAL_LIMIT, 1 - throughResistance(skill)))}</b>, máx. ${percent(ELEMENTAL_LIMIT)} com as peças.`;
   if (id === "defense") return `Segura <b>${percent(1 - throughGuard(skill))}</b>.`;
-  if (id === "penetration") return `Ignora <b>${percent(penetrationAt(level, skill))}</b>.`;
-  if (id === "lifesteal") return `Com a passiva, devolve <b>${percent(passiveAt("vampiricTouch", level, skill).drain!)}</b> da vida por segundo.`;
+  if (id === "penetration") return `${baseWorth(level, skill)} Ignora <b>${percent(penetrationAt(level, skill))}</b> da defesa.`;
+  if (id === "lifesteal") return `${baseWorth(level, skill)} Com a passiva, devolve <b>${percent(passiveAt("vampiricTouch", level, skill).drain!)}</b> da vida por segundo.`;
   if (id === "blessing") return blessingWorth(level, skill);
-  return `Dano base <b>${whole(powerAt(level, skill))}</b>, no próximo nível <b>${whole(powerAt(level, skill + 1))}</b>.`;
+  return baseWorth(level, skill);
 }
 
 /** A maestria treinada, e em verde o que as peças somam. */

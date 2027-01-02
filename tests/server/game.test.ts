@@ -229,7 +229,7 @@ test("the group leaves the dungeon to train and goes back", async () => {
 
 test("a player buys a wand and trains with it", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.gold = 3500; });
+  await edit(p.userId, (s) => { s.gold = 2500; });
   const { game: bought } = (await p.call("/buy", { skill: "fire", size: 0, count: 1, gold: 0 })).body;
   assert.deepEqual([bought.gold, bought.wands.fire], [500, [1, 0, 0]]);
   for (const skill of ["defense", "lightning"]) assert.equal((await p.call("/wand", { cls: "mage", skill })).status, 400);

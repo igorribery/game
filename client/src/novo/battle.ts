@@ -4,7 +4,7 @@ import { ABILITIES, type AbilityId } from "../../../shared/abilities.js";
 import { foesAt, forceOf, matchup, REST_SECONDS, type FoeUnit, type Striker } from "../../../shared/balance.js";
 import { fight, type CombatEvent, type FightResult, type HeroEffect, type MobEffect } from "../../../shared/combat.js";
 import { BOSS_SKILLS, type BossSkillId } from "../../../shared/boss-skills.js";
-import { SKILLS, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
+import { damageElement, type ClassId, type Element, type Kind, type SkillId, type Tier } from "../../../shared/catalog.js";
 import { areaName, floorWaves, HUNT_TYPES, huntById, monsterIn, powerOn, stagesOn, type HuntId, type WingFoe } from "../../../shared/dungeons.js";
 import { elixirFor, fighters, nextHunt, withChosen, type Hunt, type Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -428,7 +428,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     if (event.type === "boss") return bossSkill(event, heroes, mobs, foe, released);
     const hero = heroes[event.hero];
     const { cls, skill } = hero;
-    const edgeOf = (id: SkillId): number => matchup(SKILLS[id].element!, foe);
+    const edgeOf = (id: SkillId): number => matchup(damageElement(id)!, foe);
     switch (event.type) {
       case "cast":
         released[event.hero] = at + event.lasts;

@@ -2,11 +2,13 @@
 
 Data: 26/12/2026. Situação: **construído e testado, publicado em 27/12/2026**. O Igor pediu as regras; os números são meus, tirados da simulação. Onde discordar de `2026-12-26-varinhas-e-skills-design.md`, vale este.
 
+> **02/01/2027:** a varinha passou a 2 segundos, 20 pontos e 4 de ouro por carga. Vale `2027-01-02-varinhas-de-8-horas-plano.md`.
+
 ## 0. Mudança de 28/12/2026 (vale sobre os números abaixo)
 
 O Igor pediu que quem gasta ouro fique bem à frente de quem treina de graça, sem subir rápido demais.
 
-- **Custo:** `50 × 1,1^(maestria − 10)` até o 40; daí em diante, `50 × 1,1^30 × 1,15^(maestria − 40)`.
+- **Custo:** `50 × 1,1^(maestria − 10)` até o 40; do 40 ao 100, `50 × 1,1^30 × 1,15^(maestria − 40)`; do 100 em diante, `50 × 1,1^30 × 1,15^60 × 1,06^(maestria − 100)` (os 6% entraram em 02/01/2027, para a maestria 140 levar 2 anos de varinha, e não 22).
 - **Carga de varinha:** 30 pontos (eram 10), dura 6 segundos (eram 2) e custa 6 de ouro (era 4). O Escudo Elemental segue cinco vezes mais caro: 30.
 - Os tamanhos passam a custar 3.000, 10.800 e 86.400 (escudo: 15.000, 54.000 e 432.000).
 - Ninguém perde maestria que já tinha.

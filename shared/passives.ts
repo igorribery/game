@@ -1,9 +1,9 @@
 // Passivas: uma por vocação. Entra na escolha com as habilidades: só vale para quem a leva, e ocupa um dos lugares.
-// Só o Sacerdote fortalece o time. As outras valem para o próprio herói ou enfraquecem os monstros.
+// Só o Sacerdote fortalece o time. As outras valem para o próprio herói ou roubam vida.
 // Os números daqui são tetos: quanto deles vale vem do nível e da maestria do herói, em `passiveAt` (balance.ts).
 import type { ClassId, SkillId } from "./catalog.js";
 
-export type PassiveId = "lastStand" | "blessing" | "manaShield" | "livingBark" | "vampiricTouch" | "barbedTips" | "bossHunt";
+export type PassiveId = "lastStand" | "blessing" | "manaShield" | "livingBark" | "vampiricTouch" | "vitalLight" | "bossHunt";
 
 export interface PassiveDef {
   name: string;
@@ -21,9 +21,8 @@ export interface PassiveDef {
   regen?: number;
   /** Parte da vida que ele devolve ao mais ferido por segundo. */
   drain?: number;
-  /** Os monstros batem menos e recebem mais dano. */
-  slow?: number;
-  armorBreak?: number;
+  /** Parte da própria vida que ele recupera a cada golpe comum. O que sobra vai ao mais ferido. */
+  steal?: number;
   /** Dano a mais que ele causa no chefe. */
   bossDamage?: number;
 }
@@ -34,6 +33,6 @@ export const PASSIVES: Readonly<Record<PassiveId, PassiveDef>> = {
   manaShield: { name: "Escudo de Mana", about: "Enquanto ele está bem, a mana segura boa parte dos golpes.", cls: "mage", skills: ["fire", "lightning"], manaShield: { above: 0.5, guard: 0.65 } },
   livingBark: { name: "Casca Viva", about: "Recupera a própria vida sem parar.", cls: "druid", skills: ["earth"], regen: 0.0067 },
   vampiricTouch: { name: "Toque Vampírico", about: "Rouba vida dos monstros para o mais ferido.", cls: "warlock", skills: ["lifesteal"], drain: 0.015 },
-  barbedTips: { name: "Pontas Farpadas", about: "As flechas deixam os monstros lentos e rasgam a armadura.", cls: "archer", skills: ["bow"], slow: 0.13, armorBreak: 0.105 },
+  vitalLight: { name: "Luz Vital", about: "Cada flecha rouba vida. Com ele cheio, vai para o mais ferido.", cls: "archer", skills: ["holy"], steal: 0.012 },
   bossHunt: { name: "Caça ao Chefe", about: "Bate muito mais forte em chefes e no boss.", cls: "arbalist", skills: ["crossbow"], bossDamage: 0.53 },
 };

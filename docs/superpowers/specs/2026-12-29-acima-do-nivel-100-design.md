@@ -105,5 +105,5 @@ ganha 27% da XP e 26% do ouro do trio. O limite de ouro do teste passa de 25% pa
 ## Testes
 - Até o nível 100, os três testes de ritmo passam sem mudar os limites.
 - Cura, XP e vida crescem sem saltos do nível 1 ao 2000.
-- Em cada faixa nova, os 35 trios passam por uma simulação e o melhor fica até 1,75 vez o pior.
+- Em cada faixa nova, os 35 trios passam por uma simulação e o melhor fica até 1,85 vez o pior (era 1,75 até o Tiro Perfurante atravessar a onda).
 - Toda masmorra continua fornecendo material para alguma receita.

@@ -77,7 +77,7 @@ for (const [name, team, level, floor] of [
 }
 
 test("area blows hurt who stands with the target, spare the other group, and a single target blow hurts nobody else", () => {
-  for (const [cls, pair, splashes] of [["archer", ["arrowRain", "rapidFire"], true], ["arbalist", ["piercing", "finisher"], false]] as [ClassId, [AbilityId, AbilityId], boolean][]) {
+  for (const [cls, pair, splashes] of [["archer", ["arrowRain", "rapidFire"], true], ["arbalist", ["stunBolt", "finisher"], false]] as [ClassId, [AbilityId, AbilityId], boolean][]) {
     const t = setup();
     t.battle.setView(viewOf([cls], 40, 1, "orcs", {}, { [cls]: pair }), null);
     while (!t.of("kill").length && t.of("hit").every((c) => !c.args[3].ability)) t.run(TICK);
@@ -177,13 +177,13 @@ test("an ability is cast, leaves the hero and only then lands", () => {
   }
 });
 
-test("burning, stunning and marking reach the scene with the monsters they hit", () => {
+test("burning, stunning and slowing reach the scene with the monsters they hit", () => {
   const t = setup();
-  const pairs = { mage: ["combustion", "meteor"], druid: ["quake", "blizzard"], archer: ["hunterMark", "arrowRain"] } as const;
+  const pairs = { mage: ["combustion", "meteor"], druid: ["quake", "blizzard"], archer: ["elvenFlash", "arrowRain"] } as const;
   t.battle.setView(viewOf(["mage", "druid", "archer"], 50, 4, "quarry", {}, pairs as any), null);
   t.run(60);
   assert.ok(t.of("burn").length > 0 && t.of("burn").every((c) => c.args[1] === "combustion" && c.args[2] > 0));
-  assert.deepEqual([...new Set(t.of("curse").map((c) => `${c.args[1]} ${c.args[2]}`))].sort(), ["blizzard slow", "hunterMark mark", "quake stun"]);
+  assert.deepEqual([...new Set(t.of("curse").map((c) => `${c.args[1]} ${c.args[2]}`))].sort(), ["blizzard slow", "quake stun"]);
   assert.ok(t.of("curse").every((c) => c.args[3] > 0));
 });
 

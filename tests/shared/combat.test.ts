@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ABILITIES, abilitiesOf, choicesOf, isPassive, startingAbilities, type ChoiceId, type Loadout } from "../../shared/abilities.js";
 import { PASSIVES, type PassiveId } from "../../shared/passives.js";
-import { damage, foesAt, forceOf, life, mob, NEUTRAL, powerIn, passiveAt, rhythmOf, steadyEffectAt, type Fighter , HEAL_CAPS } from "../../shared/balance.js";
+import { damage, effectAt, foesAt, forceOf, life, mob, NEUTRAL, powerIn, passiveAt, rhythmOf, steadyEffectAt, type Fighter , HEAL_CAPS } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, type ClassId, type Foe } from "../../shared/catalog.js";
 import { AREA_EVERY, clearFloor, fight, maxFloor, maxFloorOf, type CombatEvent, type Vital } from "../../shared/combat.js";
 import { CAPTAIN_STAGE, isRanged, ROLES, waveAt, wavesOf } from "../../shared/waves.js";
@@ -337,7 +337,7 @@ test("the stunned do not attack, and the boss shakes it off in half the time", (
 
 test("an area ability reaches only the group of its target, near or far, and the wide ones reach the whole wave", () => {
   const areas = CLASS_IDS.flatMap(abilitiesOf).filter((id) => ABILITIES[id].splash);
-  assert.deepEqual(areas.filter((id) => ABILITIES[id].wide), ["chain", "blizzard", "weakness"]);
+  assert.deepEqual(areas.filter((id) => ABILITIES[id].wide), ["chain", "blizzard", "weakness", "elvenFlash", "piercing"]);
   for (const id of areas) {
     const { cls, wide } = ABILITIES[id];
     const other = abilitiesOf(cls).find((one) => one !== id)!;
@@ -378,15 +378,23 @@ test("fire keeps burning once per second after the blow", () => {
   near(ticks.length * ticks[0].hits[0].amount / spell.hits[0].amount, (ABILITIES.combustion.burn!.hit * 6) / ABILITIES.combustion.hit!);
 });
 
-test("the mark makes only the archer hurt the target more", () => {
-  const team = [fighter("warrior"), armed("archer", "hunterMark", "rapidFire"), fighter("arbalist")];
-  const { events } = run(team, 65, CAPTAIN_STAGE, [{ life: 1, ready: [999, 999] }, { life: 1, ready: READY }, { life: 1, ready: [999, 999] }]);
-  const { at } = only(events, "curse")[0];
-  assert.ok(at < 2);
-  const { part, seconds } = ABILITIES.hunterMark.mark!;
-  const shots = only(events, "hit").filter(({ hero }) => hero === 1);
-  near(shots.find((shot) => shot.at > at)!.amount / (shots.find((shot) => shot.at > at + seconds && shot.at < at + 9) ?? shots[0]).amount, 1 + part * s60);
-  near(spread(hitsOf(events, 2)), 1);
+test("the vital light heals the archer at each arrow, and whoever is most hurt once he is full", () => {
+  const team = [fighter("warrior"), armed("archer", "vitalLight", "rapidFire")];
+  const idle = [999, 999];
+  const { events } = run(team, 20, CAPTAIN_STAGE, [{ life: 0.3, ready: idle }, { life: 0.999, ready: idle }]);
+  const heals = only(events, "heal"), stolen = PASSIVES.vitalLight.steal! * effectAt(50, 60) * life(team[1]);
+  assert.deepEqual(heals.slice(0, 2).map(({ hero, target }) => [hero, target]), [[1, 1], [1, 0]]);
+  for (const { at } of heals) assert.ok(only(events, "hit").some((hit) => hit.hero === 1 && hit.at === at), "só na hora da flecha");
+  assert.ok(heals.every(({ amount }) => amount <= stolen + 1e-9));
+  near(heals.find(({ at, target }) => target === 0 && at > heals[1].at)!.amount, stolen);
+});
+
+test("the dark siphon gives life back to the whole team", () => {
+  const team = [fighter("warrior"), armed("warlock", "siphon", "bloodPact"), fighter("mage")];
+  const { events } = run(team, 20, CAPTAIN_STAGE, [{ life: 0.5, ready: [999, 999] }, { life: 0.5, ready: [0, 999] }, { life: 0.5, ready: [999, 999] }]);
+  const heals = only(events, "heal").filter(({ ability }) => ability === "siphon").slice(0, 3);
+  assert.deepEqual(heals.map(({ target }) => target), [0, 1, 2]);
+  heals.forEach(({ amount }, i) => near(amount, ABILITIES.siphon.drain! * s60 * life(team[i])));
 });
 
 test("the meteor starts during the walk and lands early", () => {

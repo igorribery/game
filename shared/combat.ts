@@ -49,7 +49,7 @@ export interface Vital {
 }
 
 /** Efeito que dura: nos monstros ou nos heróis. */
-export type MobEffect = "stun" | "slow" | "mark";
+export type MobEffect = "stun" | "slow";
 export type HeroEffect = "guard" | "power" | "haste" | "immune";
 interface Wound { mob: number; amount: number; hp: number }
 
@@ -118,8 +118,6 @@ interface Actor {
   arriveAt: number;
   busyUntil: number;
   power: Effect;
-  /** O monstro que ele marcou, e quanto a mais o fere. */
-  mark: Effect & { mob: number };
   haste: Effect;
   guard: Effect;
   immuneUntil: number;
@@ -131,7 +129,7 @@ interface Actor {
 /** Sem `vital` é o começo do andar: vida cheia e habilidades prontas. */
 const newActor = (is: Striker, id: number, vital: Vital | undefined): Actor => ({
   id, is, hp: is.maxLife * (vital?.life ?? 1), nextHit: id * OPENING_GAP, ready: is.powers.map(({ id: ability, cooldown }) => (vital ? vital.ready[ability] ?? cooldown : 0)),
-  casting: -1, castEnd: 0, arriveAt: 0, busyUntil: 0, power: none(), mark: { ...none(), mob: -1 }, haste: none(), guard: none(), immuneUntil: 0, heldUntil: 0, silencedUntil: 0,
+  casting: -1, castEnd: 0, arriveAt: 0, busyUntil: 0, power: none(), haste: none(), guard: none(), immuneUntil: 0, heldUntil: 0, silencedUntil: 0,
 });
 
 /** Dano que segue depois do acerto, igual a cada segundo. */
@@ -190,9 +188,9 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
 
   const critOf = ({ crit, critPower }: Striker): number => (roll ? (roll() < crit ? critPower : 1) : 1 + crit * (critPower - 1)) * luck;
   const isCrit = ({ critPower }: Striker, power: number): boolean => roll !== undefined && power >= critPower * luck;
-  /** O que a aura, a marca e a passiva do herói somam ao dano dele. */
-  const boostOf = ({ power, mark, is: { passive } }: Actor, mob: number): number =>
-    1 + active(power) + (mark.mob === mob ? active(mark) : 0) + (isChief(foes[mob].role) ? passive.bossDamage ?? 0 : 0);
+  /** O que a aura e a passiva do herói somam ao dano dele. */
+  const boostOf = ({ power, is: { passive } }: Actor, mob: number): number =>
+    1 + active(power) + (isChief(foes[mob].role) ? passive.bossDamage ?? 0 : 0);
 
   function wound(hero: number, mob: number, amount: number): number {
     const before = mobs[mob];
@@ -232,7 +230,15 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     actor.nextHit = now + is.every / (1 + active(actor.haste));
     const hp = wound(actor.id, mob, amount);
     on?.({ at: now, type: "hit", hero: actor.id, mob, amount, crit: isCrit(is, power), hp });
+    if (is.passive.steal) stealLife(actor, is.passive.steal * is.maxLife);
     if (hp === 0) buryDead([{ mob, hp }]);
+  }
+
+  /** A vida roubada no golpe: primeiro a dele, e o que sobra vai ao mais ferido. */
+  function stealLife(actor: Actor, life: number): void {
+    const own = Math.min(life, actor.is.maxLife - actor.hp);
+    mend(actor, actor, own);
+    mend(actor, mostWounded(), life - own);
   }
 
   // ---------- habilidades ----------
@@ -310,15 +316,12 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     if (def.burn) burns.push({ hero: actor.id, ability, next: now + BURN_EVERY, left: def.burn.seconds, amounts });
     curse(actor, power, main);
     buryDead(hits);
-    if (def.drain) {
-      const to = mostWounded();
-      restore(actor, to, def.drain * strength * to.is.maxLife, 1, ability);
-    }
+    if (def.drain) for (const one of present()) restore(actor, one, def.drain * strength * one.is.maxLife, 1, ability);
   }
 
   function curse(actor: Actor, { id: ability, def, strength, stun: stunSeconds }: Power, main: number): void {
-    const { stun, slow, mark } = def;
-    if (!stun && !slow && !mark) return;
+    const { stun, slow } = def;
+    if (!stun && !slow) return;
     const alive = reachOf(def, main);
     const tell = (effect: MobEffect, mobs: { mob: number; lasts: number }[]): void => {
       if (mobs.length) on?.({ at: now, type: "curse", hero: actor.id, ability, effect, mobs });
@@ -331,10 +334,6 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     if (slow) {
       for (const mob of alive) start(slowed[mob], slow.part * strength, slow.seconds);
       tell("slow", alive.map((mob) => ({ mob, lasts: slow.seconds })));
-    }
-    if (mark && mobs[main] > 0) {
-      actor.mark = { mob: main, part: mark.part * strength, until: now + mark.seconds };
-      tell("mark", [{ mob: main, lasts: mark.seconds }]);
     }
   }
 

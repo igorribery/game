@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { startingAbilities } from "../../shared/abilities.js";
 import { forceOf, type Fighter } from "../../shared/balance.js";
 import { bossFoe, DIFFICULTY_IDS, ELEMENT_BOSSES, LORD, type BossId, type Difficulty } from "../../shared/bosses.js";
-import { attackOf, CLASS_IDS, CLASSES, healthOf, ITEM_LEVELS, kindOf, masteryOf, slotsOf, type ClassId, type Rank, type Tier } from "../../shared/catalog.js";
+import { attackOf, CLASS_IDS, CLASSES, damageElement, healthOf, ITEM_LEVELS, kindOf, masteryOf, slotsOf, type ClassId, type Rank, type Tier } from "../../shared/catalog.js";
 import { fight } from "../../shared/combat.js";
 import { FLOORS, foeOf, huntById, reachOf } from "../../shared/dungeons.js";
 import { PASSIVES, type PassiveId } from "../../shared/passives.js";
@@ -25,7 +25,7 @@ function hero(cls: ClassId, level: number): Fighter {
   const kinds = slotsOf(cls).map((slot) => kindOf(slot, ITEM_LEVELS.findLastIndex((need) => need <= level) as Rank));
   const sum = (of: (kind: number, tier: Tier) => number) => kinds.reduce((total, kind) => total + of(kind, tier), 0);
   const passive = (Object.keys(PASSIVES) as PassiveId[]).find((id) => PASSIVES[id].cls === cls)!;
-  return { cls, level, attack: sum(attackOf), health: sum(healthOf), abilities: [startingAbilities(cls)[0], passive], skills: Object.fromEntries(CLASSES[cls].skills.map((id, i) => [id, mastery + (i ? 0 : sum(masteryOf))])) };
+  return { cls, level, attack: sum(attackOf), health: sum(healthOf), abilities: [startingAbilities(cls)[0], passive], skills: Object.fromEntries(CLASSES[cls].skills.map((id) => [id, mastery + (damageElement(id) ? sum(masteryOf) : 0)])) };
 }
 
 const wins = (trio: readonly ClassId[], level: number, boss: BossId, difficulty: Difficulty): boolean =>

@@ -10,7 +10,7 @@ export type AbilityId =
   | "meteor" | "thunderbolt" | "combustion" | "chain"
   | "iceLances" | "spikes" | "blizzard" | "quake"
   | "siphon" | "plague" | "weakness" | "bloodPact"
-  | "arrowRain" | "lightArrow" | "hunterMark" | "rapidFire"
+  | "arrowRain" | "lightArrow" | "elvenFlash" | "rapidFire"
   | "piercing" | "explosive" | "finisher" | "stunBolt";
 
 /** Quando o herói usa a habilidade pronta. Sem gatilho, assim que ela recarrega. */
@@ -34,7 +34,7 @@ export interface AbilityDef {
   name: string;
   about: string;
   cls: ClassId;
-  /** Maestria que a fortalece e dá o elemento dela. */
+  /** Maestria que a fortalece e dá o elemento dela. Toda maestria tem pelo menos duas escolhas do herói, e uma causa dano. */
   skill: SkillId;
   /** Segundos entre um uso e outro, e parado lançando. */
   cooldown: number;
@@ -55,8 +55,6 @@ export interface AbilityDef {
   stun?: { seconds: number; all: boolean };
   /** Os monstros atacam menos. Duas ao mesmo tempo não somam: vale a mais forte. */
   slow?: Lasting;
-  /** O alvo recebe mais dano deste herói. */
-  mark?: Lasting;
   /** O time inteiro recebe menos dano. */
   teamGuard?: Lasting;
   /** Só para ele: menos dano recebido, mais dano, golpes mais rápidos, e segundos sem sofrer nada, com a força cheia. */
@@ -69,6 +67,7 @@ export interface AbilityDef {
   healOne?: number;
   /** Age no instante do gatilho, mesmo lançando outra magia, sem interrompê-la. */
   instant?: boolean;
+  /** Parte da vida de cada um do time que ela devolve. */
   drain?: number;
   revive?: number;
   /** Parte da própria vida que ele paga. */
@@ -96,19 +95,19 @@ export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = {
   blizzard: { name: "Nevasca", about: "Fere a onda inteira, de perto e de longe, e a deixa lenta.", cls: "druid", skill: "ice", cooldown: 16, cast: 1.5, wide: true, hit: 2, splash: 1.2, slow: { part: 0.4, seconds: 6 } },
   quake: { name: "Terremoto", about: "Atordoa o alvo e quem está junto dele. Atordoado não ataca.", cls: "druid", skill: "earth", cooldown: 20, cast: 1.5, hit: 3.8, splash: 2.42, stun: { seconds: 4.6, all: true } },
 
-  siphon: { name: "Dreno Sombrio", about: "Fere o grupo do alvo e devolve vida a quem está mais ferido.", cls: "warlock", skill: "dark", cooldown: 12, cast: 1, hit: 3.9, splash: 2.2, drain: 0.054 },
+  siphon: { name: "Dreno Sombrio", about: "Fere o grupo do alvo e devolve vida ao time inteiro.", cls: "warlock", skill: "lifesteal", cooldown: 12, cast: 1, hit: 3.9, splash: 2.2, drain: 0.05 },
   plague: { name: "Praga", about: "Uma doença consome aos poucos o alvo e quem está junto dele.", cls: "warlock", skill: "dark", cooldown: 14, cast: 1, hit: 2.6, splash: 1.98, burn: { hit: 1.75, splash: 1.21, seconds: 4 } },
   weakness: { name: "Maldição da Fraqueza", about: "A onda inteira, de perto e de longe, bate mais fraco.", cls: "warlock", skill: "dark", cooldown: 17, cast: 1, wide: true, hit: 1.9, splash: 1, slow: { part: 0.4, seconds: 7 } },
   bloodPact: { name: "Pacto de Sangue", about: "Paga com a própria vida para causar muito mais dano.", cls: "warlock", skill: "dark", cooldown: 21, cast: 0, trigger: "healthy", cost: 0.04, ownDamage: { part: 2.4, seconds: 8 } },
 
   arrowRain: { name: "Chuva de Flechas", about: "Flechas caem sobre o alvo e quem está junto dele.", cls: "archer", skill: "bow", cooldown: 13, cast: 0.8, hit: 3.3, splash: 2.81 },
   lightArrow: { name: "Flecha de Luz", about: "Magia dos elfos: um tiro de luz em um alvo.", cls: "archer", skill: "holy", cooldown: 9, cast: 0.8, hit: 3.8, splash: 0.55 },
-  hunterMark: { name: "Marca do Caçador", about: "O alvo marcado recebe mais dano das flechas dele.", cls: "archer", skill: "bow", cooldown: 12, cast: 0.4, hit: 1.05, mark: { part: 0.9, seconds: 8 } },
-  rapidFire: { name: "Rajada Élfica", about: "Atira muito mais rápido por um tempo.", cls: "archer", skill: "bow", cooldown: 17, cast: 0, ownHaste: { part: 1.8, seconds: 7 } },
+  elvenFlash: { name: "Clarão Élfico", about: "A luz explode e fere a onda inteira, de perto e de longe.", cls: "archer", skill: "holy", cooldown: 13, cast: 0.8, wide: true, hit: 2.6, splash: 1.7 },
+  rapidFire: { name: "Rajada Élfica", about: "Atira mais rápido por um tempo.", cls: "archer", skill: "bow", cooldown: 17, cast: 0, ownHaste: { part: 0.8, seconds: 10 } },
 
-  piercing: { name: "Tiro Perfurante", about: "Um virote pesado em um alvo só.", cls: "arbalist", skill: "crossbow", cooldown: 10, cast: 1.2, hit: 4.5 },
+  piercing: { name: "Tiro Perfurante", about: "O virote atravessa o alvo e a onda inteira.", cls: "arbalist", skill: "penetration", cooldown: 10, cast: 1.2, wide: true, hit: 3.7, splash: 1.1 },
   explosive: { name: "Virote Explosivo", about: "Estoura no alvo e fere quem está junto dele.", cls: "arbalist", skill: "crossbow", cooldown: 13, cast: 1, hit: 3.05, splash: 2.05 },
-  finisher: { name: "Tiro de Misericórdia", about: "Fere muito mais quem está com pouca vida.", cls: "arbalist", skill: "crossbow", cooldown: 9, cast: 0.8, hit: 2.5, execute: { below: 0.4, times: 2.5 } },
+  finisher: { name: "Tiro de Misericórdia", about: "Fere muito mais quem está com pouca vida.", cls: "arbalist", skill: "penetration", cooldown: 9, cast: 0.8, hit: 2.5, execute: { below: 0.4, times: 2.5 } },
   stunBolt: { name: "Virote Atordoante", about: "Fere e atordoa o alvo. Atordoado não ataca.", cls: "arbalist", skill: "crossbow", cooldown: 14, cast: 0.8, hit: 2.45, stun: { seconds: 4.4, all: false } },
 
   // No fim, para as duas iniciais da Sacerdote não mudarem.

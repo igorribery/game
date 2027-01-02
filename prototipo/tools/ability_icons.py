@@ -227,7 +227,7 @@ ICONS = {
     "bloodPact": ("sangue", rays("#ff5a4a"), figure(heart(.5, .52, .86, "#ff8a7a", "#c81e2c"), glow="#ff5a4a"), figure(sword(.5, .47, .62, math.pi, "#f2e4e4", "#b08a90", "#6a0f1a"))),
     "arrowRain": ("mata", figure(arrow(.24, .4, .62, math.pi + .3)), figure(arrow(.52, .54, .7, math.pi + .3)), figure(arrow(.8, .44, .62, math.pi + .3))),
     "lightArrow": ("luz", spell("golpe-luz", 6, .8, .72, .34), figure(arrow(.5, .5, .95, .8, "#fffbe4", "#ffe27a", "#f0c860"), glow="#fff3b0")),
-    "hunterMark": ("sangue", figure(sight(.5, .5, .28, "#ff5a48"), glow="#ff5a48"), figure(star(.5, .5, .07, "#fff", 4, .6))),
+    "elvenFlash": ("luz", rays("#fff3b0", 16), spell("golpe-luz", 8, 1.0), figure(star(.5, .5, .42, "#fffbe4", 8, .36), glow="#ffe27a"), figure(star(.5, .5, .2, "#ffe27a", 8, .4, .39), outline=.004)),
     "rapidFire": ("mata", figure(arrow(.62, .24, .7, math.pi / 2, "#f4ffd8", "#9fe86a")), figure(arrow(.46, .5, .8, math.pi / 2, "#f4ffd8", "#9fe86a"), glow="#9fe86a"), figure(arrow(.62, .76, .7, math.pi / 2, "#f4ffd8", "#9fe86a"))),
     "piercing": ("ouro", spell("impacto", 3, .8, .64, .4), figure(arrow(.48, .52, 1.05, .8, "#fff", "#ffe27a", "#8a6a3a"), glow="#ffe27a")),
     "explosive": ("fogo", spell("golpe-fogo", 5, .8, .66, .36), figure(arrow(.42, .58, .84, .8, "#ffd28a", "#ff7a3a"), glow="#ff9a2b")),
@@ -240,7 +240,7 @@ ICONS = {
     "mage": ("raio", figure(dome("#8fc4ff"), glow="#6ea6ff"), figure(shield(.5, .5, .92, "#a8d4ff", "#3f6fd8"), glow="#6ea6ff"), figure(drop(.5, .52, .56, "#f0fbff", "#8fe9ff"))),
     "druid": ("mata", spell("golpe-terra", 9, .5, .5, .78), figure(heart(.5, .44, .74, "#c8f0a0", "#5c9a44"), glow="#9fe86a")),
     "warlock": ("trevas", figure(skull(.5, .42, .8, "#e4d0ff", "#1c0f30"), glow="#a05ae8"), figure(drop(.5, .8, .42, "#ffb0b0", "#d83440"))),
-    "archer": ("mata", figure(shield(.56, .5, 1.0, "#b8a888", "#6a5a40")), figure(arrow(.44, .56, .95, .8, "#f4ffd8", "#9fe86a"), glow="#9fe86a")),
+    "archer": ("luz", figure(heart(.54, .46, .84, "#ff9a8a", "#d83440"), glow="#fff3b0"), figure(arrow(.46, .54, 1.0, .8, "#fffbe4", "#ffe27a", "#f0c860"), glow="#ffe27a")),
     "arbalist": ("ouro", figure(skull(.5, .5, .86), glow="#ffe27a"), figure(sight(.5, .5, .36, "#ffe27a"))),
 }
 

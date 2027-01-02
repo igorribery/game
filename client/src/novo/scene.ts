@@ -11,7 +11,7 @@ import type { Role } from "../../../shared/waves.js";
 import { isRanged } from "../../../shared/waves.js";
 import { biteLeap, frontOf, placeQueue, swordStep } from "./formation.js";
 import { clamp01, easeInOutSine, easeInQuad, easeOutBack, easeOutCubic, easeOutElastic } from "./easing.js";
-import { colorsOf, createMagic, GOLD, HEALING, paletteOf, TINTS, type Palette, type Point } from "./magic.js";
+import { colorsOf, createMagic, GOLD, HEALING, lookOf, paletteOf, TINTS, type Palette, type Point } from "./magic.js";
 import { blend, moveGauge, newBody, newGauge, place, remember, settle, stretchOfBlow, wobble, type Body, type Gauge, type Stretch } from "./motion.js";
 import { createPool } from "./pool.js";
 import { Painter, SCALE, VIEW_HEIGHT } from "./painter.js";
@@ -523,10 +523,19 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   const chillOf = ({ curses: { slow } }: MobActor): readonly [string, number] | undefined =>
     (leftOf(slow) > 0 ? [colorsOf(slow!.ability)[1], SLOWED * Math.min(1, leftOf(slow) * 2)] : undefined);
 
+  /** A Luz Vital devolve um pouco a cada flecha: o número aparece uma vez por segundo, com a soma. */
+  const stolen = { amount: 0, shownAt: -9 };
+  function stealLife(archer: HeroActor, hero: HeroActor, amount: number): void {
+    stolen.amount += amount;
+    if (now - stolen.shownAt < 1) return;
+    floatText(hero, `+${short(stolen.amount)}`, HEALING[1], 22);
+    if (archer !== hero) magic.stream(spotOf(archer), spotOf(hero), TINTS.luz);
+    Object.assign(stolen, { amount: 0, shownAt: now });
+  }
+
   function drawCurses(mob: MobActor): void {
-    const { stun, mark } = mob.curses;
+    const { stun } = mob.curses;
     if (leftOf(stun) > 0) magic.stars(mob.x, mob.y - tallOf(mob.ref) - 26, Math.min(46, halfOf(mob.ref) * 0.8));
-    if (leftOf(mark) > 0) magic.reticle(mob, colorsOf(mark!.ability), effectSize(mob.ref));
   }
 
   /** O chefe cai do alto e se achata ao pousar; os outros crescem até o tamanho deles. */
@@ -795,7 +804,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       if (!mob) return;
       const from = muzzleOf(hero), wait = hero.reach, flight = Math.max(0.05, delay - wait);
       magic.flare({ x: from.x, y: from.y + 34 }, colors[1], 60, 0.2, wait);
-      if (!magic.approach(ability, hero, mob, flight, wait)) magic.shoot(from, mob, ABILITIES[ability].skill, isArcher(cls), cls === "arbalist" ? 2 : 1.6, flight, wait, colors);
+      if (!magic.approach(ability, hero, mob, flight, wait)) magic.shoot(from, mob, lookOf(ability), isArcher(cls), cls === "arbalist" ? 2 : 1.6, flight, wait, colors);
     },
     hit(ref, skill, amount, { crit, ability, edge }) {
       const mob = actors.get(ref), palette = ability ? colorsOf(ability) : paletteOf(skill);
@@ -956,6 +965,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     },
     heal(from, target, amount, ability) {
       const healer = heroes[from], hero = heroes[target], spot = spotOf(hero);
+      if (from === "archer") return stealLife(healer, hero, amount);
       const drains = from === "warlock";
       // O Toque de Luz sai no meio de qualquer coisa: não interrompe a magia que ela lança.
       const instant = ability !== undefined && ABILITIES[ability].instant === true;
