@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { CONFIRM_TIER } from "../../../shared/catalog.js";
 import { equip, equipBest, fuse, melt, sell, unequip } from "../../../shared/items.js";
-import { mix, MIX_CONFIRM_TIER } from "../../../shared/mix.js";
+import { mix } from "../../../shared/mix.js";
 import { isPrecious, sellMaterial } from "../../../shared/prices.js";
 import { refine, refineStored } from "../../../shared/refine.js";
 import { challengeBoss, crown, drinkPotion, setAbility, setAutoElixir, setAutoPotions, setFocus, setHunt, setOrder, setRepeat, setTeam, startTraining, summonBoss, type GameState } from "../../../shared/state.js";
@@ -50,10 +50,7 @@ const actions: Record<string, Action> = {
   },
   melt: confirmed((state, { kind, tier, count, plus }) => melt(state, kind, tier, count, plus)),
   fuse: confirmed((state, { kind, tier, boost, all }) => fuse(state, kind, tier, boost, all === true)),
-  mix: (state, { tier, picks, confirm }) => {
-    if (tier >= MIX_CONFIRM_TIER) assertConfirmed(confirm);
-    return mix(state, tier, picks);
-  },
+  mix: confirmed((state, { tier, picks, boost, all }) => mix(state, tier, picks, boost, all === true)),
   // Com herói, a peça que ele usa; sem, uma guardada.
   refine: (state, { cls, slot, kind, tier, plus }) => (cls === undefined ? refineStored(state, { kind, tier, plus }) : refine(state, cls, slot)),
   build: (state, { id, from, confirm }) => {

@@ -80,7 +80,7 @@ function materialUses(view: GameView, id: MaterialId): string[] {
   if (id === "slime") return [...elixirRows(view, id), potionRow(view, "guard_fogo_0", "1 muco + extrato", "Poções Menores"), potionRow(view, "guard_fogo_1", "1 muco + 2 extratos", "Poções Médias")];
   if (id === "horn") return [...elixirRows(view, id), potionRow(view, "guard_fogo_2", "1 pó + 3 extratos", "Poções Fortes")];
   if (id === "scale") {
-    return TIERS.flatMap(({ fuseScales }, tier) => (fuseScales ? [use(materialIcon(id), `Fusão para ${TIERS[tier + 1].name}`, `peças iguais, ${TIERS[tier].name}`,
+    return TIERS.flatMap(({ fuseScales }, tier) => (fuseScales ? [use(materialIcon(id), `Fusão para ${TIERS[tier + 1].name}`, `peças de raridade ${TIERS[tier].name}`,
       `${whole(view.materials.scale)} / ${whole(fuseScales)}`, view.materials.scale < fuseScales)] : []));
   }
   return pieceRows(view, id);

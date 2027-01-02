@@ -1,6 +1,6 @@
 // Equipar, tirar, vender, desmontar e fundir. Toda recusa acontece antes de mudar o estado.
 import { bonusOf, cents } from "./buildings.js";
-import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Rank, type Slot, type Tier } from "./catalog.js";
+import { CLASSES, LEVEL_GOLD, masteryOf, PIECES, rankOf, slotsOf, TIERS, type ClassId, type Kind, type Slot, type Tier } from "./catalog.js";
 import { piecePrice } from "./prices.js";
 import { heroOf, holdFight, nextRandom, RuleError, wornAttack, wornHealth, type GameState, type Hero, type Worn } from "./state.js";
 import { quality } from "./stats.js";
@@ -9,7 +9,7 @@ import { fusionBonus } from "./work.js";
 const FUSE_PIECES = { early: 3, full: 5 };
 /** Até esta faixa a fusão é barata: o time passa por ela em um dia e meio e não teria tempo de juntar. */
 const EARLY_RANK = 1;
-/** Quantas peças iguais cada tentativa de fusão gasta. */
+/** Quantas peças cada tentativa de fusão gasta, iguais ou não. */
 export const piecesToFuse = (kind: Kind): number => (rankOf(kind) <= EARLY_RANK ? FUSE_PIECES.early : FUSE_PIECES.full);
 const MAX_BOOST = 4;
 /** A Comum já parte de 80%: os passos dela são fixos e o último fecha os 100%. */
@@ -151,47 +151,46 @@ export interface FuseResult {
   spent: number;
 }
 
-function assertFusible(state: GameState, kind: Kind, tier: Tier, boost: number, all: boolean): void {
+/** O que as duas fusões cobram além das peças. */
+export function assertPrice(state: GameState, kind: Kind, tier: Tier, boost: number): void {
   assertItem(kind, tier);
   if (TIERS[tier].fuse === 0) throw new RuleError("fuse", "Celestial é a raridade máxima.");
   if (!isIndex(boost, maxBoost(tier) + 1)) throw new RuleError("boost", "Reforço de essência inválido.");
-  if (state.bag[kind][tier] < piecesToFuse(kind)) throw new RuleError("count", `Junte ${piecesToFuse(kind)} peças iguais para fundir.`);
   if (state.gold < fuseCost(kind, tier)) throw new RuleError("gold", "Falta ouro para esta fusão.");
   if (state.materials.scale < TIERS[tier].fuseScales) throw new RuleError("scale", `Esta fusão gasta ${TIERS[tier].fuseScales} escamas.`);
   if (state.essence < boostCost(tier, boost)) throw new RuleError("essence", "Falta essência para este reforço.");
 }
 
-/** Uma tentativa: sorteia e conta o erro na garantia do nível e da raridade. Quem chama cobra as peças e o preço. */
-export function tryFusion(state: GameState, rank: Rank, tier: Tier, chance: number): boolean {
-  holdFight(state);
-  const success = nextRandom(state) * 100 < chance;
-  const pity = state.pity[rank];
-  pity[tier] = success ? 0 : pity[tier] + PITY_POINTS;
-  return success;
-}
+/** Há ouro, escamas e essência para mais uma tentativa igual. */
+export const canPay = (state: GameState, kind: Kind, tier: Tier, boost: number): boolean =>
+  state.gold >= fuseCost(kind, tier) && state.materials.scale >= TIERS[tier].fuseScales && state.essence >= boostCost(tier, boost);
 
-function fuseOnce(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
-  const success = tryFusion(state, rankOf(kind), tier, fuseChance(state, kind, tier, boost));
+/** Uma tentativa: sorteia, cobra o preço e conta o erro na garantia do nível e da raridade. Quem chama tira as peças. */
+export function tryFusion(state: GameState, kind: Kind, tier: Tier, boost: number): boolean {
+  holdFight(state);
+  const success = nextRandom(state) * 100 < fuseChance(state, kind, tier, boost);
+  const pity = state.pity[rankOf(kind)];
+  pity[tier] = success ? 0 : pity[tier] + PITY_POINTS;
   state.gold -= fuseCost(kind, tier);
   state.materials.scale -= TIERS[tier].fuseScales;
   state.essence -= boostCost(tier, boost);
-  state.bag[kind][tier] -= piecesToFuse(kind); // dando certo ou não, as peças vão embora
-  if (success) state.bag[kind][tier + 1]++;
   return success;
 }
 
-/** Há peças, ouro, escamas e essência para mais uma tentativa igual. */
-const canFuseAgain = (state: GameState, kind: Kind, tier: Tier, boost: number): boolean =>
-  state.bag[kind][tier] >= piecesToFuse(kind) && state.gold >= fuseCost(kind, tier)
-  && state.materials.scale >= TIERS[tier].fuseScales && state.essence >= boostCost(tier, boost);
-
 export function fuse(state: GameState, kind: Kind, tier: Tier, boost: number, all: boolean): FuseResult {
-  assertFusible(state, kind, tier, boost, all);
+  const enough = (): boolean => state.bag[kind][tier] >= piecesToFuse(kind);
+  assertItem(kind, tier);
+  if (TIERS[tier].fuse > 0 && !enough()) throw new RuleError("count", `Junte ${piecesToFuse(kind)} peças iguais para fundir.`);
+  assertPrice(state, kind, tier, boost);
   const result: FuseResult = { made: 0, failed: 0, spent: 0 };
   do {
-    if (fuseOnce(state, kind, tier, boost)) result.made++;
-    else result.failed++;
+    const success = tryFusion(state, kind, tier, boost);
+    state.bag[kind][tier] -= piecesToFuse(kind); // dando certo ou não, as peças vão embora
+    if (success) {
+      state.bag[kind][tier + 1]++;
+      result.made++;
+    } else result.failed++;
     result.spent += fuseCost(kind, tier);
-  } while (all && canFuseAgain(state, kind, tier, boost));
+  } while (all && enough() && canPay(state, kind, tier, boost));
   return result;
 }

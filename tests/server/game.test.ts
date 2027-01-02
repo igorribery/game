@@ -175,17 +175,20 @@ test("legendary pieces ask for confirmation", async () => {
   }
 });
 
-test("the random fusion answers with the piece that came, and asks first for rare ones", async () => {
+test("the random fusion answers with the piece that came, and asks first for the same rarities as the other", async () => {
   const p = await player();
-  await edit(p.userId, (s) => { s.gold = 1e6; s.bag[0][0] = 10; s.bag[0][2] = 10; s.pity[0][0] = 25; });
-  const picks = [{ kind: 0, count: 10 }];
-  const done = await p.call("/mix", { tier: 0, picks });
+  await edit(p.userId, (s) => { s.gold = 1e6; s.materials.scale = 100; s.bag[0][0] = 9; s.bag[0][3] = 3; s.pity[0][0] = 25; });
+  const body = { picks: [{ kind: 0, count: 3 }], boost: 0, all: false };
+  const done = await p.call("/mix", { tier: 0, ...body });
   assert.equal(done.status, 200);
-  assert.equal(done.body.game.bag[done.body.result.kind][1], 1);
+  assert.equal(done.body.game.bag[done.body.result.made[0]][1], 1);
   assert.equal(done.body.game.gold, 1e6 - 40);
-  const refused = await p.call("/mix", { tier: 2, picks });
+  const all = (await p.call("/mix", { tier: 0, ...body, all: true })).body;
+  assert.deepEqual([all.result.made.length + all.result.failed, all.game.bag[0][0]], [2, 0]);
+  const refused = await p.call("/mix", { tier: 3, ...body });
   assert.deepEqual([refused.status, refused.body.details.code], [409, "confirm"]);
-  assert.equal((await p.call("/mix", { tier: 2, picks, confirm: true })).status, 200);
+  const sure = await p.call("/mix", { tier: 3, ...body, confirm: true });
+  assert.deepEqual([sure.status, sure.body.game.materials.scale], [200, 80]);
 });
 
 test("a worn piece is refined for its price, and selling a refined one asks first", async () => {

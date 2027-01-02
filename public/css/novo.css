@@ -494,9 +494,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .cost .short{border-color:#9c4a3a}.cost .short b{color:var(--bad)}
 .fuse{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:3px}
 .fuse .arrow{font:700 22px/1.1 var(--font);color:var(--title)}
-.fuse.mix{flex-wrap:nowrap}.mix-in{display:grid;grid-template-columns:repeat(5,max-content);gap:6px}
 .mystery{display:grid;place-items:center;font:700 26px/1 var(--font);color:var(--c)}
-@media(max-width:699px){.fuse.mix{gap:5px}.fuse.mix .slot{--s:42px;--ic:34px}.mix-in{flex:none;gap:5px}}
 .fuse.ok .slot:last-child{animation:pop .5s}.fuse.no{animation:shake .3s}
 #fused-body{text-align:center;overflow-y:auto}
 /* Baús de boss: o espaço no inventário, a janela do que veio e o número no menu. */

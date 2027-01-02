@@ -1,15 +1,15 @@
 // Forja: fazer peças com material das masmorras, fundir peças em uma da raridade seguinte, ou refinar uma delas.
 import { CLASS_IDS, CLASSES, FIRST_CRAFT_RANK, ITEM_LEVELS, kindOf, PIECES, placeName, placeOf, rankOf, slotAt, TIERS, type ClassId, type Kind, type Place, type Rank, type Tier } from "../../../shared/catalog.js";
-import { boostCost, boostPoints, fuseChance, fuseCost, maxBoost, piecesToFuse, PITY_POINTS, type FuseResult } from "../../../shared/items.js";
+import { fuseChance, piecesToFuse, PITY_POINTS, type FuseResult } from "../../../shared/items.js";
 import { bestLevel, type Worn } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { canCraft, CRAFT_CAP } from "../../../shared/work.js";
 import { heroIn } from "./classes.js";
 import { paintParts } from "./dom.js";
+import { fusionSheet } from "./fuse-parts.js";
 import { showFused } from "./fuse-result.js";
-import { decimal, whole } from "./format.js";
+import { decimal } from "./format.js";
 import { art } from "./icons.js";
-import { guarantee } from "./guarantee.js";
 import { MIX_FRAME, mixAction, mixParts, resetMix } from "./mix.js";
 import { goTo } from "./nav.js";
 import { pieceHead, pieceStats } from "./piece-info.js";
@@ -17,11 +17,11 @@ import { DOLL, placesOf } from "./pieces.js";
 import { pickRefine, pickStored, refineAction, refineParts, REFINE_FRAME, resetRefine } from "./refine.js";
 import { itemIcon, itemName, stackSlot, stillSlot } from "./slots.js";
 import type { Store } from "./store.js";
-import { materialIcon, portrait, say, screenTitle, sendItem, toggle, type Tab, tags, button } from "./ui.js";
-import { boardTitle, costTile, goldTile, handleWork, recipeSheet, resetCount, skillBar, typeCount } from "./workshop.js";
+import { portrait, say, screenTitle, sendItem, toggle, type Tab, tags, button } from "./ui.js";
+import { boardTitle, handleWork, recipeSheet, resetCount, skillBar, typeCount } from "./workshop.js";
 
 let mode: "make" | "fuse" | "refine" = "make";
-/** Na Fusão: dez peças quaisquer viram uma sorteada, em vez de peças iguais virarem a mesma. */
+/** Na Fusão: peças quaisquer viram uma sorteada, em vez de peças iguais virarem a mesma. */
 let mixing = false;
 /** Nulo: ainda na peça sugerida, a primeira do time. */
 let picked: Kind | null = null;
@@ -146,39 +146,15 @@ function onlyFusedPanel(kind: Kind, of: Tier): string {
     <div class="tile"><div class="row">${button(`${art("forge", true)}${fusing ? `Ver a fusão de ${TIERS[before].name}` : "Ir para a fusão"}`, "to-fuse", "to-fuse", { kind: "main", size: "big" })}</div></div>`;
 }
 
-function missingToFuse(view: GameView, kind: Kind): string {
-  const owned = view.bag[kind][tier];
-  if (owned < piecesToFuse(kind)) return ""; // o botão apagado já diz
-  if (view.gold < fuseCost(kind, tier)) return "Falta ouro.";
-  if (view.materials.scale < TIERS[tier].fuseScales) return "Falta escama.";
-  return view.essence < boostCost(tier, boost) ? "Falta essência para este reforço." : "";
-}
-
-const boostRow = (): string => Array.from({ length: maxBoost(tier) + 1 }, (_, i) =>
-  toggle(i === boost, i ? `+${decimal(boostPoints(tier, i))}% ${art("essence", true)}${whole(boostCost(tier, i))}` : "sem", `boost-${i}`, "boost", `data-boost="${i}"`)).join("");
-
 function fusePanel(view: GameView, kind: Kind): string {
-  const owned = view.bag[kind][tier];
-  const { fuseScales } = TIERS[tier];
-  const missing = missingToFuse(view, kind);
-  const blocked = owned < piecesToFuse(kind) || !!missing;
-  const pity = view.pity[rankOf(kind)][tier];
-  const chance = fuseChance(view, kind, tier, boost);
-  const next = (tier + 1) as Tier;
-  return `<div class="tile"><div class="fuse ${effect}">${fuseRow(kind, tier, owned)}</div>
-    <div class="odds"><div class="odds-box"><span class="chance">${decimal(chance)}%</span><b style="color:${TIERS[next].color}">${TIERS[next].name.toUpperCase()}</b></div>
-      ${guarantee(pity, chance, next, ITEM_LEVELS[rankOf(kind)])}</div></div>
-    <p class="alert" title="Fundir é na hora e não treina a forja. “Fusão de tudo” repete a tentativa, com a mesma essência, enquanto der."><i aria-hidden="true">!</i>Se falhar, você perde as ${piecesToFuse(kind)} peças.</p>
-    <div class="tile"><h3>Custo</h3><ul class="cost">${goldTile(view.gold, fuseCost(kind, tier))}${fuseScales ? costTile(materialIcon("scale"), "Escamas", view.materials.scale, fuseScales, 'data-material="scale"') : ""}</ul></div>
-    <div class="tile"><h3>Essência</h3><div class="rail" role="group" aria-label="Reforço com essência">${boostRow()}</div></div>
-    <div class="tile"><div class="row">${button(`${art("forge", true)}Fusão`, "fuse", "fuse", { kind: "main", size: "big", off: blocked })}
-      ${button("Fusão de tudo que der", "fuseall", "fuseall", { off: blocked })}<span class="missing">${missing}</span></div></div>`;
+  const owned = view.bag[kind][tier], enough = owned >= piecesToFuse(kind);
+  return fusionSheet(view, { kind, tier, boost, pieces: `<div class="fuse ${effect}">${fuseRow(kind, tier, owned)}</div>`, ready: enough, enough });
 }
 
 function describe(kind: Kind, result: FuseResult | undefined, all: boolean): void {
   if (!result) return say("Fusão feita. Confira suas peças.", "good"); // a resposta se perdeu e veio só o jogo atual
   effect = result.made ? "ok" : "no";
-  if (all || result.made) showFused(kind, (tier + 1) as Tier, result, all);
+  if (all || result.made) showFused(Array.from({ length: result.made }, () => kind), (tier + 1) as Tier, result, all);
   else say(`Falhou. Você perdeu as ${piecesToFuse(kind)} peças, e a próxima chance neste nível e raridade subiu ${PITY_POINTS}%.`, "bad");
 }
 

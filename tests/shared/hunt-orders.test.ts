@@ -139,7 +139,7 @@ const CHANGES: [string, (s: GameState) => void, (s: GameState) => void][] = [
   ["refining a stored piece", (s) => { s.gold = 1e6; s.bag[0][0] = 1; }, (s) => { refineStored(s, { kind: 0, tier: 0 }); }],
   ["refining", (s) => { s.gold = 1e6; }, (s) => { for (let i = 0; i < 4; i++) refine(s, "warrior", 0); }],
   ["fusing", (s) => { s.gold = 1e6; s.bag[0][0] = 50; }, (s) => { fuse(s, 0, 0, 0, true); }],
-  ["fusing random pieces", (s) => { s.gold = 1e6; s.bag[0][0] = 50; }, (s) => { mix(s, 0, [{ kind: 0, count: 10 }]); }],
+  ["fusing random pieces", (s) => { s.gold = 1e6; s.bag[0][0] = 50; }, (s) => { mix(s, 0, [{ kind: 0, count: 3 }], 0, true); }],
   ["drinking a potion", (s) => { s.potions.attack_fisico_2 = 1; }, (s) => drinkPotion(s, "warrior", "attack_fisico_2")],
   ["turning automatic potions on", (s) => { s.potions.attack_fisico_2 = 1; }, (s) => setAutoPotions(s, "warrior", true)],
 ];
