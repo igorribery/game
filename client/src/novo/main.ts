@@ -1,7 +1,7 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
 import type { ClassId, Tier } from "../../../shared/catalog.js";
 import type { ClosedChest } from "../../../shared/chests.js";
-import { clearSession, gameAction, getToken, readGame, setToken } from "../api/client.js";
+import { clearSession, gameAction, getToken, readGame, readRanking, setToken } from "../api/client.js";
 import { pickAbility, resetPick } from "./abilities.js";
 import { resetGrade } from "./alchemy.js";
 import { openBagWith, openBagWithChest, openBagWithWands, resetBag, showHero } from "./bag.js";
@@ -29,6 +29,7 @@ import { showHuntTab } from "./hunt-bag.js";
 import { useSupply } from "./supply-use.js";
 import { followDrag, showOrderWait } from "./hunt-heroes.js";
 import { orderWait } from "../../../shared/state.js";
+import { resetRanking, setRankingReader } from "./ranking.js";
 import { ASLEEP_MS } from "./rest.js";
 import { pathOf, screenAt } from "./routes.js";
 import { resetShop } from "./shop.js";
@@ -198,6 +199,7 @@ function forgetAccount(): void {
   resetBag();
   resetForge();
   resetShop();
+  resetRanking();
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
 }
 
@@ -331,6 +333,7 @@ function signOut(): void {
 const updateChest = setupChest(store);
 setupLoot(store);
 setNavigator(openScreen);
+setRankingReader(readRanking);
 onAction(byId("panel"), (action, data, keyboard) => void handlePanel(action, data, keyboard));
 for (const id of ["menu", "group", "live", "battle"]) onAction(byId(id), (action, data) => void handleGame(action, data));
 byId("game").addEventListener("input", readField);

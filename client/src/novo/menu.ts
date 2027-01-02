@@ -35,7 +35,7 @@ const MENU: readonly (readonly Entry[])[] = [
   [
     { label: "Loja", icon: "chest", screen: "shop" },
     { label: "Mercado", icon: "market", screen: null },
-    { label: "Ranking", icon: "ranking", screen: null },
+    { label: "Ranking", icon: "ranking", screen: "ranking" },
   ],
 ];
 

@@ -170,6 +170,10 @@ export function readGame() {
   return request("/game", { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
 }
 
+export function readRanking(board: string, cls: string | null) {
+  return request(`/ranking?board=${board}${cls ? `&cls=${cls}` : ""}`, { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
+}
+
 export function gameAction(path: string, body: object) {
   return request(`/game${path}`, { method: "POST", body, signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
 }

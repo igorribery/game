@@ -889,3 +889,28 @@ body[data-page=login] .top{display:none}
 .sign-in .error{padding:10px 14px;background:#5c231c;border:1px solid var(--bad);border-radius:12px;color:#ffe0da}
 @media(max-height:860px) and (min-width:901px){.gateway{gap:18px;padding-block:14px 16px}.logo{font-size:104px}.pennant-cloth{padding:24px 34px 62px}.sign-in{gap:10px}.sign-in input{height:44px}.sign-in .btn.main{min-height:48px}.sign-in .btn.wide:not(.main){min-height:42px}}
 @media(max-width:1099px){.gateway{overflow:visible}}
+
+/* Ranking: as listas por vocação e a classificação da escolhida */
+.ranking{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.boards{display:grid;gap:4px}
+.boards li{display:grid;grid-template-columns:36px minmax(0,130px) minmax(0,1fr);align-items:center;gap:10px;padding:5px 8px;background:var(--slot);border-radius:var(--r2)}
+.boards li>img{width:36px;height:36px;border-radius:8px}.boards .art:not(.sm){margin:auto}
+.boards b{line-height:1.15}
+.ranking .filters:not(:empty){flex:none;padding:10px 12px 0}
+.ranking h2{display:flex;align-items:center;gap:8px}
+.ranks{display:grid;gap:4px}
+.ranks li{position:relative;display:grid;grid-template-columns:52px 40px minmax(0,1fr) auto minmax(60px,180px) 56px;align-items:center;gap:10px;padding:5px 12px 5px 6px;background:var(--slot);border:1px solid #0000;border-radius:var(--r2)}
+.ranks img{width:40px;height:40px;border-radius:8px}
+.ranks .rank-place{justify-self:end;font-variant-numeric:tabular-nums}
+.ranks .rank-place[data-medal]{font-size:18px}.ranks [data-medal="1"]{color:#ffd24a}.ranks [data-medal="2"]{color:#d5dde8}.ranks [data-medal="3"]{color:#e09a5f}
+.ranks .who{grid-column:3}.ranks .who>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ranks .who small{color:var(--mut)}
+.ranks .tag{grid-column:4}.ranks .bar{grid-column:5}
+.ranks .level{grid-column:6;text-align:right;font-size:18px;color:var(--title);font-variant-numeric:tabular-nums}
+.ranks .mine{background:#43351d;border-color:var(--bronze)}
+.ranks.far{padding-top:12px;border-top:2px dashed var(--bronze2)}
+.ranking .again{justify-content:center}
+@media(max-width:699px){
+  .boards li{grid-template-columns:36px minmax(0,1fr)}.boards .row{grid-column:1/-1}
+  .ranks li{grid-template-columns:38px 36px minmax(0,1fr) auto 38px;gap:8px;padding-inline:4px 8px}.ranks img{width:36px;height:36px}
+  .ranks .bar{grid-column:3/5;grid-row:2;height:5px}.ranks .level{grid-column:5}
+}

@@ -13,6 +13,7 @@ const PATHS: Readonly<Record<Screen, string>> = {
   temple: "/construcoes",
   bosses: "/chefes",
   shop: "/loja",
+  ranking: "/ranking",
 };
 
 /** Endereços que mudaram de nome e continuam valendo. */

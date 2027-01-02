@@ -60,3 +60,9 @@ Criados com os menus compactos (2026-12-26). Antes de inventar um padrão novo, 
 ## Trocar de lugar
 
 Cartões em fila (ordem dos heróis na Caçada): arrastar um sobre o outro troca os dois; botões ◀ ▶ fazem o mesmo para teclado e toque. Quando há intervalo entre trocas, os botões ficam desligados e o cartão diz quanto falta.
+
+## Linha de classificação
+- **Onde:** `line` em `client/src/novo/ranking.ts` e `.ranks` em `novo.css`.
+- Lugar, retrato, nome do rei ou da rainha com a vocação embaixo, barra até o próximo nível e nível. É só para ler: não é um botão.
+- A linha do jogador tem fundo dourado e a etiqueta "Você". Os três primeiros têm cor de medalha, sempre com o número.
+- Fora das linhas mostradas, a dele aparece no fim, separada por um tracejado.

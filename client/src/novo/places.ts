@@ -7,6 +7,7 @@ import { gateTab } from "./gate.js";
 import { forgeTab } from "./forge.js";
 import type { IconId } from "./icons.js";
 import type { RoomId } from "./nav.js";
+import { rankingTab } from "./ranking.js";
 import { shopTab } from "./shop.js";
 import { trainingTab } from "./training.js";
 import type { Tab } from "./ui.js";
@@ -28,4 +29,5 @@ export const PLACES: Readonly<Record<RoomId, PlaceDef>> = {
   inventory: { name: "Inventário", icon: "bag", tab: inventoryTab },
   shop: { name: "Loja", icon: "chest", tab: shopTab },
   bosses: { name: "Chefes", icon: "boss", tab: bossTab },
+  ranking: { name: "Ranking", icon: "ranking", tab: rankingTab },
 };
