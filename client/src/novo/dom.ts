@@ -20,18 +20,22 @@ function rescueFocus(root: HTMLElement): void {
   next?.focus({ preventScroll: true });
 }
 
-/** Guarda o foco e o texto que está sendo digitado. Botões e campos usam `data-key`. */
+/** Guarda o foco, o cursor e o texto que está sendo digitado. Botões e campos usam `data-key`.
+ * Com `data-live` a tela já desenha o que foi digitado: vale o valor novo, que o jogo pode ter trocado. */
 function keepFocus(root: HTMLElement): () => void {
   const active = root.contains(document.activeElement) ? (document.activeElement as HTMLInputElement) : null;
-  const typed = active?.tagName === "INPUT" ? active.value : null;
+  const typed = active?.tagName === "INPUT" ? active.value : null, caret = typed === null ? null : active!.selectionStart;
   return () => {
     if (!active?.dataset.key) return;
     const again = root.querySelector<HTMLInputElement>(`[data-key="${active.dataset.key}"]`);
     if (!again || again.disabled) return rescueFocus(root);
     again.focus({ preventScroll: true });
     if (typed === null) return;
-    again.value = ""; // mudar o valor leva o cursor para o fim
-    again.value = typed;
+    if (again.dataset.live === undefined) {
+      again.value = ""; // mudar o valor leva o cursor para o fim
+      again.value = typed;
+    }
+    if (caret != null && again.value === typed) again.setSelectionRange(caret, caret); // campo de número não tem cursor para guardar
   };
 }
 

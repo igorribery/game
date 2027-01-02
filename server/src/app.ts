@@ -15,6 +15,7 @@ import authRoutes from "./routes/auth.js";
 import characterRoutes from "./routes/characters.js";
 import friendRoutes from "./routes/friends.js";
 import gameRoutes from "./routes/game.js";
+import marketRoutes from "./routes/market.js";
 import rankingRoutes from "./routes/ranking.js";
 
 /** Injeta script do livereload no HTML (só dev). */
@@ -87,6 +88,7 @@ export function createApp(): express.Express {
   app.use("/api/characters", characterRoutes);
   app.use("/api/friends", friendRoutes);
   app.use("/api/game", gameRoutes);
+  app.use("/api/market", marketRoutes);
   app.use("/api/ranking", rankingRoutes);
 
   // Dev: o navegador guarda, mas pergunta antes se mudou (CSS/JS novos aparecem na hora)

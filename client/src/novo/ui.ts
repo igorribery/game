@@ -69,8 +69,8 @@ export const toggle = (on: boolean, label: string, key: string, action: string, 
   button(label, key, action, { ...look, attrs, on });
 
 /** Lista de escolha com cara de botão. Clara quando filtra. */
-export const picker = (key: string, title: string, value: string | null, options: readonly [string, string][]): string =>
-  `<select class="btn ${value ? "on" : ""}" data-key="${key}" aria-label="Filtrar por ${title.toLowerCase()}"><option value="">${title}</option>${options.map(([id, label]) =>
+export const picker = (key: string, title: string, value: string | null, options: readonly [string, string][], name = `Filtrar por ${title.toLowerCase()}`): string =>
+  `<select class="btn ${value ? "on" : ""}" data-key="${key}" aria-label="${name}"><option value="">${title}</option>${options.map(([id, label]) =>
     `<option value="${id}" ${id === value ? "selected" : ""}>${label}</option>`).join("")}</select>`;
 
 /** Quantidade com os botões de menos e mais, no lugar das setinhas do navegador. */
@@ -84,15 +84,40 @@ export const bestButton = (): string =>
 // ---------- avisos ----------
 const MESSAGE_MS = { good: 5000, bad: 8000 };
 let hiding: ReturnType<typeof setTimeout> | undefined;
+/** O que aconteceu sem o jogador pedir, esperando a linha de avisos ficar livre. */
+const news: string[] = [];
+let readingNews = false;
 
-/** Mostra um aviso por alguns segundos. O novo troca o anterior; vazio apaga. */
-export function say(text: string, tone: "" | "good" | "bad" = ""): void {
+function show(text: string, tone: string, ms: number): void {
   const line = byId("message");
   line.textContent = text;
   line.className = `message ${tone}`;
   if (text) popIn(line);
   clearTimeout(hiding);
-  if (text) hiding = setTimeout(() => { line.textContent = ""; }, tone === "bad" ? MESSAGE_MS.bad : MESSAGE_MS.good);
+  if (text) hiding = setTimeout(freeLine, ms);
+}
+/** O aviso acabou: entra a próxima notícia, se houver. */
+function freeLine(): void {
+  const next = news.shift();
+  readingNews = next !== undefined;
+  show(next ?? "", "good", MESSAGE_MS.bad);
+}
+/** Uma notícia espera o aviso que estiver na tela, e trocar de tela não a apaga. */
+export function sayNews(text: string): void {
+  news.push(text);
+  setTimeout(() => { if (news.length && !byId("message").textContent) freeLine(); }); // o aviso da ação que trouxe a notícia vem primeiro
+}
+/** Outra conta não lê as notícias desta. */
+export function forgetNews(): void {
+  news.length = 0;
+  if (readingNews) freeLine();
+}
+
+/** Mostra um aviso por alguns segundos. O novo troca o anterior; vazio apaga. */
+export function say(text: string, tone: "" | "good" | "bad" = ""): void {
+  if (!text) return readingNews ? undefined : freeLine();
+  readingNews = false;
+  show(text, tone, tone === "bad" ? MESSAGE_MS.bad : MESSAGE_MS.good);
 }
 
 // ---------- diálogos ----------

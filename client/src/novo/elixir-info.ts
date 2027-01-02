@@ -2,13 +2,11 @@
 import { FLOORS, HUNT_TYPES, HUNTS, powerOn, type HuntDef, type HuntId } from "../../../shared/dungeons.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
-import { FLOORS_PER_GRADE } from "../../../shared/work.js";
+import { gradeFor } from "../../../shared/work.js";
 import { backdrop } from "./foes.js";
 
-/** Um grau a cada dez de força. */
-export const gradeFor = (power: number): number => Math.ceil(power / FLOORS_PER_GRADE);
+export { gradeFor, MAX_GRADE } from "../../../shared/work.js";
 const HEAVY = HUNTS.filter((def) => HUNT_TYPES[def.type].heavyAir);
-export const MAX_GRADE = Math.max(...HEAVY.map((def) => gradeFor(powerOn(def, FLOORS))));
 
 interface Spot { hunt: HuntDef; floors: number[]; open: boolean }
 

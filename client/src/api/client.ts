@@ -174,6 +174,18 @@ export function readRanking(board: string, cls: string | null) {
   return request(`/ranking?board=${board}${cls ? `&cls=${cls}` : ""}`, { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
 }
 
+export function readMarket() {
+  return request("/market", { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
+}
+
+export function readMarketBook(good: string) {
+  return request(`/market/book?good=${encodeURIComponent(good)}`, { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
+}
+
+export function readMarketMine() {
+  return request("/market/mine", { signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
+}
+
 export function gameAction(path: string, body: object) {
   return request(`/game${path}`, { method: "POST", body, signal: AbortSignal.timeout(GAME_TIMEOUT_MS) });
 }

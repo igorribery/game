@@ -1,7 +1,7 @@
 // Entrada do novo Ashoria: decide qual tela aparece e mantém o jogo em dia.
 import type { ClassId, Tier } from "../../../shared/catalog.js";
 import type { ClosedChest } from "../../../shared/chests.js";
-import { clearSession, gameAction, getToken, readGame, readRanking, setToken } from "../api/client.js";
+import { clearSession, gameAction, getToken, readGame, readMarket, readMarketBook, readMarketMine, readRanking, setToken } from "../api/client.js";
 import { pickAbility, resetPick } from "./abilities.js";
 import { resetGrade } from "./alchemy.js";
 import { openBagWith, openBagWithChest, openBagWithWands, resetBag, showHero } from "./bag.js";
@@ -23,6 +23,7 @@ import { followFloorOrders, orderHunt } from "./hunts.js";
 import { isFolded, renderLive, toggleFold } from "./live.js";
 import { setupLogin } from "./login.js";
 import { labelOf, renderMenu, renderProfile } from "./menu.js";
+import { receiveMail, resetMarket, setMarketReader } from "./market.js";
 import { setNavigator, type Screen } from "./nav.js";
 import { PLACES } from "./places.js";
 import { showHuntTab } from "./hunt-bag.js";
@@ -38,7 +39,7 @@ import { setupTips } from "./tips.js";
 import { equipPiece } from "./gear.js";
 import { followGearDrag } from "./gear-drag.js";
 import { enterScreen, popIn } from "./transitions.js";
-import { openDialog, say, send, TITLE, type After } from "./ui.js";
+import { forgetNews, openDialog, say, sayNews, send, TITLE, type After } from "./ui.js";
 import { createVillage, roomOf } from "./village.js";
 import { createVillageScreen, phasesOf, type VillageScreen } from "./village-screen.js";
 import { busyAt, resetCount, tickWork } from "./workshop.js";
@@ -200,6 +201,8 @@ function forgetAccount(): void {
   resetForge();
   resetShop();
   resetRanking();
+  resetMarket();
+  forgetNews();
   for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
 }
 
@@ -225,7 +228,18 @@ function backToChiefs(before: GameView): void {
   if (store.report?.losses) say(`O time perdeu para ${MONSTERS[boss]}. A invocação não foi gasta.`, "bad");
 }
 
+/** O aviso do mercado, em qualquer tela. Com um quadro aberto ele espera fechar: atrás do quadro ninguém leria. */
+function tellNews(text: string): void {
+  const tell = (): void => {
+    if (store.view) sayNews(text);
+  };
+  const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+  if (dialog) dialog.addEventListener("close", tell, { once: true });
+  else tell();
+}
+
 function render(): void {
+  const news = receiveMail(store.mail); // antes do desenho: o mercado aberto já pede as linhas novas
   const page = pageOf(store.status);
   const before = lastView;
   lastView = store.view;
@@ -247,6 +261,7 @@ function render(): void {
   else if (page === "game" && screen === "battle" && leftChief(before, store.view)) backToChiefs(before!);
   else if (page === "game") renderGame();
   followPage(page);
+  if (news) tellNews(news);
 }
 
 // ---------- ações ----------
@@ -334,6 +349,7 @@ const updateChest = setupChest(store);
 setupLoot(store);
 setNavigator(openScreen);
 setRankingReader(readRanking);
+setMarketReader({ index: readMarket, book: readMarketBook, mine: readMarketMine });
 onAction(byId("panel"), (action, data, keyboard) => void handlePanel(action, data, keyboard));
 for (const id of ["menu", "group", "live", "battle"]) onAction(byId(id), (action, data) => void handleGame(action, data));
 byId("game").addEventListener("input", readField);

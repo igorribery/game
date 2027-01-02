@@ -13,6 +13,7 @@ const PATHS: Readonly<Record<Screen, string>> = {
   temple: "/construcoes",
   bosses: "/chefes",
   shop: "/loja",
+  market: "/mercado",
   ranking: "/ranking",
 };
 

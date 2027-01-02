@@ -73,3 +73,45 @@ CREATE TABLE IF NOT EXISTS games (
   created_at TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Mercado: ofertas abertas. O item ou o ouro já saiu do jogo do dono.
+CREATE TABLE IF NOT EXISTS market_offers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name       TEXT,               -- nulo: anônima
+  side       TEXT    NOT NULL,   -- 'sell' ou 'buy'
+  good       TEXT    NOT NULL,   -- GoodId de shared/market.ts
+  price      INTEGER NOT NULL,   -- ouro por unidade
+  count      INTEGER NOT NULL,   -- quantas eram na criação
+  left       INTEGER NOT NULL,
+  ends_at    INTEGER NOT NULL    -- ms
+);
+CREATE INDEX IF NOT EXISTS idx_market_book ON market_offers(good, side, price, id);
+CREATE INDEX IF NOT EXISTS idx_market_owner ON market_offers(user_id);
+CREATE INDEX IF NOT EXISTS idx_market_ends ON market_offers(ends_at);
+
+-- Entregas à espera do dono: entram no jogo dele na próxima conversa com o servidor.
+CREATE TABLE IF NOT EXISTS market_mail (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  what    TEXT    NOT NULL,      -- 'sold', 'bought' ou 'expired'
+  good    TEXT    NOT NULL,
+  count   INTEGER NOT NULL,
+  gold    INTEGER NOT NULL       -- maior que zero: entrega ouro, e não o item
+);
+CREATE INDEX IF NOT EXISTS idx_market_mail ON market_mail(user_id);
+
+-- Histórico dos últimos 30 dias: uma linha para cada lado da troca.
+CREATE TABLE IF NOT EXISTS market_log (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  side    TEXT    NOT NULL,
+  what    TEXT    NOT NULL,      -- 'traded', 'cancelled' ou 'expired'
+  good    TEXT    NOT NULL,
+  price   INTEGER NOT NULL,
+  count   INTEGER NOT NULL,
+  at      INTEGER NOT NULL       -- ms
+);
+CREATE INDEX IF NOT EXISTS idx_market_log_good ON market_log(good, at);
+CREATE INDEX IF NOT EXISTS idx_market_log_owner ON market_log(user_id, at);
+CREATE INDEX IF NOT EXISTS idx_market_log_at ON market_log(at);

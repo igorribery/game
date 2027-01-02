@@ -914,3 +914,71 @@ body[data-page=login] .top{display:none}
   .ranks li{grid-template-columns:38px 36px minmax(0,1fr) auto 38px;gap:8px;padding-inline:4px 8px}.ranks img{width:36px;height:36px}
   .ranks .bar{grid-column:3/5;grid-row:2;height:5px}.ranks .level{grid-column:5}
 }
+
+/* Mercado: a lista de itens de um lado; o livro e o quadro de negócio do outro. Só as listas rolam. */
+.market{grid-template:"tabs tabs" auto "goods book" minmax(0,1fr) "goods deal" auto/minmax(290px,1fr) minmax(0,2.1fr)}
+.market-tabs{position:relative;grid-area:tabs}
+.goods-box{grid-area:goods}.book{grid-area:book}.deal{grid-area:deal}.deal:empty{display:none}
+.market.ledger{grid-template:"tabs" auto "list" minmax(0,1fr)/minmax(0,1fr)}.market.ledger>.box{grid-area:list}
+.goods-box>header,.goods-filters{display:grid;gap:8px}.goods-box>header{padding-block:8px;justify-content:stretch}
+.goods-box .find{width:100%}.goods-filters select.btn{flex:1;max-width:none}
+.market .again{justify-content:center}
+.market .fill>.tags{flex:none;padding:6px 8px;text-align:center}
+.goods{flex:1;min-height:0;display:grid;align-content:start;gap:3px;padding:8px;overflow-y:auto}
+.goods .btn{--ic:34px;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;width:100%;height:auto;min-height:44px;padding:3px 8px;background:var(--slot);border-color:#0000;border-radius:var(--r2);text-align:left;font-weight:400}
+.goods .btn>:is(.mat,.flask){width:34px;height:34px}
+.goods .btn[aria-pressed=true]{background:#e8edf5}
+.goods .what>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.goods .what small{color:var(--mut)}.goods [aria-pressed=true] .what small{color:#3d4757}
+.goods [aria-pressed=true] .tag{background:#0000;border-color:#3d475766}
+.book>header{justify-content:flex-start;gap:10px;min-height:52px}.book>header:empty,.book-facts:has(>:first-child:empty){display:none}
+.book>header .slot{--s:44px;--ic:40px}.picture{flex:none;line-height:0}.picture>:is(.mat,.flask){width:40px;height:40px}
+.book h2{overflow-wrap:anywhere}.book .late{margin-left:auto}
+.book-facts{flex:none;display:grid;gap:8px;padding:8px 12px}
+.book .supply-stats>div{padding:4px}.book .supply-stats b{font-size:18px}
+.book-facts>.row:empty{display:none}.book-facts select.btn{max-width:210px}
+.book-offers{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 12px 10px}
+.offers-list{flex:1 1 0;min-height:0;overflow-y:auto;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2)}
+.offers-table,.ledger-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.offers-table{table-layout:fixed}
+.offers-table th,.ledger-table th{position:sticky;top:0;z-index:1;padding:5px 10px;background:#232b39;color:var(--mut);font-size:12px;text-align:right}
+.offers-table th:first-child{color:var(--title);font-size:14px}.offers-table :is(th,td):first-child,.ledger-table :is(th,td):nth-child(-n+2){text-align:left}
+.offers-table th:nth-child(2){width:84px}.offers-table th:nth-child(3){width:170px}.offers-table th:nth-child(4){width:120px}.offers-table th:nth-child(5){width:116px}
+.offers-table td,.ledger-table td{padding:3px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.offers-table td:first-child{overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.offers-table td:nth-child(3){color:var(--title);font-weight:700}
+.offers-table tbody tr{height:calc(var(--bs) + 7px)}
+.offers-table .mine{background:#43351d}
+.offers-table td.none{text-align:center;color:var(--mut);font-size:15px;font-weight:400}
+.deal>.in{flex:none;overflow:visible;gap:10px}.deal .field{display:inline-flex;align-items:center;gap:8px}.deal .price{width:150px;font-size:16px;font-weight:700}.deal .count{width:84px}
+.deal .sums{gap:4px 20px}.sums b{font-size:20px;color:var(--title);font-variant-numeric:tabular-nums}
+.deal [data-key=deal-go]{min-width:180px}
+.deal .progress{width:100%}
+.check{display:inline-grid;place-items:center;width:16px;height:16px;border:1.5px solid;border-radius:4px;font:700 12px/1 sans-serif}
+.ledger .box>header{justify-content:flex-start}.ledger .kept{margin-left:auto}
+.ledger .fill>.in{padding-top:0}
+.ledger-table td{padding-block:5px}
+.ledger-table .item{--ic:34px;display:flex;align-items:center;gap:10px}.ledger-table .item>:is(.mat,.flask){flex:none;width:34px;height:34px}
+/* tela baixa: os números do item ficam em uma linha, e sobra altura para as ofertas */
+@media(max-height:820px) and (min-width:1100px){
+  .book>header{min-height:44px}.book>header .slot{--s:38px;--ic:34px}.picture>:is(.mat,.flask){width:34px;height:34px}
+  .book-facts{gap:6px;padding-block:6px}.book .supply-stats>div{display:flex;justify-content:center;align-items:baseline;gap:6px;padding:2px}.book .supply-stats b{font-size:16px}
+  .book-offers{gap:6px;padding-bottom:8px}.deal>.in{gap:7px;padding-block:8px}
+}
+@media(max-width:1099px){
+  .goods{flex:none;max-height:56dvh}.offers-list{flex:none;max-height:300px}
+  .book-facts{padding-inline:10px}.book-offers{padding-inline:10px}
+  .deal [data-key=deal-go]{flex:1 1 100%}
+  .market .rail .btn,.market .stepper :is(.btn,.count){height:40px}.market .stepper .btn{width:40px}
+}
+@media(max-width:699px){
+  .offers-table :is(th,td):nth-child(4){width:0;padding:0;overflow:hidden;font-size:0}
+  .offers-table th,.offers-table td{padding-inline:6px}
+  .offers-table th:nth-child(2){width:62px}.offers-table th:nth-child(3){width:84px}.offers-table th:nth-child(5){width:96px}
+  .offers-table td:nth-child(3) .tag{display:table;margin-left:auto}
+  .deal .field:has(.price){flex:1 1 100%}.deal .price{flex:1;min-width:0}
+  .ledger-table,.ledger-table tbody{display:block}.ledger-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ledger-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;padding:8px;background:var(--slot);border-radius:var(--r2)}
+  .ledger-table td{padding:0;border:0;text-align:left;white-space:normal}.ledger-table td:first-child{grid-column:1/-1}
+  .ledger-table td:not(:first-child,[data-head="Ação"])::before{content:attr(data-head);display:block;color:var(--mut);font-size:12px}
+  .ledger .kept{margin-left:0}
+}

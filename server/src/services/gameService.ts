@@ -6,6 +6,7 @@ import { upgrade } from "../../../shared/upgrade.js";
 import { toView, type GameResponse } from "../../../shared/view.js";
 import { getDb } from "../db/database.js";
 import { HttpError } from "../utils/errors.js";
+import { collectMail } from "./marketService.js";
 
 const REMEMBERED_REQUESTS = 50;
 const MAX_SEED = 2 ** 32;
@@ -15,6 +16,8 @@ let clock: () => number = Date.now;
 export function setClock(fn: () => number): void {
   clock = fn;
 }
+/** A hora do servidor. */
+export const now = (): number => clock();
 
 function load(userId: number): GameState | null {
   const row = getDb().prepare("SELECT state_json FROM games WHERE user_id = ?").get(userId) as { state_json: string } | undefined;
@@ -56,9 +59,9 @@ export function readGame(userId: number): GameResponse {
     const now = clock();
     const state = load(userId);
     if (!state) return { ok: true, now, game: null };
-    const report = advance(state, now);
+    const report = advance(state, now), mail = collectMail(userId, state, now);
     save(userId, state);
-    return { ok: true, now, game: toView(state), report };
+    return { ok: true, now, game: toView(state), report, ...(mail.length && { mail }) };
   });
 }
 
@@ -83,7 +86,7 @@ export function withGame<T>(userId: number, requestId: string, action: (state: G
     const now = clock();
     const state = load(userId);
     if (!state) throw new RuleError("start", "Escolha quem governa o reino.");
-    const report = advance(state, now);
+    const report = advance(state, now), mail = collectMail(userId, state, now);
     const crowned = Boolean(state.ruler);
     let result: T | undefined;
     if (!state.requests.includes(requestId)) {
@@ -92,6 +95,6 @@ export function withGame<T>(userId: number, requestId: string, action: (state: G
     }
     if (!crowned && state.ruler) assertNameFree(userId, state.ruler.name);
     save(userId, state);
-    return { ok: true, now, game: toView(state), result, report };
+    return { ok: true, now, game: toView(state), result, report, ...(mail.length && { mail }) };
   });
 }

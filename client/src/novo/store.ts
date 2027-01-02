@@ -1,4 +1,5 @@
 // Conversa com o servidor: sincroniza, repete o que se perdeu e avisa a tela.
+import type { Mail } from "../../../shared/market.js";
 import type { Report } from "../../../shared/state.js";
 import type { GameResponse, GameView } from "../../../shared/view.js";
 
@@ -22,6 +23,8 @@ export interface Store {
   readonly status: Status;
   /** O que aconteceu desde a resposta anterior. Nulo quando não houve resposta. */
   readonly report: Report | null;
+  /** O que o mercado entregou desde a resposta anterior. Nulo quando não chegou nada. */
+  readonly mail: Mail[] | null;
   /** Relógio do servidor, em ms. */
   now(): number;
   subscribe(fn: () => void): () => void;
@@ -49,6 +52,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
   let view: GameView | null = null;
   let status: Status = "loading";
   let report: Report | null = null;
+  let mail: Mail[] | null = null;
   let pending: Job | null = null;
   let running: Promise<void> | null = null;
   let timer: unknown = null;
@@ -65,13 +69,14 @@ export function createStore(api: GameApi, clock: Clock): Store {
     view = answer.game;
     skew = answer.now - Date.now();
     report = answer.report ?? null;
+    mail = answer.mail ?? null;
     status = "ready";
     failures = 0;
     schedule(SYNC_MS);
   }
 
   function fail(err: unknown, job: Job | null): void {
-    report = null;
+    report = mail = null;
     if (statusOf(err) === 401) return leave(err);
     if (job && !isTemporary(statusOf(err))) {
       pending = null;
@@ -88,7 +93,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
     session++;
     clock.clearTimeout(timer);
     const lost = pending;
-    pending = running = view = report = null;
+    pending = running = view = report = mail = null;
     status = "signedOut";
     lost?.reject(reason);
   }
@@ -120,6 +125,7 @@ export function createStore(api: GameApi, clock: Clock): Store {
     get view() { return view; },
     get status() { return status; },
     get report() { return report; },
+    get mail() { return mail; },
     now: () => Date.now() + skew,
     subscribe(fn) {
       listeners.add(fn);

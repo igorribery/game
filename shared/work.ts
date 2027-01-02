@@ -2,6 +2,7 @@
 import { mob } from "./balance.js";
 import { bonusOf } from "./buildings.js";
 import { FIRST_CRAFT_RANK, LEVEL_GOLD, PIECES, placeOf, rankOf, TIERS, type Kind, type Tier } from "./catalog.js";
+import { FLOORS, HUNT_TYPES, HUNTS, powerOn } from "./dungeons.js";
 import { MATERIALS, materialsOf, type MaterialId } from "./materials.js";
 import { isPotion, POTIONS } from "./potions.js";
 import { step } from "./rng.js";
@@ -12,6 +13,10 @@ export const MAX_COUNT = 999;
 export const LOT_DOSES = 10;
 export const FLOORS_PER_GRADE = 10;
 export const HORN_FROM_GRADE = 9;
+/** Grau de elixir que protege contra monstros desta força: um a cada dez. */
+export const gradeFor = (power: number): number => Math.ceil(power / FLOORS_PER_GRADE);
+/** O maior grau que alguma masmorra pede. */
+export const MAX_GRADE = Math.max(...HUNTS.filter(({ type }) => HUNT_TYPES[type].heavyAir).map((def) => gradeFor(powerOn(def, FLOORS))));
 /** Muco ou pó de um lote. Depois do grau `flatTo`, cada grau pede `perGrade` a mais. */
 const LOT_MATERIAL = { base: 5, flatTo: 2, perGrade: 1 };
 /** Pontos de um lote, vezes o grau: a skill acompanha a subida do time. */

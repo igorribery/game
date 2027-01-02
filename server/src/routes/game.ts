@@ -11,11 +11,12 @@ import { openChests, openWandChest } from "../../../shared/chests.js";
 import { cancelOrder, forge, order } from "../../../shared/work.js";
 import { requireAuth } from "../middleware/auth.js";
 import { readGame, startGame, withGame } from "../services/gameService.js";
+import { acceptOffer, placeOffer, withdrawOffer } from "../services/marketService.js";
 import { asyncHandler, HttpError } from "../utils/errors.js";
 
 // Os campos chegam sem confiança: cada regra em shared/ confere o que recebe.
 type Body = Record<string, any>;
-type Action = (state: GameState, body: Body, now: number) => unknown;
+type Action = (state: GameState, body: Body, now: number, userId: number) => unknown;
 
 const actions: Record<string, Action> = {
   ruler: (state, { look, name }) => crown(state, look, name),
@@ -62,6 +63,9 @@ const actions: Record<string, Action> = {
   chest: (state) => {
     state.chest = null;
   },
+  offer: (state, body, now, userId) => placeOffer(userId, state, body, now),
+  accept: (state, body, now, userId) => acceptOffer(userId, state, body, now),
+  withdraw: (state, body, now, userId) => withdrawOffer(userId, state, body, now),
 };
 
 function assertConfirmed(confirm: unknown): void {
@@ -70,9 +74,9 @@ function assertConfirmed(confirm: unknown): void {
 
 /** Exige `confirm: true` para gastar peças valiosas. */
 function confirmed(action: Action): Action {
-  return (state, body, now) => {
+  return (state, body, now, userId) => {
     if (body.tier >= CONFIRM_TIER || body.plus > 0) assertConfirmed(body.confirm);
-    return action(state, body, now);
+    return action(state, body, now, userId);
   };
 }
 
@@ -96,7 +100,7 @@ router.post("/start", asyncHandler(async (req, res) => {
 
 for (const [name, action] of Object.entries(actions)) {
   router.post(`/${name}`, asyncHandler(async (req, res) => {
-    res.json(withGame(req.user!.id, requestIdOf(req), (state, now) => action(state, req.body, now)));
+    res.json(withGame(req.user!.id, requestIdOf(req), (state, now) => action(state, req.body, now, req.user!.id)));
   }));
 }
 

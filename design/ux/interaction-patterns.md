@@ -66,3 +66,16 @@ Cartões em fila (ordem dos heróis na Caçada): arrastar um sobre o outro troca
 - Lugar, retrato, nome do rei ou da rainha com a vocação embaixo, barra até o próximo nível e nível. É só para ler: não é um botão.
 - A linha do jogador tem fundo dourado e a etiqueta "Você". Os três primeiros têm cor de medalha, sempre com o número.
 - Fora das linhas mostradas, a dele aparece no fim, separada por um tracejado.
+
+## Linha de item
+- **Onde:** `goodsList` em `client/src/novo/market-goods.ts` e `.goods` em `novo.css`. Para escolher entre muitos itens, mesmo os que o jogador não tem; para o que está guardado, use o espaço de peça.
+- Desenho, nome, nível embaixo (só em peças) e, quando há, a etiqueta com a contagem. É um `toggle`: a escolhida fica clara.
+- Uma peça tem uma linha só: a raridade e o refino se escolhem no quadro ao lado.
+- No máximo 100 linhas de cada vez, com a etiqueta "Mostrando 100 de 486". Escolher leva o foco do teclado ao nome do item, no quadro ao lado.
+
+## Tabela de ofertas
+- **Onde:** `offersTable` em `client/src/novo/market-book.ts` e `.offers-table` em `novo.css`. Tabela de verdade, com o título da lista no cabeçalho da primeira coluna, que fica preso no alto.
+- Só o botão da linha é clicável, e ele escolhe: nada é gasto até o botão principal do quadro de negócio. O nome dele para o leitor de tela diz tudo: "Comprar de Morgana, 500 a 12 de ouro cada".
+- A linha do jogador tem fundo dourado e a etiqueta "Sua", sem botão. Preço longe da média tem seta e número, nunca só cor.
+- Lista vazia diz "Ninguém vendendo" no lugar das linhas, e o cabeçalho continua.
+- Abaixo de 700 pontos a coluna Total some: ela aparece ao escolher a oferta.
