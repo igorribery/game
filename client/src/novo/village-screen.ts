@@ -8,7 +8,7 @@ import { byId, onAction, paint } from "./dom.js";
 import { art } from "./icons.js";
 import { Painter, type SizeFor } from "./painter.js";
 import { PLACES } from "./places.js";
-import { cellOf, fileOf, sheetOf } from "./sheets.js";
+import { cellOf, sceneFileOf, sheetOf } from "./sheets.js";
 import { PLACE_IDS, samePhases, type Phases, type PlaceId, type Village } from "./village.js";
 import { busyAt } from "./workshop.js";
 import { COVERS, LIGHTS, MAP, NIGHT_LIGHTS, PLACE_SPOTS, SPARKLES, TRAINING_SPOTS, type Box } from "./village-data.js";
@@ -211,7 +211,7 @@ export function createVillageScreen(village: Village, calm: boolean, open: (plac
   function drawTrainee(cls: ClassId, x: number, y: number, turn: number, flip: boolean): void {
     const time = (now + turn * 0.37) % DRILL.every;
     const pose = calm ? cellOf("idle", 0) : time < DRILL.blow ? cellOf("blow", time / DRILL.blow) : cellOf("idle", time);
-    painter.cel(fileOf(cls), sheetOf(cls), pose, x, y, { flip, shadow: HERO_SHADOW });
+    painter.cel(sceneFileOf(cls), sheetOf(cls), pose, x, y, { flip, shadow: HERO_SHADOW });
   }
 
   function drawPeople(left: number, top: number, above: number, below: number): void {

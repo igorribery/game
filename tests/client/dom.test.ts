@@ -292,6 +292,15 @@ test("the analyzer shows each hero's own xp per hour and time to the next level"
   assert.match(analyzer(toView(state)), /<img src="\/assets\/novo\/warrior\.jpg" alt="">Guerreiro <small>24<\/small><\/th><td>4\.200 <small>100%<\/small><\/td><td>12\.800<\/td><td>25\.600<\/td><td><small>falta 25\.400<\/small> 59 min</);
 });
 
+test("a hero who left the team stays in the analyzer, and the total counts everyone", () => {
+  const state = newGame("warrior", 0, 1);
+  state.heroes.push(newGame("mage", 0, 1).heroes[0]);
+  state.tally = { seconds: 3600, kills: 0, gold: 0, xp: 0, damage: { warrior: 100, mage: 300 }, heroes: { warrior: { seconds: 3600, xp: 1000 }, mage: { seconds: 1800, xp: 2000 } }, items: emptyItems(), materials: {}, keys: 0 };
+  const html = analyzer(toView(state));
+  assert.match(html, /Mago <small>1<\/small><\/th><td>300 <small>75%<\/small><\/td><td>2\.000<\/td><td>4\.000<\/td><td><small>Fora do time<\/small>/);
+  assert.match(html, /<dt>XP<\/dt><dd>3\.000/);
+});
+
 test("the loot list opens with the gold and draws the boss key in the dungeon's color", () => {
   const state = newGame("warrior", 0, 1);
   state.tally = { seconds: 60, kills: 1, gold: 1234.7, xp: 0, damage: {}, items: emptyItems(), materials: {}, keys: 2 };
@@ -826,7 +835,7 @@ test("with the team in the village the hunt shows the dungeon entrance instead o
   const view = toView(state);
   assert.equal(huntControls(view), "");
   assert.match(gateScene(view), /Porão[\s\S]*Andar 1 de 10[\s\S]*data-do="return"[\s\S]*data-do="change"[\s\S]*data-do="train"/);
-  assert.match(gateScene(view), /luta\/rat\.webp/);
+  assert.match(gateScene(view), /luta\/menu\/rat\.webp/);
 });
 
 test("an empty inventory draws the depot, on the pieces tab and on the materials tab", async () => {

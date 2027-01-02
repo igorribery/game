@@ -69,7 +69,7 @@ function storedGrid(view: GameView): string {
     return emptyState(filter.cls || filter.place ? "Nenhuma peça com esse filtro" : "Nenhuma peça guardada");
   }
   const isChosen = (kind: number, tier: Tier, plus = 0): boolean => chosen !== null && "kind" in chosen && chosen.kind === kind && chosen.tier === tier && (chosen.plus ?? 0) === plus;
-  return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${others}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus)).join("")}</div>`;
+  return `<div class="grid" data-scroll="stored-${filter.cls}-${filter.place}">${others}${stacks.map(({ kind, tier, owned, plus }) => stackSlot(kind, tier, owned, isChosen(kind, tier, plus), "pick", plus, at === "heroes")).join("")}</div>`;
 }
 
 /** Outra conta começa sem filtro e sem escolha. */

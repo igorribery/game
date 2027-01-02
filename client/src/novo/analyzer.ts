@@ -1,16 +1,12 @@
-// Analisador da caçada: quanto ela rende por hora e o que caiu desde a entrada na masmorra, com o valor de venda na Loja.
-import { bonusOf } from "../../../shared/buildings.js";
-import { xpBoost } from "../../../shared/potions.js";
-import type { Hero } from "../../../shared/state.js";
-import { earlyXp, xpToNext } from "../../../shared/balance.js";
-import { CLASSES, PIECES, type Kind, type Tier } from "../../../shared/catalog.js";
+// Analisador da caçada: quanto ela rende por hora e o que caiu, com o valor de venda na Loja.
+import { xpToNext } from "../../../shared/balance.js";
+import { CLASS_IDS, CLASSES, PIECES, type ClassId, type Kind, type Tier } from "../../../shared/catalog.js";
 import { huntById } from "../../../shared/dungeons.js";
 import { MATERIALS, type MaterialId } from "../../../shared/materials.js";
 import { lootValue, materialPrice, piecePrice } from "../../../shared/prices.js";
 import type { GameView } from "../../../shared/view.js";
 import { duration, shares, whole } from "./format.js";
 import { art, keyIcon } from "./icons.js";
-import { teamOf } from "./live.js";
 import { itemIcon } from "./slots.js";
 import { materialIcon, portrait, tierName, emptyState, button } from "./ui.js";
 
@@ -33,24 +29,28 @@ function dropped({ tally, hunt }: GameView): string {
   return gold + keys + chests + pieces.join("") + materials.join("") || "<li>Nada caiu ainda.</li>";
 }
 
-/**
- * Dano, XP ganha, XP/h e tempo até o próximo nível de cada herói. O analisador guarda a média do time; a parte de cada um
- * é a média vezes o bônus de XP dele (o do nível, antes do 16, o da poção e o das Masmorras) sobre o bônus médio.
- */
-const ownXp = (view: GameView, { level, buffs }: Hero): number => earlyXp(level) * xpBoost(buffs, bonusOf(view, "gate"));
+/** Quem está no time, na ordem da fila, e depois quem já lutou nesta contagem e saiu. */
+function counted({ team, tally }: GameView): ClassId[] {
+  const left = CLASS_IDS.filter((cls) => !team.includes(cls) && (tally?.heroes?.[cls] || tally?.damage?.[cls]));
+  return [...team, ...left];
+}
+/** Uma contagem de antes da parte de cada herói só tem a média do time. */
+const shareOf = ({ tally, team }: GameView, cls: ClassId): { seconds: number; xp: number } =>
+  tally?.heroes?.[cls] ?? (tally && !tally.heroes && team.includes(cls) ? { seconds: tally.seconds, xp: tally.xp } : { seconds: 0, xp: 0 });
+const teamXp = (view: GameView): number => counted(view).reduce((sum, cls) => sum + shareOf(view, cls).xp, 0);
+
+/** Dano, XP ganha, XP/h e tempo até o próximo nível de cada herói. O ritmo conta só o tempo em que ele lutou. */
 function perHero(view: GameView): string {
-  const team = teamOf(view);
-  const boost = team.reduce((sum, hero) => sum + ownXp(view, hero), 0) / team.length;
-  const seconds = view.tally?.seconds ?? 0;
-  const damageOf = (cls: (typeof team)[number]["cls"]): number => view.tally?.damage?.[cls] ?? 0;
-  const parts = shares(team.map(({ cls }) => damageOf(cls)));
-  const rows = team.map((hero, i) => {
-    const { cls, level, xp } = hero;
-    const gained = ((view.tally?.xp ?? 0) * ownXp(view, hero)) / boost;
+  const all = counted(view);
+  const damageOf = (cls: ClassId): number => view.tally?.damage?.[cls] ?? 0;
+  const parts = shares(all.map(damageOf));
+  const rows = all.map((cls, i) => {
+    const { level, xp } = view.heroes.find((hero) => hero.cls === cls)!;
+    const { seconds, xp: gained } = shareOf(view, cls);
     const rate = seconds ? gained / seconds : 0;
     const left = xpToNext(level) - xp;
-    const eta = rate ? duration(Math.ceil(left / rate)) : "—";
-    return `<tr><th scope="row">${portrait(cls)}${CLASSES[cls].name} <small>${level}</small></th><td>${whole(Math.round(damageOf(cls)))} <small>${parts[i]}%</small></td><td>${whole(Math.round(gained))}</td><td>${whole(Math.round(rate * 3600))}</td><td><small>falta ${whole(Math.ceil(left))}</small> ${eta}</td></tr>`;
+    const next = view.team.includes(cls) ? `<small>falta ${whole(Math.ceil(left))}</small> ${rate ? duration(Math.ceil(left / rate)) : "—"}` : "<small>Fora do time</small>";
+    return `<tr><th scope="row">${portrait(cls)}${CLASSES[cls].name} <small>${level}</small></th><td>${whole(Math.round(damageOf(cls)))} <small>${parts[i]}%</small></td><td>${whole(Math.round(gained))}</td><td>${whole(Math.round(rate * 3600))}</td><td>${next}</td></tr>`;
   });
   return `<table class="hero-rates"><thead><tr><th scope="col">Herói</th><th scope="col">Dano</th><th scope="col">XP ganha</th><th scope="col">XP/h</th><th scope="col">Próximo nível</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 }
@@ -62,7 +62,7 @@ export function analyzer(view: GameView): string {
   const box = (label: string, total: number, tip = ""): string => row(label, whole(total), whole(seconds ? Math.round((total * 3600) / seconds) : 0), tip);
   if (view.activity !== "dungeon") return `<header><h2>Analisador da caçada</h2></header>${emptyState("Sem caçada agora")}`;
   return `<header><h2>Analisador da caçada</h2>${button("Zerar", "tally", "tally", { size: "small", attrs: 'title="Recomeçar a contagem"' })}</header>
-    <dl class="rates">${row("Tempo", duration(seconds))}${box("Abates", tally?.kills ?? 0)}${box("XP", (tally?.xp ?? 0) * view.team.length, "XP somada dos heróis do time")}${box("Ouro", gold)}${box("Loot", loot, "O que caiu, pelo preço de venda na Loja. O que está nos baús fechados não conta.")}${box("Total", gold + loot, "Ouro mais loot")}</dl>
+    <dl class="rates">${row("Tempo", duration(seconds))}${box("Abates", tally?.kills ?? 0)}${box("XP", teamXp(view), "XP somada de todos que lutaram")}${box("Ouro", gold)}${box("Loot", loot, "O que caiu, pelo preço de venda na Loja. O que está nos baús fechados não conta.")}${box("Total", gold + loot, "Ouro mais loot")}</dl>
     ${perHero(view)}
     <h3>Itens que caíram</h3><ul class="tally-loot" data-key="loot" tabindex="0" aria-label="Itens que caíram" data-scroll="loot">${dropped(view)}</ul>`;
 }

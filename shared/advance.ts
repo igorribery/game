@@ -1,7 +1,7 @@
 // Passagem do tempo: joga luta por luta, ou treina, e o rei trabalha, até agora. A conta é a mesma com o jogo aberto ou fechado.
 import { ROLES, worthOf } from "./waves.js";
 import { earlyXp, mob, skillCost, xpShare, xpToNext } from "./balance.js";
-import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
+import { BOSS_DROPS, HUNT_DROPS, kindOf, slotsOf, TIERS, type ClassId, type Kind, type Rank, type SkillId, type Tier } from "./catalog.js";
 import { DIFFICULTIES, ELEMENT_BOSSES, LORD, oddsOf, paysInFull, pieceRank, prizeOf, type BossId, type Difficulty } from "./bosses.js";
 import { benchLimit, benchXpAt, bonusOf, cents } from "./buildings.js";
 import { bossEssence, FLOORS, foeOf, GOLDEN_RATE, HUNT_TYPES, huntById, lineupOf, powerOn, countsForBosses, rankIn, type HuntDef, wingAt } from "./dungeons.js";
@@ -49,6 +49,13 @@ export const newReport = (floor: number): Report => ({
 function tallyOf(state: GameState): Tally {
   if (!state.tally?.damage) state.tally = { seconds: 0, kills: 0, gold: 0, xp: 0, damage: {}, items: emptyItems(), materials: {}, keys: 0 };
   return state.tally;
+}
+
+/** A parte de um herói na contagem. Na que já corria antes de ela existir, ele começa com a média do time. */
+function shareOf(state: GameState, cls: ClassId): { seconds: number; xp: number } {
+  const tally = tallyOf(state);
+  tally.heroes ??= Object.fromEntries(state.team.map((one) => [one, { seconds: tally.seconds, xp: tally.xp }]));
+  return (tally.heroes[cls] ??= { seconds: 0, xp: 0 });
 }
 
 export function advance(state: GameState, now: number): Report {
@@ -114,6 +121,7 @@ function playFight(state: GameState, end: number, report: Report): boolean {
 
   state.seed = step(state.seed).seed;
   state.clock = finishedAt;
+  for (const cls of state.team) shareOf(state, cls).seconds += result.seconds;
   tallyOf(state).seconds += result.seconds;
   const { damage } = tallyOf(state);
   state.team.forEach((cls, i) => { damage[cls] = (damage[cls] ?? 0) + result.damage[i]; });
@@ -156,6 +164,7 @@ function grantXp(state: GameState, xp: number, report: Report): void {
   for (const hero of state.heroes) {
     if (!state.team.includes(hero.cls)) continue;
     const gained = share * earlyXp(hero.level) * xpBoost(hero.buffs, building);
+    shareOf(state, hero.cls).xp += gained;
     tallyOf(state).xp += gained / state.team.length;
     raise(hero, gained, Infinity, report);
   }

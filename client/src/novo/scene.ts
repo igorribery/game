@@ -14,7 +14,7 @@ import { colorsOf, createMagic, GOLD, HEALING, paletteOf, TINTS, type Palette, t
 import { blend, moveGauge, newBody, newGauge, place, remember, settle, stretchOfBlow, wobble, type Body, type Gauge, type Stretch } from "./motion.js";
 import { createPool } from "./pool.js";
 import { Painter, SCALE, VIEW_HEIGHT } from "./painter.js";
-import { cellOf, chantAt, fileOf, HERO_TOP, RAISED, sheetOf, sizeOf, STRIKE } from "./sheets.js";
+import { cellOf, chantAt, sceneFileOf, HERO_TOP, RAISED, sheetOf, sizeOf, STRIKE } from "./sheets.js";
 import { LAYERS, STAGE_WIDTH, marksOf, type Mark } from "./stages.js";
 import { itemArt } from "./slots.js";
 import { airOf } from "./scenery.js";
@@ -401,7 +401,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
   /** Quem caiu acompanha o grupo como um vulto, até o andar recomeçar. */
   function drawGhost(hero: HeroActor): void {
     const since = now - hero.fellAt;
-    const file = fileOf(hero.cls), sheet = sheetOf(hero.cls);
+    const file = sceneFileOf(hero.cls), sheet = sheetOf(hero.cls);
     if (since < FALL_SECONDS + 0.3) {
       painter.cel(file, sheet, cellOf("fall", since / FALL_SECONDS), onScreen(hero.x), hero.y, { alpha: 1 - Math.max(0, since - FALL_SECONDS) * 2 });
       return;
@@ -454,7 +454,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     if (hero.fallen) return drawGhost(hero);
     const since = now - hero.attackAt, hurt = now - hero.hurtAt;
     const sheet = sheetOf(hero.cls), x = onScreen(heroX(hero));
-    const file = fileOf(hero.cls);
+    const file = sceneFileOf(hero.cls);
     let cell: readonly [number, number], stretch = breathOf(hero.rank);
     if (since < hero.reach + RECOVER.hero) {
       cell = cellOf("blow", blowAt(since, hero.reach, RECOVER.hero, hero.raised));
@@ -492,7 +492,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
 
   function drawMob(mob: MobActor): void {
     const { ref } = mob;
-    const sheet = sheetOf(ref.sprite), size = mobSize(ref), file = fileOf(ref.sprite, ref.boss);
+    const sheet = sheetOf(ref.sprite), size = mobSize(ref), file = sceneFileOf(ref.sprite, ref.boss);
     const look = { scale: size, shadow: sheet.half * 2.2 * size, alpha: easeOutCubic(clamp01((now - mob.bornAt) / APPEAR_SECONDS)) };
     if (mob.diedAt !== null) {
       const since = now - mob.diedAt;
@@ -741,7 +741,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       placeBossBar();
     },
     prepare(mobs) {
-      for (const { sprite, boss } of mobs) painter.prepare(fileOf(sprite, boss));
+      for (const { sprite, boss } of mobs) painter.prepare(sceneFileOf(sprite, boss));
     },
     wave(nextHunt, mobs, fresh, march, late) {
       if (fresh || nextHunt !== hunt) {
@@ -766,7 +766,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
       pace = { hero: WAVE_DISTANCE / walking, mob: (spawn - goal - 50) / walking };
       const lefts = queueOf(mobs);
       mobs.forEach((ref, i) => {
-        painter.prepare(fileOf(ref.sprite, ref.boss));
+        painter.prepare(sceneFileOf(ref.sprite, ref.boss));
         if (ref.boss) Object.assign(bossGauge, newGauge());
         enter(ref, spawn + i * 66, i, isRanged(ref.role) ? goal + lefts[i] + halfOf(ref) : null);
       });

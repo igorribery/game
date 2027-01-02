@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CLASS_IDS, slotsOf } from "../../shared/catalog.js";
-import { huntById, stagesOn } from "../../shared/dungeons.js";
+import { huntById, HUNTS, stagesOn } from "../../shared/dungeons.js";
 import { ABILITIES, type AbilityId } from "../../shared/abilities.js";
-import { crown, fighters, newGame, newHunt, newRuler, nextHunt, newKingdom, nextRandom, RuleError, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, addHero, type Hunt } from "../../shared/state.js";
+import { crown, fighters, newGame, newHunt, newRuler, nextHunt, newKingdom, nextRandom, RuleError, setAbility, setFocus, setHunt, setOrder, setTeam, startTraining, addHero, emptyItems, type Hunt } from "../../shared/state.js";
 import { advance } from "../../shared/advance.js";
 
 const NOW = 1_000_000;
@@ -234,21 +234,41 @@ test("the analyzer counts since the group entered the dungeon", () => {
   assert.ok(s.tally!.seconds > 0 && s.tally!.kills === s.kills && s.tally!.gold === s.gold && s.tally!.xp > 0);
   setHunt(s, "rats", 1, true, NOW + 120_000);
   assert.ok(s.tally!.kills > 0, "changing floor or lock keeps the count");
+  const { kills } = s.tally!;
   startTraining(s, NOW + 121_000);
   setHunt(s, "rats", 1, false, NOW + 122_000);
+  assert.equal(s.tally!.kills, kills, "leaving and coming back keeps the count");
+});
+
+test("changing the team keeps the count, and what the hero who left did stays in it", () => {
+  // arrange
+  const state = start();
+  addHero(state, "mage");
+  advance(state, NOW + 10 * 60_000);
+  const before = structuredClone(state.tally!);
+  assert.ok(before.heroes!.warrior!.xp > 0 && before.damage.warrior! > 0);
+  // act
+  setTeam(state, ["mage"], NOW + 10 * 60_000);
+  advance(state, NOW + 20 * 60_000);
+  // assert
+  const { damage, heroes, seconds, kills } = state.tally!;
+  assert.deepEqual([damage.warrior, heroes!.warrior], [before.damage.warrior, before.heroes!.warrior]);
+  assert.ok(seconds > before.seconds && kills >= before.kills);
+  assert.ok(Math.abs(heroes!.mage!.seconds - (seconds - before.seconds)) < 1e-6, "the newcomer's pace counts only the time it fought");
+});
+
+test("another dungeon starts the count over", () => {
+  const s = start();
+  advance(s, NOW + 120_000);
+  startTraining(s, NOW + 121_000);
+  const other = HUNTS.find(({ id, level }) => id !== "rats" && level === 1)!;
+  setHunt(s, other.id, 1, false, NOW + 122_000);
   assert.equal(s.tally, undefined);
 });
 
-test("the hunt analyzer counts only the current session: leaving or changing the team starts it over", () => {
-  for (const end of [(state: ReturnType<typeof start>) => setTeam(state, ["mage"], NOW + 20_000), (state: ReturnType<typeof start>) => startTraining(state, NOW + 20_000)]) {
-    // arrange
-    const state = start();
-    addHero(state, "mage");
-    advance(state, NOW + 10 * 60_000);
-    assert.ok(state.tally!.seconds > 0);
-    // act
-    end(state);
-    // assert
-    assert.equal(state.tally, undefined);
-  }
+test("a count from before each hero's share starts from the team's average", () => {
+  const s = start();
+  s.tally = { seconds: 100, kills: 1, gold: 0, xp: 50, damage: { warrior: 10 }, items: emptyItems(), materials: {}, keys: 0 };
+  advance(s, NOW + 60_000);
+  assert.ok(Math.abs(s.tally!.heroes!.warrior!.seconds - s.tally!.seconds) < 1e-6 && Math.abs(s.tally!.heroes!.warrior!.xp - s.tally!.xp) < 1e-6);
 });

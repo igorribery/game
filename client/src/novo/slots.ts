@@ -34,8 +34,8 @@ export const stillSlot = (kind: Kind, tier: Tier, count?: number, plus = 0): str
 
 /** Peça guardada que pode ser escolhida. Sem nenhuma, fica apagada. */
 export const stackKey = (action: string, kind: Kind, tier: Tier, plus = 0): string => `${action}-${kind}-${tier}${plus ? `-${plus}` : ""}`;
-export const stackSlot = (kind: Kind, tier: Tier, owned: number, pressed: boolean, action: string, plus = 0): string =>
-  `<button class="slot${owned ? "" : " none"}" style="--c:${TIERS[tier].color}" aria-label="${slotLabel(kind, tier, owned, plus)}" data-item="${itemData(kind, tier, plus)}" aria-pressed="${pressed}"
+export const stackSlot = (kind: Kind, tier: Tier, owned: number, pressed: boolean, action: string, plus = 0, drags = false): string =>
+  `<button class="slot${owned ? "" : " none"}"${drags ? ' draggable="true"' : ""} style="--c:${TIERS[tier].color}" aria-label="${slotLabel(kind, tier, owned, plus)}" data-item="${itemData(kind, tier, plus)}" aria-pressed="${pressed}"
     data-key="${stackKey(action, kind, tier, plus)}" data-do="${action}" data-kind="${kind}" data-tier="${tier}"${plus ? ` data-plus="${plus}"` : ""}>${inside(kind, tier, owned, plus)}</button>`;
 
 /** Lugar vazio que só aparece, com o desenho da peça comum quase apagado. */
@@ -46,11 +46,11 @@ const twoHands = (cls: ClassId): string =>
   `<div class="slot two" title="A arma usa as duas mãos">${itemIcon(kindOf(slotAt(cls, "weapon")!, 0), 0)}</div>`;
 
 /** Um lugar do corpo do herói: a peça vestida, vazio ou ocupado pela arma de duas mãos. */
-export function wornSlot({ cls, gear }: Hero, place: Place, pressed: boolean): string {
+export function wornSlot({ cls, gear }: Hero, place: Place, pressed: boolean, drags = false): string {
   const slot = slotAt(cls, place);
   if (slot === null) return twoHands(cls);
   const worn: Worn | undefined = gear[slot];
   const label = worn ? slotLabel(worn.kind, worn.tier, undefined, worn.plus) : `${placeName(cls, placeOf(slot))}: vazio`;
-  return `<button class="slot${worn ? "" : " bare"}" ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" ${worn ? `data-item="${itemData(worn.kind, worn.tier, worn.plus)}"` : `title="${label}"`} aria-pressed="${pressed}"
+  return `<button class="slot${worn ? "" : " bare"}"${drags && worn ? ' draggable="true"' : ""} ${worn ? `style="--c:${TIERS[worn.tier].color}"` : ""} aria-label="${label}" ${worn ? `data-item="${itemData(worn.kind, worn.tier, worn.plus)}"` : `title="${label}"`} aria-pressed="${pressed}"
     data-key="worn-${cls}-${place}" data-do="worn" data-cls="${cls}" data-place="${place}">${worn ? inside(worn.kind, worn.tier, undefined, worn.plus) : itemIcon(kindOf(slot, 0), 0)}</button>`;
 }

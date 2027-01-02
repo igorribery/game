@@ -158,7 +158,7 @@ export interface Report {
   rested: boolean;
 }
 
-/** O que a caçada rendeu desde a entrada na masmorra, para o analisador. */
+/** O que a caçada rendeu, para o analisador. Trocar o time, sair e voltar não recomeçam a conta: só outra masmorra, um chefe ou o botão Zerar. */
 export interface Tally {
   /** Tempo lutando, com o jogo aberto ou fechado. */
   seconds: number;
@@ -166,8 +166,10 @@ export interface Tally {
   gold: number;
   /** XP média que cada herói do time recebeu. */
   xp: number;
-  /** Dano que cada herói deu. */
+  /** Dano que cada herói deu, também o de quem já saiu do time. */
   damage: Partial<Record<ClassId, number>>;
+  /** Tempo lutando e XP de cada herói, também de quem já saiu do time. Ausente em contagens antigas. */
+  heroes?: Partial<Record<ClassId, { seconds: number; xp: number }>>;
   items: number[][];
   materials: Partial<Record<MaterialId, number>>;
   keys: number;
@@ -533,7 +535,6 @@ const fromStart = ({ bench: _bench, repeat: _repeat, ...hunt }: Hunt): Hunt => (
 /** Recomeça o andar, sem perder a escolha de andar, a trava e a dose já bebida. Um boss em andamento é abandonado. */
 function restartFloor(state: GameState, now: number): void {
   state.clock = now;
-  delete state.tally; // o analisador conta só a sessão: o mesmo time, sem sair da masmorra
   state.hunt = { ...fromStart(state.hunt.summon?.back ?? state.hunt), wins: 0, need: BOSSES_TO_CLIMB, falls: 0, challenge: false };
   settleFight(state);
   drinkAll(state);
@@ -633,10 +634,7 @@ export function setTeam(state: GameState, team: ClassId[], now: number): void {
   if (state.activity !== "dungeon" || state.hunt.challenge) {
     state.team = order;
     restartFloor(state, now);
-  } else {
-    continueFloor(state, order, now);
-    delete state.tally; // o analisador conta só a sessão do mesmo time
-  }
+  } else continueFloor(state, order, now);
   if (state.activity === "dungeon") state.orderedAt = now;
 }
 
@@ -678,7 +676,7 @@ export function setHunt(state: GameState, id: HuntId, floor: number, locked: boo
     state.hunt = { ...last, home: floor, locked: locked === true };
     return;
   }
-  if (state.activity === "training" || last.id !== id) delete state.tally;
+  if (last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, floor, locked === true), shielded: samePlace && last.shielded };
   settleFight(state);
@@ -703,7 +701,7 @@ export function challengeBoss(state: GameState, id: HuntId, now: number, repeat 
   if (!spendKey(state, id)) throw new RuleError("key", "Falta a chave desta masmorra.");
   const { hunt: last } = state;
   const samePlace = last.id === id && last.floor === FLOORS;
-  if (state.activity === "training" || last.id !== id) delete state.tally;
+  if (last.id !== id) delete state.tally;
   state.activity = "dungeon";
   state.hunt = { ...newHunt(id, FLOORS, samePlace && last.locked), shielded: samePlace && last.shielded, challenge: true, ...(repeat === true && { repeat: true }) };
   settleFight(state);

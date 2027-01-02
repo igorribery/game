@@ -167,6 +167,9 @@ export function fileOf(name: string, boss = false): string {
   return `luta/${monster}${boss ? "-chefe" : ""}${element ? `-${element}` : ""}.${DRAWN.has(monster) ? "webp" : "png"}`;
 }
 
+/** O herói na luta e na vila, no tamanho em que é desenhado, feito por prototipo/tools/hero_sheets.py: a folha inteira ocupa 28 MB aberta, e esta, 9. */
+export const sceneFileOf = (name: string, boss = false): string => (sheetOf(name) === HERO ? `luta/cena/${name}.webp` : fileOf(name, boss));
+
 /** O mesmo boneco para os menus, recortado por prototipo/tools/menu_figures.py: a folha inteira ocupa até 28 MB aberta. */
 export const menuFileOf = (name: string, still: boolean): string => `luta/menu/${name}${still ? "-quieto" : ""}.webp`;
 export const IDLE_FRAMES = MOVES.idle[1];

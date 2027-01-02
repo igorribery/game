@@ -110,6 +110,8 @@ main,.game{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0
 /* espaços de peça */
 .slot{position:relative;flex:none;display:grid;place-items:center;width:var(--s);height:var(--s);padding:0;background:radial-gradient(circle at 50% 30%,#232b39,var(--slot));border:2px solid var(--c,var(--line));border-radius:14px;box-shadow:inset 0 0 14px color-mix(in srgb,var(--c,#000) 26%,#0000);transition:translate .15s ease-out,filter .15s}
 button.slot:hover:not(:disabled){translate:0 -2px;filter:brightness(1.18)}
+.slot[draggable=true]{cursor:grab}
+.slot.drop-here{border-style:solid;box-shadow:0 0 0 2px var(--good),0 0 16px var(--good)}.stored.drop-here{outline:2px solid var(--good);outline-offset:-2px}
 .slot[aria-pressed=true]{box-shadow:0 0 0 1px var(--ink),0 0 0 3px var(--pick)}
 .slot:focus-visible{outline:2px solid #fff;outline-offset:4px}
 .slot b{position:absolute;background:var(--ink);font-size:12px;line-height:1.2}
@@ -197,7 +199,7 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .gate-side{position:absolute;left:3%;bottom:13%;display:flex;align-items:flex-end}
 .gate-side.foes{left:auto;right:3%}
 .gate-side i{display:block;flex:none;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));margin:0 calc(var(--side)*var(--u)) calc(var(--foot)*var(--u)*-1);background-repeat:no-repeat;filter:drop-shadow(0 6px 6px #0009);animation:gate-idle 1.4s steps(12) infinite}
-@keyframes gate-idle{to{background-position-x:80%}}
+@keyframes gate-idle{to{background-position-x:calc(1200%/11)}}
 .gate-card{position:absolute;top:26px;left:50%;translate:-50% 0;display:grid;justify-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:18px 30px;background:#161b23ee;border:1px solid #6b5330;border-radius:14px;text-align:center}
 .gate-card h3{margin:0;font-size:30px;color:#f1c56b}.gate-card p{margin:0;font-weight:600}.gate-card .row{flex-wrap:wrap;justify-content:center}
 #frames>:empty{display:none}

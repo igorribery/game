@@ -17,7 +17,7 @@ export const heroXp = ({ xp, level }: Hero): string =>
 
 export const dollColumn = (hero: Hero, side: keyof typeof DOLL, chosen: Chosen | null): string => DOLL[side].map((place) => {
   const label = slotAt(hero.cls, place) === null ? "2 mãos" : placeName(hero.cls, place);
-  return `<div>${wornSlot(hero, place, chosen !== null && "place" in chosen && chosen.place === place)}<span aria-hidden="true">${label}</span></div>`;
+  return `<div>${wornSlot(hero, place, chosen !== null && "place" in chosen && chosen.place === place, true)}<span aria-hidden="true">${label}</span></div>`;
 }).join("");
 
 export const dollBody = (cls: ClassId): string => figure(cls, null, "stand");

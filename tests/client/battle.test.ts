@@ -220,7 +220,7 @@ test("the waves of the floor lead to a lone boss, and life carries over until it
   const lifeAt = (n: number) => t.of("draw").find((c) => c.at > t.of("wave")[n].at)!.args[2].lives.warrior;
   for (let n = 1; n <= WAVES; n++) assert.ok(lifeAt(n) < lifeAt(n - 1), `fight ${n}`);
   assert.equal(lifeAt(WAVES + 1), 1);
-  assert.ok(t.of("draw").some((c) => /Chefe Ladrão/.test(c.args[2].boss?.name)));
+  assert.ok(t.of("draw").some((c) => /^Ladrão$/.test(c.args[2].boss?.name)));
   assert.match(t.of("draw").at(-1)!.args[2].place, /Andar 9/);
 });
 
@@ -353,7 +353,7 @@ test("ordering the boss starts its fight at once, and the scene goes back to flo
   t.run(0.1);
   const mobs = t.of("wave").at(-1)!.args[1];
   assert.deepEqual([mobs.length, mobs[0].role, mobs[0].boss], [1, "boss", true]);
-  assert.equal(t.of("draw").at(-1)!.args[2].boss.name, "Boss Ladrão");
+  assert.equal(t.of("draw").at(-1)!.args[2].boss.name, "Ladrão");
   t.battle.setView(viewOf(["warrior"], 100, 10, "rats"), null); // o servidor já resolveu
   const staged = t.of("wave").length;
   t.run(0.5);

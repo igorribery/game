@@ -36,6 +36,8 @@ const MAX_DROPS_SHOWN = 6;
 const MAX_GOLDEN_SHOWN = 3;
 /** Na volta a uma luta em andamento: o máximo que a cena avança de uma vez, e o quanto do fim ainda é encenado. */
 const SKIP = { most: 600, ending: 2 };
+/** O que passa sem ninguém ver anda em passos largos; só os últimos segundos, no passo normal, para todos chegarem ao lugar certo. */
+const COARSE = { step: 0.25, fine: 2 };
 
 /** Sorteios que se repetem com a mesma semente. */
 function diceOf(seed: number): () => number {
@@ -248,7 +250,7 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
     endsAt = now + seconds;
     march = (MARCH_SECONDS * result.rest) / REST_SECONDS;
     place = hunt.summon ? `${foe.name} · ${DIFFICULTIES[hunt.summon.difficulty].name}` : `${def.name} · ${hunt.challenge ? "Boss" : `Andar ${floor}`}`;
-    boss = mobs[0].boss ? { name: `${ROLES[mobs[0].role].name} ${foe.name}`, mob: mobs[0] } : null;
+    boss = mobs[0].boss ? { name: foe.name, mob: mobs[0] } : null;
     lives = Object.fromEntries(force.strikers.map(({ cls }, i) => [cls, vitals[i]?.life ?? 1]));
     // Andar novo: as recargas da cena anterior não valem mais, nem durante a caminhada.
     if (!vitals.length) readyAt = {};
@@ -311,9 +313,9 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
 
   const mutes = (): Mutes => Object.fromEntries(Object.entries(mutedUntil).filter(([, until]) => until > now).map(([cls, until]) => [cls, until - now]));
 
-  function advance(): void {
-    now += STEP;
-    scene.step(now, STEP, hud());
+  function advance(dt = STEP): void {
+    now += dt;
+    scene.step(now, dt, hud());
     const time = now - startedAt - march;
     while (cues.length && cues[0].at <= time) cues.shift()!.play();
     if (now >= endsAt) nextFight();
@@ -322,8 +324,12 @@ export function createBattle(scene: BattleScene, random: () => number, { hitstop
   /** Passa a luta sem mostrar, até onde ela estaria agora. */
   function skip(seconds: number): void {
     const left = hunt.challenge ? endsAt - now - SKIP.ending : SKIP.most;
-    const steps = Math.floor(Math.min(seconds, left, SKIP.most) / STEP);
-    for (let i = 0; i < steps; i++) advance();
+    let rest = Math.min(seconds, left, SKIP.most);
+    while (rest >= STEP) {
+      const dt = rest > COARSE.fine ? Math.max(STEP, Math.min(COARSE.step, endsAt - now)) : STEP;
+      advance(dt);
+      rest -= dt;
+    }
     pause = late = owed = 0;
   }
 
