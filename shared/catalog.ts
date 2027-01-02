@@ -33,14 +33,15 @@ export interface TierDef {
   guarantee: number;
 }
 
+/** Do Mítico em diante o ganho dispara: são peças raríssimas, e quem tem uma tem de sentir. */
 export const TIERS: readonly TierDef[] = [
   { name: "Comum", color: "#a9a196", power: 1, sell: 1, melt: 0, fuse: 80, fuseGold: 40, fuseScales: 0, guarantee: 5 },
   { name: "Incomum", color: "#57c878", power: 1.2, sell: 3, melt: 0, fuse: 60, fuseGold: 150, fuseScales: 0, guarantee: 10 },
   { name: "Raro", color: "#6ea6ff", power: 1.45, sell: 12, melt: 1, fuse: 35, fuseGold: 650, fuseScales: 0, guarantee: 15 },
   { name: "Lendário", color: "#ffb02e", power: 1.75, sell: 50, melt: 4, fuse: 15, fuseGold: 3500, fuseScales: 20, guarantee: 20 },
-  { name: "Mítico", color: "#ff6b7d", power: 2.1, sell: 280, melt: 24, fuse: 5, fuseGold: 26_000, fuseScales: 80, guarantee: 20 },
-  { name: "Divino", color: "#fff0c0", power: 2.55, sell: 2000, melt: 72, fuse: 2, fuseGold: 220_000, fuseScales: 320, guarantee: 25 },
-  { name: "Celestial", color: "#8fe9ff", power: 3.1, sell: 16_000, melt: 216, fuse: 0, fuseGold: 0, fuseScales: 0, guarantee: 0 },
+  { name: "Mítico", color: "#ff6b7d", power: 2.6, sell: 280, melt: 24, fuse: 5, fuseGold: 26_000, fuseScales: 80, guarantee: 20 },
+  { name: "Divino", color: "#fff0c0", power: 4, sell: 2000, melt: 72, fuse: 2, fuseGold: 220_000, fuseScales: 320, guarantee: 25 },
+  { name: "Celestial", color: "#8fe9ff", power: 6, sell: 16_000, melt: 216, fuse: 0, fuseGold: 0, fuseScales: 0, guarantee: 0 },
 ];
 /** Peso de cada raridade na peça que o capitão e o monstro dourado soltam: tudo pode cair, o alto é muito raro. */
 export const HUNT_DROPS: readonly number[] = [80, 18, 1.6, 0.34, 0.056, 0.004];
@@ -238,9 +239,9 @@ export const attackOf = (kind: Kind, tier: Tier): number => damageShare(slotOf(k
 /** Vida fixa que a peça soma à do herói. Zero nas que dão ataque. */
 export const healthOf = (kind: Kind, tier: Tier): number => lifeShare(slotOf(kind)) * (SET_LIFE.base + SET_LIFE.perLevel * levelOf(kind)) * TIERS[tier].power;
 
-/** Pontos de maestria por raridade: na arma, e no orbe ou no anel. O conjunto dá 3, 5, 8 e 12, do Lendário ao Celestial. */
-const WEAPON_MASTERY = [0, 0, 0, 1, 3, 4, 6];
-const HAND_MASTERY = [0, 0, 0, 1, 1, 2, 3];
+/** Pontos de maestria por raridade: na arma, e no orbe ou no anel. O conjunto dá 3, 8, 14 e 24, do Lendário ao Celestial. */
+const WEAPON_MASTERY = [0, 0, 0, 1, 4, 6, 12];
+const HAND_MASTERY = [0, 0, 0, 1, 2, 4, 6];
 /** Maestria de ataque que a peça dá, além da treinada. A arma de duas mãos leva também a parte do orbe. */
 export function masteryOf(kind: Kind, tier: Tier): number {
   const slot = slotOf(kind);
@@ -269,7 +270,7 @@ export const CLASSES: Readonly<Record<ClassId, ClassDef>> = {
   mage: { name: "Mago", damage: 1.02, life: 0.686, speed: 0.5, pace: 0.9, hits: 0.14, skills: ["fire", "lightning"] },
   druid: { name: "Druida", damage: 0.99, life: 0.77, speed: 0.6, pace: 0.95, hits: 0.18, skills: ["ice", "earth"] },
   warlock: { name: "Mago das Trevas", damage: 1.07, life: 0.63, speed: 0.6, pace: 0.95, hits: 0.16, skills: ["dark", "lifesteal"] },
-  archer: { name: "Arqueiro", damage: 0.86, life: 0.77, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
+  archer: { name: "Arqueiro", damage: 0.86, life: 0.77, speed: 1.2, pace: 1.15, hits: 0.63, skills: ["bow", "holy"] },
   arbalist: { name: "Besteiro", damage: 1.18, life: 0.735, speed: 0.5, pace: 0.95, hits: 0.55, skills: ["crossbow", "penetration"] },
 };
 /** Só o tank treina defesa. A das outras classes vem dos itens. */

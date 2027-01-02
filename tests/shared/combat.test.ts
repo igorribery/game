@@ -399,7 +399,7 @@ test("rapid fire shortens the time between blows", () => {
   const { events } = run([armed("archer", "rapidFire", "arrowRain")], 90, CAPTAIN_STAGE, [{ life: 1, ready: READY }]);
   const [first, second] = only(events, "hit");
   const { part } = ABILITIES.rapidFire.ownHaste!;
-  near(second.at - first.at, 1 / (1.6 * (1 + part * s60)));
+  near(second.at - first.at, 1 / (1.2 * (1 + part * s60)));
 });
 
 test("the finisher hurts more whoever is almost dead", () => {

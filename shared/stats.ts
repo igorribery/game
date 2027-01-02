@@ -29,20 +29,20 @@ export const STATS: Readonly<Record<StatId, { name: string; about: string }>> = 
 };
 export const STAT_IDS = Object.keys(STATS) as StatId[];
 
-/** Máximo de cada atributo, com todas as fontes juntas: nada chega a 100%.
+/** Máximo de cada atributo, com todas as fontes juntas: nada chega a 100%, fora a velocidade de ataque, que só acelera os golpes.
  * Peças, poções e prédios dão pontos, e `effectsOf` chega perto do máximo aos poucos: sempre há o que ganhar. */
 export const ARMOR_LIMIT = 0.6;
 /** Vale também para a maestria Defesa Elemental somada às peças. */
 export const ELEMENTAL_LIMIT = 0.7;
 export const STAT_LIMITS: Readonly<Record<StatId, number>> = {
-  attackSpeed: 0.7, cooldown: 0.5, cast: 0.5, crit: 0.3, critDamage: 0.5, pierce: 0.6, heal: 0.5, drain: 0.5, speed: 0.5, armor: ARMOR_LIMIT,
+  attackSpeed: 1.8, cooldown: 0.5, cast: 0.5, crit: 0.3, critDamage: 0.5, pierce: 0.6, heal: 0.5, drain: 0.5, speed: 0.5, armor: ARMOR_LIMIT,
   all: ELEMENTAL_LIMIT, fogo: ELEMENTAL_LIMIT, gelo: ELEMENTAL_LIMIT, raio: ELEMENTAL_LIMIT, terra: ELEMENTAL_LIMIT, luz: ELEMENTAL_LIMIT, trevas: ELEMENTAL_LIMIT,
 };
 export const isElemental = (id: StatId): boolean => id === "all" || id in ELEMENTS;
 /** Bônus de dano somam entre si, nunca se multiplicam. */
 export const DAMAGE_BONUS_LIMIT = 0.5;
 
-/** Pontos que cada espaço dá no Celestial, de qualquer nível, na ordem de SLOTS.
+/** Pontos de cada espaço com qualidade 1, de qualquer nível, na ordem de SLOTS. A raridade os multiplica: ver `QUALITY`.
  * Contra os seis elementos, só o acessório. A defesa contra um elemento vem de `ELEMENT_GUARDS`. */
 const SLOT_STATS: readonly Points[] = [
   { attackSpeed: 12, pierce: 11 },
@@ -104,7 +104,7 @@ const SLOT_STATS: readonly Points[] = [
 /** Elemento que a armadura guarda, do primeiro nível de item em diante. Depois do sexto, recomeça.
  * Na ordem das masmorras: a armadura de cada nível serve contra uma masmorra da mesma faixa. */
 const GUARD_CYCLE: readonly ResistId[] = ["trevas", "gelo", "terra", "fogo", "raio", "luz"];
-/** Pontos contra o elemento da peça, no Celestial, e quantos passos ela está à frente da armadura: no mesmo nível, cada peça guarda um. */
+/** Pontos contra o elemento da peça, com qualidade 1, e quantos passos ela está à frente da armadura: no mesmo nível, cada peça guarda um. */
 const ELEMENT_GUARDS: Readonly<Partial<Record<Place, { points: number; ahead: number }>>> = {
   armor: { points: 24, ahead: 0 }, off: { points: 20, ahead: 1 }, legs: { points: 16, ahead: 3 },
 };
@@ -119,9 +119,9 @@ export function guardedBy(kind: Kind): ResistId | null {
   return guard ? GUARD_CYCLE[(rankOf(kind) + guard.ahead) % GUARD_CYCLE.length] : null;
 }
 
-/** Parte do máximo que a peça dá, por raridade. O nível do item não entra: ele já vale no ataque e na vida, que são fixos.
+/** Quantas vezes os pontos do espaço a peça dá, por raridade. Do Mítico em diante o salto é maior. O nível do item não entra: ele já vale no ataque e na vida, que são fixos.
  * Assim a porcentagem não dispara quando houver itens de nível 200, 500 ou 1000. */
-const QUALITY = [0.2, 0.3, 0.42, 0.56, 0.7, 0.85, 1];
+const QUALITY = [0.2, 0.3, 0.42, 0.56, 0.85, 1.1, 1.33];
 export const quality = (tier: Tier): number => QUALITY[tier];
 
 /** Os pontos da peça. */
@@ -144,9 +144,11 @@ export const refined = (plus = 0): number => 1 + plus * REFINE_BONUS;
 export const wornStats = ({ kind, tier, plus }: { kind: Kind; tier: Tier; plus?: number }): Readonly<Points> =>
   plus ? Object.fromEntries(Object.entries(statsOf(kind, tier)).map(([id, points]) => [id, points * refined(plus)])) : statsOf(kind, tier);
 
-/** Pontos que valem metade do máximo. */
+/** Pontos que valem metade do máximo. A velocidade de ataque rende devagar: com poucos pontos ela é pequena, e as peças raras a fazem. */
 const HALF_EFFECT_POINTS = 60;
-const effectOf = (id: StatId, points: number): number => (STAT_LIMITS[id] * points) / (points + HALF_EFFECT_POINTS);
+const HALF_ATTACK_SPEED_POINTS = 150;
+const halfPoints = (id: StatId): number => (id === "attackSpeed" ? HALF_ATTACK_SPEED_POINTS : HALF_EFFECT_POINTS);
+const effectOf = (id: StatId, points: number): number => (STAT_LIMITS[id] * points) / (points + halfPoints(id));
 
 /** Soma os pontos de todas as fontes e diz quanto eles valem. Defesa Elemental conta junto com a de cada elemento. */
 export function effectsOf(sources: readonly Points[]): Stats {

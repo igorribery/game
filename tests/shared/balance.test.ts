@@ -148,16 +148,30 @@ const damageSet = (cls: ClassId, tier: 0 | 2 | 3 | 6) => {
 test("a damage set adds flat attack, and from Legendary on some mastery, the same with or without an orb", () => {
   for (const cls of CLASS_IDS) {
     near(damageSet(cls, 0).attack, 60);
-    near(damageSet(cls, 6).attack, 186);
-    assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((tier) => damageSet(cls, tier as 0).mastery), [0, 0, 0, 3, 5, 8, 12], cls);
+    near(damageSet(cls, 6).attack, 360);
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((tier) => damageSet(cls, tier as 0).mastery), [0, 0, 0, 3, 8, 14, 24], cls);
   }
 });
 
-test("a whole Celestial set beats a Rare one by about a third, at any level", () => {
+test("from Mythic on each rarity is a leap: bigger than the one before, and Celestial doubles an Uncommon set", () => {
+  for (const cls of CLASS_IDS) for (const [level, skill] of [[50, 65], [100, 90], [250, 105]] as const) {
+    const at = (tier: number) => damage(wearing(cls, level, skill, tier)) / damage(wearing(cls, level, skill, 1));
+    const [rare, legendary, mythic, divine, celestial] = [2, 3, 4, 5, 6].map(at);
+    assert.ok(mythic - legendary > 1.5 * (legendary - rare) && divine - mythic > mythic - legendary && celestial - divine > divine - mythic, `${cls} ${level}`);
+    assert.ok(mythic >= 1.25 && celestial >= 1.85 && celestial <= 2.5, `${cls} ${level} ${mythic} ${celestial}`);
+  }
+});
+
+test("the archer starts slow, and the pieces bring the speed", () => {
+  const blows = (tier: number) => 1 / rhythmOf(wearing("archer", 100, 90, tier), "bow").every;
+  assert.ok(blows(0) < 1.45 && blows(6) >= 1.45 * blows(0));
+});
+
+test("a whole Celestial set beats a Rare one by more than half, at any level", () => {
   const force = (level: number, skill: number, rarity: number, extra: number) => powerAt(level, skill + extra) + 6 * Math.sqrt(level) * rarity;
   for (const [level, skill] of [[25, 65], [100, 90], [1000, 115], [2000, 120]]) {
-    const gain = force(level, skill, 3.1, 12) / force(level, skill, 1.45, 0) - 1;
-    assert.ok(gain > 0.28 && gain < 0.4, `${level} ${gain}`);
+    const gain = force(level, skill, 6, 24) / force(level, skill, 1.45, 0) - 1;
+    assert.ok(gain > 0.5 && gain < 0.95, `${level} ${gain}`);
   }
 });
 
@@ -177,6 +191,16 @@ test("past the content of today monsters grow with the heroes, not away from the
 test("the skill is most of the base damage from level 20 on", () => {
   for (const [level, skill] of [[20, 39], [50, 62], [100, 75]]) assert.ok(1 - powerAt(level, 0) / powerAt(level, skill) >= 0.5, `${level}`);
 });
+
+/** Conjunto inteiro da faixa do herói em uma raridade, com a maestria e os atributos das peças. */
+function wearing(cls: ClassId, level: number, skill: number, tier: number): Fighter {
+  const kinds = slotsOf(cls).map((slot) => kindOf(slot, ITEM_LEVELS.findLastIndex((needed) => needed <= level)));
+  const total = (part: (kind: number, tier: 0) => number) => kinds.reduce((sum, kind) => sum + part(kind, tier as 0), 0);
+  return {
+    cls, level, attack: total(attackOf), health: total(healthOf), stats: effectsOf(kinds.map((kind) => statsOf(kind, tier as 0))),
+    skills: Object.fromEntries(CLASSES[cls].skills.map((id, i) => [id, skill + (i ? 0 : total(masteryOf))])),
+  };
+}
 
 /** Peças Raras do nível do herói, como na simulação do desenho. */
 const geared = (cls: ClassId, level: number, skill: number): Fighter => {

@@ -53,7 +53,7 @@ test("rarity improves every percentage, and the level of the item only changes w
 });
 
 test("a perfect set leaves room for potions, buildings and skills", () => {
-  const most: Partial<Record<StatId, number>> = { attackSpeed: 0.4, cooldown: 0.2, cast: 0.25, crit: 0.12, critDamage: 0.2, pierce: 0.255, armor: 0.351, all: 0.1, speed: 0.3 };
+  const most: Partial<Record<StatId, number>> = { attackSpeed: 0.77, cooldown: 0.25, cast: 0.3, crit: 0.15, critDamage: 0.25, pierce: 0.31, armor: 0.4, all: 0.125, speed: 0.34 };
   for (const cls of CLASS_IDS) for (const [id, limit] of Object.entries(most) as [StatId, number][]) assert.ok((fullSet(cls)[id] ?? 0) <= limit + 1e-9, `${cls} ${id}`);
 });
 
@@ -88,8 +88,8 @@ test("dressing for one element guards much more against it than the newest set d
   }
 });
 
-test("no attribute can reach 100%, and elemental defense stops at 70%", () => {
-  for (const id of STAT_IDS) assert.ok(STAT_LIMITS[id] <= 0.7, id);
+test("no attribute can reach 100% but attack speed, and elemental defense stops at 70%", () => {
+  for (const id of STAT_IDS) assert.ok(STAT_LIMITS[id] <= (id === "attackSpeed" ? 1.8 : 0.7), id);
   for (const id of STAT_IDS.filter(isElemental)) assert.equal(STAT_LIMITS[id], 0.7, id);
 });
 
@@ -127,6 +127,6 @@ test("points against every element also count against each one", () => {
 test("the boots of warrior, priest, mage and warlock give speed", () => {
   for (const cls of ["warrior", "priest", "mage", "warlock"] as const) {
     const boots = slotAt(cls, "boots")!;
-    assert.equal(Math.round(statsOf(kindOf(boots, 6), 6).speed!), 30, cls);
+    assert.equal(Math.round(statsOf(kindOf(boots, 6), 6).speed!), 40, cls);
   }
 });

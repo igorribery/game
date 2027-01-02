@@ -68,9 +68,11 @@ function splitPieces(stacks: number[][], owned: ClassId[]): number[][] {
   return bag;
 }
 
+/** A força das raridades quando as peças ganharam nível. Fixa: mudar as de hoje não muda a conversão. */
+const OLD_TIER_POWER = [1, 1.2, 1.45, 1.75, 2.1, 2.55, 3.1];
 /** O nível mais baixo em que a peça antiga não fica mais fraca. As duas melhores raridades vão para o último. */
 function rankFor(tier: Tier): Rank {
-  const rank = OLD_LEVEL_POWER.findIndex((power) => power * TIERS[tier].power >= OLD_POWER[tier]);
+  const rank = OLD_LEVEL_POWER.findIndex((power) => power * OLD_TIER_POWER[tier] >= OLD_POWER[tier]);
   return rank < 0 ? OLD_LEVEL_POWER.length - 1 : rank;
 }
 const kindFor = (slot: Slot, tier: Tier): Kind => kindOf(slot, rankFor(tier));
