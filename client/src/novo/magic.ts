@@ -326,7 +326,7 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
 
   function arrowRain(target: Point, wait: number): void {
     for (let i = 0; i < 12; i++) {
-      const x = target.x + between(-34, 76), y = target.y + between(-4, 10);
+      const x = target.x + between(-34, 38), y = target.y + between(-4, 10);
       Object.assign(shots.take(), { kind: "arrow", at: now + wait + i * 0.028, lasts: 0.2, target: { x, y }, dx: 0, size: 1 });
       add(0.5, (p) => { // fica fincada no chão
         painter.low.globalAlpha = 1 - p;
@@ -353,8 +353,8 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
       case "meteor": meteor(target, lasts, wait); return true;
       case "iceLances": iceRain(target, 4, 26, 1, lasts, wait); return true;
       case "blizzard": iceRain({ x: target.x + 40, y: target.y }, 11, 28, 0.55, lasts, wait); return true;
-      case "spikes": groundCrack(from, target, lasts, wait); return true;
-      case "quake": groundCrack(from, { x: target.x + 60, y: target.y }, lasts, wait); return true;
+      case "spikes":
+      case "quake": groundCrack(from, target, lasts, wait); return true;
       case "arrowRain": arrowRain(target, wait + lasts * 0.35); return true;
       case "thunderbolt":
       case "chain": add(lasts, (p) => painter.glow(onScreen(target.x), 14, 90 * p, TINTS.raio[2], 1.2), wait); return true;
@@ -375,10 +375,10 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
       case "meteor":
         flare(target, "#fff3b0", 220, 0.4);
         show("golpe-fogo", target, { scale: 1.8 * size, lasts: 0.9, dy: -26 });
-        ring(target, palette[1], 190);
-        ring({ x: target.x, y: target.y - 3 }, palette[0], 120);
+        ring(target, palette[1], 120);
+        ring({ x: target.x, y: target.y - 3 }, palette[0], 76);
         dust(target, 1.4);
-        return rise(46, 90);
+        return rise(46, 60);
       case "combustion":
         show("golpe-fogo", target, { scale: 0.95 * size, lasts: 0.7, dy: -8 });
         return rise(26, 40);
@@ -393,9 +393,9 @@ export function createMagic(painter: Painter, calm: boolean, onScreen: (x: numbe
         show("golpe-terra", target, { scale: 0.9 * size, lasts: 0.9 });
         return dust(target, size);
       case "quake":
-        ring(target, palette[1], 210);
-        ring(target, palette[0], 130);
-        for (const dx of [-70, 0, 80]) dust({ x: target.x + dx, y: target.y }, 1);
+        ring(target, palette[1], 120);
+        ring(target, palette[0], 76);
+        for (const dx of [-36, 0, 36]) dust({ x: target.x + dx, y: target.y }, 1);
         return show("golpe-terra", target, { scale: 0.6 * size, lasts: 0.8 });
       case "thunderbolt":
         thunder(target, 3);

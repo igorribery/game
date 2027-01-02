@@ -25,11 +25,12 @@ function powerFacts(fighter: Fighter, id: AbilityId): string[] {
   const { def, hit, splash, burn, burnSplash, strength, stun: stunned, immune, cooldown, cast, healOne, healAll, revive } = powerIn(fighter, id);
   const lasting = (effect: { part: number; seconds: number }, text: (part: string) => string): string => `${text(percent(effect.part * strength))} por ${time(effect.seconds)}`;
   const { execute, stun, slow, mark, teamGuard, ownGuard, ownDamage, ownHaste, drain, cost } = def;
+  const others = def.wide ? "em todos os outros" : "em quem está junto";
   return [
-    hit && `<b>${whole(hit)}</b> de dano${splash ? `, <b>${whole(splash)}</b> nos outros` : ""}`,
-    burn && `Mais <b>${whole(burn)}</b> por segundo${burnSplash ? `, <b>${whole(burnSplash)}</b> nos outros` : ""}, ${time(def.burn!.seconds)}`,
+    hit && `<b>${whole(hit)}</b> de dano${splash ? `, <b>${whole(splash)}</b> ${others}` : ""}`,
+    burn && `Mais <b>${whole(burn)}</b> por segundo${burnSplash ? `, <b>${whole(burnSplash)}</b> ${others}` : ""}, ${time(def.burn!.seconds)}`,
     execute && `Dano ×${decimal(execute.times)} abaixo de ${share(execute.below)} da vida`,
-    stun && `Atordoa ${stun.all ? "todos" : "o alvo"} por ${time(stunned)}, chefes e boss pela metade`,
+    stun && `Atordoa ${stun.all ? "o grupo do alvo" : "o alvo"} por ${time(stunned)}, chefes e boss pela metade`,
     slow && lasting(slow, (part) => `Monstros batem ${part} menos`),
     mark && lasting(mark, (part) => `Alvo recebe ${part} mais dano dele`),
     teamGuard && lasting(teamGuard, (part) => `Time recebe ${part} menos dano`),

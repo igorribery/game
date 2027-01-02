@@ -6,7 +6,7 @@ import type { GameView } from "../../../shared/view.js";
 export const ROLES: Record<ClassId, string> = {
   warrior: "Tanque. Vai na frente, aguenta os golpes e protege o time.",
   priest: "Cura quem está mais ferido e fortalece o grupo.",
-  mage: "Fogo que cai sobre a onda toda e raio que fere fundo um alvo.",
+  mage: "Fogo que cai sobre um grupo e raio que fere fundo um alvo.",
   druid: "Gelo que deixa lento e terra que atordoa, com vida de sobra.",
   warlock: "Escuridão que fere todos e devolve vida ao mais ferido.",
   archer: "Meio-elfo. Flechas em área e magia de luz. Atrasa os monstros e quebra a armadura.",

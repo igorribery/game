@@ -1,6 +1,6 @@
 // Onde cada um fica na luta: quem bate de perto se amontoa encostado no herói da frente.
 // Só desenho; dano e alvo são das regras. Distâncias em pontos do cenário, do meio do herói da frente.
-import type { Role } from "../../../shared/waves.js";
+import { isRanged, type Role } from "../../../shared/waves.js";
 
 /** Do herói da frente até o corpo do primeiro monstro. */
 export const FRONT_GAP = 24;
@@ -19,7 +19,6 @@ const MOB_LEAP = 48;
 
 export interface Queued { role: Role; half: number }
 
-export const isRanged = (role: Role): boolean => role === "shooter" || role === "caster";
 const stepOf = ({ role, half }: Queued): number => (isRanged(role) ? half * 2 + MOB_GAP : half * 2 * HUDDLE);
 const between = (value: number, least: number, most: number): number => Math.max(least, Math.min(most, value));
 

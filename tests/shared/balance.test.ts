@@ -27,7 +27,7 @@ test("hero and monster formulas match the design", () => {
   near(powerAt(49, 60), 27 + 15 * 7 + 60 ** 2 / 16);
   near(life({ ...fighter("mage"), health: 400 }), (150 + 50 * 15 + 400) * 0.686);
   near(mob(1).hp, 565 * 0.4);
-  near(mob(1).atk, 1.4 * 0.5);
+  near(mob(1).atk, 1.4 * 0.42);
   near(mob(1).xp, 2.7 * 0.4);
   near(mob(41).hp / mob(40).hp, 1.034);
   near(mob(2).gold, 1.04);
@@ -283,8 +283,8 @@ test("no group is the best against more than three elements", () => {
   const wins = new Map<string, number>();
   for (const element of Object.keys(ELEMENTS) as Element[]) {
     const reach = TRIOS.map((trio) => maxFloor(trio.map((cls) => fighter(cls, 60, 65, 3)), { ...foeOfElement(element), area: 0.35 }));
-    const best = TRIOS[reach.indexOf(Math.max(...reach))].join();
-    wins.set(best, (wins.get(best) ?? 0) + 1);
+    const best = TRIOS.filter((_, i) => reach[i] === Math.max(...reach));
+    for (const trio of best) wins.set(trio.join(), (wins.get(trio.join()) ?? 0) + 1 / best.length); // empate divide o ponto
   }
   assert.ok(Math.max(...wins.values()) <= 3, JSON.stringify([...wins]));
 });

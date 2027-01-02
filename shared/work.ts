@@ -12,7 +12,8 @@ export const MAX_COUNT = 999;
 export const LOT_DOSES = 10;
 export const FLOORS_PER_GRADE = 10;
 export const HORN_FROM_GRADE = 9;
-const LOT_MATERIAL = 5;
+/** Muco ou pó de um lote. Depois do grau `flatTo`, cada grau pede `perGrade` a mais. */
+const LOT_MATERIAL = { base: 5, flatTo: 2, perGrade: 1 };
 /** Pontos de um lote, vezes o grau: a skill acompanha a subida do time. */
 const LOT_POINTS = 6;
 const LOT_SECONDS = 180;
@@ -39,9 +40,9 @@ interface TierRecipe extends Omit<Recipe, "materials"> {
 
 /** No primeiro nível de item. A Celestial só nasce da fusão. */
 export const PIECE_RECIPES: readonly TierRecipe[] = [
-  { amounts: [4], gold: 20, level: 1, points: 4 },
-  { amounts: [6, 4], gold: 100, level: 5, points: 10 },
-  { amounts: [13, 10, 9], gold: 600, level: 10, points: 32 },
+  { amounts: [10], gold: 40, level: 1, points: 4 },
+  { amounts: [18, 12], gold: 220, level: 5, points: 10 },
+  { amounts: [28, 21, 19], gold: 1000, level: 10, points: 32 },
   { amounts: [42, 32, 26, 20], gold: 4000, level: 18, points: 120 },
   { amounts: [730, 570, 480, 400, 330], gold: 105_000, level: 28, points: 2500 },
   { amounts: [17_000, 13_500, 11_400, 9800, 8200, 7200], gold: 3_000_000, level: 55, points: 65_000 },
@@ -60,9 +61,11 @@ export function pieceRecipe(kind: Kind, tier: Tier): Recipe {
   return { ...rest, gold: gold * LEVEL_GOLD[rank], materials: Object.fromEntries(amounts.map((need, i) => [ids[i], need])) };
 }
 
+const lotMaterial = (grade: number): number => LOT_MATERIAL.base + LOT_MATERIAL.perGrade * Math.max(0, grade - LOT_MATERIAL.flatTo);
+
 /** Um lote de elixir. O preço cresce junto com o ouro dos monstros. */
 export const elixirRecipe = (grade: number): BrewRecipe => ({
-  materials: { [grade < HORN_FROM_GRADE ? "slime" : "horn"]: LOT_MATERIAL },
+  materials: { [grade < HORN_FROM_GRADE ? "slime" : "horn"]: lotMaterial(grade) },
   gold: Math.round(LOT_DOSES * DOSE_IN_MOBS * mob(grade * FLOORS_PER_GRADE).gold),
   seconds: LOT_SECONDS,
   level: grade * 2 - 1,
@@ -122,7 +125,7 @@ export function order(state: GameState, wanted: Order): void {
   const { queue, skills } = state.work;
   const last = queue.at(-1);
   // Um pedido pago com receita antiga fica separado: os dois devolvem coisas diferentes.
-  const joins = last !== undefined && last.paidGold === undefined && sameItem(last, wanted);
+  const joins = last !== undefined && last.paidGold === undefined && last.paidMaterials === undefined && sameItem(last, wanted);
   if (skills.alchemy.level < recipe.level) throw new RuleError("level", `Precisa de nível ${recipe.level} na alquimia.`);
   if (!joins && queue.length >= MAX_ORDERS) throw new RuleError("queue", "A fila está cheia.");
   const missing = missingFor(state, recipe, wanted.count);
@@ -139,7 +142,7 @@ export function cancelOrder(state: GameState, index: number, expected: Order): v
   if (!Number.isInteger(index) || !queue[index] || !sameItem(queue[index], expected)) throw new RuleError("queue", "Esse pedido já saiu da fila.");
   const [gone] = queue.splice(index, 1);
   const recipe = recipeOf(gone);
-  pay(state, { ...recipe, gold: gone.paidGold ?? recipe.gold }, gone.count, 1);
+  pay(state, { ...recipe, gold: gone.paidGold ?? recipe.gold, materials: gone.paidMaterials ?? recipe.materials }, gone.count, 1);
   if (index === 0) state.work.elapsed = 0;
 }
 

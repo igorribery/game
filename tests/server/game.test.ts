@@ -283,7 +283,7 @@ test("coming back after a year is quick and brings a chest", async () => {
 
 test("a new player forges and wears a first piece", async () => {
   const p = await player("warrior");
-  await edit(p.userId, (s) => { s.gold = 60; s.materials.metal1 = 4; s.heroes[0].level = 10; });
+  await edit(p.userId, (s) => { s.gold = 60; s.materials.metal1 = 10; s.heroes[0].level = 10; });
   assert.equal((await p.call("/forge", { kind: 0, tier: 0, count: 1 })).status, 400, "nível 1 não se cria");
   const { game: done } = (await p.call("/forge", { kind: 1, tier: 0, count: 1 })).body;
   assert.deepEqual([done.materials.metal1, done.bag[1][0], done.work.skills.forge.points], [0, 1, 4]);

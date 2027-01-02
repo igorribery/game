@@ -5,7 +5,7 @@ import { PASSIVES, type PassiveId } from "../../shared/passives.js";
 import { damage, foesAt, forceOf, life, mob, NEUTRAL, powerIn, passiveAt, rhythmOf, steadyEffectAt, type Fighter , HEAL_CAPS } from "../../shared/balance.js";
 import { CLASS_IDS, CLASSES, type ClassId, type Foe } from "../../shared/catalog.js";
 import { AREA_EVERY, clearFloor, fight, maxFloor, maxFloorOf, type CombatEvent, type Vital } from "../../shared/combat.js";
-import { CAPTAIN_STAGE, ROLES, waveAt, wavesOf } from "../../shared/waves.js";
+import { CAPTAIN_STAGE, isRanged, ROLES, waveAt, wavesOf } from "../../shared/waves.js";
 import type { Stats } from "../../shared/stats.js";
 
 /** Um conjunto do nível do herói: `gear` é o multiplicador da raridade. */
@@ -333,6 +333,33 @@ test("the stunned do not attack, and the boss shakes it off in half the time", (
   assert.equal(only(events, "mobs").filter(({ at }) => at > stun.at && at < until).length, 0);
   const [onBoss] = only(run([armed("druid", "quake", "spikes")], 40, CAPTAIN_STAGE, [{ life: 1, ready: READY }]).events, "curse");
   near(onBoss.mobs[0].lasts, (ABILITIES.quake.stun!.seconds * s60) / 2);
+});
+
+test("an area ability reaches only the group of its target, near or far, and the wide ones reach the whole wave", () => {
+  const areas = CLASS_IDS.flatMap(abilitiesOf).filter((id) => ABILITIES[id].splash);
+  assert.deepEqual(areas.filter((id) => ABILITIES[id].wide), ["chain", "blizzard", "weakness"]);
+  for (const id of areas) {
+    const { cls, wide } = ABILITIES[id];
+    const other = abilitiesOf(cls).find((one) => one !== id)!;
+    let near = 0, far = 0, mixed = 0;
+    for (let stage = 0; stage < wavesOf(40, 0, true).length; stage++) {
+      const roles = waveAt(40, stage, 0, true), dead = new Set<number>();
+      const events = run([armed(cls, id, other)], 40, stage, [{ life: 1, ready: [0, 999] }], AREA).events;
+      for (const event of events) {
+        if (event.type === "kill") dead.add(event.mob);
+        if (event.type !== "spell" || event.ability !== id) continue;
+        const main = isRanged(roles[event.mob]);
+        const reached = roles.flatMap((role, mob) => (!dead.has(mob) && (wide || isRanged(role) === main) ? [mob] : []));
+        assert.deepEqual(event.hits.map(({ mob }) => mob).sort(), reached, `${id} etapa ${stage}`);
+        main ? far++ : near++;
+        if (roles.some((role, mob) => !dead.has(mob) && isRanged(role) !== main)) mixed++;
+      }
+      for (const { mobs } of only(events, "curse").filter(({ ability }) => ability === id)) {
+        if (!wide) assert.equal(new Set(mobs.map(({ mob }) => isRanged(roles[mob]))).size, 1, id);
+      }
+    }
+    assert.ok(near > 0 && mixed > 0, `${id}: ${near} de perto, ${far} de longe, ${mixed} em onda mista`);
+  }
 });
 
 test("slowed monsters deal less damage", () => {

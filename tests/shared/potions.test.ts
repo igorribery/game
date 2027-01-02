@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { advance } from "../../shared/advance.js";
 import { forceOf, NEUTRAL } from "../../shared/balance.js";
 import { ELEMENTS, type ClassId, type Element } from "../../shared/catalog.js";
-import { foeOf, HUNTS, huntById } from "../../shared/dungeons.js";
+import { foeOf, HUNTS, huntById, stagesOn } from "../../shared/dungeons.js";
 import { extractOf } from "../../shared/materials.js";
 import { elementsOf, POTION_IDS, POTION_SECONDS, POTION_SIZES, POTIONS, xpBoost, type PotionId } from "../../shared/potions.js";
 import { drinkPotion, fighters, heroOf, newGame, RuleError, setAutoElixir, setAutoPotions, setHunt, startTraining, toFighter, type GameState } from "../../shared/state.js";
@@ -183,6 +183,7 @@ test("with the automatic elixir off the team saves its doses", () => {
   setHunt(s, "bugs", 1, true, 0);
   advance(s, HOUR);
   assert.deepEqual([s.elixirs, s.hunt.shielded], [{ 1: 5, 2: 5, 3: 5 }, false]);
+  while (s.hunt.wave >= stagesOn(huntById("bugs"), s.hunt.floor)) advance(s, s.seenAt + 1000); // no chefe do andar ninguém bebe
   setAutoElixir(s, true);
   assert.equal(s.hunt.shielded, true);
 });

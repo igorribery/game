@@ -13,7 +13,7 @@ import { BOSSES, DIFFICULTIES, foeNow, isBoss, isDifficulty, LORD, type BossId, 
 import { effectsOf, refined, wornStats, type Stats } from "./stats.js";
 import { isPotion, POTION_SECONDS, POTION_USES, POTIONS, strongest, suits, XP_POTION_WAIT_MS, type Buffs, type PotionId } from "./potions.js";
 
-export const STATE_VERSION = 29;
+export const STATE_VERSION = 30;
 /** Chefes que o grupo vence antes de subir: um, ou três depois de descer. */
 export const BOSSES_TO_CLIMB = 1;
 export const BOSSES_AFTER_RETREAT = 3;
@@ -99,8 +99,8 @@ export interface Hero {
 /** Lugares com uma skill do rei. */
 export type Workshop = "forge" | "alchemy";
 /** Pedido na fila da Alquimia: lotes de elixir de um grau, ou poções.
- * `paidGold`: o ouro que cada unidade custou, quando foi pedida com uma receita antiga. É o que o cancelamento devolve. */
-export type Order = ({ grade: number } | { potion: PotionId }) & { count: number; paidGold?: number };
+ * `paidGold` e `paidMaterials`: o que cada unidade custou, quando foi pedida com uma receita antiga. É o que o cancelamento devolve. */
+export type Order = ({ grade: number } | { potion: PotionId }) & { count: number; paidGold?: number; paidMaterials?: Partial<Record<MaterialId, number>> };
 /** Peças para a Forja fazer na hora. */
 export interface PieceOrder { kind: Kind; tier: Tier; count: number }
 

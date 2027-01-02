@@ -1,6 +1,6 @@
 // A luta golpe a golpe. O servidor usa o resultado, e a tela encena os mesmos acontecimentos.
-import { isChief, wavesOf } from "./waves.js";
-import { TRIGGER_LIFE, type AbilityId } from "./abilities.js";
+import { isChief, isRanged, wavesOf } from "./waves.js";
+import { TRIGGER_LIFE, type AbilityDef, type AbilityId } from "./abilities.js";
 import { furyAt, MAX_SUMMONS, secondsOf, SKILL_EVERY, SKILL_FIRST, type BossKit, type BossSkillId } from "./boss-skills.js";
 import { calmAt, foesAt, forceOf, summonedAt, HEAL_CAPS, NEUTRAL, type Fighter, type Force, type Power, type Striker } from "./balance.js";
 import type { Foe } from "./catalog.js";
@@ -299,7 +299,7 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     const crit = critOf(is);
     const main = target;
     const hits: Wound[] = [], amounts: number[] = [];
-    for (const mob of [main, ...aliveMobs().filter((other) => other !== main)]) {
+    for (const mob of [main, ...reachOf(def, main).filter((other) => other !== main)]) {
       const boost = crit * boostOf(actor, mob);
       const finishing = def.execute && mobs[mob] < foes[mob].hp * def.execute.below ? def.execute.times : 1;
       const amount = (mob === main ? hit : splash) * boost * finishing;
@@ -316,9 +316,10 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     }
   }
 
-  function curse(actor: Actor, { id: ability, def: { stun, slow, mark }, strength, stun: stunSeconds }: Power, main: number): void {
+  function curse(actor: Actor, { id: ability, def, strength, stun: stunSeconds }: Power, main: number): void {
+    const { stun, slow, mark } = def;
     if (!stun && !slow && !mark) return;
-    const alive = aliveMobs();
+    const alive = reachOf(def, main);
     const tell = (effect: MobEffect, mobs: { mob: number; lasts: number }[]): void => {
       if (mobs.length) on?.({ at: now, type: "curse", hero: actor.id, ability, effect, mobs });
     };
@@ -406,6 +407,9 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
 
   // ---------- monstros ----------
   const aliveMobs = (): number[] => foes.flatMap((_, mob) => (mobs[mob] > 0 ? [mob] : []));
+  /** Os vivos que a habilidade alcança: o grupo do alvo, de perto ou de longe, ou a onda inteira nas que pegam tudo. */
+  const reachOf = ({ wide }: AbilityDef, main: number): number[] =>
+    aliveMobs().filter((mob) => wide || isRanged(foes[mob].role) === isRanged(foes[main].role));
   const awake = (mob: number): boolean => stunned[mob] < now;
   const attackOf = (group: readonly number[]): number => group.reduce((sum, mob) => sum + foes[mob].atk * (1 - active(slowed[mob])), 0) * every * (isBoss ? furyAt(now) : 1);
 

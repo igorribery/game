@@ -25,7 +25,7 @@ const grown = ({ first, rate, beyond }: Growth, strength: number): number =>
   first * rate ** (Math.min(strength, KNEE) - 1) * Math.max(1, strength / KNEE) ** beyond;
 /** O começo é mais leve: o monstro da força 1 tem só `part` do valor, e chega ao inteiro na força `until`. */
 interface Ease { part: number; until: number }
-const NOVICE: Readonly<Record<"hp" | "atk" | "xp", Ease>> = { hp: { part: 0.4, until: 20 }, atk: { part: 0.5, until: 20 }, xp: { part: 0.4, until: 20 } };
+const NOVICE: Readonly<Record<"hp" | "atk" | "xp", Ease>> = { hp: { part: 0.4, until: 20 }, atk: { part: 0.42, until: 20 }, xp: { part: 0.4, until: 20 } };
 const eased = ({ part, until }: Ease, strength: number): number => Math.min(1, part + ((1 - part) * (strength - 1)) / (until - 1));
 const XP_BONUS_PER_EXTRA_HERO = 0.2;
 

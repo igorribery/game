@@ -5,7 +5,7 @@ import { advance } from "../../shared/advance.js";
 import { attackOf, CLASS_IDS, healthOf, ITEM_LEVELS, PIECES, placeOf, slotAt, slotsOf, TIERS, type ClassId } from "../../shared/catalog.js";
 import { newGame as freshGame, noMaterials, STATE_VERSION, toFighter, type GameState, type Hero } from "../../shared/state.js";
 import { upgrade } from "../../shared/upgrade.js";
-import { cancelOrder } from "../../shared/work.js";
+import { cancelOrder, order } from "../../shared/work.js";
 import { oldGame as newGame, oldReport } from "./old-saves.js";
 
 /** Mochila como as versões 1 a 3 gravavam: 6 tipos de peça, sem classe. */
@@ -264,6 +264,23 @@ test("an account without potions gets them empty, and the elixir lots in the que
   assert.equal(state.gold, 100 + 2 * 2392);
 });
 
+test("lots queued when every grade took 5 of its material give back 5, and new ones do not join them", () => {
+  const game: any = newGame("warrior", 0, 9);
+  Object.assign(game, { version: 29, gold: 1e6 });
+  game.work.skills.alchemy.level = 30;
+  game.work.queue = [{ grade: 9, count: 2 }, { potion: "xp", count: 1 }, { grade: 8, count: 3 }];
+  const state = upgrade(structuredClone(game));
+  assert.equal(state.version, STATE_VERSION);
+  state.materials.slime = 11;
+  order(state, { grade: 8, count: 1 });
+  assert.deepEqual(state.work.queue.map(({ count }) => count), [2, 1, 3, 1]);
+  cancelOrder(state, 3, { grade: 8, count: 1 });
+  cancelOrder(state, 2, { grade: 8, count: 1 });
+  cancelOrder(state, 1, { potion: "xp", count: 1 });
+  cancelOrder(state, 0, { grade: 9, count: 1 });
+  assert.deepEqual([state.materials.slime, state.materials.horn, state.materials.heart], [11 + 15, 10, 1]);
+});
+
 test("an account from before the buildings starts with all of them small and loses nothing", () => {
   const game: any = newGame("warrior", 0, 9);
   Object.assign(game, { gold: 48_025, essence: 7, version: 20 });
@@ -286,7 +303,7 @@ test("what was queued at the forge comes out ready, with its points, and the alc
   game.chest = oldReport("warrior", 0, 9, 600_000);
   const state = upgrade(structuredClone(game));
   assert.deepEqual([state.bag[40][3], state.bag[3][0], state.gold, state.materials], [2, 5, 77, game.materials]);
-  assert.deepEqual(state.work, { queue: [{ grade: 2, count: 3 }], elapsed: 7000, skills: { forge: { level: 3, points: 260 - 90 - 90 * 1.1 }, alchemy: { level: 1, points: 0 } }, clock: 0 });
+  assert.deepEqual(state.work, { queue: [{ grade: 2, count: 3, paidMaterials: { slime: 5 } }], elapsed: 7000, skills: { forge: { level: 3, points: 260 - 90 - 90 * 1.1 }, alchemy: { level: 1, points: 0 } }, clock: 0 });
   assert.ok(!("made" in state.chest!) && !("capped" in state.chest!));
   assert.equal(state.chest!.rested, false);
   assert.equal(upgrade(state), state);
@@ -297,6 +314,7 @@ test("the recharges kept by place go to the abilities in those places, without c
   const game: any = newGame("warrior", 0, 9);
   game.heroes[0].abilities = ["lastStand", "whirl"];
   Object.assign(game, { version: 26, hunt: { ...game.hunt, wave: 2, vitals: [{ life: 0.5, ready: [4] }] } });
+  game.work.queue = [];
   const state = upgrade(structuredClone(game));
   assert.deepEqual([state.version, state.hunt.vitals], [STATE_VERSION, [{ life: 0.5, ready: { whirl: 4 } }]]);
 });
@@ -304,6 +322,7 @@ test("the recharges kept by place go to the abilities in those places, without c
 test("an account from just before the seven heroes also gets the building fix of the next version", () => {
   const game: any = newGame("warrior", 0, 9);
   Object.assign(game, { version: 24, buildings: Object.fromEntries(Object.keys(game.buildings).map((id) => [id, 3])) });
+  game.work.queue = [];
   const state = upgrade(structuredClone(game));
   assert.ok(Object.values(state.buildings).every((level) => level === 2));
 });

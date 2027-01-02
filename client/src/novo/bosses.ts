@@ -1,7 +1,7 @@
 // Aba Chefes: os 8 chefes em cartões e a ficha do escolhido, com a dificuldade, os elementos e o que ele paga.
 import { bossFoe, BOSSES, BOSS_IDS, DIFFICULTIES, DIFFICULTY_IDS, ELEMENT_BOSSES, FIRST_WANDS, LORD, oddsOf, paysInFull, prizeOf, type BossId, type Difficulty } from "../../../shared/bosses.js";
 import { ELEMENTS, TIERS, type Element } from "../../../shared/catalog.js";
-import { countsForBosses, HUNTS, MONSTERS } from "../../../shared/dungeons.js";
+import { countsForBosses, HUNTS, MONSTERS, type HuntId } from "../../../shared/dungeons.js";
 import { MATERIALS } from "../../../shared/materials.js";
 import { bestLevel } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
@@ -11,6 +11,7 @@ import { paintParts } from "./dom.js";
 import { spotRow } from "./elixir-info.js";
 import { backdrop, miniBackdrop } from "./foes.js";
 import { odds, whole } from "./format.js";
+import { openGate } from "./gate.js";
 import { art, figure, gemIcon } from "./icons.js";
 import { goTo } from "./nav.js";
 import { bar, elementIcon, materialIcon, screenTitle, send, toggle, type Tab, tags, button } from "./ui.js";
@@ -86,7 +87,7 @@ function hunting(view: GameView, id: BossId): string {
   const level = bestLevel(view), own = HUNTS.filter(({ wings }) => wings[0][1] === BOSSES[id].element);
   const open = own.filter((hunt) => hunt.level <= level && countsForBosses(hunt, level));
   const spots = (open.length ? open : own.slice(0, 1)).map((hunt) => ({ id: hunt.id, name: hunt.name, note: `nível ${hunt.level}` }));
-  return `<h3>Onde caçar</h3><div class="where">${spotRow(spots)}</div>`;
+  return `<h3>Onde caçar</h3><div class="where">${spotRow(spots, { opens: true })}</div>`;
 }
 
 function sheet(view: GameView): string {
@@ -125,6 +126,7 @@ export const bossTab: Tab = {
       viewed = data.id as BossId;
       return { focus: ["[data-main]"], reveal: ".sheet" };
     }
+    if (action === "hunt") return openGate(data.id as HuntId);
     if (action === "difficulty") difficulty = data.difficulty as Difficulty;
     else if (action === "watch" || (action === "summon" && (await send(store, "/summon", { boss: viewed, difficulty })) !== null)) goTo("battle");
   },

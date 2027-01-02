@@ -33,9 +33,9 @@ test("the forge delivers at once, for the price and the points of each piece", (
   const s = rich();
   s.heroes[0].level = 10;
   forge(s, { kind: LEVEL10, tier: 0, count: 23 });
-  assert.deepEqual([s.gold, s.materials.metal1, s.bag[LEVEL10][0]], [1e6 - 690, 9908, 23]);
+  assert.deepEqual([s.gold, s.materials.metal1, s.bag[LEVEL10][0]], [1e6 - 1380, 9770, 23]);
   assert.deepEqual([s.work.skills.forge, s.work.skills.alchemy.level], [{ level: 2, points: 2 }, 1]);
-  s.materials.metal1 = 4 * 999;
+  s.materials.metal1 = 10 * 999;
   forge(s, { kind: LEVEL10, tier: 0, count: 999 });
   assert.deepEqual([s.materials.metal1, s.bag[LEVEL10][0]], [0, 1022]);
   assert.ok(s.work.skills.forge.level > 10, "um pedido grande sobe vários níveis");
@@ -77,10 +77,10 @@ test("the ruler refuses what cannot be made and changes nothing", () => {
   for (const wanted of pieces) refusesUnchanged(s, () => forge(s, wanted as never));
   const brews = [{ grade: 2, count: 1 }, { grade: 0, count: 1 }, { grade: 1.5, count: 1 }, { grade: undefined, count: 1 }, { grade: 1, count: NaN }, { kind: LEVEL10, tier: 0, count: 1 }];
   for (const wanted of brews) refusesUnchanged(s, () => order(s, wanted as never));
-  s.materials.metal1 = 3;
+  s.materials.metal1 = 9;
   refusesUnchanged(s, () => forge(s, { kind: LEVEL10, tier: 0, count: 1 }));
-  s.materials.metal1 = 4;
-  s.gold = 29;
+  s.materials.metal1 = 10;
+  s.gold = 59;
   refusesUnchanged(s, () => forge(s, { kind: LEVEL10, tier: 0, count: 1 }));
 });
 
@@ -90,8 +90,8 @@ test("a higher item level costs more gold, the main material of its band, and ne
   refusesUnchanged(s, () => forge(s, { kind: LEVEL10, tier: 0, count: 1 }));
   s.heroes[0].level = 10;
   forge(s, { kind: LEVEL10, tier: 0, count: 1 });
-  assert.deepEqual([s.gold, s.materials.metal0, s.materials.metal1], [1e6 - 30, 10_000, 9996]);
-  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((rank) => pieceRecipe(rank, 0).gold), [20, 30, 50, 80, 120, 160, 240]);
+  assert.deepEqual([s.gold, s.materials.metal0, s.materials.metal1], [1e6 - 60, 10_000, 9990]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((rank) => pieceRecipe(rank, 0).gold), [40, 60, 100, 160, 240, 320, 480]);
 });
 
 test("each item level is only made up to its rarity, and the rest is left to drops and fusion", () => {
@@ -114,7 +114,12 @@ test("each item level is only made up to its rarity, and the rest is left to dro
 test("the elixir gets dearer with the floors and changes material at grade 9", () => {
   assert.deepEqual([elixirRecipe(1).level, elixirRecipe(2).level, elixirRecipe(8).level], [1, 3, 15]);
   assert.equal(elixirRecipe(1).gold, Math.round(120 * 1.04 ** 9));
-  assert.deepEqual([elixirRecipe(8).materials, elixirRecipe(9).materials], [{ slime: 5 }, { horn: 5 }]);
+  assert.deepEqual([elixirRecipe(8).materials, elixirRecipe(9).materials], [{ slime: 11 }, { horn: 12 }]);
+});
+
+test("from grade 3 on each grade asks for one more of its material", () => {
+  const needs = Array.from({ length: 12 }, (_, i) => Object.values(elixirRecipe(i + 1).materials)[0]);
+  assert.deepEqual(needs, [5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 });
 
 test("a lot takes 3 minutes, and the mastery climbs at the same pace as when it took 5", () => {

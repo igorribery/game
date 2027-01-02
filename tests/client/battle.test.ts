@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createBattle, type BattleScene } from "../../client/src/novo/battle.js";
 import { huntControls, huntFrame, isPastBoss, leftChief, onScene } from "../../client/src/novo/hunting.js";
 import { forceOf, powerIn } from "../../shared/balance.js";
+import { isRanged } from "../../shared/waves.js";
 import { fight, maxFloor, type CombatEvent } from "../../shared/combat.js";
 import type { AbilityId } from "../../shared/abilities.js";
 import type { ClassId } from "../../shared/catalog.js";
@@ -75,14 +76,18 @@ for (const [name, team, level, floor] of [
   });
 }
 
-test("area blows hurt the waiting monsters, and a single target blow does not", () => {
+test("area blows hurt who stands with the target, spare the other group, and a single target blow hurts nobody else", () => {
   for (const [cls, pair, splashes] of [["archer", ["arrowRain", "rapidFire"], true], ["arbalist", ["piercing", "finisher"], false]] as [ClassId, [AbilityId, AbilityId], boolean][]) {
     const t = setup();
     t.battle.setView(viewOf([cls], 40, 1, "orcs", {}, { [cls]: pair }), null);
     while (!t.of("kill").length && t.of("hit").every((c) => !c.args[3].ability)) t.run(TICK);
     assert.equal(t.of("splash").length > 0, splashes, cls);
-    const waiting = t.of("wave")[0].args[1][2];
-    assert.equal(waiting.hp < waiting.max, splashes, cls);
+    const [target] = t.of("hit").find((c) => c.args[3].ability)!.args;
+    const others = t.of("wave")[0].args[1].filter((mob: any) => mob !== target);
+    const [beside, apart] = [true, false].map((same) => others.filter((mob: any) => (isRanged(mob.role) === isRanged(target.role)) === same));
+    assert.ok(beside.length && apart.length, "a onda tem os dois grupos");
+    assert.ok(beside.every((mob: any) => mob.hp < mob.max === splashes), cls);
+    assert.ok(apart.every((mob: any) => mob.hp === mob.max), cls);
   }
 });
 

@@ -803,6 +803,7 @@ dialog .box>footer{justify-content:flex-end;padding-block:8px}
 .supply-part h3{margin:0 0 6px;color:var(--gold)}
 .where{position:relative;isolation:isolate;display:flex;min-height:76px;border:1px solid var(--line);border-radius:var(--r2);overflow:hidden}
 .where .spot{align-content:end;padding:8px 4px}
+button.spot{background:none;border:0;transition:background .18s}button.spot:hover{background:#ffffff24}button.spot:hover em{text-decoration:underline}button.spot:focus-visible{outline-offset:-3px}
 .uses{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .uses li{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--slot);border:1px solid var(--line);border-radius:var(--r2)}
 .uses li .slot{--s:40px;--ic:34px;flex:none}.uses li .flask,.uses li .mat,.uses li>.art{width:34px;height:34px;flex:none}

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { bossTab } from "../../client/src/novo/bosses.js";
+import { gateTab, resetGate } from "../../client/src/novo/gate.js";
+import { setNavigator } from "../../client/src/novo/nav.js";
 import type { Store } from "../../client/src/novo/store.js";
 import { cardFor } from "../../client/src/novo/item-card.js";
 import { spriteOf } from "../../client/src/novo/icons.js";
@@ -90,6 +92,23 @@ test("the sheet shows the star rarity, the level of the piece and where the kill
   assert.match(cardFor(toView(state), { chest: "ignivar:hard" })!, /1 peça de nível 100/);
   assert.match(hard, /Onde caçar.*Cratera Viva/s);
   assert.doesNotMatch(hard, /Ninho de Brasas/);
+});
+
+test("a click on where to hunt opens that dungeon, on a floor and not on its boss", async () => {
+  const state = kingdom(), opened: string[] = [];
+  state.heroes[0].level = 200;
+  setNavigator((to) => { opened.push(to); resetGate(); });
+  const html = await screen(state, "ignivar");
+  const ids = [...html.matchAll(/<button [^>]*data-do="hunt" data-id="(\w+)"/g)].map(([, id]) => id);
+  assert.deepEqual(ids, ["livingCrater"]);
+  await bossTab.handle("hunt", { id: ids[0] }, storeOf(state));
+  const { fake, root } = newRoot();
+  gateTab.render(root, storeOf(state));
+  assert.deepEqual(opened, ["gate"]);
+  assert.match(fake.shown, /data-scroll="sheet-livingCrater"/);
+  assert.match(fake.shown, /data-do="creature"/);
+  resetGate();
+  setNavigator(() => {});
 });
 
 test("the invocation is off while the team fights a dungeon boss", async () => {

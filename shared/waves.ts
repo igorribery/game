@@ -7,6 +7,9 @@ export type Role = "common" | "small" | "brute" | "shooter" | "caster" | "captai
 /** Quem luta sozinho e é grande: atordoa pela metade, ataca em área e sofre o bônus contra chefes. */
 export const isChief = (role: Role): boolean => role === "captain" || role === "boss";
 
+/** Quem ataca de longe fica atrás e forma o outro grupo da onda. */
+export const isRanged = (role: Role): boolean => role === "shooter" || role === "caster";
+
 export interface RoleDef {
   name: string;
   about: string;
