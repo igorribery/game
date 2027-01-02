@@ -1,6 +1,6 @@
 // A aba Atributos: o valor atual de cada número do herói, somando nível, maestrias e peças.
 import { CRIT, damage, elementalDefense, life, bestSkill, penetrationAt, plainDamage, rhythmOf, throughGuard } from "../../../shared/balance.js";
-import { CLASSES, ELEMENTS } from "../../../shared/catalog.js";
+import { CLASSES, ELEMENTS, SKILLS } from "../../../shared/catalog.js";
 import { toFighter, type Hero } from "../../../shared/state.js";
 import { ELEMENTAL_LIMIT, guardAgainst, STAT_LIMITS, STATS, type ResistId, type StatId } from "../../../shared/stats.js";
 import { decimal, percent, whole } from "./format.js";
@@ -39,12 +39,14 @@ export function statSheet(hero: Hero): string {
   if (skills.includes("healing")) attack.push(bonus("heal", "+"));
   if (skills.includes("lifesteal")) attack.push(bonus("drain", "+"));
 
+  /** Só o Guerreiro treina defesa: nos outros, tudo vem das peças. */
+  const trained = (id: "defense" | "resistance"): string => (skills.includes(id) ? ` e pela maestria ${SKILLS[id].name}` : "");
   const physical = 1 - throughGuard(fighter.skills.defense ?? 0) * (1 - guardAgainst(fighter.stats ?? {}, "fisico"));
   const defense = [
     row("Vida", whole(life(fighter)), "Nível, peças e classe."),
-    row("Proteção física", percent(physical), "Parte do golpe físico que é bloqueada, por armadura e maestria de Defesa."),
+    row("Proteção física", percent(physical), `Parte do golpe físico que é bloqueada pela Armadura das peças${trained("defense")}.`),
     ...(Object.keys(ELEMENTS).filter((id) => id !== "fisico") as ResistId[]).map((id) =>
-      row(`Proteção contra ${ELEMENTS[id].name.toLowerCase()}`, percent(elementalDefense(fighter, id)), "Parte do golpe que é bloqueada, por peças e Defesa Elemental.", ELEMENTAL_LIMIT)),
+      row(`Proteção contra ${ELEMENTS[id].name.toLowerCase()}`, percent(elementalDefense(fighter, id)), `Parte do golpe que é bloqueada pelas peças${trained("resistance")}.`, ELEMENTAL_LIMIT)),
     bonus("speed", "+"),
   ];
   return group("Ataque", attack) + group("Defesa e movimento", defense);

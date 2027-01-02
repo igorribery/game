@@ -8,17 +8,18 @@ export type Stats = Partial<Record<StatId, number>>;
 /** O que cada fonte dá. Vira efeito em `effectsOf`. */
 export type Points = Partial<Record<StatId, number>>;
 
+/** Nenhum nome repete o de uma maestria (SKILLS): os pontos da peça não são níveis de treino. */
 export const STATS: Readonly<Record<StatId, { name: string; about: string }>> = {
   attackSpeed: { name: "Velocidade de ataque", about: "Mais golpes por segundo." },
   cooldown: { name: "Recarga", about: "Encurta a espera entre magias." },
   cast: { name: "Lançamento", about: "Encurta o tempo parado lançando." },
-  crit: { name: "Crítico", about: "Chance de o golpe valer mais." },
-  critDamage: { name: "Dano crítico", about: "Aumenta o golpe crítico." },
-  pierce: { name: "Penetração", about: "Ignora parte da defesa do monstro." },
+  crit: { name: "Crítico", about: "Chance de o golpe ou a habilidade causar mais dano." },
+  critDamage: { name: "Dano crítico", about: "Aumenta o dano do crítico, em golpes e habilidades." },
+  pierce: { name: "Defesa ignorada", about: "Ignora parte da defesa do monstro." },
   heal: { name: "Cura", about: "Mais vida devolvida." },
   drain: { name: "Dreno", about: "Mais vida roubada." },
   armor: { name: "Armadura", about: "Reduz golpes físicos." },
-  all: { name: "Defesa Elemental", about: "Reduz golpes dos seis elementos. É rara." },
+  all: { name: "Defesa contra os elementos", about: "Reduz golpes dos seis elementos. É rara." },
   fogo: { name: "Defesa contra fogo", about: "Reduz golpes de fogo." },
   gelo: { name: "Defesa contra gelo", about: "Reduz golpes de gelo." },
   raio: { name: "Defesa contra raio", about: "Reduz golpes de raio." },
@@ -150,7 +151,7 @@ const HALF_ATTACK_SPEED_POINTS = 150;
 const halfPoints = (id: StatId): number => (id === "attackSpeed" ? HALF_ATTACK_SPEED_POINTS : HALF_EFFECT_POINTS);
 const effectOf = (id: StatId, points: number): number => (STAT_LIMITS[id] * points) / (points + halfPoints(id));
 
-/** Soma os pontos de todas as fontes e diz quanto eles valem. Defesa Elemental conta junto com a de cada elemento. */
+/** Soma os pontos de todas as fontes e diz quanto eles valem. A defesa contra os elementos conta junto com a de cada um. */
 export function effectsOf(sources: readonly Points[]): Stats {
   const sum: Points = {};
   for (const points of sources) for (const [id, value] of Object.entries(points) as [StatId, number][]) sum[id] = (sum[id] ?? 0) + value;

@@ -3,9 +3,10 @@ import { test } from "node:test";
 import { cardFor } from "../../client/src/novo/item-card.js";
 import { pieceStats } from "../../client/src/novo/piece-info.js";
 import { ABILITIES } from "../../shared/abilities.js";
-import { CLASSES, kindOf, PIECES, SKILLS, slotAt, TIERS, WAND_IDS } from "../../shared/catalog.js";
+import { statSheet } from "../../client/src/novo/hero-stats.js";
+import { CLASS_IDS, CLASSES, kindOf, PIECES, SKILLS, slotAt, TIERS, WAND_IDS } from "../../shared/catalog.js";
 import { newGame } from "../../shared/state.js";
-import { statsOf, type StatId } from "../../shared/stats.js";
+import { STATS, statsOf, type StatId } from "../../shared/stats.js";
 import { toView } from "../../shared/view.js";
 
 const view = () => toView(newGame("warrior", 0, 1));
@@ -103,5 +104,24 @@ test("every attribute of every piece does something for the hero who wears it", 
       drain: own.some(({ drain }) => drain),
     };
     for (const id of Object.keys(statsOf(kind, TIERS.length - 1)) as StatId[]) assert.ok(useful[id] ?? true, `${name}: ${id}`);
+  }
+});
+
+test("no attribute has the name of a mastery: points of a piece are not levels of training", () => {
+  const masteries = Object.values(SKILLS).map(({ name }) => name);
+  for (const { name } of Object.values(STATS)) assert.ok(!masteries.includes(name), name);
+});
+
+test("only the Priest's pieces speak of healing", () => {
+  for (const [kind, { cls, name }] of PIECES.entries()) {
+    if (cls !== "priest") assert.doesNotMatch(pieceStats({ kind, tier: 6 }), /cura/i, name);
+  }
+  assert.match(pieceStats({ kind: kindOf(slotAt("priest", "weapon")!, 1), tier: 0 }), /da cura/);
+});
+
+test("the attributes tab credits the Defense masteries only to who trains them", () => {
+  for (const cls of CLASS_IDS) {
+    const sheet = statSheet(newGame(cls, 0, 1).heroes.find((hero) => hero.cls === cls)!);
+    assert.equal(/maestria/.test(sheet), cls === "warrior", cls);
   }
 });
