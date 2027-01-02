@@ -410,7 +410,8 @@ div.who{display:flex;align-items:center;gap:10px;line-height:1.2}
 .battle-view,.still-view{position:absolute;inset:0}
 .live-view{flex:none;position:relative;aspect-ratio:13/12}
 .scene-view{position:absolute;inset:0}
-#scene{display:block;width:100%;height:100%;object-fit:cover}
+#scene,#scene-hold{display:block;width:100%;height:100%;object-fit:cover}
+#scene-hold{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s ease-in-out}#scene-hold.held{opacity:1;transition:none}
 .still-view{display:grid;place-items:center;padding:110px 20px 20px;overflow-y:auto;background:50% 100%/auto 130% repeat-x}
 .still-view>*{width:min(100%,980px);padding:12px;background:#0b0e13d9;border:1px solid var(--bronze2)}
 .frames{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}

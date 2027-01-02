@@ -29,6 +29,7 @@ import { showHuntTab } from "./hunt-bag.js";
 import { useSupply } from "./supply-use.js";
 import { followDrag, showOrderWait } from "./hunt-heroes.js";
 import { orderWait } from "../../../shared/state.js";
+import { ASLEEP_MS } from "./rest.js";
 import { pathOf, screenAt } from "./routes.js";
 import { resetShop } from "./shop.js";
 import { createStore, type Status } from "./store.js";
@@ -355,8 +356,11 @@ byId("energy").addEventListener("click", () => {
 byId("profile").addEventListener("click", () => openDialog(byId<HTMLDialogElement>("profile-card")));
 byId("signout").addEventListener("click", signOut);
 byId("profile-signout").addEventListener("click", signOut);
+let leftAt = 0;
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && store.status !== "signedOut") void store.sync();
+  if (document.hidden) leftAt = performance.now();
+  // Uma saída curta não pede nada: a cena nem parou, e redesenhar os painéis custaria um quadro.
+  else if (performance.now() - leftAt > ASLEEP_MS && store.status !== "signedOut") void store.sync();
 });
 
 if (getToken()) signIn();

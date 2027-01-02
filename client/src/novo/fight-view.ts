@@ -3,6 +3,7 @@ import type { Report } from "../../../shared/state.js";
 import type { GameView } from "../../../shared/view.js";
 import { createBattle, type Battle, type Shown } from "./battle.js";
 import { byId } from "./dom.js";
+import { ASLEEP_MS, createRest } from "./rest.js";
 import { createScene, type Scene } from "./scene.js";
 import { closeIdleSheets } from "./sheet-store.js";
 
@@ -16,12 +17,21 @@ export interface FightView {
   reset(): void;
 }
 
-/** Sem quadros por mais que isto, a aba do navegador dormiu. */
-const ASLEEP_MS = 2000;
-/** Na volta, quanto o último quadro espera a resposta do servidor antes de seguir com a visão antiga. */
-const WAKE_MS = 1500;
 /** Fora da tela por mais que isto, a luta devolve a memória dos desenhos. */
 const REST_MS = 30_000;
+
+/** Segura a última imagem da luta por cima da cena, ou a dissolve na luta que já anda embaixo: a passagem é do CSS. */
+function holdFrame(on: boolean): void {
+  const hold = byId<HTMLCanvasElement>("scene-hold");
+  if (on && !hold.classList.contains("held")) {
+    const scene = byId<HTMLCanvasElement>("scene");
+    hold.width = scene.width;
+    hold.height = scene.height;
+    hold.getContext("2d")!.drawImage(scene, 0, 0);
+    hold.ontransitionend = () => { hold.width = hold.height = 0; }; // devolve a memória da imagem
+  }
+  hold.classList.toggle("held", on);
+}
 
 /** `visible`: alguém pode ver a luta agora. Fora disso ela para de ser desenhada, mas segue no servidor. `serverNow`: o relógio dele. */
 export function createFightView(calm: boolean, visible: () => boolean, serverNow: () => number): FightView {
@@ -30,38 +40,38 @@ export function createFightView(calm: boolean, visible: () => boolean, serverNow
   let playing = false;
   let lastFrame = 0;
   let seen: GameView | null = null;
-  /** Quando a visão mais nova chegou, e desde quando a cena que acordou espera por uma. */
+  /** Quando a visão mais nova chegou. */
   let seenAt = 0;
-  let wakingSince: number | null = null;
   let resting: ReturnType<typeof setTimeout> | undefined;
+  let dozing: ReturnType<typeof setTimeout> | undefined;
+  const rest = createRest(holdFrame);
+
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(dozing);
+    if (document.hidden) dozing = setTimeout(() => { if (playing) rest.doze(); }, ASLEEP_MS);
+  });
 
   /** Segundos desde que a luta em curso começou no servidor. */
   const elapsed = (view: GameView): number => Math.max(0, (serverNow() - view.clock) / 1000);
 
   /** Entra na luta no ponto em que ela está no servidor. */
   function wake(view: GameView, report: Report | null): void {
-    wakingSince = null;
     battle!.reset();
     battle!.setView(view, report, elapsed(view));
+    rest.warm(performance.now());
   }
 
   function play(time: number): void {
     if (!visible()) {
       playing = false;
-      wakingSince = null;
+      rest.clear();
       battle!.reset(); // na volta, a cena entra na luta no ponto em que ela está
       resting = setTimeout(closeIdleSheets, REST_MS);
       return;
     }
-    // A visão de antes do sono está velha: refazer a luta a partir dela travava a tela, e a nova chega logo.
-    if (time - lastFrame > ASLEEP_MS && seen) wakingSince = time;
-    if (wakingSince !== null) {
-      if (time - seenAt < ASLEEP_MS || time - wakingSince > WAKE_MS) wake(seen!, null);
-      lastFrame = time;
-      requestAnimationFrame(play);
-      return;
-    }
-    battle!.tick((time - lastFrame) / 1000);
+    const turn = rest.frame(time, lastFrame, document.hidden, seenAt);
+    if (turn === "wake" && seen) wake(seen, null);
+    else if (turn === "play") battle!.tick((time - lastFrame) / 1000);
     lastFrame = time;
     requestAnimationFrame(play);
   }
@@ -94,14 +104,14 @@ export function createFightView(calm: boolean, visible: () => boolean, serverNow
       const fresh = view !== seen;
       if (fresh) seenAt = performance.now();
       seen = view;
-      if (wakingSince === null) battle.setView(view, report, elapsed(view));
+      if (!rest.waiting) battle.setView(view, report, elapsed(view));
       else if (fresh) wake(view, report);
     },
     shown: () => (playing ? battle!.shown() : null),
     jump: (view) => battle?.jump(view),
     reset() {
       seen = null;
-      wakingSince = null;
+      rest.clear();
       battle?.reset();
     },
   };
