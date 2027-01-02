@@ -21,7 +21,7 @@ export interface PassiveDef {
   regen?: number;
   /** Parte da vida que ele devolve ao mais ferido por segundo. */
   drain?: number;
-  /** Parte da própria vida que ele recupera a cada golpe comum. O que sobra vai ao mais ferido. */
+  /** Parte da própria vida que ele recupera a cada golpe comum. Só a dele: com ele cheio, a sobra se perde. */
   steal?: number;
   /** Dano a mais que ele causa no chefe. */
   bossDamage?: number;
@@ -33,6 +33,6 @@ export const PASSIVES: Readonly<Record<PassiveId, PassiveDef>> = {
   manaShield: { name: "Escudo de Mana", about: "Enquanto ele está bem, a mana segura boa parte dos golpes.", cls: "mage", skills: ["fire", "lightning"], manaShield: { above: 0.5, guard: 0.65 } },
   livingBark: { name: "Casca Viva", about: "Recupera a própria vida sem parar.", cls: "druid", skills: ["earth"], regen: 0.0067 },
   vampiricTouch: { name: "Toque Vampírico", about: "Rouba vida dos monstros para o mais ferido.", cls: "warlock", skills: ["lifesteal"], drain: 0.015 },
-  vitalLight: { name: "Luz Vital", about: "Cada flecha rouba vida. Com ele cheio, vai para o mais ferido.", cls: "archer", skills: ["holy"], steal: 0.012 },
+  vitalLight: { name: "Luz Vital", about: "Cada flecha rouba vida para ele mesmo.", cls: "archer", skills: ["holy"], steal: 0.012 },
   bossHunt: { name: "Caça ao Chefe", about: "Bate muito mais forte em chefes e no boss.", cls: "arbalist", skills: ["crossbow"], bossDamage: 0.53 },
 };

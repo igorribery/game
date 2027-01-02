@@ -38,7 +38,7 @@ Dano em segundos: 3 vale três segundos de tudo o que a maestria causa.
 | **Rajada Élfica** | Arco | atira até 80% mais rápido por 10 s (era 180% por 7 s) | 17 s | na hora |
 | Flecha de Luz | Luz | igual | 9 s | 0,8 s |
 | **Clarão Élfico** (sai Marca do Caçador) | Luz | dano 2,6 no alvo e 1,7 em todos os outros, de perto e de longe | 13 s | 0,8 s |
-| **Luz Vital**, passiva (sai Pontas Farpadas) | Luz | roubo de vida: cada flecha comum recupera até 1,2% da vida dele; com ele cheio, a sobra vai ao mais ferido | | |
+| **Luz Vital**, passiva (sai Pontas Farpadas) | Luz | roubo de vida: cada flecha comum recupera até 1,2% da vida dele; só cura o próprio Arqueiro (mudado a pedido do Igor em 2027-01-02) | | |
 
 ### Mago das Trevas
 

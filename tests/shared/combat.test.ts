@@ -378,15 +378,17 @@ test("fire keeps burning once per second after the blow", () => {
   near(ticks.length * ticks[0].hits[0].amount / spell.hits[0].amount, (ABILITIES.combustion.burn!.hit * 6) / ABILITIES.combustion.hit!);
 });
 
-test("the vital light heals the archer at each arrow, and whoever is most hurt once he is full", () => {
+test("the vital light heals only the archer at each arrow, even when he is full and another is hurt", () => {
   const team = [fighter("warrior"), armed("archer", "vitalLight", "rapidFire")];
   const idle = [999, 999];
   const { events } = run(team, 20, CAPTAIN_STAGE, [{ life: 0.3, ready: idle }, { life: 0.999, ready: idle }]);
   const heals = only(events, "heal"), stolen = PASSIVES.vitalLight.steal! * effectAt(50, 60) * life(team[1]);
-  assert.deepEqual(heals.slice(0, 2).map(({ hero, target }) => [hero, target]), [[1, 1], [1, 0]]);
+  assert.ok(heals.length > 0);
+  assert.ok(heals.every(({ hero, target }) => hero === 1 && target === 1), "nunca cura outro herói");
   for (const { at } of heals) assert.ok(only(events, "hit").some((hit) => hit.hero === 1 && hit.at === at), "só na hora da flecha");
   assert.ok(heals.every(({ amount }) => amount <= stolen + 1e-9));
-  near(heals.find(({ at, target }) => target === 0 && at > heals[1].at)!.amount, stolen);
+  const hurt = run(team, 20, CAPTAIN_STAGE, [{ life: 1, ready: idle }, { life: 0.5, ready: idle }]);
+  near(only(hurt.events, "heal")[0].amount, stolen);
 });
 
 test("the dark siphon gives life back to the whole team", () => {

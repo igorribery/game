@@ -230,15 +230,8 @@ export function fight(force: Force, floor: number, stage = 0, { luck = 1, roll, 
     actor.nextHit = now + is.every / (1 + active(actor.haste));
     const hp = wound(actor.id, mob, amount);
     on?.({ at: now, type: "hit", hero: actor.id, mob, amount, crit: isCrit(is, power), hp });
-    if (is.passive.steal) stealLife(actor, is.passive.steal * is.maxLife);
+    if (is.passive.steal) mend(actor, actor, is.passive.steal * is.maxLife);
     if (hp === 0) buryDead([{ mob, hp }]);
-  }
-
-  /** A vida roubada no golpe: primeiro a dele, e o que sobra vai ao mais ferido. */
-  function stealLife(actor: Actor, life: number): void {
-    const own = Math.min(life, actor.is.maxLife - actor.hp);
-    mend(actor, actor, own);
-    mend(actor, mostWounded(), life - own);
   }
 
   // ---------- habilidades ----------

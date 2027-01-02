@@ -525,11 +525,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
 
   /** A Luz Vital devolve um pouco a cada flecha: o número aparece uma vez por segundo, com a soma. */
   const stolen = { amount: 0, shownAt: -9 };
-  function stealLife(archer: HeroActor, hero: HeroActor, amount: number): void {
+  function stealLife(archer: HeroActor, amount: number): void {
     stolen.amount += amount;
     if (now - stolen.shownAt < 1) return;
-    floatText(hero, `+${short(stolen.amount)}`, HEALING[1], 22);
-    if (archer !== hero) magic.stream(spotOf(archer), spotOf(hero), TINTS.luz);
+    floatText(archer, `+${short(stolen.amount)}`, HEALING[1], 22);
     Object.assign(stolen, { amount: 0, shownAt: now });
   }
 
@@ -965,7 +964,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene {
     },
     heal(from, target, amount, ability) {
       const healer = heroes[from], hero = heroes[target], spot = spotOf(hero);
-      if (from === "archer") return stealLife(healer, hero, amount);
+      if (from === "archer") return stealLife(healer, amount);
       const drains = from === "warlock";
       // O Toque de Luz sai no meio de qualquer coisa: não interrompe a magia que ela lança.
       const instant = ability !== undefined && ABILITIES[ability].instant === true;
