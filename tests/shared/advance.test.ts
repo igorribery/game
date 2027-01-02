@@ -221,7 +221,7 @@ test("focus is the same rule for every vocation: one skill gets everything and t
 
 test("the monster's weakness speeds up the hunt", () => {
   const earned = (id: "catacombs" | "frozenPass") => {
-    const s = squad(["priest"], 80, 2);
+    const s = squad(["warrior", "priest"], 80, 2);
     setHunt(s, id, 2, true, 0); // Catacumbas: trevas, fracas à luz do Sacerdote. Passo Gelado: gelo, sem fraqueza a ele
     return advance(s, 600_000).gold; // mesma faixa e mesmo tipo: o mesmo ouro por monstro
   };

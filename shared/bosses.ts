@@ -53,12 +53,12 @@ const elemental = (element: Element, arena: HuntId, takes: BossDef["takes"]): Bo
 export const LORD = "ashkaryn";
 
 export const BOSSES: Readonly<Record<BossId, BossDef>> = {
-  brakkar: { ...elemental("fisico", "arena", takesOf(0, 100, 100, 130, 85, 100, 105)), shift: { easy: -7, hard: -5, inferno: -5 } },
-  ignivar: { ...elemental("fogo", "livingCrater", takesOf(100, 0, 130, 100, 85, 95, 100)), shift: { easy: -1, hard: -1, inferno: -1 } },
-  skadryn: { ...elemental("gelo", "frozenPass", takesOf(105, 130, 0, 85, 100, 100, 95)), shift: { easy: -2, hard: -3, inferno: -4 } },
-  voltharion: { ...elemental("raio", "stormTower", takesOf(100, 105, 95, 0, 130, 100, 100)), shift: { easy: -3, hard: -3, inferno: -2 } },
-  morgrum: { ...elemental("terra", "buriedCity", takesOf(105, 130, 100, 85, 0, 100, 95)), shift: { easy: -1, hard: -1, inferno: -1 } },
-  serapheon: { ...elemental("luz", "glassCathedral", takesOf(100, 95, 105, 100, 100, 0, 130)), shift: { easy: -2, hard: -1, inferno: -2 } },
+  brakkar: { ...elemental("fisico", "arena", takesOf(0, 100, 100, 130, 85, 100, 105)), shift: { easy: -9, hard: -6, inferno: -6 } },
+  ignivar: { ...elemental("fogo", "livingCrater", takesOf(100, 0, 130, 100, 85, 95, 100)), shift: { easy: -1, hard: -2, inferno: -1 } },
+  skadryn: { ...elemental("gelo", "frozenPass", takesOf(105, 130, 0, 85, 100, 100, 95)), shift: { easy: -3, hard: -3, inferno: -5 } },
+  voltharion: { ...elemental("raio", "stormTower", takesOf(100, 105, 95, 0, 130, 100, 100)), shift: { easy: -3, hard: -3, inferno: -3 } },
+  morgrum: { ...elemental("terra", "buriedCity", takesOf(105, 130, 100, 85, 0, 100, 95)), shift: { easy: -1, hard: -2, inferno: -1 } },
+  serapheon: { ...elemental("luz", "glassCathedral", takesOf(100, 95, 105, 100, 100, 0, 130)), shift: { easy: -3, hard: -1, inferno: -2 } },
   nyxara: { ...elemental("trevas", "abyss", takesOf(95, 100, 85, 100, 100, 130, 0)), shift: { easy: -3, hard: -4, inferno: -4 } },
   ashkaryn: { element: "fogo", takes: takesOf(130, 5, 5, 5, 5, 5, 5), defense: LORD_GUARD, arena: "livingCrater", shift: { easy: -2, hard: -2, inferno: -2 } },
 };
@@ -67,8 +67,8 @@ export const ELEMENT_BOSSES = BOSS_IDS.filter((id) => id !== LORD);
 
 /** Força de cada dificuldade, calibrada para o trio dos níveis do desenho (ver tests/shared/chefes-forca.test.ts). */
 const POWER: Readonly<Record<"element" | "lord", Readonly<Record<Difficulty, number>>>> = {
-  element: { easy: 38, hard: 68, inferno: 83 },
-  lord: { easy: 63, hard: 89, inferno: 115 },
+  element: { easy: 34, hard: 64, inferno: 79 },
+  lord: { easy: 58, hard: 83, inferno: 98 },
 };
 const PRIZES: Readonly<Record<"element" | "lord", Readonly<Record<Difficulty, Prize>>>> = {
   element: { easy: { essence: 100, hearts: 0 }, hard: { essence: 300, hearts: 1 }, inferno: { essence: 800, hearts: 2 } },

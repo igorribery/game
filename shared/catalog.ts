@@ -251,6 +251,7 @@ export function masteryOf(kind: Kind, tier: Tier): number {
 export interface ClassDef {
   name: string;
   damage: number;
+  /** Multiplica a vida do nível e das peças. Só o Guerreiro é tanque: os outros têm de 56% a 69% da vida dele. */
   life: number;
   /** Golpes por segundo. */
   speed: number;
@@ -264,12 +265,12 @@ export interface ClassDef {
 
 export const CLASSES: Readonly<Record<ClassId, ClassDef>> = {
   warrior: { name: "Guerreiro", damage: 1.05, life: 1.12, speed: 0.8, pace: 1, hits: 0.75, skills: ["attack", "defense", "resistance"] },
-  priest: { name: "Sacerdote", damage: 0.99, life: 0.95, speed: 0.6, pace: 0.9, hits: 0.18, skills: ["healing", "blessing"] },
-  mage: { name: "Mago", damage: 1.02, life: 0.98, speed: 0.5, pace: 0.9, hits: 0.14, skills: ["fire", "lightning"] },
-  druid: { name: "Druida", damage: 0.99, life: 1.1, speed: 0.6, pace: 0.95, hits: 0.18, skills: ["ice", "earth"] },
-  warlock: { name: "Mago das Trevas", damage: 1.07, life: 0.9, speed: 0.6, pace: 0.95, hits: 0.16, skills: ["dark", "lifesteal"] },
-  archer: { name: "Arqueiro", damage: 0.86, life: 1.1, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
-  arbalist: { name: "Besteiro", damage: 1.18, life: 1.05, speed: 0.5, pace: 0.95, hits: 0.55, skills: ["crossbow", "penetration"] },
+  priest: { name: "Sacerdote", damage: 0.99, life: 0.665, speed: 0.6, pace: 0.9, hits: 0.18, skills: ["healing", "blessing"] },
+  mage: { name: "Mago", damage: 1.02, life: 0.686, speed: 0.5, pace: 0.9, hits: 0.14, skills: ["fire", "lightning"] },
+  druid: { name: "Druida", damage: 0.99, life: 0.77, speed: 0.6, pace: 0.95, hits: 0.18, skills: ["ice", "earth"] },
+  warlock: { name: "Mago das Trevas", damage: 1.07, life: 0.63, speed: 0.6, pace: 0.95, hits: 0.16, skills: ["dark", "lifesteal"] },
+  archer: { name: "Arqueiro", damage: 0.86, life: 0.77, speed: 1.6, pace: 1.15, hits: 0.65, skills: ["bow", "holy"] },
+  arbalist: { name: "Besteiro", damage: 1.18, life: 0.735, speed: 0.5, pace: 0.95, hits: 0.55, skills: ["crossbow", "penetration"] },
 };
 /** Só o tank treina defesa. A das outras classes vem dos itens. */
 export const GUARD_SKILLS: readonly SkillId[] = ["defense", "resistance"];

@@ -403,7 +403,7 @@ test("rapid fire shortens the time between blows", () => {
 });
 
 test("the finisher hurts more whoever is almost dead", () => {
-  const { events } = run([armed("arbalist", "finisher", "explosive")], 48, CAPTAIN_STAGE, [{ life: 1, ready: [0, 9999] }]);
+  const { events } = run([armed("arbalist", "finisher", "explosive")], 36, CAPTAIN_STAGE, [{ life: 1, ready: [0, 9999] }]);
   const shots = only(events, "spell").filter((e) => e.hits[0].hp > 0).map((e) => e.hits[0].amount);
   near(Math.max(...shots) / shots[0], ABILITIES.finisher.execute!.times);
 });

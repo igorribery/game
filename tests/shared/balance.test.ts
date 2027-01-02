@@ -25,12 +25,18 @@ const TRIOS = CLASS_IDS.flatMap((a, i) => CLASS_IDS.slice(i + 1).flatMap((b, j) 
 
 test("hero and monster formulas match the design", () => {
   near(powerAt(49, 60), 27 + 15 * 7 + 60 ** 2 / 16);
-  near(life({ ...fighter("mage"), health: 400 }), (150 + 50 * 15 + 400) * 0.98);
+  near(life({ ...fighter("mage"), health: 400 }), (150 + 50 * 15 + 400) * 0.686);
   near(mob(1).hp, 565 * 0.4);
-  near(mob(1).atk, 1.4 * 0.65);
+  near(mob(1).atk, 1.4 * 0.5);
   near(mob(1).xp, 2.7 * 0.4);
   near(mob(41).hp / mob(40).hp, 1.034);
   near(mob(2).gold, 1.04);
+});
+
+test("only the warrior is a tank: with the same level and pieces everyone else has at most 70% of his life", () => {
+  for (const level of [1, 15, 50, 250]) for (const cls of CLASS_IDS) {
+    if (cls !== "warrior") assert.ok(life(fighter(cls, level)) <= 0.7 * life(fighter("warrior", level)), `${cls} ${level}`);
+  }
 });
 
 test("experience and skill curves match the design", () => {
@@ -352,7 +358,7 @@ function bestPay(team: Fighter[]): { xp: number; gold: number } {
 for (const [phase, [level, skill, gear]] of Object.entries(phases)) {
   test(`solo and duo earn far less than a trio, and no trio dominates (${phase})`, () => {
     const squads = [...Array(2 ** CLASS_IDS.length).keys()].map((mask) => CLASS_IDS.filter((_, i) => (mask >> i) & 1)).filter((s) => s.length >= 1 && s.length <= 3);
-    const rows = squads.map((s) => s.map((cls) => trained(cls, level, skill, gear))).map((team) => ({ size: team.length, ...bestPay(team), max: maxFloor(team, COMMON) }));
+    const rows = squads.map((s) => s.map((cls) => trained(cls, level, skill, gear))).map((team) => ({ size: team.length, tank: team.some(({ cls }) => cls === "warrior"), ...bestPay(team), max: maxFloor(team, COMMON) }));
     const xp = (size: number) => rows.filter((r) => r.size === size).map((r) => r.xp);
     const floors = (size: number) => rows.filter((r) => r.size === size).map((r) => r.max);
     const trio = average(xp(3));
@@ -363,7 +369,11 @@ for (const [phase, [level, skill, gear]] of Object.entries(phases)) {
     assert.ok(duo.xp <= 0.67 && duo.gold <= 0.62, JSON.stringify(duo));
     assert.ok(Math.max(...xp(2)) < Math.min(...xp(3)), "the worst trio beats the best duo");
     assert.ok(Math.max(...floors(1)) + 8 <= Math.min(...floors(3)), "every trio climbs above every solo");
-    assert.ok(Math.max(...xp(3)) / Math.min(...xp(3)) < 1.35, "no trio dominates");
+    // O Guerreiro vale mais que os outros na frente, e o Igor quis assim: o limite apertado é entre times do mesmo tipo.
+    const spread = (values: number[]) => Math.max(...values) / Math.min(...values);
+    const withTank = (tank: boolean) => rows.filter((r) => r.size === 3 && r.tank === tank).map((r) => r.xp);
+    assert.ok(spread(withTank(true)) < 1.35 && spread(withTank(false)) < 1.35, "no trio dominates");
+    assert.ok(spread(xp(3)) < 1.55, "a trio without the warrior is weaker, not useless");
   });
 }
 
@@ -376,7 +386,8 @@ test("no pair is a trap, with or without the passive: the best and the worst of 
     const floors = pairs.map((abilities) => maxFloor([{ ...fighter(cls), abilities }, ...others.map((one) => fighter(one))], { ...NEUTRAL, area: 0.2 }));
     const gap = (heals: boolean) => { const own = floors.filter((_, i) => !heals || pairs[i].some((id) => id === "mending" || id === "lightTouch")); return Math.max(...own) - Math.min(...own); };
     // A Sacerdote só cura com as habilidades: sem nenhuma das duas, o time dura menos, e isso é escolha.
-    assert.ok(gap(cls === "priest") <= 5 && gap(false) <= (cls === "priest" ? 8 : 5), `${cls} ${floors}`);
+    // As duas curas juntas rendem até 7 andares a mais: com menos vida, os outros pares dela seguram menos.
+    assert.ok(gap(cls === "priest") <= (cls === "priest" ? 7 : 5) && gap(false) <= (cls === "priest" ? 8 : 5), `${cls} ${floors}`);
   }
 });
 
